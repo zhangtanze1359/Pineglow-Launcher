@@ -18,9 +18,17 @@ public sealed class ResourceContentService
 
 	private readonly HttpClient _http;
 
-	public ResourceContentService(HttpClient http)
+	/// <summary>
+	/// Download is transport; installation is a separate responsibility behind a seam.
+	/// Production uses <see cref="PackContentImporter"/>; tests inject a fake so the
+	/// download/SHA1/cancellation path can be exercised without touching an instance directory.
+	/// </summary>
+	private readonly IPackContentImporter _importer;
+
+	public ResourceContentService(HttpClient http, IPackContentImporter? importer = null)
 	{
 		_http = http;
+		_importer = importer ?? new PackContentImporter();
 		if (!_http.DefaultRequestHeaders.UserAgent.Any())
 		{
 			_http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Pineglow-Launcher", "1.0"));
@@ -141,7 +149,7 @@ public sealed class ResourceContentService
 			string text = Path.Combine(tempDirectory, SafeZipName(version.FileName));
 			File.Move(temp, text, overwrite: true);
 			temp = text;
-			return (project.Kind == ResourceContentKind.Shader) ? new ShaderPackService(defaultGameDirectory).Import(instance, temp) : new ResourcePackService(defaultGameDirectory).ImportResourcePack(instance, temp);
+			return _importer.Import(instance, temp, project.Kind, defaultGameDirectory);
 		}
 		finally
 		{

@@ -438,6 +438,48 @@ public class LoaderAndContentServiceTests
 		Assert.Equal(zipBytes, File.ReadAllBytes(imported));
 	}
 
+	/// <summary>
+	/// The install seam: download transport must delegate installation to the injected
+	/// importer instead of constructing a pack service itself. This is what makes the
+	/// download contract testable without touching an instance directory.
+	/// </summary>
+	[Fact]
+	public async Task ResourceContent_Download_UsesInjectedImporter()
+	{
+		using TempDir game = new TempDir("mcgame");
+		byte[] zipBytes = Encoding.UTF8.GetBytes("PK\u0003\u0004seam-test");
+		string sha1 = Convert.ToHexString(SHA1.HashData(zipBytes));
+		RoutingFakeHandler handler = new RoutingFakeHandler().OnContainsBytes("/cdn/pack.zip", zipBytes);
+		var importer = new RecordingPackImporter();
+		ResourceContentService service = new ResourceContentService(Client(handler), importer);
+
+		string imported = await service.DownloadAsync(
+			new GameInstance { GameDirectory = game.Path },
+			new ResourceContentProject { Kind = ResourceContentKind.Shader, ProjectId = "abc" },
+			new ResourceContentVersion { FileName = "pack.zip", DownloadUrl = "https://cdn.example/cdn/pack.zip", Sha1 = sha1 },
+			game.Path);
+
+		Assert.Equal(1, importer.Calls);
+		Assert.Equal(ResourceContentKind.Shader, importer.LastKind);
+		Assert.Equal("installed-by-fake", imported);
+		Assert.False(Directory.Exists(System.IO.Path.Combine(game.Path, "shaderpacks")),
+			"注入 importer 后下载层不得自己写实例目录");
+	}
+
+	private sealed class RecordingPackImporter : IPackContentImporter
+	{
+		public int Calls { get; private set; }
+		public ResourceContentKind LastKind { get; private set; }
+
+		public string Import(GameInstance instance, string sourceZipPath, ResourceContentKind kind, string defaultGameDirectory)
+		{
+			Calls++;
+			LastKind = kind;
+			Assert.True(File.Exists(sourceZipPath), "importer 应收到已落盘并校验过的临时 zip");
+			return "installed-by-fake";
+		}
+	}
+
 	[Fact]
 	public async Task ResourceContent_Download_RejectsWhenSha1Mismatches_AndLeavesNothingBehind()
 	{
