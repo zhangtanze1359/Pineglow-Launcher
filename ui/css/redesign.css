@@ -396,7 +396,6 @@ svg { flex-shrink: 0; }
 	background: var(--card-2);
 	color: var(--fg);
 	border-color: var(--border);
-	transform: translateX(3px);
 }
 .nav-item.active {
 	background: linear-gradient(90deg, var(--accent-tint), var(--pink-soft));
