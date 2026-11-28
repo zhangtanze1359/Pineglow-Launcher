@@ -79,17 +79,53 @@ function versionRowHtml(v) {
 		<button class="version-dl-btn ${installed ? 'installed' : ''}" ${installed ? '' : `data-dlver="${esc(v.id)}"`}>${installed ? t('dl.installed') : t('dl.download')}</button>
 	</div>`;
 }
-function dlTaskHtml(t) {
-	const key = esc(String(t.id ?? t.name ?? ''));
+function fmtBytes(n) {
+	const value = Number(n) || 0;
+	if (value >= 1024 * 1024 * 1024) return (value / 1024 / 1024 / 1024).toFixed(1) + ' GB';
+	if (value >= 1024 * 1024) return (value / 1024 / 1024).toFixed(0) + ' MB';
+	if (value >= 1024) return (value / 1024).toFixed(0) + ' KB';
+	return Math.round(value) + ' B';
+}
+function fmtEta(task) {
+	const speed = Number(task.bytesPerSecond) || 0;
+	const total = Number(task.totalBytes) || 0;
+	const done = Number(task.downloadedBytes) || 0;
+	if (!(speed > 0) || !(total > done)) return '';
+	const seconds = Math.max(1, Math.round((total - done) / speed));
+	if (seconds >= 3600) return t('dl.etaHour', { n: Math.round(seconds / 3600) });
+	if (seconds >= 60) return t('dl.etaMinute', { n: Math.round(seconds / 60) });
+	return t('dl.etaSecond', { n: seconds });
+}
+function dlTaskMetaHtml(task) {
+	const hasBytes = (Number(task.totalBytes) || 0) > 0;
+	if (!hasBytes) {
+		return `<div class="dl-task-meta"><span>${esc(task.message || '')}</span></div>`;
+	}
+	const size = `${fmtBytes(task.downloadedBytes)} / ${fmtBytes(task.totalBytes)}`;
+	const speed = Number(task.bytesPerSecond) || 0;
+	const eta = fmtEta(task);
+	const speedText = task.status === 'downloading'
+		? (speed > 0 ? t('dl.speed', { speed: fmtBytes(speed) + '/s' }) : t('dl.speedZero'))
+		: '';
+	return `<div class="dl-task-meta"><span>${esc(size)}</span><span>${esc([speedText, eta].filter(Boolean).join(' · '))}</span></div>`;
+}
+function dlTaskHtml(task) {
+	const key = esc(String(task.id ?? task.name ?? ''));
+	const actions = [];
+	if (task.canPause) actions.push(`<button class="ui-button" data-task-action="pause" data-task-id="${key}" type="button">${esc(t('dl.pause'))}</button>`);
+	if (task.canResume) actions.push(`<button class="ui-button" data-task-action="resume" data-task-id="${key}" type="button">${esc(t('dl.resume'))}</button>`);
+	if (task.canRetry) actions.push(`<button class="ui-button" data-task-action="retry" data-task-id="${key}" type="button">${esc(t('dl.retry'))}</button>`);
 	return `
-	<div class="dl-task" data-task-id="${key}">
+	<div class="dl-task" data-task-id="${key}" data-task-status="${esc(task.status || '')}">
 		<div class="dl-task-icon">${uiIcon('download')}</div>
 		<div class="dl-task-body">
 			<div class="dl-task-top">
-				<span class="dl-task-name">${esc(t.name)}</span>
-				<span class="dl-task-status">${esc(t.statusLabel || '')} ${t.progress ? (t.progress + '%') : ''}</span>
+				<span class="dl-task-name">${esc(task.name)}</span>
+				<span class="dl-task-status">${esc(task.statusLabel || '')} ${task.progress ? (task.progress + '%') : ''}</span>
 			</div>
-			<div class="dl-progress"><div class="dl-progress-fill${t.status === 'downloading' || t.status === 'queued' ? ' is-active' : ''}${t.status === 'completed' ? ' is-done' : ''}" style="width:${t.progress || 0}%"></div></div>
+			<div class="dl-progress"><div class="dl-progress-fill${task.status === 'downloading' || task.status === 'queued' ? ' is-active' : ''}${task.status === 'completed' ? ' is-done' : ''}" style="width:${task.progress || 0}%"></div></div>
+			${dlTaskMetaHtml(task)}
+			${actions.length ? `<div class="dl-task-actions">${actions.join('')}</div>` : ''}
 		</div>
 	</div>`;
 }
@@ -299,6 +335,8 @@ function paintTasksIncremental(view) {
 	for (const t of tasks) {
 		const node = byId.get(String(t.id ?? t.name ?? ''));
 		if (!node) return false;
+		// 状态变化会改变可用的按钮（暂停/继续/重试），必须整块重绘。
+		if (node.getAttribute('data-task-status') !== (t.status || '')) return false;
 		const fill = node.querySelector('.dl-progress-fill');
 		const status = node.querySelector('.dl-task-status');
 		if (!fill || !status) return false;
@@ -306,6 +344,8 @@ function paintTasksIncremental(view) {
 		fill.classList.toggle('is-active', t.status === 'downloading' || t.status === 'queued');
 		fill.classList.toggle('is-done', t.status === 'completed');
 		status.textContent = (t.statusLabel || '') + (t.progress ? ' ' + t.progress + '%' : '');
+		const meta = node.querySelector('.dl-task-meta');
+		if (meta) meta.innerHTML = dlTaskMetaHtml(t);
 	}
 	return true;
 }
@@ -376,6 +416,21 @@ function bindTaskList(view, list) {
 	list.querySelectorAll('[data-dl-tasks-retry]').forEach(button => button.addEventListener('click', () => {
 		return reloadSection(view, 'tasks', button);
 	}));
+	list.querySelectorAll('[data-task-action]').forEach(button => button.addEventListener('click', async () => {
+		if (button.disabled) return;
+		button.disabled = true;
+		const id = button.dataset.taskId;
+		const action = button.dataset.taskAction;
+		try {
+			if (action === 'pause') await SG.api.pauseDownload(id);
+			else if (action === 'resume') await SG.api.resumeDownload(id);
+			else if (action === 'retry') await SG.api.retryDownload(id);
+			await reloadSection(view, 'tasks');
+		} catch (error) {
+			_toast(t('dl.taskActionFailed') + (error.message || t('common.unknownError')));
+			button.disabled = false;
+		}
+	}));
 }
 
 /* ---------------- 对外表面（launcher.js / 测试经 SG.downloads 调用） ---------------- */
@@ -400,7 +455,7 @@ SG.downloads = {
 	// launcher.js 启动时注入基础设施（toast / currentView / navigationCounts），单向
 	__wire: wire,
 	// 纯函数区（无 DOM / 无网络 / 无状态）：供 node:test 直接断言
-	core: { versionRowHtml, dlTaskHtml, dlSourceErrorHtml, dlTasksErrorHtml, downloadsPageHtml, esc, uiIcon },
+	core: { versionRowHtml, dlTaskHtml, dlSourceErrorHtml, dlTasksErrorHtml, downloadsPageHtml, esc, uiIcon, fmtBytes, fmtEta, dlTaskMetaHtml },
 };
 
 if (typeof module === 'object' && module.exports) module.exports = SG.downloads.core;

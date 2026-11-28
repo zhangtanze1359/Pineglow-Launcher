@@ -123,11 +123,290 @@ async function refreshHomeStats() {
 	} catch (e) { /* 统计失败或入口缺失都不影响首页可交互 */ }
 }
 
+/* ---------------- 首次打开：三步清单 ----------------
+ * 没有配置时不再渲染一个禁用的「开始游戏」，而是把“登录（可跳过）→ 装版本 → 开加速”
+ * 三步写在同一张卡上，主按钮直接完成「安装并开始」。下载阶段先不创建配置，
+ * 避免首页出现一个版本文件还没下完、却可以点击启动的半成品实例。 */
+let onboardingLatest = { status: 'idle', version: '', installed: false, error: '' };
+let onboardingBusy = false;
+
+function selectedAccountForUi() {
+	const list = (typeof ACCOUNTS !== 'undefined' && ACCOUNTS && ACCOUNTS.length)
+		? ACCOUNTS
+		: ((STATE && STATE.accounts) || []);
+	return list.find(a => a.selected) || list[0] || null;
+}
+
+function isUsablePlayerName(account) {
+	const name = account && account.userName ? String(account.userName).trim() : '';
+	return !!name && name.toLowerCase() !== 'player';
+}
+
+function openAccountSwitcherSafe() {
+	if (SG.settings && typeof SG.settings.openAccountSwitcher === 'function') {
+		return SG.settings.openAccountSwitcher();
+	}
+	return goTo('settings');
+}
+
+function loaderDisplayName(loader) {
+	return (!loader || loader === 'Vanilla') ? uiText('原版', 'Vanilla') : loader;
+}
+
+function renderOnboarding() {
+	const cfg = (STATE && STATE.config) || {};
+	const acc = selectedAccountForUi();
+	const nameOk = isUsablePlayerName(acc);
+	const sourceOn = String(cfg.downloadSource || 'official') !== 'official';
+	const sourceText = sourceOn ? uiText('国内加速（BMCLAPI）已开启', 'China mirror (BMCLAPI) enabled') : uiText('官方源', 'Official source');
+	const accountText = nameOk
+		? uiText(`将使用「${acc.userName}」`, `Playing as “${acc.userName}”`)
+		: uiText('先取一个玩家名（可跳过 Microsoft 登录）', 'Choose a player name (Microsoft login optional)');
+	const versionText = onboardingLatest.status === 'ready'
+		? (onboardingLatest.installed
+			? uiText(`已安装 ${onboardingLatest.version}`, `${onboardingLatest.version} is installed`)
+			: uiText(`将安装最新正式版 ${onboardingLatest.version}`, `Will install latest release ${onboardingLatest.version}`))
+		: onboardingLatest.status === 'error'
+			? uiText('无法获取版本列表，请重试', 'Could not load versions. Retry.')
+			: uiText('正在获取最新正式版…', 'Checking the latest release…');
+	return `<div class="new-home onboarding-home">
+		<section class="home-onboarding ui-card">
+			<div class="onboarding-head">
+				<span class="home-kicker">★ ${uiText('首次设置', 'FIRST RUN')}</span>
+				<h1 class="onboarding-title">${uiText('三步就能开始玩', 'Three steps to play')}</h1>
+				<p class="onboarding-sub">${uiText('登录可以跳过；装好版本后，主按钮会直接启动游戏。', 'Login is optional. Once the version is installed, the main button starts the game.')}</p>
+			</div>
+			<ol class="onboarding-steps">
+				<li class="onboarding-step ${nameOk ? 'is-done' : ''}" data-step="account">
+					<span class="onboarding-num">${nameOk ? '✓' : '1'}</span>
+					<div class="onboarding-step-main"><b>${uiText('账号', 'Account')}</b><span>${esc(accountText)}</span></div>
+					<button class="onboarding-link" id="onboardingAccount" type="button">${nameOk ? uiText('换号', 'Switch') : uiText('填写名字 / 登录', 'Name or login')}</button>
+				</li>
+				<li class="onboarding-step ${onboardingLatest.status === 'ready' ? 'is-done' : ''}" data-step="version">
+					<span class="onboarding-num">${onboardingLatest.status === 'ready' ? '✓' : '2'}</span>
+					<div class="onboarding-step-main"><b>${uiText('游戏版本', 'Game version')}</b><span id="onboardingVersion">${esc(versionText)}</span></div>
+					<button class="onboarding-link" id="onboardingRetryVersion" type="button"${onboardingLatest.status === 'error' ? '' : ' hidden'}>${uiText('重试', 'Retry')}</button>
+				</li>
+				<li class="onboarding-step ${sourceOn ? 'is-done' : ''}" data-step="source">
+					<span class="onboarding-num">${sourceOn ? '✓' : '3'}</span>
+					<div class="onboarding-step-main"><b>${uiText('下载加速（可选）', 'Download speed (optional)')}</b><span id="onboardingSource">${esc(sourceText)}</span></div>
+					<button class="onboarding-link" id="onboardingSourceBtn" type="button">${uiText('切换', 'Change')}</button>
+				</li>
+			</ol>
+			<div class="onboarding-cta">
+				<button class="play-btn onboarding-play" id="btnOnboardingInstall" type="button">${uiIcon('play')}<span>${uiText('安装并开始最新正式版', 'Install and play latest release')}</span></button>
+				<button class="ui-button" id="btnOnboardingTakeover" type="button">${uiText('接管已有游戏', 'Use existing game')}</button>
+				<button class="ui-button" id="btnOnboardingManual" type="button">${uiText('手动选择版本', 'Choose a version')}</button>
+			</div>
+			<p class="onboarding-foot">${uiText('已经有游戏？到左侧「游戏配置」里用「从已有目录添加」把现有 .minecraft 挂回来。', 'Already have a game? Add your existing .minecraft from “Game profiles” on the left.')}</p>
+		</section>
+		<div class="home-bottom">
+			<section class="ui-card"><div class="ui-card-head"><h2>${esc(t('shell.queue'))}<span class="sticker-mini sticker-mini-pink" aria-hidden="true">${uiText('下载中','LIVE')}</span></h2><button class="news-more" id="homeAllDownloads">${esc(t('shell.allTasks'))}</button></div><div id="homeDownloadQueue" class="ui-muted">${esc(t('common.loading'))}</div></section>
+			<section class="ui-card news-section"><div class="ui-card-head"><h2>${esc(t('home.recentNews'))}<span class="sticker-mini" aria-hidden="true">${uiText('资讯','NEWS')}</span></h2><button class="news-more" id="newsMore">${esc(t('home.newsMore'))}</button></div><div class="news-grid" id="homeNewsSection">${SG.news.homeNewsInnerHtml()}</div></section>
+		</div>
+	</div>`;
+}
+
+function updateOnboardingVersionDom() {
+	const el = document.getElementById('onboardingVersion');
+	if (!el) return;
+	if (onboardingLatest.status === 'ready') {
+		el.textContent = onboardingLatest.installed
+			? uiText(`已安装 ${onboardingLatest.version}`, `${onboardingLatest.version} is installed`)
+			: uiText(`将安装最新正式版 ${onboardingLatest.version}`, `Will install latest release ${onboardingLatest.version}`);
+	} else if (onboardingLatest.status === 'error') {
+		el.textContent = uiText('无法获取版本列表，请重试', 'Could not load versions. Retry.');
+	} else {
+		el.textContent = uiText('正在获取最新正式版…', 'Checking the latest release…');
+	}
+	const retry = document.getElementById('onboardingRetryVersion');
+	if (retry) retry.hidden = onboardingLatest.status !== 'error';
+}
+
+async function loadLatestRelease(force) {
+	if (!force && onboardingLatest.status === 'ready') return onboardingLatest;
+	onboardingLatest = { status: 'loading', version: '', installed: false, error: '' };
+	updateOnboardingVersionDom();
+	try {
+		const versions = await SG.api.getRemoteVersions({ preferRemote: true, throwOnRemoteError: true });
+		const release = (versions || []).find(v => v && v.type === 'release');
+		if (!release) throw new Error(uiText('没有可用的正式版', 'No release version available'));
+		onboardingLatest = { status: 'ready', version: release.id, installed: !!release.installed, error: '' };
+	} catch (e) {
+		onboardingLatest = { status: 'error', version: '', installed: false, error: (e && e.message) || String(e) };
+	}
+	updateOnboardingVersionDom();
+	return onboardingLatest;
+}
+
+function waitForDownloadTask(taskId, onProgress) {
+	return new Promise((resolve, reject) => {
+		const tick = async () => {
+			try {
+				const tasks = await SG.api.getDownloads();
+				const task = (tasks || []).find(x => String(x.id) === String(taskId));
+				if (!task) { reject(new Error(t('onboarding.taskLost'))); return; }
+				if (onProgress) onProgress(task.progress || 0, task);
+				if (task.status === 'completed') { resolve(task); return; }
+				if (task.status === 'failed') { reject(new Error(task.message || t('onboarding.taskFailed'))); return; }
+			} catch (e) { /* 瞬时失败：继续轮询，不把一次网络抖动当成安装失败 */ }
+			setTimeout(tick, 1000);
+		};
+		tick();
+	});
+}
+
+function takeoverKindLabel(kind) {
+	const map = {
+		hmcl: 'HMCL',
+		pcl2: 'PCL2',
+		prism: 'Prism',
+		modrinth: 'Modrinth',
+		curseforge: 'CurseForge',
+		minecraft: uiText('原版 .minecraft', 'Vanilla .minecraft'),
+	};
+	return map[kind] || kind || uiText('已有游戏', 'Existing game');
+}
+
+function takeoverNameFromPath(path) {
+	const parts = String(path || '').split(/[\\/]/).filter(Boolean);
+	let base = parts[parts.length - 1] || uiText('已有游戏', 'Existing game');
+	if (base.toLowerCase() === '.minecraft') base = parts[parts.length - 2] || base;
+	return base;
+}
+
+async function openTakeoverDialog() {
+	const host = openModal(`
+		<div class="modal-title">${uiText('接管已有游戏', 'Use an existing game')}</div>
+		<div class="page-sub">${uiText('只登记目录，不复制、不移动任何文件。接管后仍可在「游戏配置」里单独设置内存和 Java。', 'Only registers the folder. No files are copied or moved. You can still set memory and Java per profile.')}</div>
+		<div id="takeoverList"><div class="loading-state">${uiText('正在扫描本机目录…', 'Scanning this PC…')}</div></div>
+		<div class="modal-field"><span class="modal-label">${uiText('没找到？手动填写 .minecraft 目录', 'Not found? Enter a .minecraft path')}</span>
+			<input class="modal-input" id="takeoverManual" placeholder="D:\\Games\\.minecraft"></div>
+		<div class="modal-actions">
+			<button class="modal-btn ghost" id="takeoverRescan" type="button">${uiText('重新扫描', 'Scan again')}</button>
+			<button class="modal-btn" id="takeoverClose" type="button">${uiText('关闭', 'Close')}</button>
+			<button class="modal-btn primary" id="takeoverManualOk" type="button">${uiText('接管这个目录', 'Use this folder')}</button>
+		</div>`);
+	if (!host) return;
+	document.getElementById('takeoverClose').onclick = closeModal;
+	const list = document.getElementById('takeoverList');
+	const scan = async () => {
+		list.innerHTML = `<div class="loading-state">${uiText('正在扫描本机目录…', 'Scanning this PC…')}</div>`;
+		try {
+			const res = await SG.api.getOnboardingCandidates();
+			const rows = (res.candidates || []).map(c => {
+				const status = c.complete
+					? uiText(`${c.versionCount} 个版本`, `${c.versionCount} versions`)
+					: uiText('文件不完整，接管后可能需要补齐', 'Incomplete; may need repair after takeover');
+				return `<div class="takeover-row">
+					<div class="takeover-main"><b>${esc(takeoverKindLabel(c.kind))}</b><span>${esc(c.path)}</span>
+						<small class="${c.complete ? 'is-ok' : 'is-warn'}">${esc(status)}${c.isDefault ? uiText(' · 默认目录', ' · default') : ''}</small></div>
+					<button class="modal-btn primary" type="button" data-takeover-path="${esc(c.path)}" data-takeover-name="${esc(takeoverNameFromPath(c.path))}">${uiText('接管', 'Use')}</button>
+				</div>`;
+			}).join('');
+			list.innerHTML = rows || `<div class="empty-state">${uiText('没有扫描到已有游戏目录。可以手动填写路径。', 'No existing game folders found. Enter a path manually.')}</div>`;
+			list.querySelectorAll('[data-takeover-path]').forEach(btn => {
+				btn.addEventListener('click', () => doTakeover(btn.dataset.takeoverPath, btn.dataset.takeoverName));
+			});
+		} catch (e) {
+			list.innerHTML = `<div class="empty-state">${uiText('扫描失败：', 'Scan failed: ')}${esc((e && e.message) || String(e))}</div>`;
+		}
+	};
+	const doTakeover = async (path, name) => {
+		if (!path) return;
+		try {
+			const res = await SG.api.registerInstance(path, name || '');
+			await loadState(true);
+			selectedInstanceId = (res && res.id) || selectedInstanceId;
+			invalidate('home');
+			invalidate('installations');
+			const home = document.getElementById('view-home');
+			if (home) { home.innerHTML = await renderHome(); bindHome(home); }
+			closeModal();
+			toast(uiText('已接管现有目录；缺版本或运行文件时，启动前检查和下载页会提示补齐。', 'Folder registered. If version or runtime files are missing, the preflight check will ask you to complete them.'));
+		} catch (e) {
+			toast(uiText('接管失败：', 'Takeover failed: ') + ((e && e.message) || t('common.unknownError')));
+		}
+	};
+	document.getElementById('takeoverRescan').onclick = scan;
+	document.getElementById('takeoverManualOk').onclick = () => {
+		const input = document.getElementById('takeoverManual');
+		const path = (input && input.value || '').trim();
+		if (!path) { toast(uiText('请填写 .minecraft 目录', 'Enter a .minecraft folder')); return; }
+		doTakeover(path, takeoverNameFromPath(path));
+	};
+	void scan();
+}
+
+async function startOnboardingInstall() {
+	if (onboardingBusy) return;
+	const acc = selectedAccountForUi();
+	if (!isUsablePlayerName(acc)) {
+		toast(t('onboarding.nameFirst'));
+		openAccountSwitcherSafe();
+		return;
+	}
+	onboardingBusy = true;
+	const btn = document.getElementById('btnOnboardingInstall');
+	const label = btn && btn.querySelector('span');
+	const original = label ? label.textContent : '';
+	if (btn) btn.disabled = true;
+	try {
+		const latest = await loadLatestRelease();
+		if (latest.status !== 'ready' || !latest.version) throw new Error(latest.error || t('onboarding.versionUnavailable'));
+		if (label) label.textContent = t('onboarding.installing', { version: latest.version, progress: 0 });
+		if (!latest.installed) {
+			const task = await SG.api.downloadVersion(latest.version, '');
+			await waitForDownloadTask(task.id, (pct) => {
+				if (label) label.textContent = t('onboarding.installing', { version: latest.version, progress: Math.round(pct) });
+			});
+		}
+		if (label) label.textContent = t('onboarding.creatingInstance');
+		const created = await SG.api.createInstance({
+			name: t('onboarding.instanceName', { version: latest.version }),
+			version: latest.version,
+		});
+		await loadState(true);
+		selectedInstanceId = (created && created.id) || selectedInstanceId;
+		invalidate('installations');
+		const host = document.getElementById('view-home');
+		if (host) { host.innerHTML = await renderHome(); bindHome(host); }
+		toast(t('onboarding.created'));
+		await doLaunch(selectedInstanceId, (created && created.name) || latest.version);
+	} catch (e) {
+		toast(t('onboarding.installFailed') + ((e && e.message) || t('common.unknownError')));
+	} finally {
+		onboardingBusy = false;
+		if (btn && btn.isConnected) {
+			btn.disabled = false;
+			if (label) label.textContent = original;
+		}
+	}
+}
+
+async function autoSelectDownloadSource() {
+	try {
+		const res = await SG.api.autoSelectSource();
+		if (!res || !res.applied) return;
+		if (STATE && STATE.config) {
+			STATE.config.downloadSource = res.selected;
+			STATE.config.useMirror = res.useMirror;
+		}
+		invalidate('settings');
+		invalidate('home');
+		if (res.changed && res.selected === 'bmclapi') toast(t('onboarding.autoMirrorEnabled'));
+	} catch (e) { /* 后台测速失败不影响启动；设置页仍可手动切换 */ }
+}
+
 async function renderHome() {
 	// Phase 3A：首页不等待新闻——先渲染骨架，新闻异步到位后就地刷新
 	SG.news.loadNews().then(() => SG.news.refreshSection('home'));
 	await loadState();
 	const insts = STATE.instances || [];
+	if (!insts.length) {
+		refreshHomeStats();
+		return renderOnboarding();
+	}
 	const sel = insts.find(i => i.id === selectedInstanceId) || insts[0];
 	const options = insts.map(i => `<option value="${esc(i.id)}"${i.id === (sel && sel.id) ? ' selected' : ''}>${esc(i.name)} · ${esc(i.version || '—')}</option>`).join('');
 
@@ -155,8 +434,14 @@ function bindListSearch(el,id,selector) {
 }
 
 function redesignedHome(insts, sel, options, totalPlaySeconds, totalPlayCount) {
- const chips=sel?`<span class="ui-chip ui-chip-mint">${uiIcon('cube')}${esc(sel.version||'—')}</span><span class="ui-chip ui-chip-gold">${esc(sel.loader||'Vanilla')}</span><span class="ui-chip">${uiIcon('layers')}${sel.modsCount||0} Mod</span>`:'';
- return `<div class="new-home"><section class="home-hero"><div class="home-hero-art" aria-hidden="true"></div><div class="home-hero-speedlines" aria-hidden="true"></div><span class="home-hero-badge" aria-hidden="true">FOREST // STARLIGHT EDITION</span><div class="home-hero-content"><div class="home-launch-row"><div class="home-instance-info"><span class="home-kicker">★ ${uiText('当前实例','Current instance')} // PINEGLOW JAVA EDITION</span><h2 class="home-game-title">${esc(sel?sel.name:t('home.noInstances'))}</h2><div class="home-chips">${chips}</div></div><div class="home-launch-controls"><button class="play-btn" id="btnPlay"${sel?'':' disabled'}>${uiIcon('play')}<span>${esc(t('home.play'))}</span></button><button class="ui-button" id="btnHomeInstances">${esc(t('shell.selectInstance'))}</button></div></div><div class="home-stats"><div class="home-stat">${esc(t('home.statsPlayTime'))}<b>${uiPlayTime(totalPlaySeconds)}</b></div><div class="home-stat">${esc(t('home.statsPlayCount'))}<b>${totalPlayCount}</b></div><div class="home-stat">${esc(t('home.statsInstances'))}<b>${insts.length}</b></div><div class="home-stat">${esc(t('shell.memory'))}<b>${((STATE.config&&STATE.config.maxMemoryMb)||4096)/1024} <small>GB</small></b></div></div></div></section><div class="home-bottom"><section class="ui-card"><div class="ui-card-head"><h2>${esc(t('shell.queue'))}<span class="sticker-mini sticker-mini-pink" aria-hidden="true">LIVE</span></h2><button class="news-more" id="homeAllDownloads">${esc(t('shell.allTasks'))}</button></div><div id="homeDownloadQueue" class="ui-muted">${esc(t('common.loading'))}</div></section><section class="ui-card news-section"><div class="ui-card-head"><h2>${esc(t('home.recentNews'))}<span class="sticker-mini" aria-hidden="true">ZINE</span></h2><button class="news-more" id="newsMore">${esc(t('home.newsMore'))}</button></div><div class="news-grid" id="homeNewsSection">${SG.news.homeNewsInnerHtml()}</div></section></div></div>`;
+ const chips=sel?`<span class="ui-chip ui-chip-mint">${uiIcon('cube')}${esc(sel.version||'—')}</span><span class="ui-chip ui-chip-gold">${esc(loaderDisplayName(sel.loader))}</span><span class="ui-chip">${uiIcon('layers')}${sel.modsCount||0} Mod</span>`:'';
+ const lastServer = sel && sel.serverAddress
+   ? `${sel.serverAddress}${sel.serverPort && sel.serverPort !== 25565 ? ':' + sel.serverPort : ''}`
+   : '';
+ const continueBtn = sel && sel.lastPlayedTs
+   ? `<button class="ui-button home-continue" id="btnContinueLast" type="button">${uiText('继续上次', 'Continue')}${lastServer ? ' · ' + esc(lastServer) : ''}</button>`
+   : '';
+ return `<div class="new-home"><section class="home-hero"><div class="home-hero-art" aria-hidden="true"></div><div class="home-hero-speedlines" aria-hidden="true"></div><span class="home-hero-badge" aria-hidden="true">${uiText('松光 · Java 版','PINEGLOW · JAVA EDITION')}</span><div class="home-hero-content"><div class="home-launch-row"><div class="home-instance-info"><span class="home-kicker">★ ${uiText('当前配置','Current profile')}</span><h2 class="home-game-title">${esc(sel?sel.name:t('home.noInstances'))}</h2><div class="home-chips">${chips}</div></div><div class="home-launch-controls"><button class="play-btn" id="btnPlay"${sel?'':' disabled'}>${uiIcon('play')}<span>${esc(t('home.play'))}</span></button>${continueBtn}<button class="ui-button" id="btnHomeInstances">${esc(t('shell.selectInstance'))}</button></div></div><div class="home-stats"><div class="home-stat">${esc(t('home.statsPlayTime'))}<b>${uiPlayTime(totalPlaySeconds)}</b></div><div class="home-stat">${esc(t('home.statsPlayCount'))}<b>${totalPlayCount}</b></div><div class="home-stat">${esc(t('home.statsInstances'))}<b>${insts.length}</b></div><div class="home-stat">${esc(t('shell.memory'))}<b>${((STATE.config&&STATE.config.maxMemoryMb)||4096)/1024} <small>GB</small></b></div></div></div></section><div class="home-bottom"><section class="ui-card"><div class="ui-card-head"><h2>${esc(t('shell.queue'))}<span class="sticker-mini sticker-mini-pink" aria-hidden="true">${uiText('下载中','LIVE')}</span></h2><button class="news-more" id="homeAllDownloads">${esc(t('shell.allTasks'))}</button></div><div id="homeDownloadQueue" class="ui-muted">${esc(t('common.loading'))}</div></section><section class="ui-card news-section"><div class="ui-card-head"><h2>${esc(t('home.recentNews'))}<span class="sticker-mini" aria-hidden="true">${uiText('资讯','NEWS')}</span></h2><button class="news-more" id="newsMore">${esc(t('home.newsMore'))}</button></div><div class="news-grid" id="homeNewsSection">${SG.news.homeNewsInnerHtml()}</div></section></div></div>`;
 }
 
 async function renderInstallations() {
@@ -176,7 +461,7 @@ async function renderInstallations() {
 				<div class="inst-meta">
 					<div class="inst-name-row">
 						<span class="inst-name">${esc(i.name)}</span>
-						<span class="inst-tag">${esc(i.loader || 'Vanilla')}</span>${isSel?`<span class="ui-chip chip-ok">${uiText('默认','Default')}</span>`:''}${i.modsCount?`<span class="ui-chip" data-instance-mod-count="${esc(i.id)}">${i.modsCount} Mod</span>`:''}
+						<span class="inst-tag">${esc(loaderDisplayName(i.loader))}</span>${isSel?`<span class="ui-chip chip-ok">${uiText('默认','Default')}</span>`:''}${i.modsCount?`<span class="ui-chip" data-instance-mod-count="${esc(i.id)}">${i.modsCount} Mod</span>`:''}
 					</div>
 					<span class="inst-sub">${sub}</span>
 				</div>
@@ -595,7 +880,10 @@ function openInstanceMenu(inst) {
 		<div class="modal-title">${esc(inst.name)}</div>
 		<div class="page-sub">Minecraft ${esc(inst.version || '—')} · ${esc(inst.loader || 'Vanilla')}</div>
 		<div class="modal-actions" style="justify-content:space-between;margin-top:8px">
-			<div style="display:flex;gap:10px">
+			<div style="display:flex;gap:10px;flex-wrap:wrap">
+				<button class="modal-btn primary" id="mSettings">${esc(t('iset.open'))}</button>
+				<button class="modal-btn ghost" id="mDuplicate">${esc(t('inst.duplicate'))}</button>
+				<button class="modal-btn ghost" id="mRepair">${esc(t('inst.repair'))}</button>
 				<button class="modal-btn ghost" id="mMods">${esc(t('inst.manageMods'))}</button>
 				<button class="modal-btn ghost" id="mDiagnose">${esc(t('diag.button'))}</button>
 				<button class="modal-btn ghost" id="mBisect">${esc(t('bisec.button'))}</button>
@@ -607,6 +895,40 @@ function openInstanceMenu(inst) {
 			</div>
 		</div>`);
 	document.getElementById('mCancel').onclick = closeModal;
+	document.getElementById('mSettings').onclick = () => { closeModal(); openInstanceSettings(inst.id); };
+	const repairBtn = document.getElementById('mRepair');
+	repairBtn.onclick = async () => {
+		if (repairBtn.disabled) return;
+		repairBtn.disabled = true;
+		repairBtn.textContent = t('inst.repairing');
+		try {
+			await SG.api.repairInstance(inst.id);
+			toast(t('inst.repairDone'));
+		} catch (err) {
+			toast(t('inst.repairFailed') + (err.message || t('common.unknownError')));
+		} finally {
+			if (repairBtn.isConnected) { repairBtn.disabled = false; repairBtn.textContent = t('inst.repair'); }
+		}
+	};
+	const dupBtn = document.getElementById('mDuplicate');
+	dupBtn.onclick = async () => {
+		if (dupBtn.disabled) return;
+		if (!confirm(t('inst.duplicateConfirm', { name: inst.name, dir: inst.gameDir || t('inst.defaultLabel') }))) return;
+		dupBtn.disabled = true;
+		try {
+			const res = await SG.api.duplicateInstance(inst.id);
+			await loadState(true);
+			invalidate('home');
+			const v = document.getElementById('view-installations');
+			if (v) { v.innerHTML = await renderInstallations(); bindInstallations(v); }
+			closeModal();
+			toast(t('inst.duplicated', { name: (res.instance && res.instance.name) || inst.name }));
+		} catch (err) {
+			toast(t('inst.duplicateFailed') + (err.message || t('common.unknownError')));
+		} finally {
+			if (dupBtn.isConnected) dupBtn.disabled = false;
+		}
+	};
 	document.getElementById('mMods').onclick = () => openModManager(inst);
 	document.getElementById('mDiagnose').onclick = () => { closeModal(); openAiDiagnose(inst); };
 	document.getElementById('mBisect').onclick = () => { closeModal(); openModBisect(inst); };
@@ -1880,6 +2202,7 @@ function serverCardHtml(s) {
 				<span class="server-ping ${pingCls}">${pingTxt}</span>
 			</div>
 			<button class="server-btn" data-server-ping>${uiText('刷新延迟','Refresh ping')}</button>
+			<button class="server-btn" data-server-join="${esc(s.id)}">${uiText('进入服务器','Join server')}</button>
 			<button class="inst-more" data-server-del="${esc(s.id)}" aria-label="${esc(t('servers.deleteConfirm'))}"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
 		</div>
 	</div>`;
@@ -1944,8 +2267,31 @@ function bindServers(el) {
 			toast(t('servers.deleted'));
 		} catch (err) { toast(t('servers.deleteFailed') + (err.message || t('common.unknownError'))); }
 	}));
+	el.querySelectorAll('[data-server-join]').forEach(b => b.addEventListener('click', async e => {
+		e.stopPropagation();
+		const instance = (STATE.instances || []).find(i => i.id === selectedInstanceId);
+		if (!instance) { toast(t('servers.noInstance')); goTo('installations'); return; }
+		const serverId = b.dataset.serverJoin;
+		b.disabled = true;
+		try {
+			const servers = await SG.api.getServers();
+			const server = (servers || []).find(s => s.id === serverId);
+			const address = server ? server.address : '';
+			const port = server ? server.port : 25565;
+			if (!address) { toast(t('servers.pingFailed')); return; }
+			await SG.api.updateInstanceSettings(instance.id, { serverAddress: address, serverPort: port });
+			instance.serverAddress = address;
+			instance.serverPort = port;
+			toast(t('servers.joining', { name: server ? server.name : address }));
+			await doLaunch(instance.id, instance.name, { continueLast: true });
+		} catch (err) {
+			toast(t('servers.joinFailed') + (err.message || t('common.unknownError')));
+		} finally {
+			if (b.isConnected) b.disabled = false;
+		}
+	}));
 	el.querySelectorAll('.server-card').forEach(c => c.addEventListener('click', async e => {
-		if (e.target.closest('[data-server-del]')) return;
+		if (e.target.closest('[data-server-del],[data-server-join]')) return;
 		const id = c.dataset.server;
 		toast(t('servers.pinging'));
 		try {
@@ -2122,12 +2468,27 @@ function normPrelaunchIssues(check) {
  *
  * 只认白名单里的三个值，其余一律 toast 提示"请到设置页处理"——
  * 不认识的 action 静默无反应是最糟的，用户会以为按钮坏了。 */
-function runPrelaunchAction(action, instanceId) {
+function openInstanceSettings(instanceId, options) {
+	if (SG.instanceSettings && typeof SG.instanceSettings.open === 'function') {
+		return SG.instanceSettings.open(instanceId, options);
+	}
+	// 测试夹具可能没有加载 instance-settings.js；真实运行时该模块一定在。
+	SG.goTo('settings');
+	return null;
+}
+
+function runPrelaunchAction(action, instanceId, code) {
 	if (action === 'install-version') {
 		SG.goTo('downloads');
 		return;
 	}
 	if (action === 'select-java') {
+		// 实例自己配了 Java 时，问题就出在这个覆盖值上；否则才去全局设置选。
+		const inst = STATE && (STATE.instances || []).find(i => i.id === instanceId);
+		if (inst && inst.javaPath) {
+			openInstanceSettings(instanceId, { code: code || 'java.missing' });
+			return;
+		}
 		Promise.resolve(SG.goTo('settings')).then(() => {
 			const btn = document.getElementById('btnJrePath');
 			if (btn) { btn.scrollIntoView({ block: 'center' }); btn.focus(); }
@@ -2135,16 +2496,25 @@ function runPrelaunchAction(action, instanceId) {
 		return;
 	}
 	if (action === 'open-instance-settings') {
-		// 实例设置目前没有独立弹窗，内存与游戏目录都在设置页；直接跳过去。
-		SG.goTo('settings');
+		// 打开该配置自己的设置页，并按 issue code 定位到目录/内存/Java 分区。
+		openInstanceSettings(instanceId, { code: code || '' });
 		return;
 	}
 	toast(t('launch.fixHint'));
 }
 
-async function doLaunch(instanceId, label) {
+async function doLaunch(instanceId, label, options) {
 	if (!instanceId) { toast(t('launch.selectFirst')); return; }
 	if (launchInFlight) return;
+	// 离线启动不再静默用默认名 Player。只在实际存在账号列表时检查（测试夹具没有时跳过）。
+	const accounts = (typeof ACCOUNTS !== 'undefined' && ACCOUNTS && ACCOUNTS.length)
+		? ACCOUNTS
+		: ((STATE && STATE.accounts) || []);
+	if (accounts.length && !isUsablePlayerName(accounts.find(a => a.selected) || accounts[0])) {
+		toast(t('launch.playerNameRequired'));
+		openAccountSwitcherSafe();
+		return;
+	}
 	launchInFlight = true;
 	try {
 	// 启动前环境检查
@@ -2184,13 +2554,14 @@ async function doLaunch(instanceId, label) {
 		document.getElementById('pcClose').onclick = closeModal;
 		const fixBtn = document.getElementById('pcFix');
 		if (fixBtn && first) {
-			fixBtn.onclick = () => { closeModal(); runPrelaunchAction(first.action, instanceId); };
+			fixBtn.onclick = () => { closeModal(); runPrelaunchAction(first.action, instanceId, first.code); };
 		}
 		toast(t('launch.checkFailed'));
 		return;
 	}
-	if (check && check.warnings && check.warnings.length) {
-		const issues = normPrelaunchIssues(check);
+	const allIssues = check ? normPrelaunchIssues(check) : [];
+	if (check && allIssues.some(x => x.severity === 'warning')) {
+		const issues = allIssues;
 		const firstWarn = issues.find(x => x.severity === 'warning' && x.action);
 		const warns = issues.filter(x => x.severity === 'warning')
 			.map(x => `<div class="check-line warn">⚠ ${esc(x.message)}</div>`).join('');
@@ -2205,17 +2576,21 @@ async function doLaunch(instanceId, label) {
 		document.getElementById('pcCancel').onclick = closeModal;
 		const warnFix = document.getElementById('pcFix');
 		if (warnFix && firstWarn) {
-			warnFix.onclick = () => { closeModal(); runPrelaunchAction(firstWarn.action, instanceId); };
+			warnFix.onclick = () => { closeModal(); runPrelaunchAction(firstWarn.action, instanceId, firstWarn.code); };
 		}
 		document.getElementById('pcOk').onclick = async () => {
 			if (launchInFlight) return;
 			launchInFlight = true;
-			try { closeModal(); await doLaunchInternal(instanceId, label, check.javaInstallMajor); }
+			try { closeModal(); await doLaunchInternal(instanceId, label, check.javaInstallMajor, true, options); }
 			finally { launchInFlight = false; }
 		};
 		return;
 	}
-	await doLaunchInternal(instanceId, label, check.javaInstallMajor);
+	const started = await doLaunchInternal(instanceId, label, check.javaInstallMajor, true, options);
+	if (!started && options && options.continueLast) {
+		toast(t('launch.serverFallback'));
+		await doLaunchInternal(instanceId, label, check.javaInstallMajor, true, { skipServer: true });
+	}
 	} finally { launchInFlight = false; }
 }
 
@@ -2271,13 +2646,17 @@ function expandPlayBtn() {
 	playSettleTimer = setTimeout(() => { btn.style.width = ''; }, PLAY_MORPH_MS);
 }
 
-function doLaunchInternal(instanceId, label, javaInstallMajor) {
+function isReauthRequired(err) {
+	return !!(err && err.payload && err.payload.code === 'account.reauth-required');
+}
+
+function doLaunchInternal(instanceId, label, javaInstallMajor, allowReauth = true, options) {
 	const message = Number.isInteger(javaInstallMajor) && javaInstallMajor > 0
 		? t('launch.preparingJava', { major: javaInstallMajor })
 		: t('launch.starting', { name: label || t('launch.game') });
 	toast(message);
 	setPlayLaunching(true, false, message);
-	return SG.api.launchInstance(instanceId)
+	return SG.api.launchInstance(instanceId, options)
 		.then(r => {
 			setPlayLaunching(false, !!(r && r.ok));
 			if (r && r.ok) {
@@ -2292,8 +2671,24 @@ function doLaunchInternal(instanceId, label, javaInstallMajor) {
 					else { try { if (window.parent && window.parent.minimizeWindow) window.parent.minimizeWindow(); } catch (e) {} }
 				}
 			} else toast((r && r.message) || t('launch.failed'));
+			return !!(r && r.ok);
 		})
-		.catch(err => { setPlayLaunching(false); toast(t('launch.failedPrefix') + ((err && err.message) || t('common.unknownError'))); });
+		.catch(async err => {
+			if (isReauthRequired(err) && allowReauth) {
+				setPlayLaunching(false);
+				toast(t('launch.reauthRequired'));
+				const ok = await SG.settings.openMicrosoftLogin();
+				if (ok) {
+					await loadAccounts(true);
+					refreshSidebarAccount();
+					return doLaunchInternal(instanceId, label, javaInstallMajor, false, options);
+				}
+				return false;
+			}
+			setPlayLaunching(false);
+			toast(t('launch.failedPrefix') + ((err && err.message) || t('common.unknownError')));
+			return false;
+		});
 }
 
 /* ---------------- 游戏退出显式提示（N09-09 补充） ----------------
@@ -2429,12 +2824,28 @@ function bindHome(el) {
 	SG.news.bindArt(el);
 	SG.news.bindRetry(el);
 
+	// 首次清单：只在无配置时存在。
+	if (el.querySelector('#btnOnboardingInstall')) {
+		el.querySelector('#onboardingAccount')?.addEventListener('click', openAccountSwitcherSafe);
+		el.querySelector('#onboardingRetryVersion')?.addEventListener('click', () => loadLatestRelease(true));
+		el.querySelector('#onboardingSourceBtn')?.addEventListener('click', () => goTo('settings'));
+		el.querySelector('#btnOnboardingTakeover')?.addEventListener('click', openTakeoverDialog);
+		el.querySelector('#btnOnboardingManual')?.addEventListener('click', () => goTo('downloads'));
+		el.querySelector('#btnOnboardingInstall')?.addEventListener('click', startOnboardingInstall);
+		if (onboardingLatest.status === 'idle') void loadLatestRelease();
+	}
+
 	const newsMore = el.querySelector('#newsMore');
 	if (newsMore) newsMore.addEventListener('click', () => goTo('news'));
 	const selEl = el.querySelector('#pfVersionSelect');
 	if (selEl) selEl.addEventListener('change', async () => { selectedInstanceId = selEl.value; invalidate('installations'); invalidate('home'); await goTo('home'); });
 	el.querySelector('#btnHomeInstances')?.addEventListener('click', () => goTo('installations'));
 	el.querySelector('#homeAllDownloads')?.addEventListener('click', () => goTo('downloads'));
+	el.querySelector('#btnContinueLast')?.addEventListener('click', () => {
+		const inst = (STATE.instances || []).find(i => i.id === selectedInstanceId);
+		if (!inst) { goTo('installations'); return; }
+		doLaunch(inst.id, inst.name, { continueLast: true });
+	});
 	refreshHomeQueue(el);
 	const playBtn = el.querySelector('#btnPlay');
 	if (playBtn) playBtn.addEventListener('click', () => {
@@ -2478,6 +2889,7 @@ function updateShell(nav) {
 	if (en) en.setAttribute('aria-pressed', String(SG.locale === 'en'));
 	const version = document.getElementById('shellVersion');
 	if (version && STATE && STATE.config && STATE.config.appVersion) version.textContent = 'v' + STATE.config.appVersion;
+	applyNavMore();
 }
 
 function openCommandPalette() {
@@ -2504,7 +2916,7 @@ function openCommandPalette() {
 
 function wireRedesignedShell() {
 	document.getElementById('btnQuickOpen')?.addEventListener('click',openCommandPalette);
-	document.getElementById('btnProfile')?.addEventListener('click',()=>goTo('settings'));
+	document.getElementById('btnProfile')?.addEventListener('click', openAccountSwitcherSafe);
 	document.getElementById('btnLangZh')?.addEventListener('click',()=>SG.setLocale('zh'));
 	document.getElementById('btnLangEn')?.addEventListener('click',()=>SG.setLocale('en'));
 	document.getElementById('btnRefreshView')?.addEventListener('click',async e=>{
@@ -2932,6 +3344,38 @@ function refreshSidebarAccount() {
 /* ================================================================
    初始化
    ================================================================ */
+/* 侧栏「更多」：皮肤 / 游戏时长 / 新闻默认收进折叠组。
+ * 首次运行（还没有配置）默认收起，把首屏入口从 10 个降到 7 个；用户展开后记住选择。 */
+function navMoreCollapsed() {
+	try {
+		const stored = localStorage.getItem('sg.nav.moreCollapsed');
+		if (stored === '1') return true;
+		if (stored === '0') return false;
+	} catch (e) { /* localStorage 不可用时按首次运行处理 */ }
+	return !(STATE && STATE.instances && STATE.instances.length);
+}
+
+function applyNavMore() {
+	const collapsed = navMoreCollapsed();
+	document.querySelectorAll('[data-nav-secondary]').forEach(el => { el.hidden = collapsed; });
+	const btn = document.getElementById('btnNavMore');
+	if (btn) {
+		btn.setAttribute('aria-expanded', String(!collapsed));
+		btn.classList.toggle('is-collapsed', collapsed);
+		const icon = btn.querySelector('.nav-more-ico');
+		if (icon) icon.textContent = collapsed ? '＋' : '−';
+	}
+}
+
+function wireNavMore() {
+	document.getElementById('btnNavMore')?.addEventListener('click', () => {
+		const collapsed = navMoreCollapsed();
+		try { localStorage.setItem('sg.nav.moreCollapsed', collapsed ? '0' : '1'); } catch (e) { /* ignore */ }
+		applyNavMore();
+	});
+	applyNavMore();
+}
+
 function wireNav() {
 	document.getElementById('navigation')?.addEventListener('click', e => {
 		const item = e.target.closest('.nav-item');
@@ -2964,12 +3408,15 @@ async function init() {
 	wireWindowControls();
 	wireRedesignedShell();
 	wireNav();
+	wireNavMore();
 	wireLangToggle();
 	startUpdateMonitor();
 	document.documentElement.setAttribute('lang', SG.locale === 'zh' ? 'zh-CN' : 'en');
 	if (SG.applyStaticI18n) SG.applyStaticI18n(document);
 	// 预取账户用于侧栏
 	loadAccounts().then(refreshSidebarAccount).catch(() => {});
+	// 首次打开（或用户还没手动选过）后台测速；不阻塞首屏，失败静默。
+	void autoSelectDownloadSource();
 	const startNav = (location.hash || '').replace('#', '');
 	// 资源页或新闻页等依赖 STATE 的视图必须先于首次渲染加载实例状态；
 	// 否则 #content 直进时 searchContentOptions 拿不到 gameVersion/loader。
@@ -3195,6 +3642,7 @@ SG.settings.__wire({
 	openModal,
 	closeModal,
 	invalidate,
+	goTo,
 	refreshSidebarAccount,
 	openAiManage,
 	addUpdateBindings,
@@ -3203,6 +3651,25 @@ SG.settings.__wire({
 	getState: () => STATE,
 	uiIcon,
 });
+
+/* 单配置设置抽屉（instance-settings.js）。启动前检查的 “open-instance-settings”
+ * 会直接调 SG.instanceSettings.open(instanceId, { code })，因此这里注入与设置页相同的
+ * 弹窗/状态基础设施。 */
+if (SG.instanceSettings) {
+	SG.instanceSettings.__wire({
+		openModal,
+		closeModal,
+		toast,
+		loadState,
+		getState: () => STATE,
+		uiIcon,
+		afterSave: () => {
+			invalidate('home');
+			invalidate('installations');
+			if (currentView === 'home' || currentView === 'installations') goTo(currentView);
+		},
+	});
+}
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
 else init();
@@ -3263,6 +3730,14 @@ SG.__test__ = {
 	newsModalAnchorAllowed: n => SG.news.newsModalAnchorAllowed(n),
 	renderNews: (...a) => SG.news.render(...a),
 	renderHome,
+	renderOnboarding,
+	loadLatestRelease,
+	startOnboardingInstall,
+	autoSelectDownloadSource,
+	navMoreCollapsed,
+	isUsablePlayerName,
+	loaderDisplayName,
+	getOnboardingLatest() { return { ...onboardingLatest }; },
 	bindNews: (...a) => SG.news.bind(...a),
 	resetNews() { SG.news.resetNews(); },
 	getNewsMeta() { return SG.news.getNewsMeta(); },

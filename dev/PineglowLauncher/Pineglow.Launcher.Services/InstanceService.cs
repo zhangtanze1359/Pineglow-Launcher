@@ -84,6 +84,7 @@ public static class InstanceService
 			Notes = source.Notes,
 			CustomJvmArgs = source.CustomJvmArgs,
 			CustomGameArgs = source.CustomGameArgs,
+			AutoBackupOnExit = source.AutoBackupOnExit,
 			Modpack = ModpackLifecycleService.CloneSource(source.Modpack)
 		};
 	}

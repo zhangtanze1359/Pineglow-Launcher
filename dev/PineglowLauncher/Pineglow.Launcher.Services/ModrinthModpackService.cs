@@ -22,14 +22,20 @@ public sealed class ModrinthModpackService
 		_http = http;
 	}
 
-	public async Task<List<ModpackProject>> SearchAsync(string query, CancellationToken ct = default(CancellationToken))
+	public async Task<List<ModpackProject>> SearchAsync(string query, string minecraftVersion = "", CancellationToken ct = default(CancellationToken))
 	{
-		if (string.IsNullOrWhiteSpace(query))
+		// 空 query = 热门整合包（index=downloads），并保留当前版本 facet。
+		List<List<string>> facets = new List<List<string>>
 		{
-			throw new InvalidOperationException("请输入整合包名称或关键词。");
+			new List<string> { "project_type:modpack" }
+		};
+		if (!string.IsNullOrWhiteSpace(minecraftVersion))
+		{
+			facets.Add(new List<string> { "versions:" + minecraftVersion.Trim() });
 		}
-		string value = Uri.EscapeDataString(JsonSerializer.Serialize(new string[1][] { new string[1] { "project_type:modpack" } }));
-		string requestUri = $"{"https://api.modrinth.com/v2"}/search?query={Uri.EscapeDataString(query.Trim())}&limit=20&index=relevance&facets={value}";
+		string value = Uri.EscapeDataString(JsonSerializer.Serialize(facets));
+		string index = string.IsNullOrWhiteSpace(query) ? "downloads" : "relevance";
+		string requestUri = $"{"https://api.modrinth.com/v2"}/search?query={Uri.EscapeDataString(query.Trim())}&limit=20&index={index}&facets={value}";
 		using HttpResponseMessage response = await _http.GetAsync(requestUri, ct);
 		response.EnsureSuccessStatusCode();
 		using JsonDocument jsonDocument = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(ct));

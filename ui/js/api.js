@@ -26,7 +26,7 @@ const READONLY_METHODS = new Set([
 	'getNews', 'getNewsImage', 'getAccounts', 'getJava', 'getVersions',
 	'getRemoteVersions', 'getMods', 'getModUpdates', 'getBatchUpdate',
 	'getContentTasks', 'getSources', 'getStats', 'getDownloads',
-	'getUpdateStatus', 'searchContent',
+	'getUpdateStatus', 'searchContent', 'getOnboardingCandidates',
 ]);
 function createFallbackApi(live, mock, opts) {
 	const config = opts || {};
@@ -148,6 +148,17 @@ SG.api = (() => {
 		modsCount: i.modsCount || 0,
 		savesCount: i.savesCount || 0,
 		gameDir: i.gameDirectory || '',
+		javaPath: i.javaPath || '',
+		maxMemoryMb: Number(i.maxMemoryMb) || 0,
+		useAutoMemory: !!i.useAutoMemory,
+		windowWidth: Number(i.windowWidth) || 0,
+		windowHeight: Number(i.windowHeight) || 0,
+		serverAddress: i.serverAddress || '',
+		serverPort: Number(i.serverPort) || 25565,
+		notes: i.notes || '',
+		customJvmArgs: i.customJvmArgs || '',
+		customGameArgs: i.customGameArgs || '',
+		sharedGameDirectory: !!i.sharedGameDirectory,
 		totalPlaySeconds: i.totalPlaySeconds || 0,
 		playCount: i.playCount || 0,
 		// D3②：实例级「退出后自动备份」开关（旧配置没有该字段 → false）
@@ -270,8 +281,14 @@ SG.api = (() => {
 		iconBg: 'linear-gradient(135deg,#5eead4,#0f766e)',
 		size: '—',
 		progress: Math.round(Math.min(1, Math.max(0, Number(t.progress) || 0)) * 100),
+		downloadedBytes: Number(t.downloadedBytes) || 0,
+		totalBytes: Number(t.totalBytes) || 0,
+		bytesPerSecond: Number(t.bytesPerSecond) || 0,
+		canPause: !!t.canPause,
+		canResume: !!t.canResume,
+		canRetry: !!t.canRetry,
 		status: t.status || 'queued',
-		statusLabel: t.status === 'completed' ? '已完成' : t.status === 'failed' ? '失败' : t.status === 'downloading' ? '下载中' : '排队中',
+		statusLabel: t.status === 'completed' ? '已完成' : t.status === 'failed' ? '失败' : t.status === 'paused' ? '已暂停' : t.status === 'downloading' ? '下载中' : '排队中',
 		message: t.message || '',
 	});
 
@@ -344,10 +361,28 @@ SG.api = (() => {
 			const s = await this.getState();
 			return { ok: true, config: s.config };
 		},
-		/** D3②：实例级设置（目前只有 autoBackupOnExit）。 */
+		/** 实例级设置：名称 / 目录 / Java / 内存 / 窗口 / 退出后自动备份。 */
 		async updateInstanceSettings(instanceId, patch) {
 			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/settings', patch || {});
-			return { ok: !!res.ok, instanceId: res.instanceId, autoBackupOnExit: !!res.autoBackupOnExit };
+			return {
+				ok: !!res.ok,
+				instanceId: res.instanceId,
+				autoBackupOnExit: !!res.autoBackupOnExit,
+				instance: res.instance ? mapInstance(res.instance, res.instance.id) : null,
+			};
+		},
+		/** 复制配置：只复制配置项，共用原配置的游戏目录。 */
+		async duplicateInstance(instanceId, name) {
+			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/duplicate', { name: name || '' });
+			return { ok: !!res.ok, instance: mapInstance(res.instance, res.instance && res.instance.id), sourceInstanceId: res.sourceInstanceId || '' };
+		},
+		async openInstanceDirectory(instanceId) {
+			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/open-directory', {});
+			return { ok: !!res.ok, path: res.path || '', message: res.message || '' };
+		},
+		async repairInstance(instanceId) {
+			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/repair', {});
+			return { ok: !!res.ok, versionId: res.versionId || '' };
 		},
 		async scanJava() {
 			const data = await _req('/api/java');
@@ -356,6 +391,22 @@ SG.api = (() => {
 		async getInstances() {
 			const data = await _req('/api/instances');
 			return (data.instances || []).map(i => mapInstance(i, data.selectedInstanceId));
+		},
+		/** 首次打开：扫描本机已有 .minecraft / PCL2 / HMCL 目录。 */
+		async getOnboardingCandidates() {
+			const data = await _req('/api/onboarding/scan');
+			return {
+				defaultDirectory: data.defaultDirectory || '',
+				candidates: (data.candidates || []).map(c => ({
+					path: c.path || '',
+					kind: c.kind || 'minecraft',
+					versionCount: Number(c.versionCount) || 0,
+					hasAssets: !!c.hasAssets,
+					hasLibraries: !!c.hasLibraries,
+					isDefault: !!c.isDefault,
+					complete: !!c.complete,
+				})),
+			};
 		},
 		async getWorlds() {
 			const data = await _req('/api/worlds');
@@ -590,6 +641,20 @@ SG.api = (() => {
 			const res = await _post('/api/sources/select', { key });
 			return { ok: !!res.ok, selected: res.selected || '', useMirror: !!res.useMirror };
 		},
+		/** 首次启动后台测速；已手动选过或已自动选过时后端会直接返回 applied=false。 */
+		async autoSelectSource() {
+			const res = await _post('/api/sources/auto-select', {});
+			return {
+				ok: !!res.ok,
+				applied: !!res.applied,
+				changed: !!res.changed,
+				selected: res.selected || '',
+				useMirror: !!res.useMirror,
+				officialLatencyMs: Number(res.officialLatencyMs),
+				bmclapiLatencyMs: Number(res.bmclapiLatencyMs),
+				reason: res.reason || '',
+			};
+		},
 		async getRemoteVersions(options) {
 			let local = options?.preferRemote ? null : (await _req('/api/versions')).local || [];
 			try {
@@ -628,6 +693,18 @@ SG.api = (() => {
 		async getDownloads() {
 			const data = await _req('/api/downloads');
 			return (data.tasks || []).map(mapTask);
+		},
+		async pauseDownload(taskId) {
+			const res = await _post(`/api/downloads/${encodeURIComponent(taskId)}/pause`, {});
+			return { ok: !!res.ok, status: res.status || '' };
+		},
+		async resumeDownload(taskId) {
+			const res = await _post(`/api/downloads/${encodeURIComponent(taskId)}/resume`, {});
+			return { ok: !!res.ok, status: res.status || '' };
+		},
+		async retryDownload(taskId) {
+			const res = await _post(`/api/downloads/${encodeURIComponent(taskId)}/retry`, {});
+			return { ok: !!res.ok, status: res.status || '' };
 		},
 		async selectAccount(accountId) {
 			await _post('/api/accounts/select', { accountId });
@@ -740,8 +817,9 @@ SG.api = (() => {
 		async applyUpdate() {
 			return await _post('/api/update/apply', {});
 		},
-		async launchInstance(instanceId) {
-			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/launch', {});
+		async launchInstance(instanceId, options) {
+			const body = options && options.skipServer ? { skipServer: true } : {};
+			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/launch', body);
 			return {
 				ok: !!res.ok,
 				launched: !!res.ok,

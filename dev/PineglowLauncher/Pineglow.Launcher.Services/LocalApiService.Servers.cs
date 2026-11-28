@@ -94,13 +94,8 @@ public static partial class LocalApiService
 	private static async Task HandleListSourcesAsync(HttpListenerResponse response)
 	{
 		AppConfig config = LoadConfig();
-		IReadOnlyList<DownloadSourceInfo> sources = MirrorHelper.ListSources();
 		using CancellationTokenSource cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-		// 并行测速（官方源也测，便于对比）
-		foreach (DownloadSourceInfo s in sources)
-		{
-			s.LatencyMs = await MirrorHelper.MeasureLatencyAsync(Outbound.Api, s.BaseUrl, cts.Token);
-		}
+		List<DownloadSourceInfo> sources = await MeasureSourcesAsync(cts.Token);
 
 		await WriteJsonAsync(response, 200, new
 		{
@@ -116,6 +111,17 @@ public static partial class LocalApiService
 		});
 	}
 
+	/// <summary>并行测速：两个源各自独立计时，互不拖慢。</summary>
+	private static async Task<List<DownloadSourceInfo>> MeasureSourcesAsync(CancellationToken ct)
+	{
+		List<DownloadSourceInfo> sources = MirrorHelper.ListSources().ToList();
+		await Task.WhenAll(sources.Select(async s =>
+		{
+			s.LatencyMs = await MirrorHelper.MeasureLatencyAsync(Outbound.Api, s.BaseUrl, ct);
+		}));
+		return sources;
+	}
+
 	private static async Task HandleSelectSourceAsync(HttpListenerRequest request, HttpListenerResponse response)
 	{
 		JsonDocument body = await ReadBodyAsync(request);
@@ -126,8 +132,98 @@ public static partial class LocalApiService
 		AppConfig config = LoadConfig();
 		config.DownloadSource = source.Key;
 		config.UseMirror = !source.Key.Equals("official", StringComparison.OrdinalIgnoreCase);
+		// 手动选择后，首次自动测速不得覆盖用户决定。
+		config.DownloadSourceUserSelected = true;
 		SaveConfig(config);
 		await WriteJsonAsync(response, 200, new { ok = true, selected = source.Key, useMirror = config.UseMirror });
+	}
+
+	/// <summary>
+	/// 首次启动（或用户从未手动选过）时的后台测速。默认源仍是 official，只有 BMCLAPI
+	/// 明显更快时才切换，并写明原因，避免"悄悄换源"。
+	/// </summary>
+	private static async Task HandleAutoSelectSourceAsync(HttpListenerResponse response)
+	{
+		AppConfig config = LoadConfig();
+		if (config.DownloadSourceUserSelected)
+		{
+			await WriteJsonAsync(response, 200, new
+			{
+				ok = true,
+				applied = false,
+				changed = false,
+				selected = MirrorHelper.SelectedKey,
+				reason = "user-selected"
+			});
+			return;
+		}
+		if (config.DownloadSourceAutoSelected)
+		{
+			await WriteJsonAsync(response, 200, new
+			{
+				ok = true,
+				applied = false,
+				changed = false,
+				selected = MirrorHelper.SelectedKey,
+				reason = "already-auto-selected"
+			});
+			return;
+		}
+
+		using CancellationTokenSource cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+		List<DownloadSourceInfo> sources = await MeasureSourcesAsync(cts.Token);
+		long officialMs = sources.FirstOrDefault(s => s.Key == "official")?.LatencyMs ?? -1;
+		long bmclapiMs = sources.FirstOrDefault(s => s.Key == "bmclapi")?.LatencyMs ?? -1;
+		if (officialMs < 0 && bmclapiMs < 0)
+		{
+			// 双源都不可达：不写"已完成"，下次启动再试。
+			await WriteJsonAsync(response, 200, new
+			{
+				ok = true,
+				applied = false,
+				changed = false,
+				selected = MirrorHelper.SelectedKey,
+				officialLatencyMs = officialMs,
+				bmclapiLatencyMs = bmclapiMs,
+				reason = "unavailable"
+			});
+			return;
+		}
+
+		string chosen = MirrorHelper.ChooseAutoSource(officialMs, bmclapiMs);
+		config = LoadConfig();
+		if (config.DownloadSourceUserSelected)
+		{
+			// 测速期间用户手动选了源，尊重用户。
+			await WriteJsonAsync(response, 200, new
+			{
+				ok = true,
+				applied = false,
+				changed = false,
+				selected = MirrorHelper.SelectedKey,
+				officialLatencyMs = officialMs,
+				bmclapiLatencyMs = bmclapiMs,
+				reason = "user-selected-during-probe"
+			});
+			return;
+		}
+
+		string previous = MirrorHelper.Normalize(config.DownloadSource);
+		config.DownloadSource = chosen;
+		config.UseMirror = !chosen.Equals("official", StringComparison.OrdinalIgnoreCase);
+		config.DownloadSourceAutoSelected = true;
+		SaveConfig(config);
+		await WriteJsonAsync(response, 200, new
+		{
+			ok = true,
+			applied = true,
+			changed = !previous.Equals(chosen, StringComparison.OrdinalIgnoreCase),
+			selected = chosen,
+			useMirror = config.UseMirror,
+			officialLatencyMs = officialMs,
+			bmclapiLatencyMs = bmclapiMs,
+			reason = chosen == "bmclapi" ? "bmclapi-faster" : "official-default"
+		});
 	}
 
 	private static async Task HandleListServersAsync(HttpListenerResponse response)

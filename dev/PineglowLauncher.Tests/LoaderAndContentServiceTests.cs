@@ -338,14 +338,20 @@ public class LoaderAndContentServiceTests
 	}
 
 	[Fact]
-	public async Task ResourceContent_Search_RejectsBlankQueryBeforeRequest()
+	public async Task ResourceContent_BlankQuery_BrowsesPopularForCurrentVersion()
 	{
-		RoutingFakeHandler handler = new RoutingFakeHandler();
+		// 空搜索框 = 当前版本热门：不再抛错，也不再把空 query 当成"没有结果"。
+		RoutingFakeHandler handler = new RoutingFakeHandler().OnContains(
+			"api.modrinth.com/v2/search",
+			"{\"hits\":[]}");
 		ResourceContentService service = new ResourceContentService(Client(handler));
 
-		await Assert.ThrowsAsync<InvalidOperationException>(
-			() => service.SearchAsync("   ", "1.21.4", ResourceContentKind.ResourcePack));
-		Assert.Empty(handler.Requests);
+		await service.SearchAsync("   ", "1.21.4", ResourceContentKind.ResourcePack);
+
+		string url = Assert.Single(handler.Requests).Url;
+		Assert.Contains("index=downloads", url);
+		Assert.Contains("project_type%3Aresourcepack", url);
+		Assert.Contains("versions%3A1.21.4", url);
 	}
 
 	[Fact]
@@ -577,13 +583,19 @@ public class LoaderAndContentServiceTests
 	}
 
 	[Fact]
-	public async Task Modpack_Search_RejectsBlankQuery()
+	public async Task Modpack_BlankQuery_BrowsesPopularForCurrentVersion()
 	{
-		RoutingFakeHandler handler = new RoutingFakeHandler();
+		RoutingFakeHandler handler = new RoutingFakeHandler().OnContains(
+			"api.modrinth.com/v2/search",
+			"{\"hits\":[]}");
 		ModrinthModpackService service = new ModrinthModpackService(Client(handler));
 
-		await Assert.ThrowsAsync<InvalidOperationException>(() => service.SearchAsync("  "));
-		Assert.Empty(handler.Requests);
+		await service.SearchAsync("  ", "1.21.4");
+
+		string url = Assert.Single(handler.Requests).Url;
+		Assert.Contains("index=downloads", url);
+		Assert.Contains("project_type%3Amodpack", url);
+		Assert.Contains("versions%3A1.21.4", url);
 	}
 
 	[Fact]

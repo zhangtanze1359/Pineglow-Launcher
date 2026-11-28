@@ -105,6 +105,14 @@ public static partial class LocalApiService
 		// 自动把该实例关联到新版本，用户从下载页一条路径即可「下载 → 启动」。
 		public string InstanceId = string.Empty;
 		public string ResultInstanceId = string.Empty;
+		// P0-3：速度 / 剩余时间 / 暂停续传
+		public long DownloadedBytes;
+		public long TotalBytes;
+		public double BytesPerSecond;
+		public DateTimeOffset SpeedSampleAt = DateTimeOffset.Now;
+		public long SpeedSampleBytes;
+		public CancellationTokenSource? Cancellation;
+		public bool PauseRequested;
 	}
 
 	private static readonly object DownloadGate = new object();
@@ -312,6 +320,18 @@ public static partial class LocalApiService
 			}
 
 			await ServeStaticAsync(context, path);
+		}
+		catch (MicrosoftReauthenticationRequiredException ex)
+		{
+			// 微软 refresh token 已失效：这是可恢复的登录状态，不是服务端故障。
+			// 稳定 code 让前端直接弹重新登录，而不是让用户读一句 500 文案。
+			LauncherLog.Info("[LocalApi] 需要重新登录 Microsoft 账号: " + request.RawUrl);
+			await WriteJsonAsync(response, 401, new
+			{
+				ok = false,
+				code = "account.reauth-required",
+				error = ex.Message
+			});
 		}
 		catch (CurseForgeKeyRequiredException ex)
 		{

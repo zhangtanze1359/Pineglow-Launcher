@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-28T17:39:33.728Z",
+  "generated": "2026-11-28T21:17:05.745Z",
   "source": "dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs",
   "routes": [
     {
@@ -31,6 +31,12 @@
       "method": "POST",
       "segments": "3",
       "label": "打开日志目录（带 open 段）"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "3",
+      "label": "扫描已有游戏目录"
     },
     {
       "kind": "Exact",
@@ -91,6 +97,24 @@
       "method": "POST",
       "segments": "3",
       "label": "更新实例设置"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "3",
+      "label": "复制实例配置"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "3",
+      "label": "打开实例游戏目录"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "3",
+      "label": "补齐实例运行文件"
     },
     {
       "kind": "Exact",
@@ -388,6 +412,24 @@
     },
     {
       "kind": "Exact",
+      "method": "POST",
+      "segments": "4",
+      "label": "暂停下载"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "4",
+      "label": "继续下载"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "4",
+      "label": "重试下载"
+    },
+    {
+      "kind": "Exact",
       "method": "GET",
       "segments": "2",
       "label": "新闻列表"
@@ -505,6 +547,12 @@
       "method": "POST",
       "segments": "3",
       "label": "选择下载源"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "3",
+      "label": "首次自动选择下载源"
     },
     {
       "kind": "Exact",

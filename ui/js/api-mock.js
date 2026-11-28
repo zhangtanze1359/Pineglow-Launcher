@@ -194,6 +194,9 @@ SG.createMockApi = function (delay) {
 			return this._mock({ ok: true, instanceId, autoBackupOnExit: !!(inst && inst.autoBackupOnExit) });
 		},
 		async scanJava() { return this._mock(SG.mock.java); },
+		async getOnboardingCandidates() {
+			return { defaultDirectory: '', candidates: [] };
+		},
 		async getInstances() { return this._mock(SG.mock.instances); },
 		async getWorlds() { return this._mock(SG.mock.worlds); },
 		async getServers() { return this._mock(SG.mock.servers); },

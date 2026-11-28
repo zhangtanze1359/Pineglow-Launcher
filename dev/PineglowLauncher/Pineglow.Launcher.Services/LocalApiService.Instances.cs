@@ -151,6 +151,7 @@ public static partial class LocalApiService
 			instance.Notes,
 			instance.CustomJvmArgs,
 			instance.CustomGameArgs,
+			instance.AutoBackupOnExit,
 			instance.Modpack,
 			savesCount,
 			modsCount,
@@ -158,6 +159,99 @@ public static partial class LocalApiService
 			shaderPacksCount,
 			versions = VersionResolver.ListLocalVersions(gameDir)
 		};
+	}
+
+	/// <summary>
+	/// 复制配置：只复制配置项，**不复制游戏文件**，因此新配置与原配置共用
+	/// <see cref="GameInstance.GameDirectory"/>（存档、Mod、资源包都共享）。
+	/// 用于「同一份存档，不同内存/Java/窗口设置」这种常见场景。
+	/// </summary>
+	private static async Task HandleDuplicateInstanceAsync(HttpListenerRequest request, HttpListenerResponse response, string instanceId)
+	{
+		JsonDocument body = await ReadBodyAsync(request);
+		string requestedName = JsonUtil.GetString(body.RootElement, "name")?.Trim() ?? string.Empty;
+
+		RequestScope scope = BeginReadScope(instanceId);
+		AppConfig config = scope.Config;
+		GameInstance source = scope.Instance!;
+		GameInstance duplicate = InstanceService.DuplicateInstance(source);
+		duplicate.Name = MakeUniqueInstanceName(
+			config,
+			string.IsNullOrWhiteSpace(requestedName) ? duplicate.Name : requestedName);
+		config.Instances.Add(duplicate);
+		config.SelectedInstanceId = duplicate.Id;
+		SaveConfig(config);
+		object summary = await BuildInstanceSummary(config, duplicate);
+		await WriteJsonAsync(response, 200, new
+		{
+			ok = true,
+			instance = summary,
+			sharedGameDirectory = true,
+			sourceInstanceId = source.Id
+		});
+	}
+
+	/// <summary>按版本元数据补齐缺失的 client / libraries / assets（官方渠道）。</summary>
+	private static async Task HandleRepairInstanceAsync(HttpListenerResponse response, string instanceId)
+	{
+		RequestScope scope = BeginWriteScope(instanceId, new ScopeWording
+		{
+			Busy = pid => $"该配置正在运行（进程 {pid}），请先退出游戏再修复运行文件。"
+		});
+		GameInstance instance = scope.Instance!;
+		if (string.IsNullOrWhiteSpace(instance.MinecraftVersion))
+		{
+			throw new InvalidOperationException("该配置还没有关联游戏版本，无法修复。请先安装一个版本。");
+		}
+		using CancellationTokenSource cts = new CancellationTokenSource(TimeSpan.FromMinutes(10));
+		await new MinecraftDownloader(Outbound.Api, LauncherLog.Info)
+			.RepairInstalledVersionAsync(scope.GameDirectory, instance.MinecraftVersion, cts.Token);
+		await WriteJsonAsync(response, 200, new { ok = true, instanceId, versionId = instance.MinecraftVersion });
+	}
+
+	private static async Task HandleOpenInstanceDirectoryAsync(HttpListenerResponse response, string instanceId)
+	{
+		RequestScope scope = BeginReadScope(instanceId);
+		string dir = scope.GameDirectory;
+		if (!Directory.Exists(dir))
+		{
+			await WriteJsonAsync(response, 400, new { ok = false, message = "游戏目录不存在：" + dir, path = dir });
+			return;
+		}
+		try
+		{
+			if (OperatingSystem.IsWindows())
+			{
+				Process.Start(new ProcessStartInfo { FileName = "explorer.exe", Arguments = "\"" + dir + "\"", UseShellExecute = true });
+			}
+			else
+			{
+				Process.Start(new ProcessStartInfo { FileName = "xdg-open", Arguments = dir, UseShellExecute = true });
+			}
+			await WriteJsonAsync(response, 200, new { ok = true, path = dir });
+		}
+		catch (Exception ex)
+		{
+			await WriteJsonAsync(response, 500, new { ok = false, message = ex.Message, path = dir });
+		}
+	}
+
+	private static string MakeUniqueInstanceName(AppConfig config, string baseName)
+	{
+		string name = string.IsNullOrWhiteSpace(baseName) ? "游戏配置 副本" : baseName.Trim();
+		if (!config.Instances.Any(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)))
+		{
+			return name;
+		}
+		for (int i = 2; i < 1000; i++)
+		{
+			string candidate = $"{name} ({i})";
+			if (!config.Instances.Any(x => string.Equals(x.Name, candidate, StringComparison.OrdinalIgnoreCase)))
+			{
+				return candidate;
+			}
+		}
+		return name;
 	}
 
 	private static async Task HandleInstanceDetailAsync(HttpListenerResponse response, string instanceId)

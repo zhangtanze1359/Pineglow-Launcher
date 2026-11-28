@@ -57,7 +57,7 @@ public class MirrorLatencyProbeTests
 
 		var uri = Assert.Single(handler.Requests);
 		Assert.Equal(HttpMethod.Head, handler.Methods[0]);
-		Assert.Equal("https://bmclapi2.bangbang93.com/version_manifest_v2.json", uri.ToString());
+		Assert.Equal("https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json", uri.ToString());
 	}
 
 	[Fact]
@@ -69,58 +69,47 @@ public class MirrorLatencyProbeTests
 		await MirrorHelper.MeasureLatencyAsync(http, "https://piston-meta.mojang.com///");
 
 		var uri = Assert.Single(handler.Requests);
-		Assert.DoesNotContain("//version_manifest", uri.ToString());
-		Assert.EndsWith("/version_manifest_v2.json", uri.ToString());
+		Assert.DoesNotContain("//mc", uri.ToString());
+		Assert.EndsWith("/mc/game/version_manifest_v2.json", uri.ToString());
 	}
 
 	[Fact]
-	public async Task MeasureLatency_ProbeUrl_DoesNotMatchTheRealManifestPath()
+	public async Task MeasureLatency_ProbeUrl_MatchesTheRealManifestPath()
 	{
-		// 这条是**缺陷固化测试**：把"探测路径与真实使用路径不一致"钉成可执行的断言，
-		// 而不是只在报告里写一句。一旦有人修好，这条测试会红，逼他回来改注释与文档。
-		//
-		// 真实清单地址（MinecraftDownloader.ManifestUrl）：
+		// 探测地址必须与 MinecraftDownloader 实际使用的清单地址一致：
 		//   https://piston-meta.mojang.com/mc/game/version_manifest_v2.json
-		// 探测地址（本类构造）：
-		//   {baseUrl}/version_manifest_v2.json
-		// 两者相差 "/mc/game" 一段。
+		// 旧实现少了 /mc/game 一段，HEAD 返回 404 却被记成"很快"，
+		// 首次自动选源会把不可用源判成最优。
 		var handler = new RecordingHandler();
 		using var http = new HttpClient(handler);
 
 		await MirrorHelper.MeasureLatencyAsync(http, "https://piston-meta.mojang.com");
 
 		string probe = Assert.Single(handler.Requests).ToString();
-		const string realManifest = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
-
-		Assert.NotEqual(realManifest, probe);
-		Assert.DoesNotContain("/mc/game/", probe);
-
-		// 注释里记录这个不一致的后果：HEAD 该路径真实返回 404，但见下一条测试——
-		// 实现并不检查状态码，所以"404 仍被判为可用"。
+		Assert.Equal("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json", probe);
 	}
 
 	[Fact]
-	public async Task MeasureLatency_IgnoresHttpStatus_BecauseItOnlyMeasuresTransport()
+	public async Task MeasureLatency_NotFound_IsUnavailable()
 	{
-		// 把"不检查状态码"这个行为钉住：返回 404 也算成功，只要连接建立起来。
-		// 后果：下载源页的 available=true 只证明"能连上"，不证明"能取到清单"。
+		// 404 不能算"能连上可用"：下载源页的 available 和自动选源都依赖这个判断。
 		var handler = new RecordingHandler { Responder = _ => new HttpResponseMessage(HttpStatusCode.NotFound) };
 		using var http = new HttpClient(handler);
 
 		long latency = await MirrorHelper.MeasureLatencyAsync(http, "https://piston-meta.mojang.com");
 
-		Assert.True(latency >= 0, "404 也算连通，返回了非负延迟 → 上层会把 available 判为 true");
+		Assert.Equal(-1, latency);
 	}
 
 	[Fact]
-	public async Task MeasureLatency_ServerError_AlsoReportedAsAvailable()
+	public async Task MeasureLatency_ServerError_IsUnavailable()
 	{
 		var handler = new RecordingHandler { Responder = _ => new HttpResponseMessage(HttpStatusCode.InternalServerError) };
 		using var http = new HttpClient(handler);
 
 		long latency = await MirrorHelper.MeasureLatencyAsync(http, "https://example.invalid");
 
-		Assert.True(latency >= 0);
+		Assert.Equal(-1, latency);
 	}
 
 	[Fact]

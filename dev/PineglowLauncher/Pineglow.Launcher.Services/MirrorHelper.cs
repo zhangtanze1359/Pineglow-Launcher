@@ -67,6 +67,24 @@ public static class MirrorHelper
 		};
 	}
 
+	/// <summary>
+	/// 首次自动选源的判定。BMCLAPI 必须比官方快至少 <paramref name="minAdvantageMs"/>
+	/// 才切换，避免两次测速抖动导致每次启动都在两个源之间来回跳。
+	/// 负延迟表示不可达：官方不可达选 BMCLAPI，BMCLAPI 不可达保持官方，双源不可达也保持官方。
+	/// </summary>
+	public static string ChooseAutoSource(long officialLatencyMs, long bmclapiLatencyMs, long minAdvantageMs = 100)
+	{
+		if (bmclapiLatencyMs < 0)
+		{
+			return Official;
+		}
+		if (officialLatencyMs < 0)
+		{
+			return "bmclapi";
+		}
+		return bmclapiLatencyMs + minAdvantageMs <= officialLatencyMs ? "bmclapi" : Official;
+	}
+
 	public static IReadOnlyList<DownloadSourceInfo> ListSources()
 	{
 		return new List<DownloadSourceInfo>
@@ -84,14 +102,18 @@ public static class MirrorHelper
 			return -1;
 		}
 
-		string probe = baseUrl.TrimEnd('/') + "/version_manifest_v2.json";
+		// 真实清单地址是 {baseUrl}/mc/game/version_manifest_v2.json。
+		// 旧实现少了 /mc/game 一段：HEAD 两个源都返回 404，却因为不检查状态码被记成"很快"，
+		// 首次自动选源时会因此把不可用的源判成最优。
+		string probe = baseUrl.TrimEnd('/') + "/mc/game/version_manifest_v2.json";
 		Stopwatch sw = Stopwatch.StartNew();
 		try
 		{
 			using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Head, probe);
 			using HttpResponseMessage response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
 			sw.Stop();
-			return (int)sw.ElapsedMilliseconds;
+			// 只有 2xx 才算连通。404/500 不能当成"可用且快"。
+			return response.IsSuccessStatusCode ? (int)sw.ElapsedMilliseconds : -1;
 		}
 		catch
 		{

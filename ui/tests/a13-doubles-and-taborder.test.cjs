@@ -131,7 +131,8 @@ test('A13-②：静态 chrome 的可聚焦元素顺序（跳转链接 → 窗口
 	assert.ok(seq.indexOf('btnProfile') < seq.indexOf('nav:home'), '账户入口排在导航前');
 	assert.ok(seq.indexOf('btnQuickOpen') > seq.indexOf('btnLangEn'), '主区快速操作排在侧栏后');
 
-	// 完整性：静态可聚焦元素共 15 个（含 view 容器上的 tabindex）
-	assert.strictEqual(staticFocusables(html).length, 20,
-		'新版静态可聚焦元素数量变了（记录值 20）：' + JSON.stringify(seq));
+	// 完整性：静态可聚焦元素共 21 个（含侧栏「更多」折叠按钮与 view 容器上的 tabindex）
+	assert.strictEqual(staticFocusables(html).length, 21,
+		'新版静态可聚焦元素数量变了（记录值 21）：' + JSON.stringify(seq));
+	assert.ok(seq.includes('btnNavMore'), '侧栏「更多」折叠按钮必须可键盘聚焦');
 });

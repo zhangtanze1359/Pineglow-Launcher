@@ -2227,4 +2227,66 @@ svg { flex-shrink: 0; }
 	.brand-sub, .quick-open kbd { display: none; }
 }
 
+/* ==================== 首次清单 / 配置设置 / 侧栏更多 ==================== */
+.onboarding-home { max-width: 920px; margin: 0 auto; }
+.home-onboarding { padding: 28px; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--comic-shadow-pink); }
+.onboarding-head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 18px; }
+.onboarding-title { font-family: var(--font-head); font-size: 28px; margin: 0; color: var(--fg); }
+.onboarding-sub { margin: 0; color: var(--muted); font-size: 13px; }
+.onboarding-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.onboarding-step { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.onboarding-step.is-done { border-color: var(--accent); background: var(--accent-tint); }
+.onboarding-num { width: 28px; height: 28px; flex: 0 0 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--surface); border: 1px solid var(--border); color: var(--fg); font-weight: 700; font-size: 13px; }
+.onboarding-step.is-done .onboarding-num { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.onboarding-step-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--muted); }
+.onboarding-step-main b { color: var(--fg); font-size: 13px; }
+.onboarding-link { background: transparent; border: 0; color: var(--accent); cursor: pointer; font-size: 12px; padding: 4px 6px; border-radius: 6px; }
+.onboarding-link:hover { background: var(--accent-tint); }
+.onboarding-cta { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 18px; }
+.onboarding-play { min-width: 280px; justify-content: center; }
+.onboarding-foot { margin: 14px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.nav-more-toggle { height: 34px; padding: 0 13px; display: flex; align-items: center; gap: 8px; background: transparent; border: 1px dashed var(--border); border-radius: 10px; color: var(--muted); font-size: 12px; cursor: pointer; width: 100%; }
+.nav-more-toggle:hover { background: var(--card); color: var(--fg); }
+.nav-item[hidden] { display: none !important; }
+.nav-more-ico { width: 18px; text-align: center; font-weight: 700; }
+.iset-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.iset-body { display: grid; gap: 12px; max-height: 62vh; overflow-y: auto; padding-right: 4px; }
+.iset-section { border: 1px solid var(--border); border-radius: 12px; background: var(--card); padding: 12px 14px; }
+.iset-section.is-focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-tint); }
+.iset-section-title { margin: 0 0 8px; font-size: 13px; color: var(--fg); }
+.iset-section-body { display: grid; gap: 10px; }
+.iset-field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); }
+.iset-field b { color: var(--fg); }
+.iset-inline { flex-direction: row; align-items: center; justify-content: space-between; }
+.iset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.iset-readonly { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--muted); }
+.iset-readonly b { color: var(--fg); font-weight: 600; }
+.iset-hint { margin: 0; font-size: 11px; color: var(--muted); line-height: 1.5; }
+.iset-inline-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.iset-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+.account-switch-list { display: grid; gap: 8px; margin: 14px 0; max-height: 40vh; overflow-y: auto; }
+.account-switch-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; color: var(--fg); cursor: pointer; }
+.account-switch-row:hover { border-color: var(--accent); }
+.account-switch-row.selected { border-color: var(--accent); background: var(--accent-tint); }
+.account-switch-avatar { width: 36px; height: 36px; flex: 0 0 36px; border-radius: 8px; overflow: hidden; }
+.account-switch-main { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; }
+.account-switch-main small { color: var(--muted); font-size: 11px; }
+.account-switch-check { color: var(--accent); font-weight: 700; }
+.account-switch-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.takeover-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); margin-bottom: 8px; }
+.takeover-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.takeover-main span { color: var(--muted); font-size: 11px; word-break: break-all; }
+.takeover-main small { font-size: 11px; }
+.takeover-main small.is-ok { color: var(--accent); }
+.takeover-main small.is-warn { color: var(--danger, var(--muted)); }
+.dl-task-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--muted); margin-top: 4px; }
+.dl-task-actions { display: flex; gap: 6px; margin-top: 6px; }
+.dl-task-actions .ui-button { height: 26px; padding: 0 8px; font-size: 11px; }
+.home-continue { border-color: var(--accent); }
+@media (max-width: 768px) {
+	.home-onboarding { padding: 18px; }
+	.onboarding-play { min-width: 100%; }
+	.iset-grid { grid-template-columns: 1fr; }
+}
+
 /* 旧的 reduce 分支已删除：redesign.css 顶部的 prefers-reduced-motion 通配兜底覆盖全站。 */
