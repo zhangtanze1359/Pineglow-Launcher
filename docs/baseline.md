@@ -2,8 +2,8 @@
 
 <!-- 由 node scripts/gates.cjs --baseline 生成；手改会在下次生成时被覆盖。 -->
 
-- 分支：`wave4/followups` @ `ca30c4f`
-- 生成时间：2026-11-28T19:48:18.152Z
+- 分支：`wave4/followups` @ `e473f72`
+- 生成时间：2026-11-28T19:54:31.984Z
 - 命令：`node scripts/gates.cjs --baseline`
 
 | 门槛 | 结果 |
