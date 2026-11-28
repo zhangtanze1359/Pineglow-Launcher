@@ -2,8 +2,8 @@
 
 <!-- 由 node scripts/gates.cjs --baseline 生成；手改会在下次生成时被覆盖。 -->
 
-- 分支：`wave3/uiux-motion` @ `d4c6a75`
-- 生成时间：2026-11-28T19:24:43.916Z
+- 分支：`wave4/followups` @ `ca30c4f`
+- 生成时间：2026-11-28T19:48:18.152Z
 - 命令：`node scripts/gates.cjs --baseline`
 
 | 门槛 | 结果 |
