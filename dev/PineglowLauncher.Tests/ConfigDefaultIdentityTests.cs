@@ -66,6 +66,20 @@ public sealed class ConfigDefaultIdentityTests : IDisposable
     }
 
     [Fact]
+    public async Task LoadAsync_CorruptedConfig_PersistsStableRecoveredIdentity()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);
+        await File.WriteAllTextAsync(ConfigPath, "{ this is not valid json");
+
+        var first = await ConfigStore.LoadAsync();
+        var second = await ConfigStore.LoadAsync();
+
+        Assert.True(File.Exists(ConfigPath), "恢复出的默认配置必须落盘，否则每次读取都是新 Id");
+        Assert.Equal(first.SelectedInstanceId, second.SelectedInstanceId);
+        Assert.Equal(Assert.Single(first.Instances).Id, Assert.Single(second.Instances).Id);
+    }
+
+    [Fact]
     public async Task LoadAsync_UnwritableInitialPath_ReportsFailureInsteadOfTransientIdentity()
     {
         File.WriteAllText(Path.Combine(root, "not-a-directory"), "sentinel");

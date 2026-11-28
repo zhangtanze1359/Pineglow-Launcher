@@ -614,6 +614,8 @@ function openInstanceMenu(inst) {
 			let msg = t('inst.deleteConfirm', { name: inst.name, dir: dir, saves: String(saves) });
 			if (inst.sharedGameDirectory) msg += t('inst.deleteSharedWarn');
 			if (!confirm(msg)) return; // 取消：不发请求、不改配置
+			// 防呆双保险：关联存档时再确认一次，避免"只移除列表"的说明被一眼略过后误操作。
+			if (saves > 0 && !confirm(t('inst.deleteSavesStrongWarn', { saves: String(saves) }))) return;
 			closeModal();
 			await SG.api.deleteInstance(inst.id);
 			await loadState(true);

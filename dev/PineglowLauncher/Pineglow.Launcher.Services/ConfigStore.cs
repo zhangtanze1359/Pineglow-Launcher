@@ -232,6 +232,19 @@ public static class ConfigStore
 			};
 			InstanceService.EnsureDefaultInstance(obj6);
 			AccountService.EnsureAccounts(obj6);
+			// config.json 损坏时，恢复出的默认实例有随机 Id。若不落盘，每次 LoadAsync
+			// 都会生成新 Id——首页拿到 A、写入接口拿到 B，表现为"默认实例跨接口不一致"。
+			// 落盘一次，让所有端点从此读同一个稳定 Id（写入失败也不掩盖原始损坏错误）。
+			try
+			{
+				lock (ConfigGate)
+				{
+					WriteConfigFile(configPath, obj6);
+				}
+			}
+			catch
+			{
+			}
 			return obj6;
 		}
 	}
