@@ -359,9 +359,15 @@ public sealed class SaveRecoveryService
 			return record;
 		}
 
-		if (record.Status != "quarantined")
+		bool protectedFailed = IsProtectedFailedRecord(record);
+		if (record.Status != "quarantined" && !protectedFailed)
 		{
 			throw new InvalidOperationException("该记录的状态为「" + record.Status + "」，无法恢复。");
+		}
+
+		if (protectedFailed && string.IsNullOrWhiteSpace(record.ManifestSha256))
+		{
+			throw new InvalidOperationException("受保护记录缺少内容指纹，无法验证副本完整性，拒绝恢复。");
 		}
 
 		string trustedRoot = Path.GetFullPath(trustedGameDirectory);
@@ -378,9 +384,29 @@ public sealed class SaveRecoveryService
 
 		// 隔离副本必须精确属于**本实例、本操作**，防伪造记录消耗别人的数据。
 		string operationDir = GetOperationDirectory(instanceId, operationId);
-		string storedPath = Path.GetFullPath(record.StoredPath);
+		string dataDir = Path.Combine(operationDir, "data");
+		string storedPath;
+		if (protectedFailed)
+		{
+			// 旧版受保护记录的 StoredPath 指向搬迁前的恢复根，搬迁后已失效。
+			// 用**当前**操作目录重新锚定副本位置，绝不信任记录里的旧绝对路径；
+			// 归属和完整性仍由下面的路径校验 + 指纹核对独立保证。
+			string folderName = Path.GetFileName(record.SaveFolderName);
+			if (string.IsNullOrWhiteSpace(folderName)
+				|| !string.Equals(folderName, record.SaveFolderName, StringComparison.Ordinal))
+			{
+				throw new InvalidOperationException("记录中的存档名不合法，拒绝恢复。");
+			}
+
+			storedPath = Path.GetFullPath(Path.Combine(dataDir, folderName));
+		}
+		else
+		{
+			storedPath = Path.GetFullPath(record.StoredPath);
+		}
+
 		if (!FileRecoveryService.IsPathInside(_recoveryRoot, storedPath)
-			|| !FileRecoveryService.IsPathInside(Path.Combine(operationDir, "data"), storedPath))
+			|| !FileRecoveryService.IsPathInside(dataDir, storedPath))
 		{
 			throw new InvalidOperationException("隔离副本不属于本实例/本操作，拒绝使用。");
 		}
@@ -446,6 +472,15 @@ public sealed class SaveRecoveryService
 			throw new InvalidOperationException("该记录的状态为「" + record.Status + "」，不能清理。");
 		}
 
+		// 受保护的 failed 记录 = 删源失败后留下的**最后一份完整副本**。
+		// 保护判定只看记录自身的标记（Status + OriginalPath==StoredPath），
+		// 不看旧路径是否还属于当前根——恢复根搬迁后旧路径必然"越界"，
+		// 把它当成保护条件就会删掉用户唯一的数据。必须原样保留数据与记录。
+		if (IsProtectedFailedRecord(record))
+		{
+			throw new InvalidOperationException("该记录保留着最后一份完整副本，不能永久清理。请先恢复到游戏目录。");
+		}
+
 		string operationDir = Path.GetFullPath(GetOperationDirectory(instanceId, operationId));
 		string dataDir = Path.Combine(operationDir, "data");
 
@@ -509,6 +544,16 @@ public sealed class SaveRecoveryService
 	}
 
 	/* ===================== 内部工具 ===================== */
+
+	/// <summary>
+	/// 旧版 S1 的受保护标记：删源失败后 OriginalPath 被改写成 StoredPath，
+	/// 表示恢复区里那一份是**最后一份完整数据**。判定只看记录自身，
+	/// 不掺入"路径是否属于当前恢复根"——搬迁后旧路径必然不属于新根。
+	/// </summary>
+	private static bool IsProtectedFailedRecord(SaveRecoveryRecord record) =>
+		record.Status == "failed"
+		&& !string.IsNullOrWhiteSpace(record.StoredPath)
+		&& string.Equals(record.OriginalPath, record.StoredPath, StringComparison.OrdinalIgnoreCase);
 
 	private static PathSafetyGuard.PinnedPath? PinParentChain(string anchor, string target)
 	{
