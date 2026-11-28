@@ -32,6 +32,9 @@ public static class AiEndpointPolicy
 	/// <summary>MiniMax 中国区精确基址：常量供 AiDiagnoseService 判定是否走 MiniMax 专用 payload（无 response_format + thinking.type=disabled）。</summary>
 	public const string MiniMaxEndpoint = "https://api.minimaxi.com/v1";
 
+	/// <summary>One normalization rule for every endpoint comparison.</summary>
+	internal static string NormalizeEndpoint(string? url) => url?.Trim().TrimEnd('/') ?? string.Empty;
+
 	/// <summary>判断给定 baseUrl 是否为精确等于 MiniMax 中国区基址（忽略末尾斜杠与大小写）。供 AiDiagnoseService 在生成 payload 前调用。</summary>
 	public static bool IsMiniMaxEndpoint(string? baseUrl)
 	{
@@ -39,7 +42,7 @@ public static class AiEndpointPolicy
 		{
 			return false;
 		}
-		string normalized = baseUrl.Trim().TrimEnd('/');
+		string normalized = NormalizeEndpoint(baseUrl);
 		return string.Equals(normalized, MiniMaxEndpoint, StringComparison.OrdinalIgnoreCase);
 	}
 
@@ -107,7 +110,7 @@ public static class AiEndpointPolicy
 			return new Evaluation(Decision.Reject, "endpoint_similar_suffix", "host appears to mimic an allowed provider");
 		}
 
-		string normalized = baseUrl.Trim().TrimEnd('/');
+		string normalized = NormalizeEndpoint(baseUrl);
 		bool allowed = false;
 		foreach (string allowedUrl in AllowedEndpoints)
 		{
