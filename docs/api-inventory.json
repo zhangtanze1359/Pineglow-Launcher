@@ -1,0 +1,534 @@
+{
+  "generated": "2026-11-28T17:39:33.728Z",
+  "source": "dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs",
+  "routes": [
+    {
+      "kind": "Range",
+      "method": "GET",
+      "segments": "2",
+      "label": ""
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "2",
+      "label": "全局状态"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "2",
+      "label": "游戏运行状态"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "2",
+      "label": "打开日志目录"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "3",
+      "label": "打开日志目录（带 open 段）"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "2",
+      "label": "实例列表"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "2",
+      "label": "创建实例"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "3",
+      "label": "实例详情"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "3",
+      "label": "导入整合包"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "4",
+      "label": "取消导入"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "4",
+      "label": "开始分块导入"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "4",
+      "label": "追加分块"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "4",
+      "label": "完成分块导入"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "3",
+      "label": "重新挂回磁盘上的游戏目录"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "3",
+      "label": "更新实例设置"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "5",
+      "label": "取消 AI 诊断"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "5",
+      "label": "诊断历史"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "5",
+      "label": "诊断报告导出"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "6",
+      "label": "创建存档备份"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "6",
+      "label": "删除存档"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "6",
+      "label": "打开存档目录"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "6",
+      "label": "存档备份列表"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "5",
+      "label": "已删除存档（可恢复）列表"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "7",
+      "label": "恢复已删除的存档"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "7",
+      "label": "永久清理存档恢复副本"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "8",
+      "label": "从备份恢复存档"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "5",
+      "label": "开始二分定位"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "5",
+      "label": "二分定位测试一轮"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "5",
+      "label": "放弃二分定位"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "5",
+      "label": "恢复未完成的二分定位"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "6",
+      "label": "启用/禁用 Mod"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "6",
+      "label": "删除 Mod"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "6",
+      "label": "事务化替换 Mod"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "5",
+      "label": "批量更新 Mod"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "5",
+      "label": "检查 Mod 更新"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "6",
+      "label": "批量更新状态"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "7",
+      "label": "取消批量更新"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "7",
+      "label": "撤销批量更新"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "6",
+      "label": "把隔离文件恢复到原位置"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "4",
+      "label": "删除实例"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "4",
+      "label": "启动游戏"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "4",
+      "label": "AI 诊断"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "4",
+      "label": "启动前检查"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "4",
+      "label": "存档列表"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "4",
+      "label": "Mod 列表"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "4",
+      "label": "资源包列表"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "4",
+      "label": "光影列表"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "4",
+      "label": "未完成二分定位查询"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "4",
+      "label": "恢复区列表"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "2",
+      "label": "账号列表"
+    },
+    {
+      "kind": "Exact",
+      "method": "DELETE",
+      "segments": "3",
+      "label": "删除账号"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "4",
+      "label": "微软设备码登录开始"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "4",
+      "label": "微软设备码轮询"
+    },
+    {
+      "kind": "Range",
+      "method": "POST",
+      "segments": "3",
+      "label": ""
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "3",
+      "label": "添加离线账号"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "3",
+      "label": "切换当前账号"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "3",
+      "label": "刷新皮肤"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "3",
+      "label": "Authlib 登录"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "3",
+      "label": "上传皮肤"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "4",
+      "label": "账号皮肤图"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "2",
+      "label": "本地版本列表"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "3",
+      "label": "远端版本列表"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "3",
+      "label": "下载版本"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "2",
+      "label": "下载任务列表"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "2",
+      "label": "新闻列表"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "2",
+      "label": "新闻配图"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "2",
+      "label": "受控打开新闻外链"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "2",
+      "label": "更新状态"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "3",
+      "label": "检查更新"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "3",
+      "label": "下载更新"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "3",
+      "label": "应用更新"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "2",
+      "label": "写 config.json"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "2",
+      "label": "存档目录列表"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "2",
+      "label": "内容搜索（无子路径）"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "3",
+      "label": "内容搜索"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "3",
+      "label": "内容安装任务"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "3",
+      "label": "内容图标"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "3",
+      "label": "安装内容"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "2",
+      "label": "Java 检测"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "2",
+      "label": "提交反馈"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "3",
+      "label": "最近一条反馈"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "2",
+      "label": "游玩统计"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "2",
+      "label": "下载源列表"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "3",
+      "label": "选择下载源"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "2",
+      "label": "服务器列表"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "2",
+      "label": "添加服务器"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "4",
+      "label": "Ping 服务器"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "4",
+      "label": "删除服务器"
+    }
+  ]
+}

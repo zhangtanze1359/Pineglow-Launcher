@@ -17,7 +17,17 @@ SG.apiToken = (document.querySelector('meta[name="pineglow-session-token"]') || 
 /* ================= FallbackApi 装饰器 =================
  * 回退策略（只读白名单 + _liveError 透传）本来嵌在 SG.api 的构造尾部，
  * 只能连着整个 transport 一起测。抽成独立函数是把它放回一个窄 seam：
- * 任何两个实现（真/假）都能单独验证"何时回退、错误怎么透传"，不依赖 fetch 或页面。 */
+ * 任何两个实现（真/假）都能单独验证"何时回退、错误怎么透传"，不依赖 fetch 或页面。
+ *
+ * 白名单是显式集合（不是 startsWith 前缀规则）：新增只读端点必须在这里登记，
+ * 否则静默不回退；前端契约测试会断言该集合与 live 实现的方法面一致。 */
+const READONLY_METHODS = new Set([
+	'getState', 'getGameStatus', 'getInstances', 'getWorlds', 'getServers',
+	'getNews', 'getNewsImage', 'getAccounts', 'getJava', 'getVersions',
+	'getRemoteVersions', 'getMods', 'getModUpdates', 'getBatchUpdate',
+	'getContentTasks', 'getSources', 'getStats', 'getDownloads',
+	'getUpdateStatus', 'searchContent',
+]);
 function createFallbackApi(live, mock, opts) {
 	const config = opts || {};
 	const isLive = !!config.isLive;
@@ -25,7 +35,7 @@ function createFallbackApi(live, mock, opts) {
 	const label = config.label || 'api';
 	const impl = isLive ? live : mock;
 	const wrapped = {};
-	const isReadOnly = k => k.startsWith('get') || k === 'searchContent';
+	const isReadOnly = k => READONLY_METHODS.has(k);
 
 	Object.keys(impl).forEach(k => {
 		wrapped[k] = (...args) => {
