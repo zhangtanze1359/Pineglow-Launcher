@@ -29,7 +29,7 @@
 
 ## 关键验证
 
-在隔离工作树 `D:/Projects/_worktrees/pg-onboarding-verify2-20261129`（`7985ec2`）执行（主工作区不用于得出产品测试数字）：
+在隔离工作树 `D:/Projects/_worktrees/pg-p1p2-verify-20261129`（`e042eb4`）执行（主工作区不用于得出产品测试数字）：
 
 ```text
 node scripts/gates.cjs --baseline
@@ -40,7 +40,7 @@ node scripts/gates.cjs --baseline
 | 门槛 | 结果 |
 | --- | --- |
 | C# 全量测试 | 1548 条通过 / 跳过 0 条 |
-| 前端全量 + 清单 | 532 条通过 |
+| 前端全量 + 清单 | 535 条通过 |
 | CSS token | 82 个 token |
 | UI 资源闭包 | 通过 |
 
