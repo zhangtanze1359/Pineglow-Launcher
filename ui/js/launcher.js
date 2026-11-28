@@ -114,15 +114,24 @@ async function renderHome() {
 	await loadState();
 	const insts = STATE.instances || [];
 	const sel = insts.find(i => i.id === selectedInstanceId) || insts[0];
-	let totalPlaySeconds = 0, totalPlayCount = 0;
-	try {
-		const st = await SG.api.getStats();
-		if (st) { totalPlaySeconds = st.totalPlaySeconds || 0; totalPlayCount = st.totalPlayCount || 0; }
-	} catch (e) { /* 忽略统计加载失败 */ }
-
 	const options = insts.map(i => `<option value="${esc(i.id)}"${i.id === (sel && sel.id) ? ' selected' : ''}>${esc(i.name)} · ${esc(i.version || '—')}</option>`).join('');
 
-	return redesignedHome(insts, sel, options, totalPlaySeconds, totalPlayCount);
+	// PERF-01：统计不进首页关键路径——先用 0 渲染，到位后按导航代次就地更新两格。
+	// 迟到的响应若是旧页面（已切走或再次进入），一律丢弃，不污染当前视图。
+	const statsGen = navSeq;
+	try {
+		SG.api.getStats().then(st => {
+			if (currentView !== 'home' || statsGen !== navSeq || !st) return;
+			const host = document.getElementById('view-home');
+			const stats = host && host.querySelector('.home-stats');
+			const values = stats && stats.querySelectorAll('b');
+			if (!values || values.length < 2) return;
+			values[0].innerHTML = uiPlayTime(st.totalPlaySeconds || 0);
+			values[1].textContent = String(st.totalPlayCount || 0);
+		}).catch(() => { /* 统计失败不影响首页可交互 */ });
+	} catch (e) { /* 统计入口缺失时同样不影响首页可交互 */ }
+
+	return redesignedHome(insts, sel, options, 0, 0);
 }
 
 function uiText(zh,en) { return SG.locale === 'en' ? en : zh; }
