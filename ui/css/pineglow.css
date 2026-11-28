@@ -163,7 +163,7 @@ select option { background: var(--card); color: var(--text); }
 .modal-actions { flex-wrap: wrap; }
 .toast { background: var(--card-2); border-color: var(--border-hover); box-shadow: var(--shadow); max-width: calc(100vw - 32px); overflow-wrap: anywhere; }
 
-@media (min-width: 1500px) {
+@media (min-width: 1440px) {
   .content-panel { padding: 36px 48px; }
   .banner { height: 340px; }
   .banner-body { padding: 40px; }
@@ -179,10 +179,8 @@ select option { background: var(--card); color: var(--text); }
   .setting-row { flex-wrap: wrap; gap: 12px; }
   .setting-info { max-width: 100%; flex: 1 1 230px; }
   .slider-wrap { max-width: 100%; }
-  .skins-view { flex-direction: column; height: auto; }
-  .skin-preview-panel { width: 100%; flex-basis: auto; }
 }
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   .sidebar { width: 68px; flex-basis: 68px; padding: 14px 8px; gap: 16px; }
   .profile { min-height: 44px; padding: 0; justify-content: center; border: 0; background: transparent; }
   .profile-info, .nav-group-label, .realms-status { display: none; }
@@ -234,7 +232,7 @@ select option { background: var(--card); color: var(--text); }
   .version-row { flex-wrap: wrap; }
   .modal { max-width: calc(100vw - 24px); padding: 20px; }
 }
-@media (max-height: 600px) and (min-width: 761px) {
+@media (max-height: 600px) and (min-width: 769px) {
   .sidebar { gap: 10px; padding-block: 12px; }
   .profile { min-height: 48px; padding: 6px; }
   .navigation { gap: 2px; }

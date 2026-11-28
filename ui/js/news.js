@@ -307,9 +307,10 @@ function newsEmptyOrErrorHtml() {
 		<div class="news-retry-row"><button class="modal-btn ghost" id="newsRetry" data-news-retry="1">${esc(t('news.retry'))}</button></div>`;
 	}
 	if (state === 'error') {
-		return `<div class="empty-state news-error-state" data-news-state="error"><div class="es-icon">⚠️</div>${esc(t('news.loadFailed'))}</div>
-		<div class="news-error-detail">${esc(newsErrorText())}</div>
-		<div class="news-retry-row"><button class="modal-btn ghost" id="newsRetry" data-news-retry="1">${esc(t('news.retry'))}</button></div>`;
+		return `<div class="content-error news-error-state" data-news-state="error" role="alert"><div class="state-icon state-icon--danger" aria-hidden="true">!</div>
+		<div class="state-main"><div class="state-title">${esc(t('news.loadFailed'))}</div>
+		<p class="state-desc">${esc(newsErrorText())}</p>
+		<div class="state-actions"><button class="modal-btn ghost" id="newsRetry" data-news-retry="1">${esc(t('news.retry'))}</button></div></div></div>`;
 	}
 	return `<div class="news-skeleton" data-news-skeleton="1">
 		<div class="news-skeleton-card"></div><div class="news-skeleton-card"></div><div class="news-skeleton-card"></div>
