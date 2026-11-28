@@ -2436,7 +2436,7 @@ async function refreshHomeQueue(el) {
 		if (!host.isConnected) return;
 		host.innerHTML = tasks.length ? tasks.slice(0, 4).map(task => {
 			const pct = Math.min(100, Math.max(0, Number(task.progress) || 0));
-			return `<div class="home-task"><div class="home-task-line"><span>${esc(task.name || task.id)}</span><span class="home-task-state">${esc(t('shell.task.' + (task.status || 'queued')))} · ${Math.round(pct)}%</span></div><div class="home-task-track"><span style="width:${pct}%"></span></div></div>`;
+			return `<div class="home-task"><div class="home-task-line"><span>${esc(task.name || task.id)}</span><span class="home-task-state">${esc(t('shell.task.' + (task.status || 'queued')))} · ${Math.round(pct)}%</span></div><div class="home-task-track"><span class="is-active" style="width:${pct}%"></span></div></div>`;
 		}).join('') : `<p class="ui-muted">${esc(t('shell.noTasks'))}</p>`;
 	} catch (e) { host.textContent = t('shell.queueFailed'); }
 }

@@ -88,7 +88,7 @@ function dlTaskHtml(t) {
 				<span class="dl-task-name">${esc(t.name)}</span>
 				<span class="dl-task-status">${esc(t.statusLabel || '')} ${t.progress ? (t.progress + '%') : ''}</span>
 			</div>
-			<div class="dl-progress"><div class="dl-progress-fill" style="width:${t.progress || 0}%"></div></div>
+			<div class="dl-progress"><div class="dl-progress-fill${t.status === 'downloading' || t.status === 'queued' ? ' is-active' : ''}${t.status === 'completed' ? ' is-done' : ''}" style="width:${t.progress || 0}%"></div></div>
 		</div>
 	</div>`;
 }
