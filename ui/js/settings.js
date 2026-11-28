@@ -13,7 +13,7 @@ const SG = root.SG;
      - content 把 pageGen 生命周期**留在 launcher**（goTo 是唯一写者）；
      - settings 没有任何导航级状态，它的全部状态都是 **STATE.config 的属性**，
        所以这里注入的是 getState() 取值函数，读写都经由它。
-       STATE 本身是对象引用，`STATE.config.x = v` 与 `_getState().config.x = v`
+       STATE 本身是对象引用，`STATE.config.x = v` 与 `D.getState().config.x = v`
        作用在同一对象上——本轮的所有写入型改写都依赖这一点。
 
    ★ 整页重渲染（rerenderInPlace）：
@@ -30,33 +30,37 @@ const SG = root.SG;
      本文件通过 __wire 拿到 addUpdateBindings 与 refreshSidebarAccount 两个入口。
    ================================================================ */
 
-/* ---------------- 注入的外部访问器 ---------------- */
-let _toast = () => {};
-let _openModal = () => {};
-let _closeModal = () => {};
-let _invalidate = () => {};
-let _refreshSidebarAccount = () => {};
-let _openAiManage = () => {};
-let _addUpdateBindings = () => {};
-let _loadAccounts = async () => [];
-let _loadState = async () => {};
-let _getState = () => null;
-/* uiIcon 由 launcher 注入：那里有一张 13 项图标总表，复刻一份就多一个漂移点 */
-let _uiIcon = () => '';
+/* ---------------- 注入的依赖上下文（一个对象，而不是 11 个可变 no-op） ----------------
+ * 以前每个协作者都是模块级 `let _x = () => {}`，wire() 只覆盖传进来的那几个：
+ * 漏传或重复 wire 时残留的 no-op 会静默吞掉调用，而且依赖集合没有单一形状。
+ * 现在它是一个对象，wire() 用「默认 + 传入」一次性重建整个上下文；
+ * 所有调用点都写 D.x(...)，依赖面因此是可枚举、可检查的。
+ * uiIcon 仍由 launcher 注入：那里有一张 13 项图标总表，复刻一份就多一个漂移点。 */
+const NOOP = () => {};
+const NOOP_LIST = async () => [];
+const DEFAULT_DEPS = Object.freeze({
+	toast: NOOP,
+	openModal: NOOP,
+	closeModal: NOOP,
+	invalidate: NOOP,
+	refreshSidebarAccount: NOOP,
+	openAiManage: NOOP,
+	addUpdateBindings: NOOP,
+	loadAccounts: NOOP_LIST,
+	loadState: NOOP_LIST,
+	getState: () => null,
+	uiIcon: () => '',
+});
+
+let D = DEFAULT_DEPS;
 
 function wire(deps) {
 	if (!deps) return;
-	if (typeof deps.toast === 'function') _toast = deps.toast;
-	if (typeof deps.openModal === 'function') _openModal = deps.openModal;
-	if (typeof deps.closeModal === 'function') _closeModal = deps.closeModal;
-	if (typeof deps.invalidate === 'function') _invalidate = deps.invalidate;
-	if (typeof deps.refreshSidebarAccount === 'function') _refreshSidebarAccount = deps.refreshSidebarAccount;
-	if (typeof deps.openAiManage === 'function') _openAiManage = deps.openAiManage;
-	if (typeof deps.addUpdateBindings === 'function') _addUpdateBindings = deps.addUpdateBindings;
-	if (typeof deps.loadAccounts === 'function') _loadAccounts = deps.loadAccounts;
-	if (typeof deps.loadState === 'function') _loadState = deps.loadState;
-	if (typeof deps.getState === 'function') _getState = deps.getState;
-	if (typeof deps.uiIcon === 'function') _uiIcon = deps.uiIcon;
+	const next = { ...DEFAULT_DEPS };
+	for (const key of Object.keys(DEFAULT_DEPS)) {
+		if (typeof deps[key] === 'function') next[key] = deps[key];
+	}
+	D = Object.freeze(next);
 }
 
 const t = (k, vars) => (SG.t ? SG.t(k, vars) : k);
@@ -91,19 +95,19 @@ function sourceLabel(key) {
 let sourceSaving = false;
 async function openSourcePicker() {
 	if (sourceSaving) return;
-	const host = _openModal(`<div class="modal-title">${esc(t('set.sourceName'))}</div>
+	const host = D.openModal(`<div class="modal-title">${esc(t('set.sourceName'))}</div>
 		<div class="source-list"><div class="loading-state">${esc(t('common.loading'))}</div></div>
 		<div class="modal-actions"><button class="modal-btn" id="scClose">${esc(t('common.close'))}</button></div>`);
 	if (!host) return;
 	const generation = host.dataset.modalGeneration;
 	const isCurrent = () => !host.hidden && host.dataset.modalGeneration === generation;
-	document.getElementById('scClose').onclick = _closeModal;
+	document.getElementById('scClose').onclick = D.closeModal;
 	try {
 		const response = await SG.api.getSources();
 		if (!isCurrent()) return;
 		const sources = response.sources || [];
 		if (!sources.length) throw new Error(t('set.sourceLoadFailed'));
-		const selected = response.selected || (_getState() && _getState().config.downloadSource) || 'official';
+		const selected = response.selected || (D.getState() && D.getState().config.downloadSource) || 'official';
 		host.querySelector('.source-list').innerHTML = sources.map(s => {
 			const latency = s.available ? (s.latencyMs >= 0 ? Math.round(s.latencyMs) + ' ms' : '—') : t('set.sourceUnavailable');
 			return `<button class="source-option" data-source="${esc(s.key)}"><span class="source-name">${esc(sourceLabel(s.key))}</span>
@@ -117,14 +121,14 @@ async function openSourcePicker() {
 			try {
 				const result = await SG.api.selectSource(opt.dataset.source);
 				if (!result.ok) throw new Error(t('set.sourceSwitchFailed'));
-				_getState().config.downloadSource = result.selected;
-				_getState().config.useMirror = result.useMirror;
-				_toast(t('set.sourceSwitched', { name: sourceLabel(result.selected) }));
-				if (isCurrent()) _closeModal();
-				_invalidate('settings');
+				D.getState().config.downloadSource = result.selected;
+				D.getState().config.useMirror = result.useMirror;
+				D.toast(t('set.sourceSwitched', { name: sourceLabel(result.selected) }));
+				if (isCurrent()) D.closeModal();
+				D.invalidate('settings');
 				const button = document.getElementById('btnSourceChange');
 				if (button) button.textContent = t('set.sourceCurrent', { name: sourceLabel(result.selected) });
-			} catch (error) { _toast(t('set.sourceSwitchFailed') + (error.message || t('common.unknownError'))); }
+			} catch (error) { D.toast(t('set.sourceSwitchFailed') + (error.message || t('common.unknownError'))); }
 			finally { sourceSaving = false; sourceEls.forEach(button => { button.disabled = false; }); }
 		}));
 	} catch (error) {
@@ -169,10 +173,10 @@ function renderAccountCards(accounts) {
 
 // GENSETTINGS-RENDER-BEGIN
 async function renderSettings() {
-	await _loadState();
-	const cfg = _getState().config || {};
-	const java = _getState().java || [];
-	const accounts = await _loadAccounts();
+	await D.loadState();
+	const cfg = D.getState().config || {};
+	const java = D.getState().java || [];
+	const accounts = await D.loadAccounts();
 	const acc = accounts.find(a => a.selected) || accounts[0];
 
 	const MIN = 2, MAX = 16;
@@ -257,7 +261,7 @@ async function renderSettings() {
 		</div>
 
         <section class="settings-section settings-quick"><div class="section-heading">${esc(t('set.quickName'))}</div><div class="section-content"><p class="ui-muted">${esc(t('set.quickDesc'))}</p><button class="setting-btn" id="btnQuick">${esc(t('set.quickConfigure'))}</button></div></section>
-        <section class="settings-section settings-logs"><div class="section-heading">${esc(t('set.logsName'))}</div><div class="section-content"><p class="ui-muted">${esc(t('set.logsDesc'))}</p><button class="setting-btn" id="btnOpenLogs">${_uiIcon('folder')}${esc(t('set.openLogs'))}</button></div></section>
+        <section class="settings-section settings-logs"><div class="section-heading">${esc(t('set.logsName'))}</div><div class="section-content"><p class="ui-muted">${esc(t('set.logsDesc'))}</p><button class="setting-btn" id="btnOpenLogs">${D.uiIcon('folder')}${esc(t('set.openLogs'))}</button></div></section>
 
 		<div class="settings-section">
 			<div class="section-heading">${esc(t('set.updateSection'))}</div>
@@ -331,7 +335,7 @@ function bindSettings(el) {
  const slider=el.querySelector('#memSlider');
  if(slider){
   slider.addEventListener('input',()=>{el.querySelector('#memValue').textContent=(Number(slider.value)/1024).toFixed(1)+' GB';});
-  slider.addEventListener('change',async()=>{const previous=_getState().config.maxMemoryMb;try{await SG.api.updateConfig({maxMemoryMb:Number(slider.value),useAutoMemory:false});_getState().config.maxMemoryMb=Number(slider.value);_invalidate('home');}catch(err){slider.value=String(previous);el.querySelector('#memValue').textContent=(previous/1024).toFixed(1)+' GB';_toast(err.message||t('common.unknownError'));}});
+  slider.addEventListener('change',async()=>{const previous=D.getState().config.maxMemoryMb;try{await SG.api.updateConfig({maxMemoryMb:Number(slider.value),useAutoMemory:false});D.getState().config.maxMemoryMb=Number(slider.value);D.invalidate('home');}catch(err){slider.value=String(previous);el.querySelector('#memValue').textContent=(previous/1024).toFixed(1)+' GB';D.toast(err.message||t('common.unknownError'));}});
  }
 
 	// 开关 → 真实写入
@@ -350,14 +354,14 @@ function bindSettings(el) {
 				const on = !toggle.classList.contains('on');
 				toggle.classList.toggle('on', on);
 				toggle.setAttribute('aria-checked', on ? 'true' : 'false');
-				SG.api.updateConfig({ useAutoMemory: on }).then(()=>{_getState().config.useAutoMemory=on;}).catch(err=>{toggle.classList.toggle('on',previous);toggle.setAttribute('aria-checked',String(previous));if(s)s.disabled=previous;_toast(err.message||t('common.unknownError'));}).finally(()=>{submittingToggles.delete(key);toggle.disabled=false;});
+				SG.api.updateConfig({ useAutoMemory: on }).then(()=>{D.getState().config.useAutoMemory=on;}).catch(err=>{toggle.classList.toggle('on',previous);toggle.setAttribute('aria-checked',String(previous));if(s)s.disabled=previous;D.toast(err.message||t('common.unknownError'));}).finally(()=>{submittingToggles.delete(key);toggle.disabled=false;});
 				const s = el.querySelector('#memSlider');
 				if (s) s.disabled = on;
-				_invalidate('home');
+				D.invalidate('home');
 			} else if (key === 'aiDiag') {
 				if (aiSettingsSaving) return;
 				aiSettingsSaving = true;
-				const previous = !!_getState().config.aiDiagnosisEnabled;
+				const previous = !!D.getState().config.aiDiagnosisEnabled;
 				const desired = !previous;
 				const show = (value, busy) => document.querySelectorAll('[data-toggle="aiDiag"]').forEach(button => {
 					button.classList.toggle('on', value); button.setAttribute('aria-checked', String(value)); button.disabled = busy;
@@ -365,11 +369,11 @@ function bindSettings(el) {
 				show(desired, true);
 				SG.api.updateConfig({ aiDiagnosisEnabled: desired }).then(result => {
 					const value = result && result.config && typeof result.config.aiDiagnosisEnabled === 'boolean' ? result.config.aiDiagnosisEnabled : desired;
-					_getState().config.aiDiagnosisEnabled = value; show(value, true);
+					D.getState().config.aiDiagnosisEnabled = value; show(value, true);
 				}).catch(error => {
-					_getState().config.aiDiagnosisEnabled = previous; show(previous, true);
-					_toast(t('set.aiToggleSaveFailed') + (error.message || t('common.unknownError')));
-				}).finally(() => { aiSettingsSaving = false; show(!!_getState().config.aiDiagnosisEnabled, false); });
+					D.getState().config.aiDiagnosisEnabled = previous; show(previous, true);
+					D.toast(t('set.aiToggleSaveFailed') + (error.message || t('common.unknownError')));
+				}).finally(() => { aiSettingsSaving = false; show(!!D.getState().config.aiDiagnosisEnabled, false); });
 			} else if (key === 'newsFakeIp') {
 				// R2-02：连点去重（in-flight 时第二次点击直接拒绝）
 				if (submittingToggles.has(key)) return;
@@ -381,20 +385,20 @@ function bindSettings(el) {
 				const desired = on;
 				SG.api.updateConfig({ newsFakeIpCompat: desired })
 					.then((res) => {
-						if (res && res.config) Object.assign(_getState().config, res.config);
-						else _getState().config.newsFakeIpCompat = desired;
+						if (res && res.config) Object.assign(D.getState().config, res.config);
+						else D.getState().config.newsFakeIpCompat = desired;
 						submittingToggles.delete(key);
 						toggle.disabled = false;
-						_toast(t('set.fakeIpSaved'));
+						D.toast(t('set.fakeIpSaved'));
 					})
 					.catch((err) => {
-						// 失败回滚：class/ARIA/_getState() 全部恢复为点击前的值
-						const cur = !!(_getState().config && _getState().config.newsFakeIpCompat);
+						// 失败回滚：class/ARIA/D.getState() 全部恢复为点击前的值
+						const cur = !!(D.getState().config && D.getState().config.newsFakeIpCompat);
 						toggle.classList.toggle('on', cur);
 						toggle.setAttribute('aria-checked', cur ? 'true' : 'false');
 						submittingToggles.delete(key);
 						toggle.disabled = false;
-						_toast(t('set.fakeIpSaveFailed') + (err && err.message ? err.message : t('common.unknownError')));
+						D.toast(t('set.fakeIpSaveFailed') + (err && err.message ? err.message : t('common.unknownError')));
 					});
 			}
 		});
@@ -403,9 +407,9 @@ function bindSettings(el) {
 	el.querySelector('#btnSourceChange')?.addEventListener('click', openSourcePicker);
 	// 代理配置
 	el.querySelector('#btnProxy')?.addEventListener('click', () => {
-		const cfg = _getState().config || {};
+		const cfg = D.getState().config || {};
 		const enabled = !!cfg.proxyEnabled;
-		_openModal(`
+		D.openModal(`
 			<div class="modal-title">${esc(t('set.proxyName'))}</div>
 			<div class="page-sub">${esc(t('set.proxyDesc'))}</div>
 			<div class="modal-field" style="flex-direction:row;align-items:center;gap:10px">
@@ -420,7 +424,7 @@ function bindSettings(el) {
 				<button class="modal-btn ghost" id="pCancel">${esc(t('common.cancel'))}</button>
 				<button class="modal-btn primary" id="pOk">${esc(t('common.save'))}</button>
 			</div>`);
-		document.getElementById('pCancel').onclick = _closeModal;
+		document.getElementById('pCancel').onclick = D.closeModal;
 		document.getElementById('proxyToggle').onclick = () => {
 			const t = document.getElementById('proxyToggle');
 			t.classList.toggle('on');
@@ -434,24 +438,24 @@ function bindSettings(el) {
 				proxyUsername: document.getElementById('pUser').value.trim(),
 				proxyPassword: document.getElementById('pPass').value,
 			};
-			_closeModal();
+			D.closeModal();
 			try {
 				await SG.api.updateConfig(payload);
-				Object.assign(_getState().config, payload);
-				_toast(t('set.proxySaved'));
-			} catch (err) { _toast(t('set.proxyFailed') + (err.message || t('common.unknownError'))); }
+				Object.assign(D.getState().config, payload);
+				D.toast(t('set.proxySaved'));
+			} catch (err) { D.toast(t('set.proxyFailed') + (err.message || t('common.unknownError'))); }
 		};
 	});
 	// AI 提供商管理
-	el.querySelector('#btnAiManage')?.addEventListener('click', () => _openAiManage());
+	el.querySelector('#btnAiManage')?.addEventListener('click', () => D.openAiManage());
 	// 快捷操作
 	el.querySelector('#btnQuick')?.addEventListener('click', () => {
-		const cfg = _getState().config || {};
+		const cfg = D.getState().config || {};
 		// D3②：自动备份是**实例级**开关，绑当前选中实例（没有实例时禁用该行）
-		const insts = _getState().instances || [];
+		const insts = D.getState().instances || [];
 		const selInst = insts.find(i => i.selected) || insts[0] || null;
 		const instAutoBackup = !!(selInst && selInst.autoBackupOnExit);
-		_openModal(`
+		D.openModal(`
 			<div class="modal-title">${esc(t('set.quickName'))}</div>
 			<div class="page-sub">${esc(t('set.quickDesc'))}</div>
 			<div class="quick-opt">
@@ -470,7 +474,7 @@ function bindSettings(el) {
 				<button class="modal-btn ghost" id="qCancel">${esc(t('common.cancel'))}</button>
 				<button class="modal-btn primary" id="qOk">${esc(t('common.save'))}</button>
 			</div>`);
-		document.getElementById('qCancel').onclick = _closeModal;
+		document.getElementById('qCancel').onclick = D.closeModal;
 		const bindToggle = (id) => document.getElementById(id).onclick = () => {
 			const t = document.getElementById(id);
 			t.classList.toggle('on');
@@ -484,35 +488,35 @@ function bindSettings(el) {
 			};
 			const wantAutoBackup = document.getElementById('qAutoBackup').classList.contains('on');
 			const needsInstanceSave = !!(selInst && wantAutoBackup !== !!selInst.autoBackupOnExit);
-			_closeModal();
+			D.closeModal();
 			try {
 				await SG.api.updateConfig(payload);
-				Object.assign(_getState().config, payload);
+				Object.assign(D.getState().config, payload);
 				// D3②：实例级开关单独走 /api/instances/{id}/settings，不塞进全局 config
 				if (needsInstanceSave) {
 					await SG.api.updateInstanceSettings(selInst.id, { autoBackupOnExit: wantAutoBackup });
 					selInst.autoBackupOnExit = wantAutoBackup;
 				}
-				_toast(t('set.quickSaved'));
-			} catch (err) { _toast(t('set.quickFailed') + (err.message || t('common.unknownError'))); }
+				D.toast(t('set.quickSaved'));
+			} catch (err) { D.toast(t('set.quickFailed') + (err.message || t('common.unknownError'))); }
 		};
 	});
 	el.querySelector('#btnJrePath')?.addEventListener('click', () => {
-		const java = _getState().java || [];
-		if (!java.length) { _toast(t('set.jreNotFound')); return; }
-		const cfg = _getState().config || {};
+		const java = D.getState().java || [];
+		if (!java.length) { D.toast(t('set.jreNotFound')); return; }
+		const cfg = D.getState().config || {};
 		const idx = java.findIndex(j => j.path === cfg.javaPath);
 		const next = java[(idx + 1) % java.length]; // 循环切换到下一个 JDK
 		SG.api.updateConfig({ javaPath: next.path }).then(() => {
-			_getState().config.javaPath = next.path;
+			D.getState().config.javaPath = next.path;
 			el.querySelector('#btnJrePath').textContent = `Java ${next.versionMajor} · ${next.path}`;
-			_toast(t('set.javaSwitched', { ver: next.versionText }));
-		}).catch(err => _toast(t('set.switchFailed') + (err.message || '')));
+			D.toast(t('set.javaSwitched', { ver: next.versionText }));
+		}).catch(err => D.toast(t('set.switchFailed') + (err.message || '')));
 	});
 	el.querySelector('#btnOpenLogs')?.addEventListener('click', () => {
 		SG.api.openLogDirectory().then(r => {
-			if (!r.ok) _toast(t('set.logsFailed'));
-		}).catch(e => _toast(t('set.logsFailed') + (e.message || '')));
+			if (!r.ok) D.toast(t('set.logsFailed'));
+		}).catch(e => D.toast(t('set.logsFailed') + (e.message || '')));
 	});
 	el.querySelector('#btnMsLogin')?.addEventListener('click', async () => {
 		const btn = el.querySelector('#btnMsLogin');
@@ -525,7 +529,7 @@ function bindSettings(el) {
 			const userCode = info.userCode || '';
 			const verifyUrl = info.verificationUriComplete || info.verificationUri || 'https://microsoft.com/link';
 			const interval = Math.max(3, info.interval || 5);
-			_openModal([
+			D.openModal([
 				'<div class="modal-title">' + esc(t('set.microsoftDeviceTitle')) + '</div>',
 				'<div class="page-sub">' + esc(t('set.microsoftDeviceDesc')) + '</div>',
 				'<div style="text-align:center;margin:18px 0;padding:22px;background:var(--card);border:1px solid var(--border);border-radius:12px;">',
@@ -539,7 +543,7 @@ function bindSettings(el) {
 				'  <button class="modal-btn" id="msDeviceCancel">' + esc(t('common.cancel')) + '</button>',
 				'</div>'
 			].join(''));
-			document.getElementById('msDeviceCancel')?.addEventListener('click', _closeModal);
+			document.getElementById('msDeviceCancel')?.addEventListener('click', D.closeModal);
 			const deadline = Date.now() + (info.expiresIn || 900) * 1000;
 			let finished = false;
 			while (Date.now() < deadline) {
@@ -555,16 +559,16 @@ function bindSettings(el) {
 					break;
 				}
 			}
-			_closeModal();
+			D.closeModal();
 			if (finished) {
-				await _loadAccounts(true);
-				_invalidate('skins');
+				await D.loadAccounts(true);
+				D.invalidate('skins');
 				await rerenderInPlace();
-				_refreshSidebarAccount();
-				_toast(t('set.microsoftSuccess'));
+				D.refreshSidebarAccount();
+				D.toast(t('set.microsoftSuccess'));
 			}
 		} catch (e) {
-			_toast(t('set.microsoftFailed') + (e.message || t('common.unknownError')));
+			D.toast(t('set.microsoftFailed') + (e.message || t('common.unknownError')));
 		} finally {
 			const b = document.getElementById('view-settings')?.querySelector('#btnMsLogin');
 			if (b) { b.disabled = false; b.textContent = t('set.microsoftLogin'); }
@@ -574,7 +578,7 @@ function bindSettings(el) {
 	el.querySelector('#btnAuthlibLogin')?.addEventListener('click', () => {
 		const presetOptions = AUTH_PRESETS.map((p, i) =>
 			`<button class="auth-preset ${i === 0 ? 'active' : ''}" data-url="${esc(p.url)}" data-desc="${esc(p.desc)}">${esc(p.name)}<span class="auth-preset-desc">${esc(p.desc)}</span></button>`).join('');
-		_openModal(`
+		D.openModal(`
 			<div class="modal-title">${esc(t('set.authlibTitle'))}</div>
 			<div class="page-sub">${esc(t('set.authlibDesc'))}</div>
 			<div class="auth-presets" id="authPresets">${presetOptions}</div>
@@ -594,7 +598,7 @@ function bindSettings(el) {
 				<button class="modal-btn ghost" id="mCancel">${esc(t('common.cancel'))}</button>
 				<button class="modal-btn primary" id="mOk">${esc(t('set.add'))}</button>
 			</div>`);
-		document.getElementById('mCancel').onclick = _closeModal;
+		document.getElementById('mCancel').onclick = D.closeModal;
 		const presetWrap = document.getElementById('authPresets');
 		if (presetWrap) {
 			presetWrap.querySelectorAll('.auth-preset').forEach(p => p.addEventListener('click', () => {
@@ -607,32 +611,32 @@ function bindSettings(el) {
 			const serverUrl = document.getElementById('mAuthUrl').value.trim();
 			const userName = document.getElementById('mAuthUser').value.trim();
 			const password = document.getElementById('mAuthPass').value;
-			if (!serverUrl || !userName || !password) { _toast(t('set.authFieldsRequired')); return; }
-			_closeModal();
+			if (!serverUrl || !userName || !password) { D.toast(t('set.authFieldsRequired')); return; }
+			D.closeModal();
 			try {
 				await SG.api.authlibLogin(serverUrl, userName, password);
-				await _loadAccounts(true);
-				_invalidate('skins');
+				await D.loadAccounts(true);
+				D.invalidate('skins');
 				await rerenderInPlace();
-				_refreshSidebarAccount();
-				_toast(t('set.authlibSuccess', { name: userName }));
-			} catch (e) { _toast(t('set.authlibFailed') + (e.message || t('common.unknownError'))); }
+				D.refreshSidebarAccount();
+				D.toast(t('set.authlibSuccess', { name: userName }));
+			} catch (e) { D.toast(t('set.authlibFailed') + (e.message || t('common.unknownError'))); }
 		};
 	});
 	el.querySelector('#btnSignOut')?.addEventListener('click', () => {
-		if (ACCOUNTS.length <= 1) { _toast(t('set.onlyOneAccount')); return; }
+		if (ACCOUNTS.length <= 1) { D.toast(t('set.onlyOneAccount')); return; }
 		const cur = ACCOUNTS.findIndex(a => a.selected);
 		const next = ACCOUNTS[(cur + 1) % ACCOUNTS.length];
 		SG.api.selectAccount(next.id).then(async () => {
-			await _loadAccounts(true);
-			_invalidate('skins');
+			await D.loadAccounts(true);
+			D.invalidate('skins');
 			await rerenderInPlace();
-			_refreshSidebarAccount();
-			_toast(t('set.switchedTo', { name: next.userName }));
-		}).catch(err => _toast(t('set.switchFailed') + (err.message || '')));
+			D.refreshSidebarAccount();
+			D.toast(t('set.switchedTo', { name: next.userName }));
+		}).catch(err => D.toast(t('set.switchFailed') + (err.message || '')));
 	});
 	el.querySelector('#btnAddAccount')?.addEventListener('click', () => {
-		_openModal(`
+		D.openModal(`
 			<div class="modal-title">${esc(t('set.addOfflineTitle'))}</div>
 			<div class="page-sub">${esc(t('set.addOfflineDesc'))}</div>
 			<div class="modal-field"><span class="modal-label">${esc(t('set.playerNameLabel'))}</span><input class="modal-input" id="mAccName" placeholder="Player"></div>
@@ -640,19 +644,19 @@ function bindSettings(el) {
 				<button class="modal-btn ghost" id="mCancel">${esc(t('common.cancel'))}</button>
 				<button class="modal-btn primary" id="mOk">${esc(t('set.add'))}</button>
 			</div>`);
-		document.getElementById('mCancel').onclick = _closeModal;
+		document.getElementById('mCancel').onclick = D.closeModal;
 		document.getElementById('mOk').onclick = async () => {
 			const name = document.getElementById('mAccName').value.trim();
-			if (!name) { _toast(t('set.playerNameRequired')); return; }
-			_closeModal();
+			if (!name) { D.toast(t('set.playerNameRequired')); return; }
+			D.closeModal();
 			try {
 				await SG.api.addOfflineAccount(name);
-				await _loadAccounts(true);
-				_invalidate('skins');
+				await D.loadAccounts(true);
+				D.invalidate('skins');
 				await rerenderInPlace();
-				_refreshSidebarAccount();
-				_toast(t('set.accountAdded', { name }));
-			} catch (e) { _toast(t('set.addFailed') + (e.message || t('common.unknownError'))); }
+				D.refreshSidebarAccount();
+				D.toast(t('set.accountAdded', { name }));
+			} catch (e) { D.toast(t('set.addFailed') + (e.message || t('common.unknownError'))); }
 		};
 	});
 
@@ -665,12 +669,12 @@ function bindSettings(el) {
 			if (!target || target.selected) return;
 			try {
 				await SG.api.selectAccount(id);
-				await _loadAccounts(true);
-				_invalidate('skins');
+				await D.loadAccounts(true);
+				D.invalidate('skins');
 				await rerenderInPlace();
-				_refreshSidebarAccount();
-				_toast(t('set.switchedTo', { name: target.userName }));
-			} catch (err) { _toast(t('set.switchFailed') + (err.message || '')); }
+				D.refreshSidebarAccount();
+				D.toast(t('set.switchedTo', { name: target.userName }));
+			} catch (err) { D.toast(t('set.switchFailed') + (err.message || '')); }
 		});
 	});
 	// 删除账户
@@ -683,20 +687,20 @@ function bindSettings(el) {
 			if (!confirm(t('set.deleteConfirm', { name: target.userName }))) return;
 			try {
 				await SG.api.deleteAccount(id);
-				await _loadAccounts(true);
-				_invalidate('skins');
+				await D.loadAccounts(true);
+				D.invalidate('skins');
 				await rerenderInPlace();
-				_refreshSidebarAccount();
-				_toast(t('set.accountDeleted', { name: target.userName }));
-			} catch (err) { _toast(t('set.deleteFailed') + (err.message || '')); }
+				D.refreshSidebarAccount();
+				D.toast(t('set.accountDeleted', { name: target.userName }));
+			} catch (err) { D.toast(t('set.deleteFailed') + (err.message || '')); }
 		});
-	});	_addUpdateBindings(el);
+	});	D.addUpdateBindings(el);
 
 	// 反馈入口（2026-11-24）：模态收集文本，写本地 feedback/ 目录。
 	const feedbackBtn = el.querySelector('#btnFeedback');
 	if (feedbackBtn) {
 		feedbackBtn.onclick = () => {
-			_openModal(`
+			D.openModal(`
 				<div class="modal-box">
 					<h3 class="modal-title">${esc(t('set.feedbackTitle'))}</h3>
 					<textarea id="fbText" class="modal-textarea" rows="6" maxlength="20000"
@@ -709,7 +713,7 @@ function bindSettings(el) {
 					</div>
 				</div>`);
 			const box = document.querySelector('.modal-box');
-			const close = () => { try { _closeModal(); } catch { } };
+			const close = () => { try { D.closeModal(); } catch { } };
 			const cancelBtn = box && box.querySelector('#fbCancel');
 			if (cancelBtn) cancelBtn.onclick = close;
 			const submitBtn = box && box.querySelector('#fbSubmit');
@@ -717,15 +721,15 @@ function bindSettings(el) {
 				submitBtn.onclick = async () => {
 					const text = (box.querySelector('#fbText') || {}).value || '';
 					const contact = (box.querySelector('#fbContact') || {}).value || '';
-					if (!text.trim()) { _toast(t('set.feedbackEmpty')); return; }
+					if (!text.trim()) { D.toast(t('set.feedbackEmpty')); return; }
 					submitBtn.disabled = true;
 					try {
 						const r = await SG.api.submitFeedback(text, contact);
 						close();
-						_toast(t('set.feedbackSaved') + (r.path || ''));
+						D.toast(t('set.feedbackSaved') + (r.path || ''));
 					} catch (err) {
 						submitBtn.disabled = false;
-						_toast(t('set.feedbackFailed') + (err.message || ''));
+						D.toast(t('set.feedbackFailed') + (err.message || ''));
 					}
 				};
 			}
