@@ -61,6 +61,30 @@ test('配置设置的预检定位映射：目录 / 内存 / Java', () => {
 	assert.match(src, /data-iset-section/, '抽屉分区必须带可定位的 data 属性');
 });
 
+test('设置页有分组跳转与存储清理入口', () => {
+	const src = read('ui/js/settings.js');
+	assert.match(src, /settings-subnav/, '设置页必须有分组导航');
+	assert.match(src, /data-settings-jump="set-download"/, '下载线路必须归入下载与网络组');
+	assert.match(src, /id="btnCleanCache"/, '缓存清理入口');
+	assert.match(src, /id="btnCleanLogs"/, '日志清理入口');
+});
+
+test('新建配置：版本分组 + 模组加载器选择', () => {
+	const src = read('ui/js/launcher.js');
+	assert.match(src, /optgroup label="\$\{esc\(t\('inst.releaseGroup'\)\)\}/, '正式版分组');
+	assert.match(src, /optgroup label="\$\{esc\(t\('inst.snapshotGroup'\)\)\}/, '快照分组');
+	assert.match(src, /id="mLoaderType"/, '模组预设必须能选加载器');
+	assert.match(src, /SG\.api\.installLoader/, '创建后要真的安装加载器');
+	assert.match(src, /id="mLoader"/, '实例菜单必须有安装加载器入口');
+});
+
+test('Mod 更新弹窗：逐项勾选 + 变更日志', () => {
+	const src = read('ui/js/launcher.js');
+	assert.match(src, /data-update-pick=/, '每个 Mod 必须可单独勾选/跳过');
+	assert.match(src, /installedVersionNumber.*latestVersionNumber/s, '显示当前版本 → 新版本');
+	assert.match(src, /mod\.changelog/, '有 changelog 时展示更新日志');
+});
+
 test('下载任务卡：速度/剩余时间与暂停续传入口', () => {
 	const src = read('ui/js/downloads.js');
 	assert.match(src, /bytesPerSecond/, '任务模型必须消费服务端速度');
@@ -76,6 +100,8 @@ test('新端点：扫描接管 / 复制配置 / 自动选源 / 下载暂停续�
 	assert.match(api, /\/api\/onboarding\/scan/);
 	assert.match(api, /\/api\/instances\/.+\/duplicate/);
 	assert.match(api, /\/api\/sources\/auto-select/);
+	assert.match(api, /\/api\/loaders\?/);
+	assert.match(api, /\/api\/storage/);
 	assert.match(api, /\/api\/downloads\/\$\{encodeURIComponent\(taskId\)\}\/pause/);
 	assert.match(api, /\/api\/downloads\/\$\{encodeURIComponent\(taskId\)\}\/resume/);
 	const routing = read('dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs');

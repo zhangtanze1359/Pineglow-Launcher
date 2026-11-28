@@ -31,7 +31,17 @@ function fmtDate(v) {
 	if (isNaN(d.getTime())) return '';
 	if (d.getUTCFullYear() <= 1) return '';
 	const p = n => String(n).padStart(2, '0');
-	return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+	const date = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+	// 新鲜度：同时给日期与"x 天前"，避免用户看到旧闻却以为是今天。
+	const today = new Date();
+	const start = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+	const day = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+	const days = Math.round((start - day) / 86400000);
+	if (days < 0) return date;
+	if (days === 0) return `${date} · ${uiText('今天', 'today')}`;
+	if (days === 1) return `${date} · ${uiText('昨天', 'yesterday')}`;
+	if (days <= 30) return `${date} · ${uiText(`${days} 天前`, `${days} days ago`)}`;
+	return date;
 }
 
 /* ---------------- launcher.js 基础设施（运行时经 __wire 注入） ---------------- */

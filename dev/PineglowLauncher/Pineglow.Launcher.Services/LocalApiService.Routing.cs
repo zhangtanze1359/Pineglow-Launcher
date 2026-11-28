@@ -91,6 +91,7 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("POST", 3, "复制实例配置", (ctx, s) => HandleDuplicateInstanceAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (2, "duplicate")));
 		r.Add(ApiRoute.Exact("POST", 3, "打开实例游戏目录", (ctx, s) => HandleOpenInstanceDirectoryAsync(ctx.Response, s[2]), (1, "instances"), (2, "open-directory")));
 		r.Add(ApiRoute.Exact("POST", 3, "补齐实例运行文件", (ctx, s) => HandleRepairInstanceAsync(ctx.Response, s[2]), (1, "instances"), (2, "repair")));
+		r.Add(ApiRoute.Exact("POST", 4, "给实例安装加载器", (ctx, s) => HandleInstallLoaderAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "install-loader")));
 
 		// 诊断取消必须先于任何更宽松的 diagnose 匹配。
 		r.Add(ApiRoute.Exact("POST", 5, "取消 AI 诊断", (ctx, s) => HandleCancelDiagnoseAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "diagnose"), (4, "cancel")));
@@ -166,6 +167,7 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("GET", 2, "本地版本列表", (ctx, _) => HandleListVersionsAsync(ctx.Response), (1, "versions")));
 		r.Add(ApiRoute.Exact("GET", 3, "远端版本列表", (ctx, _) => HandleListRemoteVersionsAsync(ctx.Response), (1, "versions"), (2, "remote")));
 		r.Add(ApiRoute.Exact("POST", 3, "下载版本", (ctx, _) => HandleDownloadVersionAsync(ctx.Request, ctx.Response), (1, "versions"), (2, "download")));
+		r.Add(ApiRoute.Exact("GET", 2, "加载器版本列表", (ctx, _) => HandleListLoadersAsync(ctx.Request, ctx.Response), (1, "loaders")));
 		r.Add(ApiRoute.Exact("GET", 2, "下载任务列表", (ctx, _) => HandleListDownloadsAsync(ctx.Response), (1, "downloads")));
 		r.Add(ApiRoute.Exact("POST", 4, "暂停下载", (ctx, s) => HandlePauseDownloadAsync(ctx.Response, s[2]), (1, "downloads"), (3, "pause")));
 		r.Add(ApiRoute.Exact("POST", 4, "继续下载", (ctx, s) => HandleResumeDownloadAsync(ctx.Response, s[2], retry: false), (1, "downloads"), (3, "resume")));
@@ -202,6 +204,8 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("POST", 2, "提交反馈", (ctx, _) => HandleSubmitFeedbackAsync(ctx.Request, ctx.Response), (1, "feedback")));
 		r.Add(ApiRoute.Exact("GET", 3, "最近一条反馈", (ctx, _) => HandleLastFeedbackAsync(ctx.Response), (1, "feedback"), (2, "last")));
 		r.Add(ApiRoute.Exact("GET", 2, "游玩统计", (ctx, _) => HandleGetStatsAsync(ctx.Response), (1, "stats")));
+		r.Add(ApiRoute.Exact("GET", 2, "存储占用", (ctx, _) => HandleGetStorageAsync(ctx.Response), (1, "storage")));
+		r.Add(ApiRoute.Exact("POST", 3, "清理缓存与日志", (ctx, _) => HandleCleanStorageAsync(ctx.Request, ctx.Response), (1, "storage"), (2, "clean")));
 		r.Add(ApiRoute.Exact("GET", 2, "下载源列表", (ctx, _) => HandleListSourcesAsync(ctx.Response), (1, "sources")));
 		r.Add(ApiRoute.Exact("POST", 3, "选择下载源", (ctx, _) => HandleSelectSourceAsync(ctx.Request, ctx.Response), (1, "sources"), (2, "select")));
 		r.Add(ApiRoute.Exact("POST", 3, "首次自动选择下载源", (ctx, _) => HandleAutoSelectSourceAsync(ctx.Response), (1, "sources"), (2, "auto-select")));

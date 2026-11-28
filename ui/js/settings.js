@@ -325,6 +325,15 @@ async function renderSettings() {
 	const accounts = await D.loadAccounts();
 	accountCache = accounts || [];
 	const acc = accounts.find(a => a.selected) || accounts[0];
+	let storage = null;
+	try { storage = await SG.api.getStorage(); } catch (e) { /* 存储信息失败不影响设置页 */ }
+	const fmtSize = n => {
+		const v = Number(n) || 0;
+		if (v >= 1024 * 1024 * 1024) return (v / 1024 / 1024 / 1024).toFixed(1) + ' GB';
+		if (v >= 1024 * 1024) return (v / 1024 / 1024).toFixed(0) + ' MB';
+		if (v >= 1024) return (v / 1024).toFixed(0) + ' KB';
+		return Math.round(v) + ' B';
+	};
 
 	const MIN = 2, MAX = 16;
 	const gb = Math.max(MIN, Math.min(MAX, (cfg.maxMemoryMb || 4096) / 1024));
@@ -342,8 +351,18 @@ async function renderSettings() {
 
 
 	return `
-	<div class="settings-view"><div class="settings-grid">
-		<div class="settings-section">
+	<div class="settings-view">
+		<div class="settings-subnav" role="navigation" aria-label="${esc(t('set.navLabel'))}">
+			<button type="button" data-settings-jump="set-java">${esc(t('set.javaSection'))}</button>
+			<button type="button" data-settings-jump="set-download">${esc(t('set.downloadSection'))}</button>
+			<button type="button" data-settings-jump="set-account">${esc(t('set.accountSection'))}</button>
+			<button type="button" data-settings-jump="set-ai">${esc(t('set.aiSection'))}</button>
+			<button type="button" data-settings-jump="set-update">${esc(t('set.updateSection'))}</button>
+			<button type="button" data-settings-jump="set-storage">${esc(t('set.storageName'))}</button>
+			<button type="button" data-settings-jump="set-logs">${esc(t('set.logsName'))}</button>
+		</div>
+		<div class="settings-grid">
+		<div class="settings-section" id="set-java">
 			<div class="section-heading">${esc(t('set.javaSection'))}</div>
 			<div class="section-content">
 				<div class="setting-row">
@@ -375,8 +394,8 @@ async function renderSettings() {
 			</div>
 		</div>
 
-		<div class="settings-section">
-			<div class="section-heading">${esc(t('set.behaviorSection'))}</div>
+		<div class="settings-section" id="set-download">
+			<div class="section-heading">${esc(t('set.downloadSection'))}</div>
 			<div class="section-content">
 				<div class="setting-row">
 					<div class="setting-info">
@@ -407,10 +426,19 @@ async function renderSettings() {
 			</div>
 		</div>
 
-        <section class="settings-section settings-quick"><div class="section-heading">${esc(t('set.quickName'))}</div><div class="section-content"><p class="ui-muted">${esc(t('set.quickDesc'))}</p><button class="setting-btn" id="btnQuick">${esc(t('set.quickConfigure'))}</button></div></section>
-        <section class="settings-section settings-logs"><div class="section-heading">${esc(t('set.logsName'))}</div><div class="section-content"><p class="ui-muted">${esc(t('set.logsDesc'))}</p><button class="setting-btn" id="btnOpenLogs">${D.uiIcon('folder')}${esc(t('set.openLogs'))}</button></div></section>
+        <section class="settings-section settings-quick" id="set-quick"><div class="section-heading">${esc(t('set.quickName'))}</div><div class="section-content"><p class="ui-muted">${esc(t('set.quickDesc'))}</p><button class="setting-btn" id="btnQuick">${esc(t('set.quickConfigure'))}</button></div></section>
+        <section class="settings-section settings-logs" id="set-logs"><div class="section-heading">${esc(t('set.logsName'))}</div><div class="section-content"><p class="ui-muted">${esc(t('set.logsDesc'))}</p><button class="setting-btn" id="btnOpenLogs">${D.uiIcon('folder')}${esc(t('set.openLogs'))}</button></div></section>
+		<section class="settings-section settings-storage" id="set-storage"><div class="section-heading">${esc(t('set.storageName'))}</div><div class="section-content">
+			<div class="storage-rows">
+				<div class="storage-row"><span>${esc(t('set.storageInstances'))}</span><b>${esc(storage ? fmtSize(storage.instances) : '—')}</b></div>
+				<div class="storage-row"><span>${esc(t('set.storageCache'))}</span><b>${esc(storage ? fmtSize(storage.cache) : '—')}</b></div>
+				<div class="storage-row"><span>${esc(t('set.storageLogs'))}</span><b>${esc(storage ? fmtSize(storage.logs) : '—')}</b></div>
+			</div>
+			<p class="ui-muted">${esc(t('set.storageHint'))}</p>
+			<div class="storage-actions"><button class="setting-btn" id="btnCleanCache">${esc(t('set.cleanCache'))}</button><button class="setting-btn" id="btnCleanLogs">${esc(t('set.cleanLogs'))}</button><button class="setting-btn" id="btnStorageRefresh">${esc(t('set.refreshStorage'))}</button></div>
+		</div></section>
 
-		<div class="settings-section">
+		<div class="settings-section" id="set-update">
 			<div class="section-heading">${esc(t('set.updateSection'))}</div>
 			<div class="section-content">
 				<div class="setting-row">
@@ -426,7 +454,7 @@ async function renderSettings() {
 			</div>
 		</div>
 
-		<div class="settings-section">
+		<div class="settings-section" id="set-ai">
 			<div class="section-heading">${esc(t('set.aiSection'))}</div>
 			<div class="section-content">
 				<div class="setting-row">
@@ -447,7 +475,7 @@ async function renderSettings() {
 			</div>
 		</div>
         </div>
-		<div class="settings-section">
+		<div class="settings-section" id="set-account">
 			<div class="section-heading">${esc(t('set.accountSection'))}</div>
 			<div class="section-content">
 				<div class="account-login-actions">
@@ -478,6 +506,16 @@ async function renderSettings() {
 
 // GENSETTINGS-BIND-BEGIN
 function bindSettings(el) {
+	// 设置分组导航：跳转并高亮目标分区，避免在长页里反复滚动找下载线路/日志。
+	el.querySelectorAll('[data-settings-jump]').forEach(btn => {
+		btn.addEventListener('click', () => {
+			const target = document.getElementById(btn.dataset.settingsJump);
+			if (!target) return;
+			try { target.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { /* ignore */ }
+			target.classList.add('is-focus');
+			setTimeout(() => target.classList.remove('is-focus'), 1600);
+		});
+	});
 	// 内存滑块（2–16 GB）→ 真实写入 maxMemoryMb
  const slider=el.querySelector('#memSlider');
  if(slider){
@@ -665,6 +703,20 @@ function bindSettings(el) {
 			if (!r.ok) D.toast(t('set.logsFailed'));
 		}).catch(e => D.toast(t('set.logsFailed') + (e.message || '')));
 	});
+	const cleanStorage = async (target, btn) => {
+		if (!btn || btn.disabled) return;
+		if (!confirm(t('set.storageCleanConfirm'))) return;
+		btn.disabled = true;
+		try {
+			const res = await SG.api.cleanStorage([target]);
+			D.toast(t('set.storageCleaned', { size: (res.freed / 1024 / 1024).toFixed(0) + ' MB' }));
+			await rerenderInPlace();
+		} catch (e) { D.toast(t('set.storageCleanFailed') + (e.message || '')); }
+		finally { if (btn.isConnected) btn.disabled = false; }
+	};
+	el.querySelector('#btnCleanCache')?.addEventListener('click', e => cleanStorage('cache', e.currentTarget));
+	el.querySelector('#btnCleanLogs')?.addEventListener('click', e => cleanStorage('logs', e.currentTarget));
+	el.querySelector('#btnStorageRefresh')?.addEventListener('click', () => rerenderInPlace());
 	el.querySelector('#btnMsLogin')?.addEventListener('click', async () => {
 		const btn = el.querySelector('#btnMsLogin');
 		if (!btn || btn.disabled) return;

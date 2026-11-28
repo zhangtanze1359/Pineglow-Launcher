@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-28T21:17:05.745Z",
+  "generated": "2026-11-28T21:55:36.164Z",
   "source": "dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs",
   "routes": [
     {
@@ -115,6 +115,12 @@
       "method": "POST",
       "segments": "3",
       "label": "补齐实例运行文件"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "4",
+      "label": "给实例安装加载器"
     },
     {
       "kind": "Exact",
@@ -408,6 +414,12 @@
       "kind": "Exact",
       "method": "GET",
       "segments": "2",
+      "label": "加载器版本列表"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "2",
       "label": "下载任务列表"
     },
     {
@@ -535,6 +547,18 @@
       "method": "GET",
       "segments": "2",
       "label": "游玩统计"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "2",
+      "label": "存储占用"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "3",
+      "label": "清理缓存与日志"
     },
     {
       "kind": "Exact",

@@ -26,7 +26,7 @@ const READONLY_METHODS = new Set([
 	'getNews', 'getNewsImage', 'getAccounts', 'getJava', 'getVersions',
 	'getRemoteVersions', 'getMods', 'getModUpdates', 'getBatchUpdate',
 	'getContentTasks', 'getSources', 'getStats', 'getDownloads',
-	'getUpdateStatus', 'searchContent', 'getOnboardingCandidates',
+	'getUpdateStatus', 'searchContent', 'getOnboardingCandidates', 'getLoaders', 'getStorage',
 ]);
 function createFallbackApi(live, mock, opts) {
 	const config = opts || {};
@@ -384,6 +384,18 @@ SG.api = (() => {
 			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/repair', {});
 			return { ok: !!res.ok, versionId: res.versionId || '' };
 		},
+		async getLoaders(type, minecraftVersion) {
+			const params = new URLSearchParams({ type: type || 'fabric', minecraftVersion: minecraftVersion || '' });
+			const data = await _req('/api/loaders?' + params.toString());
+			return (data.versions || []).map(v => ({ version: v.version, stable: !!v.stable, mavenVersion: v.mavenVersion || v.version }));
+		},
+		async installLoader(instanceId, loaderType, loaderVersion) {
+			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/install-loader', {
+				loaderType: loaderType || '',
+				loaderVersion: loaderVersion || '',
+			});
+			return { ok: !!res.ok, instance: res.instance ? mapInstance(res.instance, res.instance.id) : null };
+		},
 		async scanJava() {
 			const data = await _req('/api/java');
 			return (data.installations || []).map(j => ({ path: j.javaPath, versionMajor: j.versionMajor, versionText: j.versionText, vendor: j.vendor, valid: !!j.isValid }));
@@ -475,9 +487,9 @@ SG.api = (() => {
 		async searchContent(query, category, options) {
 			const opt = options || {};
 			const cat = category && category !== 'all' ? category : 'mod';
-			// 后端对空 query 返回空列表；首屏用分类默认热词兜底，保证进页即有内容（与 mock 一致）
-			const DEFAULT_QUERY = { mod: 'sodium', modpack: 'fabulously', shader: 'shaders', resourcepack: 'faithful' };
-			const q = (query && query.trim()) ? query.trim() : (DEFAULT_QUERY[cat] || 'sodium');
+			// 空 query 交给后端做“当前版本热门”（index=downloads），
+			// 不再用 sodium/fabulously 这类假热词冒充热门内容。
+			const q = (query && query.trim()) ? query.trim() : '';
 			// 只使用调用方显式传入的 source；api.js 不读取其他脚本的私有变量。
 			// 调用方必须负责从 UI 状态传入 source（launcher.js → searchContentOptions）。
 			const source = (opt.source && /^(modrinth|curseforge)$/i.test(opt.source))
@@ -636,6 +648,20 @@ SG.api = (() => {
 		},
 		async getStats() {
 			return await _req('/api/stats');
+		},
+		async getStorage() {
+			const data = await _req('/api/storage');
+			return {
+				instances: Number(data.instances) || 0,
+				cache: Number(data.cache) || 0,
+				logs: Number(data.logs) || 0,
+				cacheDirectory: data.cacheDirectory || '',
+				logDirectory: data.logDirectory || '',
+			};
+		},
+		async cleanStorage(targets) {
+			const res = await _post('/api/storage/clean', { targets: targets || [] });
+			return { ok: !!res.ok, freed: Number(res.freed) || 0, cleaned: res.cleaned || [] };
 		},
 		async selectSource(key) {
 			const res = await _post('/api/sources/select', { key });

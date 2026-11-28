@@ -2283,6 +2283,23 @@ svg { flex-shrink: 0; }
 .dl-task-actions { display: flex; gap: 6px; margin-top: 6px; }
 .dl-task-actions .ui-button { height: 26px; padding: 0 8px; font-size: 11px; }
 .home-continue { border-color: var(--accent); }
+.inst-cover { color: var(--surface); font-weight: 800; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; }
+.inst-updates { color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 1px 7px; font-size: 10px; cursor: pointer; white-space: nowrap; }
+.inst-updates:hover { background: var(--accent-tint); }
+.storage-rows { display: grid; gap: 6px; margin-bottom: 10px; }
+.storage-row { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--muted); }
+.storage-row b { color: var(--fg); }
+.storage-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.settings-subnav { display: flex; gap: 6px; flex-wrap: wrap; position: sticky; top: 0; z-index: 2; padding: 8px 0 10px; background: var(--bg, transparent); }
+.settings-subnav button { border: 1px solid var(--border); background: var(--card); color: var(--muted); border-radius: 999px; padding: 5px 10px; font-size: 11px; cursor: pointer; }
+.settings-subnav button:hover { color: var(--fg); border-color: var(--accent); }
+.settings-section.is-focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-tint); }
+.mod-update-decisions { display: grid; gap: 8px; max-height: 46vh; overflow-y: auto; margin: 12px 0; }
+.mod-update-row { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; background: var(--card); }
+.mod-update-main { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.mod-update-main small { color: var(--muted); }
+.mod-update-main details { color: var(--muted); font-size: 11px; }
+.mod-update-main p { margin: 4px 0 0; white-space: pre-wrap; }
 @media (max-width: 768px) {
 	.home-onboarding { padding: 18px; }
 	.onboarding-play { min-width: 100%; }

@@ -35,7 +35,7 @@
 ### 系统
 <!-- API-TABLE-BEGIN -->
 > 口径说明：下表由 `scripts/gen-api-reference.cjs` 从
-> `LocalApiService.Routing.cs` 的 `ApiRoute` 登记逐条派生（2026-11-28 实测 96 条），"用途"列沿用旧文档可匹配行的描述、新端点暂用代码里的业务意图。
+> `LocalApiService.Routing.cs` 的 `ApiRoute` 登记逐条派生（2026-11-28 实测 100 条），"用途"列沿用旧文档可匹配行的描述、新端点暂用代码里的业务意图。
 > 参数段按位置标注（`{p2}` = 第 2 段，handlers 里即 `s[2]`）；以 `/…` 结尾的是区间兜底路由。
 >
 ### 系统
@@ -76,6 +76,7 @@
 | `/api/instances/{p2}/diagnose/cancel` | POST | 取消 AI 诊断 |
 | `/api/instances/{p2}/diagnose/export` | GET | **MR08**：导出报告。查询参数 `reportId`、`format=md\|json`、`includeEvidence=0\|1`。导出物已脱敏（token/API Key/authorization/session/地址/用户路径/provider URL），保留类名与 Mod 名；证据摘录默认不含，需 `includeEvidence=1` 且诊断时开启 `DiagnosticKeepEvidence` 才有内容 |
 | `/api/instances/{p2}/diagnose/history` | GET | **MR08**：诊断历史列表（只读本地）。返回 `limit/retentionDays/overLimitCount/olderThanRetentionCount/notice` 与逐条摘要；**超量/超期只提示、不自动删除**，避免静默丢掉待恢复证据 |
+| `/api/instances/{p2}/install-loader` | POST | 给实例安装加载器 |
 | `/api/instances/{p2}/launch` | POST | 启动游戏 |
 | `/api/instances/{p2}/mods` | GET | Mod 列表 |
 | `/api/instances/{p2}/mods/batch-update` | POST | **D3③ 批量更新**：body `{ items: [{ fileName, newFileBase64? , downloadUrl?, expectedSha1?, version? }] }`。`downloadUrl` 由**服务端**下载（仅 https + 白名单主机，见 `ModContentService.AllowedDownloadHosts`），`expectedSha1` 只用于确认取到的是那个版本；写入时用的 `expectedSha256` 一律是服务端算出来的值。建任务后立刻返回 **202 + jobId + items 状态**；执行是逐项调用上面的单条事务化替换。判定（失败即停/取消停后续）在 `BatchUpdatePlanner`（纯函数） |
@@ -176,6 +177,11 @@
 |---|---|---|
 | `/api/onboarding/scan` | GET | 扫描已有游戏目录 |
 
+### 其他（`loaders`）
+| 端点 | 方法 | 用途 |
+|---|---|---|
+| `/api/loaders` | GET | 加载器版本列表 |
+
 ### 其他（`news-image`）
 | 端点 | 方法 | 用途 |
 |---|---|---|
@@ -185,6 +191,12 @@
 | 端点 | 方法 | 用途 |
 |---|---|---|
 | `/api/news-open` | POST | 受控打开新闻外链 |
+
+### 其他（`storage`）
+| 端点 | 方法 | 用途 |
+|---|---|---|
+| `/api/storage` | GET | 存储占用 |
+| `/api/storage/clean` | POST | 清理缓存与日志 |
 
 <!-- API-TABLE-END -->
 
