@@ -2566,11 +2566,35 @@ function bindInstallations(el) {
 		const opts = noVersions
 			? `<option value="" disabled selected>${esc(t('inst.noVersionsHint'))}</option>`
 			: localVersions.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+		// N10-06b：智能默认命名 + 重名去重 + 空名兜底；预设卡只表达意图，
+		// 后端仍按 (name, version) 创建，内存/Java 由 InstanceService 自动推荐。
+		const suggestedName = () => {
+			const v = document.getElementById('mInstVer')?.value || '';
+			if (!v) return '';
+			return SG.locale === 'en' ? `${v} Vanilla` : `${v} 原版`;
+		};
+		const dedupeName = base => {
+			const taken = (STATE.instances || []).map(i => i.name);
+			if (!taken.includes(base)) return base;
+			for (let i = 2; i < 1000; i++) {
+				const candidate = `${base} (${i})`;
+				if (!taken.includes(candidate)) return candidate;
+			}
+			return base;
+		};
 		openModal(`
 			<div class="modal-title">${esc(t('inst.createTitle'))}</div>
 			<div class="modal-field"><span class="modal-label">${esc(t('inst.nameLabel'))}</span><input class="modal-input" id="mInstName" placeholder="${esc(t('inst.namePlaceholder'))}"></div>
 			<div class="modal-field"><span class="modal-label">${esc(t('inst.versionLabel'))}</span><select class="modal-select" id="mInstVer" ${noVersions ? 'data-no-versions="1"' : ''}>${opts}</select>
 			${noVersions ? `<button class="modal-btn ghost" id="mGoDownload" type="button">${esc(t('inst.goDownload'))}</button>` : ''}</div>
+			<div class="modal-field"><span class="modal-label">${esc(t('inst.presetTitle'))}</span>
+				<div class="preset-cards">
+					<label class="preset-card"><input type="radio" name="preset" value="vanilla" checked><span>${esc(t('inst.presetVanilla'))}</span></label>
+					<label class="preset-card"><input type="radio" name="preset" value="smooth"><span>${esc(t('inst.presetSmooth'))}</span></label>
+					<label class="preset-card"><input type="radio" name="preset" value="modded"><span>${esc(t('inst.presetModded'))}</span></label>
+				</div>
+				<div class="modal-hint">${esc(t('inst.presetHint'))}</div>
+			</div>
 			<div class="modal-actions">
 				<button class="modal-btn ghost" id="mCancel">${esc(t('common.cancel'))}</button>
 				<button class="modal-btn primary" id="mOk">${esc(t('inst.create'))}</button>
@@ -2578,10 +2602,22 @@ function bindInstallations(el) {
 		document.getElementById('mCancel').onclick = closeModal;
 		const goDownload = document.getElementById('mGoDownload');
 		if (goDownload) goDownload.onclick = () => { closeModal(); SG.goTo('downloads'); };
+		const nameInput = document.getElementById('mInstName');
+		const versionSelect = document.getElementById('mInstVer');
+		let lastNameSuggestion = '';
+		const fillSuggestedName = () => {
+			const suggestion = suggestedName();
+			if (suggestion && (!nameInput.value.trim() || nameInput.value.trim() === lastNameSuggestion)) {
+				nameInput.value = suggestion;
+			}
+			lastNameSuggestion = suggestion;
+		};
+		versionSelect.addEventListener('change', fillSuggestedName);
+		fillSuggestedName();
 		document.getElementById('mOk').onclick = async () => {
-			const name = document.getElementById('mInstName').value.trim();
-			const version = document.getElementById('mInstVer').value;
-			if (!name) { toast(t('inst.nameRequired')); return; }
+			// 空名按建议名兜底，不再拦截；重名自动加 (2)/(3)。
+			const name = dedupeName(nameInput.value.trim() || suggestedName() || t('inst.defaultLabel'));
+			const version = versionSelect.value;
 			// N10-03：没有选到真实版本就不许创建——避免必然启动失败的空实例。
 			if (!version) { toast(t('inst.versionRequired')); return; }
 			closeModal();
@@ -2592,7 +2628,7 @@ function bindInstallations(el) {
 				invalidate('home');
 				const v = document.getElementById('view-installations');
 				v.innerHTML = await renderInstallations(); bindInstallations(v);
-				toast(t('inst.created'));
+				toast(t('inst.created') + ' ' + t('inst.createdHint'));
 			} catch (e) { toast(t('inst.createFailed') + (e.message || t('common.unknownError'))); }
 		};
 	});

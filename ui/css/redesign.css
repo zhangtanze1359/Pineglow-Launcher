@@ -2037,6 +2037,31 @@ svg { flex-shrink: 0; }
 	border-color: var(--accent);
 	outline: none;
 }
+/* N10-06b：3 档玩法预设卡与诚实摘要行（纯展示，创建仍由后端按 name+version 完成） */
+.preset-cards { display: flex; gap: 8px; flex-wrap: wrap; }
+.preset-card {
+	flex: 1 1 30%;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 8px 10px;
+	border-radius: var(--r-btn);
+	background: var(--bg);
+	border: 1.5px solid var(--border-ink);
+	color: var(--fg);
+	font-size: 12px;
+	cursor: pointer;
+}
+.preset-card:has(input:checked) {
+	border-color: var(--accent);
+	background: var(--accent-tint);
+}
+.preset-card input { accent-color: var(--accent); }
+.modal-hint {
+	margin-top: 8px;
+	font-size: 11px;
+	color: var(--accent);
+}
 .modal-actions {
 	display: flex;
 	justify-content: flex-end;
