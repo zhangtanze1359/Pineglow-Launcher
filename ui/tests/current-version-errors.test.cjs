@@ -947,3 +947,41 @@ test('CV-06: 状态组件样式存在（长文本换行、焦点可见、窄窗�
 	assert.match(block, /focus-visible/, '重试按钮与 summary 必须有可见焦点环');
 	assert.match(block, /@media \(max-width: 1000px\)/, '960px 窗口需要窄宽度规则兜住横向溢出');
 });
+
+/* ============================================================================
+ * N10-01（用户反馈「下载的版本启动不了」）：下载页把当前选中实例一并传给后端，
+ * 下载完成后由服务端自动把实例关联到新版本——前端契约回归钉。
+ * ========================================================================== */
+test('N10-01: 下载版本时把当前选中实例 id 传给后端（下载完成自动关联版本）', async () => {
+	const h = loadLauncher({
+		versions: () => [{ id: '1.21.1', type: 'release' }],
+		tasks: () => [],
+	});
+	h.api.downloadVersion = async (id, instanceId) => { h.api.calls.lastInstance = instanceId; return { ok: true }; };
+	await h.T.loadState(true);
+	await h.T.goTo('downloads');
+	await flush();
+	const btn = h.viewDownloads.querySelector('[data-dlver="1.21.1"]');
+	assert.ok(btn, '应有可点下载按钮');
+	btn.dispatchEvent('click', {});
+	// 下载按钮点击后有 900ms 的最小等待动画，等它真正发出请求
+	for (let i = 0; i < 40 && h.api.calls.lastInstance === undefined; i++) await new Promise(r => setTimeout(r, 50));
+	assert.equal(h.api.calls.lastInstance, 'i1', '必须携带当前选中实例 id');
+});
+
+test('N10-01: 无选中实例时 downloadVersion 仍可用（不传 instanceId）', async () => {
+	const h = loadLauncher({
+		versions: () => [{ id: '1.21.4', type: 'release' }],
+		tasks: () => [],
+	});
+	h.api.getState = async () => ({ config: { selectedInstanceId: '' }, instances: [], accounts: [], java: [] });
+	h.api.downloadVersion = async (id, instanceId) => { h.api.calls.lastInstance = instanceId; return { ok: true }; };
+	await h.T.loadState(true);
+	await h.T.goTo('downloads');
+	await flush();
+	const btn = h.viewDownloads.querySelector('[data-dlver="1.21.4"]');
+	assert.ok(btn, '应有可点下载按钮');
+	btn.dispatchEvent('click', {});
+	for (let i = 0; i < 40 && h.api.calls.lastInstance === undefined; i++) await new Promise(r => setTimeout(r, 50));
+	assert.ok(!h.api.calls.lastInstance, '无选中实例时不携带 instanceId（空串或 null），任务仍应创建');
+});
