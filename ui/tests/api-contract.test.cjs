@@ -234,6 +234,28 @@ test('显式打开 allowMockFallback 后，live 失败才会回退，并把错�
 	assert.match(value._liveError, /HTTP 502/);
 });
 
+/* ============== 9b. FallbackApi 装饰器可独立注入两个 adapter ============== */
+test('createFallbackApi 是独立 seam：只读白名单与 _liveError 不依赖真实 transport', async () => {
+	const { stub } = loadApi(() => Promise.resolve({ ok: true, json: () => Promise.resolve({}) }));
+	const createFallbackApi = stub.ctx.SG.createFallbackApi;
+	assert.equal(typeof createFallbackApi, 'function');
+
+	const live = {
+		getState: () => Promise.reject(new Error('offline')),
+		deleteServer: () => Promise.reject(new Error('write failed')),
+	};
+	const mock = {
+		getState: () => Promise.resolve({ config: {} }),
+		deleteServer: () => Promise.resolve({ ok: true }),
+	};
+	const wrapped = createFallbackApi(live, mock, { isLive: true, allowMockFallback: true });
+
+	const state = await wrapped.getState();
+	assert.ok(state._liveError, '只读方法回退应挂 _liveError');
+	await assert.rejects(() => wrapped.deleteServer(), /write failed/, '写方法永不回退');
+	assert.equal(wrapped._implMode, 'live');
+});
+
 /* ============== 10. results 包含 source / category ============== */
 test('searchContent 返回 results 字段中包含 source / category', async () => {
 	const fakeResults = [

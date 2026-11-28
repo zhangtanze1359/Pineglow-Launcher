@@ -14,6 +14,45 @@ SG.apiToken = (document.querySelector('meta[name="pineglow-session-token"]') || 
 // 架构评审 ⑦：数据与实现合起来占本文件的四成，而它们只在非 live 模式用得上。
 // 本文件只保留：传输（fetch）+ DTO→视图模型映射 + 显式 mock 回退开关。
 
+/* ================= FallbackApi 装饰器 =================
+ * 回退策略（只读白名单 + _liveError 透传）本来嵌在 SG.api 的构造尾部，
+ * 只能连着整个 transport 一起测。抽成独立函数是把它放回一个窄 seam：
+ * 任何两个实现（真/假）都能单独验证"何时回退、错误怎么透传"，不依赖 fetch 或页面。 */
+function createFallbackApi(live, mock, opts) {
+	const config = opts || {};
+	const isLive = !!config.isLive;
+	const allowMockFallback = !!config.allowMockFallback;
+	const label = config.label || 'api';
+	const impl = isLive ? live : mock;
+	const wrapped = {};
+	const isReadOnly = k => k.startsWith('get') || k === 'searchContent';
+
+	Object.keys(impl).forEach(k => {
+		wrapped[k] = (...args) => {
+			const p = impl[k].apply(impl, args);
+			if (!p || !p.catch) return p;
+			if (isLive && mock && allowMockFallback && isReadOnly(k)) {
+				return p.catch(err => {
+					console.warn('[' + label + '] ' + k + ' live failed, fallback to mock (opt-in):', err && err.message);
+					return mock[k].apply(mock, args).then(value => {
+						if (value && typeof value === 'object') {
+							value._liveError = err && err.message ? String(err.message) : 'live_error';
+						}
+						return value;
+					});
+				});
+			}
+			return p;
+		};
+	});
+
+	if (mock && typeof mock._mock === 'function') wrapped._mock = mock._mock.bind(mock);
+	wrapped._implMode = isLive ? 'live' : 'mock';
+	wrapped._allowMockFallback = allowMockFallback;
+	return wrapped;
+}
+SG.createFallbackApi = createFallbackApi;
+
 /* ================= 统一异步接口（live：fetch 真实 API；mock：内存数据） ================= */
 SG.api = (() => {
 	const BASE = '';
@@ -921,33 +960,13 @@ SG.api = (() => {
 
 
 	// 显式开关：默认 false（正式模式绝不静默回退到 mock）。
-	// 设为 true 仅在 demo / 前端无后端环境（如 file:// 调试页）时由调用方主动打开。
-	// 任何 catch 回退路径都必须把原始错误附在结果上，禁止吞掉。
+	// 策略本身住在 createFallbackApi，这里只负责把两个 adapter 交给它。
 	const allowMockFallback = !!(window.SG && window.SG.apiAllowMockFallback);
-	const impl = isLive ? live : mock;
-	const wrapped = {};
-	const isReadOnly = k => k.startsWith('get') || k === 'searchContent';
-	Object.keys(impl).forEach(k => {
-		wrapped[k] = (...args) => {
-			const p = impl[k].apply(impl, args);
-			if (!p || !p.catch) return p;
-			// 仅在显式开启 allowMockFallback 时才允许回退，且仅限只读方法。
-			// 回退必须把真实错误以 _liveError 形式透传给上层，便于 UI 区分"无网络"与"无结果"。
-			if (isLive && mock && allowMockFallback && isReadOnly(k)) {
-				return p.catch(err => {
-					console.warn('[api] ' + k + ' live failed, fallback to mock (opt-in):', err && err.message);
-					return mock[k].apply(mock, args).then(value => {
-						if (value && typeof value === 'object') value._liveError = err && err.message ? String(err.message) : 'live_error';
-						return value;
-					});
-				});
-			}
-			return p;
-		};
+	const wrapped = createFallbackApi(live, mock, {
+		isLive,
+		allowMockFallback,
+		label: 'api',
 	});
-	wrapped._mock = mock._mock.bind(mock);
-	wrapped._implMode = isLive ? 'live' : 'mock';
-	wrapped._allowMockFallback = allowMockFallback;
 	// token 拼进 URL 的规则只在这里实现一次（安全相关：复制第二份就等于给了第二条入口）
 	wrapped.buildContentIconUrl = buildContentIconUrl;
 	return wrapped;
