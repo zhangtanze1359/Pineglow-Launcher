@@ -10,7 +10,7 @@
 | `4759940` | **PERF-03（低风险部分）**：`index.html` 中 `three.min.js` / `skin3d-core.js` / `skin3d.js` 加 `defer`，去掉 HTML 解析阻塞；脚本顺序契约与资源闭包保持通过 |
 | `f274863` | 基线刷新（C# 1541 / 前端 525） |
 
-PERF-02（分块导入逐块读取）已在上一波落地，本波用原探针复核：`node docs/evidence/2026-11-25-performance-plan/inspect-ui.cjs` 从历史 exit 2 变为 **exit 0**，`bytesReadBeforeBegin = 0`、`fullFileRead = false`（18 MiB 成功样本与 25 MiB 拒绝样本均成立）。
+PERF-02（分块导入逐块读取）已在上一波落地，本波在主工作区用原探针复核：`node docs/evidence/2026-11-25-performance-plan/inspect-ui.cjs` 从历史 exit 2 变为 **exit 0**，`bytesReadBeforeBegin = 0`、`fullFileRead = false`（18 MiB 成功样本与 25 MiB 拒绝样本均成立）。注意该探针位于未跟踪的 `docs/evidence/`，独立复验工作树里没有这份文件，因此探针数字属实施者本地复核，不作为独立证据。
 
 ## 验证
 
