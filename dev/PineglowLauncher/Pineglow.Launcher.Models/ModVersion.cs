@@ -22,6 +22,8 @@ public sealed class ModVersion
 
 	public string Sha1 { get; set; } = string.Empty;
 
+	public string Changelog { get; set; } = string.Empty;
+
 	public long FileSize { get; set; }
 
 	public List<string> GameVersions { get; set; } = new List<string>();

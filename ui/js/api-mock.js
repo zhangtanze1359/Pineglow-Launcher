@@ -197,6 +197,12 @@ SG.createMockApi = function (delay) {
 		async getOnboardingCandidates() {
 			return { defaultDirectory: '', candidates: [] };
 		},
+		async getLoaders() {
+			return [{ version: '0.16.9', stable: true, mavenVersion: '0.16.9' }];
+		},
+		async getStorage() {
+			return { instances: 0, cache: 0, logs: 0, cacheDirectory: '', logDirectory: '' };
+		},
 		async getInstances() { return this._mock(SG.mock.instances); },
 		async getWorlds() { return this._mock(SG.mock.worlds); },
 		async getServers() { return this._mock(SG.mock.servers); },

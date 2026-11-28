@@ -92,7 +92,8 @@ public static partial class LocalApiService
 					versionId = c.Latest.VersionId,
 					versionNumber = c.Latest.VersionNumber,
 					fileName = c.Latest.FileName,
-					displayName = c.Latest.DisplayName
+					displayName = c.Latest.DisplayName,
+					changelog = c.Latest.Changelog
 				}
 			}).ToArray()
 		});

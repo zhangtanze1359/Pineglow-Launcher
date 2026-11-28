@@ -622,6 +622,7 @@ public sealed class ModContentService
 			FileName = GetString(element, "filename"),
 			DownloadUrl = GetString(element, "url"),
 			Sha1 = sha,
+			Changelog = GetString(item, "changelog"),
 			FileSize = GetInt64(element, "size"),
 			GameVersions = GetStrings(item, "game_versions"),
 			Loaders = GetStrings(item, "loaders")

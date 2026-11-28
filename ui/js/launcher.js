@@ -429,7 +429,7 @@ function uiIcon(name) {
 function uiSearch(id,label,value='') { return `<label class="search-box">${uiIcon('search')}<input type="search" id="${id}" value="${esc(value)}" placeholder="${esc(label)}" aria-label="${esc(label)}"></label>`; }
 function bindListSearch(el,id,selector) {
  const input=el.querySelector('#'+id);if(!input)return;
- const apply=()=>{const q=input.value.trim().toLocaleLowerCase();el.querySelectorAll(selector).forEach(row=>{const kind=row.dataset.kind;const filter=el.querySelector('[data-filter].active')?.dataset.filter||'all';row.hidden=!row.textContent.toLocaleLowerCase().includes(q)||(kind&&filter!=='all'&&kind!==filter);});};
+ const apply=()=>{const q=input.value.trim().toLocaleLowerCase();el.querySelectorAll(selector).forEach(row=>{const kind=row.dataset.kind;const filter=el.querySelector('[data-filter].active')?.dataset.filter||'all';const loader=row.dataset.loader;const kindOk=filter==='all'||(loader?loader===filter:kind===filter)||(filter==='snap'&&kind==='snap');row.hidden=!row.textContent.toLocaleLowerCase().includes(q)||!kindOk;});};
  input.addEventListener('input',apply);el.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',apply));
 }
 
@@ -449,25 +449,29 @@ async function renderInstallations() {
 	const insts = STATE.instances || [];
 	const cards = insts.map(i => {
 		const isSel = i.id === selectedInstanceId;
-		const kind = /(?:w\d+[a-z]$|snapshot|pre\d|rc\d)/i.test(i.version||'') ? 'snap' : (i.loader && i.loader !== 'Vanilla') ? 'mod' : 'all';
+		const loaderKey = String(i.loader || 'Vanilla').toLowerCase();
+		const kind = /(?:w\d+[a-z]$|snapshot|pre\d|rc\d)/i.test(i.version||'') ? 'snap' : (loaderKey !== 'vanilla') ? 'mod' : 'all';
 		const playInfo = (i.totalPlaySeconds > 0 || i.playCount > 0)
 			? ` · ${esc(t('inst.played', { n: i.playCount || 0, t: fmtPlayTime(i.totalPlaySeconds) }))}`
 			: '';
 		const sub = `Minecraft ${esc(i.version || '—')} · ${esc(i.lastPlayed || t('inst.neverPlayed'))}${playInfo}`;
+		const initial = ({ fabric: 'F', forge: 'Fo', neoforge: 'N', quilt: 'Q', vanilla: 'V' })[loaderKey] || 'V';
 		return `
-		<div class="inst-card ${isSel ? 'selected' : ''}" data-inst="${esc(i.id)}" data-kind="${kind}">
+		<div class="inst-card ${isSel ? 'selected' : ''}" data-inst="${esc(i.id)}" data-kind="${kind}" data-loader="${esc(loaderKey)}">
 			<div class="inst-left">
-				<div class="inst-icon">${uiIcon(kind==='mod'?'layers':'cube')}</div>
+				<div class="inst-icon inst-cover" style="background:${esc(i.iconBg || 'var(--accent-tint)')}">${esc(initial)}</div>
 				<div class="inst-meta">
 					<div class="inst-name-row">
 						<span class="inst-name">${esc(i.name)}</span>
 						<span class="inst-tag">${esc(loaderDisplayName(i.loader))}</span>${isSel?`<span class="ui-chip chip-ok">${uiText('默认','Default')}</span>`:''}${i.modsCount?`<span class="ui-chip" data-instance-mod-count="${esc(i.id)}">${i.modsCount} Mod</span>`:''}
+						<span class="inst-updates" data-instance-updates="${esc(i.id)}" hidden></span>
 					</div>
 					<span class="inst-sub">${sub}</span>
 				</div>
 			</div>
 			<div class="inst-actions">
-				${kind === 'mod' ? `<button class="ui-button inst-mods" data-mods="${esc(i.id)}">Mod</button>` : ''}
+				<button class="ui-button inst-mods" data-mods="${esc(i.id)}">${uiText('Mod','Mod')}</button>
+				<button class="ui-button inst-folder" data-folder="${esc(i.id)}">${uiText('目录','Folder')}</button>
 				<button class="inst-play ${isSel ? 'primary' : 'ghost'}" data-play="${esc(i.id)}">${esc(t('inst.play'))}</button>
 				<button class="inst-more" data-more="${esc(i.id)}" aria-label="${esc(t('shell.more', { name: i.name }))}"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
 			</div>
@@ -484,7 +488,10 @@ async function renderInstallations() {
 		<div class="top-control"><div class="list-heading"><h2>${uiText('你的游戏实例','Your game instances')}</h2><p>${insts.length} ${uiText('个实例可用 · 版本与加载器互相独立','instances · separate versions and loaders')}</p></div>${uiSearch('instanceSearch',uiText('搜索实例…','Search instances…'))}
 			<div class="filters">
 				<button class="filter active" data-filter="all">${esc(t('inst.all'))}</button>
-				<button class="filter" data-filter="mod">${esc(t('inst.modded'))}</button>
+				<button class="filter" data-filter="fabric">Fabric</button>
+				<button class="filter" data-filter="forge">Forge</button>
+				<button class="filter" data-filter="neoforge">NeoForge</button>
+				<button class="filter" data-filter="quilt">Quilt</button>
 				<button class="filter" data-filter="snap">${esc(t('inst.snapshots'))}</button>
 			</div>
 			<button class="btn-new" id="btnAddExisting">
@@ -883,6 +890,7 @@ function openInstanceMenu(inst) {
 			<div style="display:flex;gap:10px;flex-wrap:wrap">
 				<button class="modal-btn primary" id="mSettings">${esc(t('iset.open'))}</button>
 				<button class="modal-btn ghost" id="mDuplicate">${esc(t('inst.duplicate'))}</button>
+				<button class="modal-btn ghost" id="mLoader">${esc(t('inst.installLoader'))}</button>
 				<button class="modal-btn ghost" id="mRepair">${esc(t('inst.repair'))}</button>
 				<button class="modal-btn ghost" id="mMods">${esc(t('inst.manageMods'))}</button>
 				<button class="modal-btn ghost" id="mDiagnose">${esc(t('diag.button'))}</button>
@@ -896,6 +904,7 @@ function openInstanceMenu(inst) {
 		</div>`);
 	document.getElementById('mCancel').onclick = closeModal;
 	document.getElementById('mSettings').onclick = () => { closeModal(); openInstanceSettings(inst.id); };
+	document.getElementById('mLoader').onclick = () => { closeModal(); openInstallLoaderDialog(inst); };
 	const repairBtn = document.getElementById('mRepair');
 	repairBtn.onclick = async () => {
 		if (repairBtn.disabled) return;
@@ -965,8 +974,61 @@ function openInstanceMenu(inst) {
 	};
 }
 
+/* 安装/更换加载器：创建时失败、或旧配置想从 Vanilla 升到 Fabric/Forge 时用。 */
+async function openInstallLoaderDialog(inst) {
+	if (!inst || !inst.version) { toast(t('inst.versionRequired')); return; }
+	const host = openModal(`
+		<div class="modal-title">${esc(t('inst.installLoader'))}</div>
+		<div class="page-sub">${esc(t('inst.loaderDialogDesc', { version: inst.version }))}</div>
+		<div class="iset-grid">
+			<label class="iset-field"><span>${esc(t('inst.loaderLabel'))}</span>
+				<select class="modal-select" id="miLoaderType">
+					<option value="Fabric"${inst.loader === 'Fabric' ? ' selected' : ''}>Fabric</option>
+					<option value="Forge"${inst.loader === 'Forge' ? ' selected' : ''}>Forge</option>
+					<option value="NeoForge"${inst.loader === 'NeoForge' ? ' selected' : ''}>NeoForge</option>
+					<option value="Quilt"${inst.loader === 'Quilt' ? ' selected' : ''}>Quilt</option>
+				</select></label>
+			<label class="iset-field"><span>${esc(t('inst.loaderVersionLabel'))}</span>
+				<select class="modal-select" id="miLoaderVersion"><option value="">${esc(t('common.loading'))}</option></select></label>
+		</div>
+		<div class="modal-actions">
+			<button class="modal-btn ghost" id="miCancel" type="button">${esc(t('common.cancel'))}</button>
+			<button class="modal-btn primary" id="miOk" type="button">${esc(t('inst.installLoader'))}</button>
+		</div>`);
+	if (!host) return;
+	const typeEl = document.getElementById('miLoaderType');
+	const verEl = document.getElementById('miLoaderVersion');
+	const load = async () => {
+		verEl.innerHTML = `<option value="">${esc(t('common.loading'))}</option>`;
+		try {
+			const list = await SG.api.getLoaders(typeEl.value, inst.version);
+			verEl.innerHTML = `<option value="">${esc(t('inst.loaderLatest'))}</option>` +
+				(list || []).map(v => `<option value="${esc(v.version)}">${esc(v.version)}${v.stable ? '' : ' (beta)'}</option>`).join('');
+		} catch (e) { verEl.innerHTML = `<option value="">${esc(t('inst.loaderVersionFailed'))}</option>`; }
+	};
+	typeEl.onchange = load;
+	document.getElementById('miCancel').onclick = closeModal;
+	document.getElementById('miOk').onclick = async () => {
+		const ok = document.getElementById('miOk');
+		ok.disabled = true;
+		try {
+			toast(t('inst.installingLoader', { loader: typeEl.value }));
+			await SG.api.installLoader(inst.id, typeEl.value, verEl.value || '');
+			await loadState(true);
+			invalidate('home');
+			const v = document.getElementById('view-installations');
+			if (v) { v.innerHTML = await renderInstallations(); bindInstallations(v); }
+			closeModal();
+			toast(t('inst.loaderInstalled', { loader: typeEl.value }));
+		} catch (e) {
+			toast(t('inst.loaderInstallFailed') + (e.message || t('common.unknownError')));
+		} finally { if (ok.isConnected) ok.disabled = false; }
+	};
+	void load();
+}
+
 /* Mod 管理弹窗 */
-async function openModManager(inst) {
+async function openModManager(inst, options) {
  const host = openModal(`<div class="drawer-head"><div><div class="modal-title">${esc(t('mod.manageTitle', { name: inst.name }))}</div><p>${esc(inst.version||'—')} · ${esc(inst.loader||'Vanilla')} · <span data-mod-count>—</span> Mod · ${uiText('恢复区','Recovery')} <span data-recovery-count>—</span></p></div><button class="ui-button drawer-close" id="mCancel" aria-label="${esc(t('common.close'))}">${uiIcon('close')}</button></div><div class="drawer-tabs" role="group" aria-label="${uiText('管理视图','Manage view')}"><button id="modsListTab" aria-pressed="true">${uiText('模组列表','Mod list')} (<span data-mod-count>—</span>)</button><button id="modsRecovery" aria-pressed="false">${esc(t('mod.recoveryOpen'))} (<span data-recovery-count>—</span>)</button></div><div id="modWorkspace" class="mod-workspace"><div class="drawer-tools"><input type="search" id="modSearch" placeholder="${esc(t('mod.search'))}" aria-label="${esc(t('mod.search'))}"><div class="mod-filters" role="group" aria-label="${esc(t('mod.filter.all'))}">${['all','enabled','disabled'].map(k=>`<button data-mod-filter="${k}" aria-pressed="${k==='all'}">${esc(t('mod.filter.'+k))} <span data-mod-filter-count="${k}">—</span></button>`).join('')}</div>
 <div class="mod-updates" role="group" aria-label="${esc(t('mod.checkUpdates'))}"><button class="ui-button" id="modCheckUpdates">${esc(t('mod.checkUpdates'))}</button><button class="ui-button primary" id="modUpdateAll" hidden></button><button class="ui-button" id="modCancelUpdate" hidden>${esc(t('mod.cancelUpdate'))}</button><button class="ui-button" id="modUndoUpdates" hidden>${esc(t('mod.undoUpdates'))}</button><span class="mod-updates-status" data-updates-status></span></div></div><div class="drawer-body mod-manage-list" id="modList"><div class="loading-state">${esc(t('common.loading'))}</div></div></div><div class="drawer-body" id="modRecoveryBody" hidden></div>`);
  if (!host) return;
@@ -1067,10 +1129,10 @@ async function openModManager(inst) {
    } catch (err) { setStatus(t('mod.updateCheckFailed') + (err.message || '')); }
    finally { upd.check.disabled = false; }
  };
- upd.all.onclick = async () => {
+ const startBatch = async (items) => {
+   if (!items.length) { setStatus(t('mod.updateNoneSelected')); return; }
    upd.all.disabled = true;
    try {
-     const items = upd.candidates.map(c => ({ fileName: c.fileName, downloadUrl: c.downloadUrl, expectedSha1: c.sha1, version: c.version }));
      const job = await SG.api.startBatchUpdate(inst.id, items);
      if (!alive()) return;
      upd.jobId = job.jobId;
@@ -1109,6 +1171,32 @@ async function openModManager(inst) {
      await poll();
    } catch (err) { setStatus(t('mod.updateStartFailed') + (err.message || '')); upd.all.disabled = false; }
  };
+ upd.all.onclick = () => {
+   if (!alive() || !upd.candidates.length) return;
+   const host = openModal(`<div class="modal-title">${esc(t('mod.updateDecisionTitle', { n: upd.candidates.length }))}</div>
+     <div class="page-sub">${esc(t('mod.updateDecisionDesc'))}</div>
+     <div class="mod-update-decisions">${upd.candidates.map((c, i) => `
+       <label class="mod-update-row">
+         <input type="checkbox" data-update-pick="${i}" checked>
+         <span class="mod-update-main"><b>${esc(c.fileName)}</b>
+           <small>${esc(c.installedVersionNumber || '—')} → ${esc(c.latestVersionNumber || '—')}</small>
+           ${c.version && c.version.changelog ? `<details><summary>${esc(t('mod.changelog'))}</summary><p>${esc(String(c.version.changelog).slice(0, 600))}</p></details>` : ''}
+         </span>
+       </label>`).join('')}</div>
+     <div class="modal-actions"><button class="modal-btn ghost" id="mudCancel" type="button">${esc(t('common.cancel'))}</button>
+       <button class="modal-btn primary" id="mudOk" type="button">${esc(t('mod.updateSelected'))}</button></div>`);
+   if (!host) return;
+   document.getElementById('mudCancel').onclick = closeModal;
+   document.getElementById('mudOk').onclick = () => {
+     const picks = [...host.querySelectorAll('[data-update-pick]')]
+       .filter(x => x.checked)
+       .map(x => upd.candidates[Number(x.dataset.updatePick)])
+       .filter(Boolean)
+       .map(c => ({ fileName: c.fileName, downloadUrl: c.downloadUrl, expectedSha1: c.sha1, version: c.version }));
+     closeModal();
+     void startBatch(picks);
+   };
+ };
  upd.cancel.onclick = async () => {
    if (!upd.jobId) return;
    upd.cancel.disabled = true;
@@ -1136,6 +1224,7 @@ async function openModManager(inst) {
 
  await new Promise(resolve => requestAnimationFrame(resolve));
  await load();
+ if (options && options.autoCheck && alive()) upd.check.click();
  SG.api.listRecoveries(inst.id).then(data=>{if(alive())context.onCount((data.recoveries||[]).length);}).catch(()=>{});
 }
 
@@ -2941,6 +3030,32 @@ function fmtPlayTime(seconds) {
 }
 
 /* ---------------- Installations 页 ---------------- */
+/* Mod 更新角标：进入实例页后异步检查，5 分钟缓存；不阻塞卡片渲染。 */
+const instanceUpdateBadgeCache = new Map();
+async function refreshInstanceModBadges(el) {
+	const now = Date.now();
+	const nodes = [...el.querySelectorAll('[data-instance-updates]')];
+	for (const node of nodes) {
+		const id = node.dataset.instanceUpdates;
+		const cached = instanceUpdateBadgeCache.get(id);
+		if (cached && now - cached.at < 5 * 60 * 1000) {
+			node.textContent = cached.count ? t('inst.updatesAvailable', { n: cached.count }) : '';
+			node.hidden = !cached.count;
+			continue;
+		}
+		try {
+			const data = await SG.api.getModUpdates(id);
+			if (!node.isConnected) continue;
+			const count = (data.candidates || []).length;
+			instanceUpdateBadgeCache.set(id, { count, at: Date.now() });
+			node.textContent = count ? t('inst.updatesAvailable', { n: count }) : '';
+			node.hidden = !count;
+		} catch (e) {
+			// 游戏运行中 / 网络失败：不显示角标，不把卡片变成错误态。
+		}
+	}
+}
+
 function bindInstallations(el) {
  bindListSearch(el,'instanceSearch','.inst-card');
 	el.querySelectorAll('.filter').forEach(f => {
@@ -2950,8 +3065,8 @@ function bindInstallations(el) {
 			const kind = f.dataset.filter;
 			el.querySelectorAll('.inst-card').forEach(card => {
 				let show = true;
-				if (kind === 'mod') show = card.dataset.kind === 'mod';
-				else if (kind === 'snap') show = card.dataset.kind === 'snap';
+				if (kind === 'snap') show = card.dataset.kind === 'snap';
+				else if (kind !== 'all') show = card.dataset.loader === kind;
                 const query=el.querySelector('#instanceSearch')?.value.trim().toLocaleLowerCase()||'';
                 card.hidden=!show||!card.textContent.toLocaleLowerCase().includes(query);
 			});
@@ -2990,14 +3105,23 @@ function bindInstallations(el) {
 		// N10-03（用户反馈「创建实例不智能」）：本地一个版本都没有时，不再放一个
 		// 假的 1.21.1 选项（建出来的实例必然启动失败），而是明确引导先去下载版本。
 		const noVersions = !localVersions.length;
+		const isSnapshot = v => /(?:w\d+[a-z]$|snapshot|pre\d|rc\d)/i.test(String(v || ''));
+		const releaseVersions = localVersions.filter(v => !isSnapshot(v));
+		const snapshotVersions = localVersions.filter(isSnapshot);
 		const opts = noVersions
 			? `<option value="" disabled selected>${esc(t('inst.noVersionsHint'))}</option>`
-			: localVersions.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+			: `${releaseVersions.length ? `<optgroup label="${esc(t('inst.releaseGroup'))}">${releaseVersions.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('')}</optgroup>` : ''}${snapshotVersions.length ? `<optgroup label="${esc(t('inst.snapshotGroup'))}">${snapshotVersions.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('')}</optgroup>` : ''}`;
 		// N10-06b：智能默认命名 + 重名去重 + 空名兜底；预设卡只表达意图，
 		// 后端仍按 (name, version) 创建，内存/Java 由 InstanceService 自动推荐。
 		const suggestedName = () => {
 			const v = document.getElementById('mInstVer')?.value || '';
 			if (!v) return '';
+			const preset = document.querySelector('input[name="preset"]:checked')?.value || 'vanilla';
+			if (preset === 'modded') {
+				const loader = document.getElementById('mLoaderType')?.value || 'Fabric';
+				return `${v} ${loader}`;
+			}
+			if (preset === 'smooth') return SG.locale === 'en' ? `${v} Optimized` : `${v} 流畅优化`;
 			return SG.locale === 'en' ? `${v} Vanilla` : `${v} 原版`;
 		};
 		const dedupeName = base => {
@@ -3022,6 +3146,19 @@ function bindInstallations(el) {
 				</div>
 				<div class="modal-hint">${esc(t('inst.presetHint'))}</div>
 			</div>
+			<div class="modal-field" id="mLoaderField" hidden>
+				<span class="modal-label">${esc(t('inst.loaderLabel'))}</span>
+				<div class="iset-grid">
+					<select class="modal-select" id="mLoaderType">
+						<option value="Fabric">Fabric</option>
+						<option value="Forge">Forge</option>
+						<option value="NeoForge">NeoForge</option>
+						<option value="Quilt">Quilt</option>
+					</select>
+					<select class="modal-select" id="mLoaderVersion"><option value="">${esc(t('inst.loaderLatest'))}</option></select>
+				</div>
+				<div class="modal-hint">${esc(t('inst.loaderHint'))}</div>
+			</div>
 			<div class="modal-actions">
 				<button class="modal-btn ghost" id="mCancel">${esc(t('common.cancel'))}</button>
 				<button class="modal-btn primary" id="mOk">${esc(t('inst.create'))}</button>
@@ -3040,6 +3177,36 @@ function bindInstallations(el) {
 			lastNameSuggestion = suggestion;
 		};
 		versionSelect.addEventListener('change', fillSuggestedName);
+		const loaderField = document.getElementById('mLoaderField');
+		const loaderType = document.getElementById('mLoaderType');
+		const loaderVersion = document.getElementById('mLoaderVersion');
+		let loaderRequest = 0;
+		const loadLoaderVersions = async () => {
+			if (!loaderType || !loaderVersion || loaderField.hidden) return;
+			const token = ++loaderRequest;
+			const version = versionSelect.value;
+			loaderVersion.innerHTML = `<option value="">${esc(t('inst.loaderLatest'))}</option>`;
+			if (!version) return;
+			try {
+				const list = await SG.api.getLoaders(loaderType.value, version);
+				if (token !== loaderRequest) return;
+				loaderVersion.innerHTML = `<option value="">${esc(t('inst.loaderLatest'))}</option>` +
+					(list || []).map(v => `<option value="${esc(v.version)}">${esc(v.version)}${v.stable ? '' : ' (beta)'}</option>`).join('');
+			} catch (e) {
+				if (token !== loaderRequest) return;
+				loaderVersion.innerHTML = `<option value="">${esc(t('inst.loaderVersionFailed'))}</option>`;
+			}
+		};
+		const syncPreset = () => {
+			const preset = document.querySelector('input[name="preset"]:checked')?.value || 'vanilla';
+			loaderField.hidden = preset !== 'modded';
+			if (!loaderField.hidden) void loadLoaderVersions();
+			fillSuggestedName();
+		};
+		document.querySelectorAll('input[name="preset"]').forEach(r => r.addEventListener('change', syncPreset));
+		loaderType?.addEventListener('change', () => { void loadLoaderVersions(); fillSuggestedName(); });
+		versionSelect.addEventListener('change', () => { if (!loaderField.hidden) void loadLoaderVersions(); });
+		syncPreset();
 		fillSuggestedName();
 		document.getElementById('mOk').onclick = async () => {
 			// 空名按建议名兜底，不再拦截；重名自动加 (2)/(3)。
@@ -3047,10 +3214,23 @@ function bindInstallations(el) {
 			const version = versionSelect.value;
 			// N10-03：没有选到真实版本就不许创建——避免必然启动失败的空实例。
 			if (!version) { toast(t('inst.versionRequired')); return; }
+			const preset = document.querySelector('input[name="preset"]:checked')?.value || 'vanilla';
+			const wantLoader = preset === 'modded';
+			const chosenLoader = wantLoader ? (loaderType.value || 'Fabric') : '';
+			const chosenLoaderVersion = wantLoader ? (loaderVersion.value || '') : '';
 			closeModal();
 			toast(t('inst.creating', { name }));
 			try {
-				await SG.api.createInstance({ name, version });
+				const created = await SG.api.createInstance({ name, version });
+				if (wantLoader) {
+					toast(t('inst.installingLoader', { loader: chosenLoader }));
+					try {
+						await SG.api.installLoader(created.id, chosenLoader, chosenLoaderVersion);
+						toast(t('inst.loaderInstalled', { loader: chosenLoader }));
+					} catch (loaderErr) {
+						toast(t('inst.loaderInstallFailed') + (loaderErr.message || t('common.unknownError')));
+					}
+				}
 				await loadState(true);
 				invalidate('home');
 				const v = document.getElementById('view-installations');
@@ -3078,6 +3258,24 @@ function bindInstallations(el) {
 	el.querySelectorAll('[data-mods]').forEach(b => b.addEventListener('click', e => {
 		e.stopPropagation(); const inst = (STATE.instances || []).find(i => i.id === b.dataset.mods); if (inst) openModManager(inst);
 	}));
+	el.querySelectorAll('[data-folder]').forEach(b => b.addEventListener('click', async e => {
+		e.stopPropagation();
+		const inst = (STATE.instances || []).find(i => i.id === b.dataset.folder);
+		if (!inst) return;
+		b.disabled = true;
+		try {
+			const res = await SG.api.openInstanceDirectory(inst.id);
+			if (!res.ok) toast(res.message || t('inst.openFolderFailed'));
+		} catch (err) {
+			toast(t('inst.openFolderFailed') + (err.message || ''));
+		} finally { if (b.isConnected) b.disabled = false; }
+	}));
+	el.querySelectorAll('[data-instance-updates]').forEach(b => b.addEventListener('click', e => {
+		e.stopPropagation();
+		const inst = (STATE.instances || []).find(i => i.id === b.dataset.instanceUpdates);
+		if (inst) openModManager(inst, { autoCheck: true });
+	}));
+	void refreshInstanceModBadges(el);
 	el.querySelectorAll('.inst-card').forEach(card => {
 		card.addEventListener('click', e => {
 			if (e.target.closest('[data-play],[data-more],[data-mods]')) return;
@@ -3480,9 +3678,13 @@ async function handleImportFiles(files) {
 		toast(t('import.badType'));
 		return;
 	}
+	const ext = (file.name.match(/\.([^.]+)$/) || [])[1]?.toLowerCase() || '';
+	const sourceLabel = ext === 'mrpack' ? t('import.sourceModrinth')
+		: ext === 'mcm' ? t('import.sourceMcm')
+		: t('import.sourceZip');
 	openModal(`
 		<div class="modal-title">${esc(t('import.importing', { name: file.name }))}</div>
-		<div class="page-sub">${esc(t('import.importingSub'))}</div>
+		<div class="page-sub">${esc(t('import.importingSub'))} · ${esc(sourceLabel)}</div>
 		<div class="loading-state" style="padding:16px">${esc(t('common.loading'))}</div>
 		<div class="modal-actions">
 			<button class="modal-btn ghost" id="impCancel">${esc(t('import.cancel'))}</button>
