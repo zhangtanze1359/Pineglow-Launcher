@@ -354,6 +354,32 @@ public class UncoveredPureLogicTests
 
 	/* ===================== MirrorHelper ===================== */
 
+	/// <summary>
+	/// The explicit source value is a real seam: the same rewrite can be exercised without
+	/// mutating ambient SelectedKey, so tests no longer need save/restore rituals.
+	/// </summary>
+	[Fact]
+	public void Mirror_ExplicitSource_RewritesWithoutAmbientState()
+	{
+		const string url = "https://libraries.minecraft.net/org/lwjgl/lwjgl/3.3.1/lwjgl.jar";
+		string original = MirrorHelper.SelectedKey;
+		try
+		{
+			MirrorHelper.SelectedKey = "official";
+
+			Assert.Equal(url, MirrorHelper.Rewrite(url, new DownloadSource("official")));
+			Assert.StartsWith(
+				"https://bmclapi2.bangbang93.com/libraries/",
+				MirrorHelper.Rewrite(url, new DownloadSource("bmclapi")));
+			Assert.True(MirrorHelper.SelectedKey == "official",
+				"显式 source 重写不得改动全局选中项");
+		}
+		finally
+		{
+			MirrorHelper.SelectedKey = original;
+		}
+	}
+
 	[Fact]
 	public void Mirror_OfficialSource_DoesNotRewrite()
 	{
