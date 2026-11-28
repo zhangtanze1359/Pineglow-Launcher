@@ -16,15 +16,8 @@ public sealed class ShaderPackService
 		_defaultGameDirectory = (string.IsNullOrWhiteSpace(defaultGameDirectory) ? PlatformPaths.GetDefaultMinecraftDirectory() : defaultGameDirectory);
 	}
 
-	public string GetDirectory(GameInstance instance)
-	{
-		string obj = (string.IsNullOrWhiteSpace(instance.GameDirectory) ? _defaultGameDirectory : instance.GameDirectory);
-		if (string.IsNullOrWhiteSpace(obj))
-		{
-			throw new InvalidOperationException("当前实例游戏目录为空。");
-		}
-		return Path.Combine(obj, "shaderpacks");
-	}
+	public string GetDirectory(GameInstance instance) =>
+		PackStorage.ResolveDirectory(instance, _defaultGameDirectory, "shaderpacks", "当前实例游戏目录为空。");
 
 	public List<ShaderPackInfo> GetPacks(GameInstance instance)
 	{
@@ -36,7 +29,7 @@ public sealed class ShaderPackService
 			{
 				FileName = file.Name,
 				FullPath = file.FullName,
-				SizeText = FormatSize(file.Length)
+				SizeText = PackStorage.FormatSize(file.Length)
 			}).OrderBy<ShaderPackInfo, string>((ShaderPackInfo pack) => pack.FileName, StringComparer.OrdinalIgnoreCase).ToList();
 	}
 
@@ -52,7 +45,7 @@ public sealed class ShaderPackService
 		}
 		string directory = GetDirectory(instance);
 		Directory.CreateDirectory(directory);
-		string text = AvailablePath(directory, Path.GetFileName(sourcePath));
+		string text = PackStorage.AvailablePath(directory, Path.GetFileName(sourcePath), ".zip", "同名 Shader 文件过多。");
 		File.Copy(sourcePath, text);
 		return text;
 	}
@@ -66,57 +59,5 @@ public sealed class ShaderPackService
 		File.Delete(pack.FullPath);
 	}
 
-	public void OpenDirectory(GameInstance instance)
-	{
-		string directory = GetDirectory(instance);
-		Directory.CreateDirectory(directory);
-		if (OperatingSystem.IsWindows())
-		{
-			Process.Start("explorer.exe", directory);
-		}
-		else if (OperatingSystem.IsMacOS())
-		{
-			Process.Start("open", directory);
-		}
-		else
-		{
-			Process.Start("xdg-open", directory);
-		}
-	}
-
-	private static string AvailablePath(string directory, string fileName)
-	{
-		string text = Path.Combine(directory, fileName);
-		if (!File.Exists(text))
-		{
-			return text;
-		}
-		string fileNameWithoutExtension = Path.GetFileNameWithoutExtension(fileName);
-		for (int i = 1; i < 1000; i++)
-		{
-			text = Path.Combine(directory, $"{fileNameWithoutExtension} ({i}).zip");
-			if (!File.Exists(text))
-			{
-				return text;
-			}
-		}
-		throw new IOException("同名 Shader 文件过多。");
-	}
-
-	private static string FormatSize(long bytes)
-	{
-		string[] array = new string[4] { "B", "KB", "MB", "GB" };
-		double num = bytes;
-		int num2 = 0;
-		while (num >= 1024.0 && num2 < array.Length - 1)
-		{
-			num /= 1024.0;
-			num2++;
-		}
-		if (num2 == 0)
-		{
-			return $"{bytes} B";
-		}
-		return $"{num:0.##} {array[num2]}";
-	}
+	public void OpenDirectory(GameInstance instance) => PackStorage.OpenDirectory(GetDirectory(instance));
 }

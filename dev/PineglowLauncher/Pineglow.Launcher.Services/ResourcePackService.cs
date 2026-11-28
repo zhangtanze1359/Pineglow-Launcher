@@ -7,6 +7,9 @@ using System.Linq;
 using System.Text.Json;
 using Pineglow.Launcher.Models;
 
+// FormatSize / collision naming / directory resolution / open-folder now live in PackStorage.
+// The class keeps its public interface unchanged; only the shared implementations moved.
+
 namespace Pineglow.Launcher.Services;
 
 public sealed class ResourcePackService
@@ -18,15 +21,12 @@ public sealed class ResourcePackService
 		_defaultGameDirectory = (string.IsNullOrWhiteSpace(defaultGameDirectory) ? PlatformPaths.GetDefaultMinecraftDirectory() : defaultGameDirectory);
 	}
 
-	public string GetResourcePacksDirectory(GameInstance instance)
-	{
-		string obj = (string.IsNullOrWhiteSpace(instance.GameDirectory) ? _defaultGameDirectory : instance.GameDirectory);
-		if (string.IsNullOrWhiteSpace(obj))
-		{
-			throw new InvalidOperationException("当前实例的游戏目录为空，请先在设置页选择 .minecraft 目录。");
-		}
-		return Path.Combine(obj, "resourcepacks");
-	}
+	public string GetResourcePacksDirectory(GameInstance instance) =>
+		PackStorage.ResolveDirectory(
+			instance,
+			_defaultGameDirectory,
+			"resourcepacks",
+			"当前实例的游戏目录为空，请先在设置页选择 .minecraft 目录。");
 
 	public List<ResourcePackInfo> GetResourcePacks(GameInstance instance)
 	{
@@ -49,7 +49,8 @@ public sealed class ResourcePackService
 		string resourcePacksDirectory = GetResourcePacksDirectory(instance);
 		Directory.CreateDirectory(resourcePacksDirectory);
 		string fileName = Path.GetFileName(sourceZipPath);
-		string availableTargetPath = GetAvailableTargetPath(resourcePacksDirectory, fileName);
+		string availableTargetPath = PackStorage.AvailablePath(
+			resourcePacksDirectory, fileName, ".zip", "同名资源包文件过多，无法自动生成新文件名。");
 		File.Copy(sourceZipPath, availableTargetPath, overwrite: false);
 		return availableTargetPath;
 	}
@@ -67,30 +68,8 @@ public sealed class ResourcePackService
 		File.Delete(pack.FullPath);
 	}
 
-	public void OpenResourcePacksDirectory(GameInstance instance)
-	{
-		string resourcePacksDirectory = GetResourcePacksDirectory(instance);
-		Directory.CreateDirectory(resourcePacksDirectory);
-		try
-		{
-			if (OperatingSystem.IsWindows())
-			{
-				Process.Start("explorer.exe", resourcePacksDirectory);
-			}
-			else if (OperatingSystem.IsMacOS())
-			{
-				Process.Start("open", resourcePacksDirectory);
-			}
-			else
-			{
-				Process.Start("xdg-open", resourcePacksDirectory);
-			}
-		}
-		catch (Exception ex)
-		{
-			throw new InvalidOperationException("无法打开资源包文件夹。" + ex.Message, ex);
-		}
-	}
+	public void OpenResourcePacksDirectory(GameInstance instance) =>
+		PackStorage.OpenDirectory(GetResourcePacksDirectory(instance));
 
 	private static ResourcePackInfo CreatePackInfo(string path)
 	{
@@ -99,7 +78,7 @@ public sealed class ResourcePackService
 		{
 			FileName = fileInfo.Name,
 			FullPath = fileInfo.FullName,
-			SizeText = FormatSize(fileInfo.Length)
+			SizeText = PackStorage.FormatSize(fileInfo.Length)
 		};
 		ReadPackMetadata(obj);
 		return obj;
@@ -147,42 +126,5 @@ public sealed class ResourcePackService
 			return null;
 		}
 		return value.GetString();
-	}
-
-	private static string GetAvailableTargetPath(string directory, string fileName)
-	{
-		string text = Path.Combine(directory, fileName);
-		if (!File.Exists(text))
-		{
-			return text;
-		}
-		string fileNameWithoutExtension = Path.GetFileNameWithoutExtension(fileName);
-		string value = ".zip";
-		for (int i = 1; i < 1000; i++)
-		{
-			text = Path.Combine(directory, $"{fileNameWithoutExtension} ({i}){value}");
-			if (!File.Exists(text))
-			{
-				return text;
-			}
-		}
-		throw new IOException("同名资源包文件过多，无法自动生成新文件名。");
-	}
-
-	private static string FormatSize(long bytes)
-	{
-		string[] array = new string[4] { "B", "KB", "MB", "GB" };
-		double num = bytes;
-		int num2 = 0;
-		while (num >= 1024.0 && num2 < array.Length - 1)
-		{
-			num /= 1024.0;
-			num2++;
-		}
-		if (num2 == 0)
-		{
-			return $"{bytes} B";
-		}
-		return $"{num:0.##} {array[num2]}";
 	}
 }
