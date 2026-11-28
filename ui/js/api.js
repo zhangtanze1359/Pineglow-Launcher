@@ -887,12 +887,13 @@ SG.api = (() => {
 		// begin 拿 uploadId → 逐块发（每块 ≤ chunkBytes）→ finish 触发服务端导入。
 		// onProgress(received, total) 可选，用于把进度反馈给界面。
 		async importInstanceChunked(file, operationId, onProgress) {
-			const buf = await file.arrayBuffer();
-			const bytes = new Uint8Array(buf);
+			// PERF-02：按块从 File 读取，不再一次性 arrayBuffer() 把整包读进内存。
+			// 大整合包的峰值内存从 O(整包) 降为 O(单块)，fetch 仍是逐块上传。
+			const sizeBytes = file.size;
 			// base64 膨胀 4/3；超过上限的包必须走分块。
 			const begin = await _post('/api/instances/import/upload-begin', {
 				fileName: file.name,
-				sizeBytes: bytes.length,
+				sizeBytes,
 			});
 			if (!begin || !begin.ok) throw new Error((begin && begin.error) || '无法开始上传');
 			const uploadId = begin.uploadId;
@@ -907,15 +908,16 @@ SG.api = (() => {
 				return btoa(s);
 			};
 
-			for (let offset = 0; offset < bytes.length; offset += chunkBytes) {
-				const slice = bytes.subarray(offset, Math.min(offset + chunkBytes, bytes.length));
+			for (let offset = 0; offset < sizeBytes; offset += chunkBytes) {
+				const end = Math.min(offset + chunkBytes, sizeBytes);
+				const slice = new Uint8Array(await file.slice(offset, end).arrayBuffer());
 				const r = await _post('/api/instances/import/upload-chunk', {
 					uploadId,
 					offset,
 					dataBase64: toB64(slice),
 				});
 				if (!r || !r.ok) throw new Error((r && r.error) || '分块上传失败');
-				if (onProgress) { try { onProgress(r.received, bytes.length); } catch { /* 进度回调失败不影响上传 */ } }
+				if (onProgress) { try { onProgress(r.received, sizeBytes); } catch { /* 进度回调失败不影响上传 */ } }
 			}
 
 			const fin = await _post('/api/instances/import/upload-finish', { uploadId });
