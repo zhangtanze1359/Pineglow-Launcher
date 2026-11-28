@@ -275,7 +275,6 @@ svg { flex-shrink: 0; }
 	transition: transform .14s ease, border-color .14s ease, box-shadow .14s ease;
 }
 .profile:hover {
-	transform: translate(-1px, -1px);
 	border-color: var(--accent);
 	box-shadow: var(--comic-shadow-mint);
 }
@@ -582,7 +581,6 @@ svg { flex-shrink: 0; }
 .quick-open:hover {
 	border-color: var(--accent);
 	background: var(--card-2);
-	transform: translate(-1px, -1px);
 }
 .quick-open svg {
 	width: 14px;
@@ -670,7 +668,6 @@ svg { flex-shrink: 0; }
 .ui-button:hover, .setting-btn:hover, .inst-more:hover, .world-btn:hover, .server-btn:hover, .skin-btn:hover {
 	border-color: var(--accent);
 	background: var(--card-2);
-	transform: translate(-1px, -1px);
 }
 .ui-button:disabled, .setting-btn:disabled, .play-btn:disabled {
 	opacity: .5;
@@ -1058,7 +1055,6 @@ svg { flex-shrink: 0; }
 .news-card:first-child { border-top: 0; }
 .news-card:hover {
 	background: var(--card-2);
-	transform: translateX(3px);
 }
 .news-card-title {
 	font-family: var(--font-head);
@@ -1161,7 +1157,6 @@ svg { flex-shrink: 0; }
 	transition: transform .14s ease, border-color .14s ease, box-shadow .14s ease;
 }
 .inst-card:hover, .world-card:hover, .server-card:hover {
-	transform: translate(-2px, -2px);
 	border-color: var(--accent);
 	box-shadow: var(--comic-shadow-mint);
 }
@@ -1430,7 +1425,6 @@ svg { flex-shrink: 0; }
 	transition: transform .14s ease, border-color .14s ease, box-shadow .14s ease;
 }
 .mod-card:hover {
-	transform: translate(-2px, -2px);
 	border-color: var(--accent);
 	box-shadow: var(--comic-shadow-mint);
 }
@@ -1711,7 +1705,7 @@ svg { flex-shrink: 0; }
 	gap: 8px;
 	transition: transform .13s ease, border-color .13s ease;
 }
-.skin-card:hover { transform: translate(-1px, -1px); border-color: var(--accent); }
+.skin-card:hover { border-color: var(--accent); }
 .skin-card.selected { border-color: var(--pink); box-shadow: var(--comic-shadow-pink); }
 .skin-thumb {
 	width: 72px;
@@ -1873,7 +1867,6 @@ svg { flex-shrink: 0; }
 	transition: transform .14s ease, border-color .14s ease, box-shadow .14s ease;
 }
 .news-full-card:hover {
-	transform: translate(-2px, -2px);
 	border-color: var(--pink);
 	box-shadow: var(--comic-shadow-pink);
 }
@@ -2024,6 +2017,8 @@ svg { flex-shrink: 0; }
 .state-title { font-family: var(--font-head); font-size: 15px; font-weight: 700; color: var(--fg); }
 .state-desc { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
 .state-actions { margin-top: 12px; display: flex; justify-content: center; gap: 8px; }
+/* 弹窗内错误复用：替代散落的 style="padding:24px;color:var(--danger…)" 内联样式 */
+.empty-state--danger { color: var(--danger); }
 
 .modal-host {
 	background: var(--scrim);
@@ -2190,8 +2185,8 @@ svg { flex-shrink: 0; }
 	color: var(--fg);
 }
 
-/* ==================== 响应式断点 (960 / 760 / 560) ==================== */
-@media (max-width: 1024px) {
+/* ==================== 响应式断点 (1000 / 768 / 560) ==================== */
+@media (max-width: 1000px) {
 	.home-launch-row { max-width: 100%; }
 	.home-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	.home-bottom, .pt-grid, .dl-layout, .skins-view, .skins-stage {
@@ -2199,7 +2194,7 @@ svg { flex-shrink: 0; }
 	}
 }
 
-@media (max-width: 760px) {
+@media (max-width: 768px) {
 	.sidebar {
 		width: 68px;
 		flex: 0 0 68px;
@@ -2233,9 +2228,4 @@ svg { flex-shrink: 0; }
 	.brand-sub, .quick-open kbd { display: none; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-	*, *::before, *::after {
-		transition: none !important;
-		animation: none !important;
-	}
-}
+/* 旧的 reduce 分支已删除：redesign.css 顶部的 prefers-reduced-motion 通配兜底覆盖全站。 */

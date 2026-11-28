@@ -671,7 +671,7 @@ async function openModManager(inst) {
  };
  const load = async () => {
    try { const result=await SG.api.getMods(inst.id); if(!alive())return; mods=result;draw(); }
-   catch(err){if(!alive())return;list.innerHTML=`<div class="content-error" role="alert"><h2>${esc(t('mod.queryFailed'))}</h2><p>${esc(err.message)}</p><button class="ui-button" data-mod-retry>${esc(t('content.retry'))}</button></div>`;}
+   catch(err){if(!alive())return;list.innerHTML=`<div class="content-error" role="alert"><div class="state-icon state-icon--danger" aria-hidden="true">!</div><div class="state-main"><div class="state-title">${esc(t('mod.queryFailed'))}</div><p class="state-desc">${esc(err.message)}</p><div class="state-actions"><button class="ui-button" data-mod-retry>${esc(t('content.retry'))}</button></div></div></div>`;}
  };
  document.getElementById('modSearch').oninput=e=>{query=e.target.value;draw();};
  host.querySelectorAll('[data-mod-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.modFilter;host.querySelectorAll('[data-mod-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));draw();});
@@ -979,7 +979,7 @@ async function openModBisect(inst) {
 			const data = await SG.api.bisectStart(inst.id);
 			drawBisect(content, inst, data);
 		} catch (err) {
-			content.innerHTML = `<div class="empty-state" style="padding:24px;color:var(--danger,#f87171)">${esc(t('bisec.failed'))} ${esc(err.message || t('common.unknownError'))}</div>`;
+			content.innerHTML = `<div class="empty-state empty-state--danger" style="padding:24px">${esc(t('bisec.failed'))} ${esc(err.message || t('common.unknownError'))}</div>`;
 		}
 	};
 }
@@ -1044,7 +1044,7 @@ function drawBisect(content, inst, data) {
 			drawBisect(content, inst, next);
 		} catch (err) {
 			if (err && err.payload && err.payload.needsRecovery) { drawBisect(content, inst, err.payload); return; }
-			content.innerHTML = `<div class="empty-state" style="padding:24px;color:var(--danger,#f87171)">${esc(t('bisec.failed'))} ${esc(err.message || t('common.unknownError'))}</div>`;
+			content.innerHTML = `<div class="empty-state empty-state--danger" style="padding:24px">${esc(t('bisec.failed'))} ${esc(err.message || t('common.unknownError'))}</div>`;
 		}
 	};
 	document.getElementById('bCrashed').onclick = () => act(true);
@@ -1055,7 +1055,7 @@ function drawBisect(content, inst, data) {
 			drawBisect(content, inst, next);
 		} catch (err) {
 			if (err && err.payload && err.payload.needsRecovery) { drawBisect(content, inst, err.payload); return; }
-			content.innerHTML = `<div class="empty-state" style="padding:24px;color:var(--danger,#f87171)">${esc(t('bisec.failed'))} ${esc(err.message || t('common.unknownError'))}</div>`;
+			content.innerHTML = `<div class="empty-state empty-state--danger" style="padding:24px">${esc(t('bisec.failed'))} ${esc(err.message || t('common.unknownError'))}</div>`;
 		}
 	};
 }
@@ -1353,7 +1353,7 @@ async function openAiDiagnose(inst) {
 		} catch (e) {
 			if (myToken !== token) return;
 			const msg = e && e.name === 'AbortError' ? t('diag.err.aiCancelled') : (e && e.message) || t('diag.failed');
-			content.innerHTML = `<div class="empty-state" style="padding:24px;color:var(--danger,#f87171)">${esc(msg)}</div><div class="modal-actions"><button class="modal-btn primary" id="dClose">${esc(t('common.done'))}</button></div>`;
+			content.innerHTML = `<div class="empty-state empty-state--danger" style="padding:24px">${esc(msg)}</div><div class="modal-actions"><button class="modal-btn primary" id="dClose">${esc(t('common.done'))}</button></div>`;
 			document.getElementById('dClose').onclick = closeModal;
 			return;
 		}
@@ -1698,8 +1698,8 @@ async function renderWorlds() {
 function renderSaveRecoveryList(recoveries, error) {
 	if (error) {
 		return `<div class="recovery-panel"><div class="wb-label">${esc(t('worlds.deletedList'))}</div>
-			<div class="content-error" role="alert"><p>${esc(t('worlds.loadFailed'))}</p>
-			<button class="ui-button" data-recovery-retry>${esc(t('content.retry'))}</button></div></div>`;
+			<div class="content-error" role="alert"><div class="state-icon state-icon--danger" aria-hidden="true">!</div><div class="state-main"><div class="state-title">${esc(t('worlds.loadFailed'))}</div>
+			<div class="state-actions"><button class="ui-button" data-recovery-retry>${esc(t('content.retry'))}</button></div></div></div></div>`;
 	}
 	if (!recoveries || !recoveries.length) {
 		return `<div class="recovery-panel"><div class="wb-label">${esc(t('worlds.deletedList'))}</div>
