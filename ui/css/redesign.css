@@ -1034,6 +1034,7 @@ svg { flex-shrink: 0; }
 		var(--pink) 8px,
 		var(--pink) 16px
 	);
+	transition: width .3s ease;
 }
 
 .news-grid { display: flex; flex-direction: column; }
@@ -1770,6 +1771,28 @@ svg { flex-shrink: 0; }
 		var(--pink) 16px
 	);
 	transition: width .2s ease;
+}
+
+/* N10-04：进度条流动感与完成反馈。只加 CSS 类与过渡，不碰 DOM 结构或数字。
+ * 动画只挂在活动任务上；完成态切成实色绿，给用户明确的"好了"反馈。 */
+@keyframes dl-progress-flow {
+	from { background-position: 0 0; }
+	to   { background-position: -16px 0; }
+}
+.dl-progress-fill.is-active,
+.home-task-track span.is-active {
+	animation: dl-progress-flow .7s linear infinite;
+}
+.dl-progress-fill.is-done {
+	background: var(--green);
+	animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+	.dl-progress-fill,
+	.home-task-track span {
+		transition: none;
+		animation: none;
+	}
 }
 
 /* ==================== 资讯页（ZINE 刊物风） ==================== */
