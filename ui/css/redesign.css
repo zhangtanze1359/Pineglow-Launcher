@@ -2126,6 +2126,13 @@ svg { flex-shrink: 0; }
 	color: var(--fg);
 	box-shadow: var(--comic-shadow-pink);
 	font-family: var(--font-head);
+	/* v1.0.10 收口：窄窗长文案不再折行成一柱状；仍受全局 max-width 保护。 */
+	width: max-content;
+	max-width: calc(100vw - 32px);
+}
+.download-retry-btn:hover:not(:disabled) {
+	background: var(--accent-tint);
+	border-color: var(--accent);
 }
 
 .drag-overlay { background: var(--scrim); }
