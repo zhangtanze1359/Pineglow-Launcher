@@ -96,10 +96,8 @@ public sealed class ModContentService
 
 	public Task<List<ModSearchResult>> SearchAsync(ModSearchRequest request, CancellationToken ct = default(CancellationToken))
 	{
-		if (string.IsNullOrWhiteSpace(request.Query))
-		{
-			throw new InvalidOperationException("请输入要搜索的 Mod 名称或关键词。");
-		}
+		// 空 query = 浏览热门（index=downloads）。不再抛错，否则内容库空搜索只能显示
+		// 「没有找到」，新用户必须自己先想到一个关键词才能看到内容。
 		request.Query = ModSearchQueryResolver.Resolve(request.Query);
 		if (request.Source != ModSource.CurseForge)
 		{
@@ -312,7 +310,8 @@ public sealed class ModContentService
 			list.Add(new List<string> { "categories:" + text });
 		}
 		string stringToEscape = JsonSerializer.Serialize(list);
-		string requestUri = $"{"https://api.modrinth.com/v2"}/search?query={Uri.EscapeDataString(request.Query.Trim())}&limit={Math.Clamp(request.Limit, 1, 50)}&index=relevance&facets={Uri.EscapeDataString(stringToEscape)}";
+		string index = string.IsNullOrWhiteSpace(request.Query) ? "downloads" : "relevance";
+		string requestUri = $"{"https://api.modrinth.com/v2"}/search?query={Uri.EscapeDataString(request.Query.Trim())}&limit={Math.Clamp(request.Limit, 1, 50)}&index={index}&facets={Uri.EscapeDataString(stringToEscape)}";
 		using HttpResponseMessage response = await _http.GetAsync(requestUri, ct);
 		response.EnsureSuccessStatusCode();
 		using JsonDocument jsonDocument = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(ct));

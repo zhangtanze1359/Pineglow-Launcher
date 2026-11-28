@@ -37,10 +37,7 @@ public sealed class ResourceContentService
 
 	public async Task<List<ResourceContentProject>> SearchAsync(string query, string minecraftVersion, ResourceContentKind kind, CancellationToken ct = default(CancellationToken))
 	{
-		if (string.IsNullOrWhiteSpace(query))
-		{
-			throw new InvalidOperationException("请输入资源名称或关键词。");
-		}
+		// 空 query = 当前版本热门（index=downloads），与 Mod 搜索口径一致。
 		string projectType = ((kind == ResourceContentKind.Shader) ? "shader" : "resourcepack");
 		List<List<string>> list = new List<List<string>>
 		{
@@ -50,7 +47,8 @@ public sealed class ResourceContentService
 		{
 			list.Add(new List<string> { "versions:" + minecraftVersion });
 		}
-		string requestUri = $"{"https://api.modrinth.com/v2"}/search?query={Uri.EscapeDataString(query.Trim())}&limit=20&index=relevance&facets={Uri.EscapeDataString(JsonSerializer.Serialize(list))}";
+		string index = string.IsNullOrWhiteSpace(query) ? "downloads" : "relevance";
+		string requestUri = $"{"https://api.modrinth.com/v2"}/search?query={Uri.EscapeDataString(query.Trim())}&limit=20&index={index}&facets={Uri.EscapeDataString(JsonSerializer.Serialize(list))}";
 		using HttpResponseMessage response = await _http.GetAsync(requestUri, ct);
 		response.EnsureSuccessStatusCode();
 		using JsonDocument jsonDocument = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(ct));

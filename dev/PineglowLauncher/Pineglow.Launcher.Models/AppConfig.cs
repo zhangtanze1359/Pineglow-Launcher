@@ -91,6 +91,17 @@ public sealed class AppConfig
 	/// <summary>下载源：official / bmclapi（v1.0.4 起 mcbbs 已下线，旧值由 MirrorHelper.Normalize 迁移）</summary>
 	public string DownloadSource { get; set; } = "official";
 
+	/// <summary>
+	/// 用户是否在设置里手动选过下载源。true 后首次自动测速不再覆盖用户选择。
+	/// 老配置没有该字段时为 false；首次自动测速成功后由 <c>/api/sources/auto-select</c> 置位。
+	/// </summary>
+	public bool DownloadSourceUserSelected { get; set; }
+
+	/// <summary>
+	/// 首次自动测速是否已完成。用于避免每次启动都重新测速；若双源都不可达则不置位，下次再试。
+	/// </summary>
+	public bool DownloadSourceAutoSelected { get; set; }
+
 	/// <summary>自更新 manifest 地址；留空表示不检查更新。</summary>
 	public string UpdateUrl { get; set; } = string.Empty;
 

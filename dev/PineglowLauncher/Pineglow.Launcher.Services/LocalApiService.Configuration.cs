@@ -96,6 +96,12 @@ public static partial class LocalApiService
 			// 凭据读取失败时会清空内存密钥，全量 Save 会把空值写回 SecretStore（空值 = 删除），
 			// 误删与下载源迁移无关的凭据（2026-11-22 独立复验阻断项）。
 			string normalizedSource = MirrorHelper.Normalize(config.DownloadSource);
+			// 旧 config.json 没有"手动选过"标记：非 official 的值只能是用户自己选的，
+			// 不能被首次自动测速覆盖。official 则允许自动测速再决定。
+			bool legacyManualSource = !config.DownloadSourceUserSelected
+				&& !config.DownloadSourceAutoSelected
+				&& !normalizedSource.Equals("official", StringComparison.OrdinalIgnoreCase);
+			if (legacyManualSource) config.DownloadSourceUserSelected = true;
 			if (!string.Equals(config.DownloadSource, normalizedSource, StringComparison.Ordinal))
 			{
 				config.DownloadSource = normalizedSource;
@@ -171,28 +177,136 @@ public static partial class LocalApiService
 	}
 
 	/// <summary>
-	/// D3②：实例级设置写入。目前只承载 `autoBackupOnExit`；配置是**按实例**存的，
-	/// 不像 `autoCloseOnExit` 那样是全局开关，所以单开一个端点而不是塞进 `POST /api/config`。
+	/// 实例级设置写入。配置是**按实例**存的，不像 `autoCloseOnExit` 那样是全局开关，
+	/// 所以单开一个端点而不是塞进 `POST /api/config`。
+	/// 空字符串 / 0 表示「跟随全局」，便于把实例从自定义值恢复为默认。
 	/// </summary>
 	private static async Task HandleUpdateInstanceSettingsAsync(HttpListenerRequest request, HttpListenerResponse response, string instanceId)
 	{
 		using JsonDocument body = await ReadBodyAsync(request);
 		JsonElement root = body.RootElement;
-		bool value;
-		lock (ConfigGate)
+		RequestScope scope = BeginWriteScope(instanceId, new ScopeWording
 		{
-		RequestScope scope = BeginReadScope(instanceId);
+			Busy = pid => $"该配置正在运行（进程 {pid}），请先退出游戏再修改设置。"
+		});
 		AppConfig config = scope.Config;
 		GameInstance instance = scope.Instance!;
-			if (root.TryGetProperty("autoBackupOnExit", out JsonElement flag)
-				&& (flag.ValueKind == JsonValueKind.True || flag.ValueKind == JsonValueKind.False))
-			{
-				instance.AutoBackupOnExit = flag.GetBoolean();
-			}
-			value = instance.AutoBackupOnExit;
-			SaveConfig(config);
+
+		string name = JsonUtil.GetString(root, "name")?.Trim();
+		if (name != null)
+		{
+			if (string.IsNullOrWhiteSpace(name)) throw new InvalidOperationException("配置名称不能为空。");
+			if (name.Length > 80) throw new InvalidOperationException("配置名称不能超过 80 个字符。");
+			instance.Name = name;
 		}
-		await WriteJsonAsync(response, 200, new { ok = true, instanceId, autoBackupOnExit = value });
+
+		string gameDirectory = JsonUtil.GetString(root, "gameDirectory");
+		if (gameDirectory != null)
+		{
+			gameDirectory = gameDirectory.Trim();
+			if (gameDirectory.Length == 0)
+			{
+				instance.GameDirectory = string.Empty;
+			}
+			else
+			{
+				if (!Path.IsPathFullyQualified(gameDirectory))
+				{
+					throw new InvalidOperationException("游戏目录必须是完整路径（例如 D:\\Games\\.minecraft）。");
+				}
+				instance.GameDirectory = Path.GetFullPath(gameDirectory);
+			}
+		}
+
+		string javaPath = JsonUtil.GetString(root, "javaPath");
+		if (javaPath != null)
+		{
+			javaPath = javaPath.Trim();
+			if (javaPath.Length == 0)
+			{
+				instance.JavaPath = string.Empty;
+			}
+			else
+			{
+				if (!Path.IsPathFullyQualified(javaPath))
+				{
+					throw new InvalidOperationException("Java 路径必须是完整路径。");
+				}
+				string fullJava = Path.GetFullPath(javaPath);
+				if (!File.Exists(fullJava))
+				{
+					throw new InvalidOperationException("Java 可执行文件不存在：" + fullJava);
+				}
+				instance.JavaPath = fullJava;
+			}
+		}
+
+		if (root.TryGetProperty("maxMemoryMb", out JsonElement maxMemory) && maxMemory.ValueKind == JsonValueKind.Number)
+		{
+			int mb = maxMemory.GetInt32();
+			if (mb < 0 || (mb > 0 && (mb < 512 || mb > 65536)))
+			{
+				throw new InvalidOperationException("内存必须在 512–65536 MB 之间，或设为 0 跟随全局。");
+			}
+			instance.MaxMemoryMb = mb;
+		}
+
+		if (root.TryGetProperty("useAutoMemory", out JsonElement useAuto))
+		{
+			if (useAuto.ValueKind == JsonValueKind.True) instance.UseAutoMemory = true;
+			else if (useAuto.ValueKind == JsonValueKind.False) instance.UseAutoMemory = false;
+		}
+
+		if (root.TryGetProperty("windowWidth", out JsonElement width) && width.ValueKind == JsonValueKind.Number)
+		{
+			int w = width.GetInt32();
+			if (w < 320 || w > 7680) throw new InvalidOperationException("窗口宽度必须在 320–7680 之间。");
+			instance.WindowWidth = w;
+		}
+		if (root.TryGetProperty("windowHeight", out JsonElement height) && height.ValueKind == JsonValueKind.Number)
+		{
+			int h = height.GetInt32();
+			if (h < 240 || h > 4320) throw new InvalidOperationException("窗口高度必须在 240–4320 之间。");
+			instance.WindowHeight = h;
+		}
+
+		if (root.TryGetProperty("autoBackupOnExit", out JsonElement flag)
+			&& (flag.ValueKind == JsonValueKind.True || flag.ValueKind == JsonValueKind.False))
+		{
+			instance.AutoBackupOnExit = flag.GetBoolean();
+		}
+
+		string serverAddress = JsonUtil.GetString(root, "serverAddress");
+		if (serverAddress != null)
+		{
+			instance.ServerAddress = serverAddress.Trim();
+		}
+		if (root.TryGetProperty("serverPort", out JsonElement serverPort) && serverPort.ValueKind == JsonValueKind.Number)
+		{
+			int port = serverPort.GetInt32();
+			if (port > 0 && port <= 65535) instance.ServerPort = port;
+		}
+
+		string notes = JsonUtil.GetString(root, "notes");
+		if (notes != null)
+		{
+			instance.Notes = notes.Length > 2000 ? notes.Substring(0, 2000) : notes;
+		}
+
+		string jvmArgs = JsonUtil.GetString(root, "customJvmArgs");
+		if (jvmArgs != null) instance.CustomJvmArgs = jvmArgs;
+		string gameArgs = JsonUtil.GetString(root, "customGameArgs");
+		if (gameArgs != null) instance.CustomGameArgs = gameArgs;
+
+		SaveConfig(config);
+		object summary = await BuildInstanceSummary(config, instance);
+		await WriteJsonAsync(response, 200, new
+		{
+			ok = true,
+			instanceId,
+			autoBackupOnExit = instance.AutoBackupOnExit,
+			instance = summary
+		});
 	}
 
 	private static void PatchConfig(AppConfig config, JsonElement root)

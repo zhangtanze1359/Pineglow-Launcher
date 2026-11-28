@@ -73,21 +73,22 @@ public static partial class LocalApiService
 		{
 			entry = new DownloadTaskEntry
 			{
-				Id = "dlv" + DateTimeOffset.Now.ToUnixTimeMilliseconds(),
+				Id = "dlv" + DateTimeOffset.Now.ToUnixTimeMilliseconds() + Guid.NewGuid().ToString("N").Substring(0, 6),
 				VersionId = versionId,
 				Status = "queued",
 				Message = "排队中",
 				StartedAt = DateTimeOffset.Now,
-				InstanceId = linkInstanceId
+				InstanceId = linkInstanceId,
+				Cancellation = new CancellationTokenSource()
 			};
 			DownloadTasks.Add(entry);
 		}
 
-		_ = Task.Run(() => RunDownloadTaskAsync(entry, gameDir));
+		_ = Task.Run(() => RunDownloadTaskAsync(entry, gameDir, entry.Cancellation!.Token));
 		await WriteJsonAsync(response, 200, new { ok = true, id = entry.Id, versionId, status = "queued", instanceId = entry.InstanceId });
 	}
 
-	private static async Task RunDownloadTaskAsync(DownloadTaskEntry entry, string gameDir)
+	private static async Task RunDownloadTaskAsync(DownloadTaskEntry entry, string gameDir, CancellationToken ct)
 	{
 		try
 		{
@@ -95,6 +96,8 @@ public static partial class LocalApiService
 			{
 				entry.Status = "downloading";
 				entry.Message = "正在获取版本元数据";
+				entry.SpeedSampleAt = DateTimeOffset.Now;
+				entry.SpeedSampleBytes = entry.DownloadedBytes;
 			}
 
 			var downloader = new MinecraftDownloader(Outbound.Api, msg =>
@@ -108,14 +111,25 @@ public static partial class LocalApiService
 				lock (DownloadGate)
 				{
 					entry.Progress = progress.Percentage;
+					entry.DownloadedBytes = progress.DownloadedBytes;
+					entry.TotalBytes = progress.TotalBytes;
 					if (!string.IsNullOrWhiteSpace(progress.Message))
 					{
 						entry.Message = progress.Message;
 					}
+					DateTimeOffset now = DateTimeOffset.Now;
+					double seconds = (now - entry.SpeedSampleAt).TotalSeconds;
+					if (seconds >= 0.5)
+					{
+						long delta = progress.DownloadedBytes - entry.SpeedSampleBytes;
+						if (delta >= 0) entry.BytesPerSecond = delta / seconds;
+						entry.SpeedSampleAt = now;
+						entry.SpeedSampleBytes = progress.DownloadedBytes;
+					}
 				}
 			});
 
-			await downloader.InstallVersionAsync(gameDir, entry.VersionId, CancellationToken.None);
+			await downloader.InstallVersionAsync(gameDir, entry.VersionId, ct);
 			// N10-01：下载完成后把目标实例关联到新版本（请求时指定了 instanceId 才做）。
 			// 只在实例当前没有版本时才顺带补 BaseMinecraftVersion，避免覆盖加载器信息。
 			string linkedInstanceId = entry.InstanceId;
@@ -134,37 +148,228 @@ public static partial class LocalApiService
 			{
 				entry.Status = "completed";
 				entry.Progress = 1.0;
+				entry.BytesPerSecond = 0;
 				entry.ResultInstanceId = linkedInstanceId;
 				entry.Message = "安装完成";
 			}
+			RemoveQueuedDownload(entry.Id);
+		}
+		catch (OperationCanceledException) when (entry.PauseRequested || ct.IsCancellationRequested)
+		{
+			lock (DownloadGate)
+			{
+				entry.Status = "paused";
+				entry.BytesPerSecond = 0;
+				entry.Message = "已暂停，可继续下载";
+			}
+			UpsertQueuedDownload(entry, VersionDownloadQueueState.Paused, entry.Message);
 		}
 		catch (Exception ex)
 		{
 			lock (DownloadGate)
 			{
 				entry.Status = "failed";
+				entry.BytesPerSecond = 0;
 				entry.Message = ex.Message;
 			}
+			UpsertQueuedDownload(entry, VersionDownloadQueueState.Failed, ex.Message);
 		}
+	}
+
+	private static void UpsertQueuedDownload(DownloadTaskEntry entry, VersionDownloadQueueState state, string message)
+	{
+		try
+		{
+			AppConfig config = LoadConfig();
+			VersionDownloadQueueItem? item = config.DownloadQueue.FirstOrDefault(x => x.Id == entry.Id);
+			if (item == null)
+			{
+				item = new VersionDownloadQueueItem
+				{
+					Id = entry.Id,
+					VersionId = entry.VersionId,
+					InstanceId = entry.InstanceId,
+					CreatedAt = entry.StartedAt
+				};
+				config.DownloadQueue.Add(item);
+			}
+			item.State = state;
+			item.Progress = entry.Progress;
+			item.DownloadedBytes = entry.DownloadedBytes;
+			item.TotalBytes = entry.TotalBytes;
+			item.Message = message;
+			SaveConfig(config);
+		}
+		catch
+		{
+			// 暂停/失败记录的持久化失败不应把下载线程再抛一次。
+		}
+	}
+
+	private static void RemoveQueuedDownload(string taskId)
+	{
+		try
+		{
+			AppConfig config = LoadConfig();
+			int removed = config.DownloadQueue.RemoveAll(x => x.Id == taskId);
+			if (removed > 0) SaveConfig(config);
+		}
+		catch
+		{
+		}
+	}
+
+	private static async Task HandlePauseDownloadAsync(HttpListenerResponse response, string taskId)
+	{
+		DownloadTaskEntry? entry = null;
+		string? earlyStatus = null;
+		lock (DownloadGate)
+		{
+			entry = DownloadTasks.FirstOrDefault(x => x.Id == taskId);
+			if (entry != null)
+			{
+				if (entry.Status == "downloading" || entry.Status == "queued")
+				{
+					entry.PauseRequested = true;
+					entry.Status = "paused";
+					entry.BytesPerSecond = 0;
+					entry.Message = "已暂停，可继续下载";
+					try { entry.Cancellation?.Cancel(); } catch { }
+				}
+				else
+				{
+					earlyStatus = entry.Status;
+				}
+			}
+		}
+		if (entry == null)
+		{
+			await WriteJsonAsync(response, 404, new { ok = false, message = "下载任务不存在或已结束" });
+			return;
+		}
+		if (earlyStatus != null)
+		{
+			await WriteJsonAsync(response, 200, new { ok = true, id = entry.Id, status = earlyStatus });
+			return;
+		}
+		UpsertQueuedDownload(entry, VersionDownloadQueueState.Paused, entry.Message);
+		await WriteJsonAsync(response, 200, new { ok = true, id = entry.Id, status = "paused" });
+	}
+
+	private static async Task HandleResumeDownloadAsync(HttpListenerResponse response, string taskId, bool retry)
+	{
+		DownloadTaskEntry? entry;
+		lock (DownloadGate)
+		{
+			entry = DownloadTasks.FirstOrDefault(x => x.Id == taskId);
+		}
+		if (entry == null)
+		{
+			// 重启后内存任务丢失：从持久化队列恢复。
+			AppConfig queuedConfig = LoadConfig();
+			VersionDownloadQueueItem? queued = queuedConfig.DownloadQueue.FirstOrDefault(x => x.Id == taskId);
+			if (queued == null)
+			{
+				await WriteJsonAsync(response, 404, new { ok = false, message = "下载任务不存在或已完成" });
+				return;
+			}
+			entry = new DownloadTaskEntry
+			{
+				Id = queued.Id,
+				VersionId = queued.VersionId,
+				InstanceId = queued.InstanceId,
+				Status = "queued",
+				Message = "继续下载",
+				StartedAt = queued.CreatedAt,
+				Progress = queued.Progress,
+				DownloadedBytes = queued.DownloadedBytes,
+				TotalBytes = queued.TotalBytes
+			};
+			lock (DownloadGate) { DownloadTasks.Add(entry); }
+			queuedConfig.DownloadQueue.RemoveAll(x => x.Id == taskId);
+			SaveConfig(queuedConfig);
+		}
+
+		string? busyStatus = null;
+		lock (DownloadGate)
+		{
+			if (entry.Status == "downloading" || entry.Status == "queued") busyStatus = entry.Status;
+			else if (entry.Status == "completed") busyStatus = "completed";
+			else
+			{
+				entry.PauseRequested = false;
+				entry.Status = "queued";
+				entry.Message = retry ? "重试中" : "继续下载";
+				entry.BytesPerSecond = 0;
+				entry.Cancellation = new CancellationTokenSource();
+			}
+		}
+		if (busyStatus != null)
+		{
+			await WriteJsonAsync(response, 200, new { ok = true, id = entry.Id, status = busyStatus });
+			return;
+		}
+		RemoveQueuedDownload(entry.Id);
+		string gameDir = ResolveGameDirectory(LoadConfig(), null);
+		CancellationTokenSource cts = entry.Cancellation!;
+		_ = Task.Run(() => RunDownloadTaskAsync(entry, gameDir, cts.Token));
+		await WriteJsonAsync(response, 200, new { ok = true, id = entry.Id, status = "queued" });
 	}
 
 	private static async Task HandleListDownloadsAsync(HttpListenerResponse response)
 	{
-		object[] snapshot;
+		List<object> snapshot = new List<object>();
+		HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
 		lock (DownloadGate)
 		{
-			snapshot = DownloadTasks.Select(t => new
+			foreach (DownloadTaskEntry task in DownloadTasks)
 			{
-				t.Id,
-				t.VersionId,
-				t.InstanceId,
-				t.ResultInstanceId,
-				name = "Minecraft " + t.VersionId + " 客户端",
-				t.Status,
-				t.Progress,
-				t.Message,
-				t.StartedAt
-			}).ToArray();
+				ids.Add(task.Id);
+				snapshot.Add(new
+				{
+					task.Id,
+					task.VersionId,
+					task.InstanceId,
+					task.ResultInstanceId,
+					name = "Minecraft " + task.VersionId + " 客户端",
+					task.Status,
+					task.Progress,
+					task.DownloadedBytes,
+					task.TotalBytes,
+					task.BytesPerSecond,
+					task.Message,
+					task.StartedAt,
+					canPause = task.Status == "downloading" || task.Status == "queued",
+					canResume = task.Status == "paused" || task.Status == "failed",
+					canRetry = task.Status == "failed"
+				});
+			}
+		}
+		// 重启后内存任务已消失，但暂停/失败的记录还在 config 里：合并返回，界面才能继续。
+		// 有内存任务时不做这次读取，避免 1 秒轮询每次都读一遍 config.json。
+		AppConfig config = DownloadTasks.Count == 0 ? LoadConfig() : new AppConfig();
+		foreach (VersionDownloadQueueItem queued in config.DownloadQueue)
+		{
+			if (ids.Contains(queued.Id)) continue;
+			string status = queued.State == VersionDownloadQueueState.Failed ? "failed" : "paused";
+			snapshot.Add(new
+			{
+				queued.Id,
+				queued.VersionId,
+				queued.InstanceId,
+				ResultInstanceId = "",
+				name = "Minecraft " + queued.VersionId + " 客户端",
+				Status = status,
+				queued.Progress,
+				queued.DownloadedBytes,
+				queued.TotalBytes,
+				BytesPerSecond = 0.0,
+				queued.Message,
+				queued.CreatedAt,
+				canPause = false,
+				canResume = true,
+				canRetry = status == "failed"
+			});
 		}
 
 		await WriteJsonAsync(response, 200, new { tasks = snapshot });

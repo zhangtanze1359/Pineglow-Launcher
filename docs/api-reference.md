@@ -35,7 +35,7 @@
 ### 系统
 <!-- API-TABLE-BEGIN -->
 > 口径说明：下表由 `scripts/gen-api-reference.cjs` 从
-> `LocalApiService.Routing.cs` 的 `ApiRoute` 登记逐条派生（2026-11-28 实测 88 条），"用途"列沿用旧文档可匹配行的描述、新端点暂用代码里的业务意图。
+> `LocalApiService.Routing.cs` 的 `ApiRoute` 登记逐条派生（2026-11-28 实测 96 条），"用途"列沿用旧文档可匹配行的描述、新端点暂用代码里的业务意图。
 > 参数段按位置标注（`{p2}` = 第 2 段，handlers 里即 `s[2]`）；以 `/…` 结尾的是区间兜底路由。
 >
 ### 系统
@@ -55,12 +55,15 @@
 |---|---|---|
 | `/api/instances` | GET | 实例列表 / 新建 |
 | `/api/instances` | POST | 实例列表 / 新建 |
+| `/api/instances/duplicate` | POST | 复制实例配置 |
 | `/api/instances/import` | POST | 拖拽/选文件导入实例包 |
 | `/api/instances/import/cancel` | POST | 取消导入 |
 | `/api/instances/import/upload-begin` | POST | 开始分块导入 |
 | `/api/instances/import/upload-chunk` | POST | 追加分块 |
 | `/api/instances/import/upload-finish` | POST | 完成分块导入 |
+| `/api/instances/open-directory` | POST | 打开实例游戏目录 |
 | `/api/instances/register` | POST | 把已存在的游戏目录挂回实例列表（MR03）。只新增配置记录，**不创建/移动/删除任何文件**；目录不存在或已在列表中返回 400 |
+| `/api/instances/repair` | POST | 补齐实例运行文件 |
 | `/api/instances/settings` | POST | 更新实例设置 |
 | `/api/instances/{p2}` | GET | 实例详情 |
 | `/api/instances/{p2}/bisect` | GET | **MR07**：查询是否有未完成的二分定位会话（只读）。返回 `pending/sessionId/status/step/rounds/conflicts[]/canRestore/canContinue`；`conflicts` 是磁盘与落盘记录的逐项差异，不靠文件名猜 |
@@ -124,6 +127,9 @@
 | 端点 | 方法 | 用途 |
 |---|---|---|
 | `/api/downloads` | GET | 版本下载任务状态（轮询） |
+| `/api/downloads/{p2}/pause` | POST | 暂停下载 |
+| `/api/downloads/{p2}/resume` | POST | 继续下载 |
+| `/api/downloads/{p2}/retry` | POST | 重试下载 |
 
 ### 内容（Mod/整合包/资源）
 | 端点 | 方法 | 用途 |
@@ -146,6 +152,7 @@
 | 端点 | 方法 | 用途 |
 |---|---|---|
 | `/api/sources` | GET | 下载源列表 + 测速 |
+| `/api/sources/auto-select` | POST | 首次自动选择下载源 |
 | `/api/sources/select` | POST | 切换下载源 |
 
 ### 服务器（`/api/servers`）
@@ -163,6 +170,11 @@
 | `/api/feedback/last` | GET | 最近一条反馈 |
 | `/api/news` | GET | 新闻列表 |
 | `/api/worlds` | GET | 世界/存档列表 |
+
+### 其他（`onboarding`）
+| 端点 | 方法 | 用途 |
+|---|---|---|
+| `/api/onboarding/scan` | GET | 扫描已有游戏目录 |
 
 ### 其他（`news-image`）
 | 端点 | 方法 | 用途 |

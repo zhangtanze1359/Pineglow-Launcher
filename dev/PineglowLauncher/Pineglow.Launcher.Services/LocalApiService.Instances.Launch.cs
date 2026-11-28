@@ -23,8 +23,21 @@ namespace Pineglow.Launcher.Services;
 /// </summary>
 public static partial class LocalApiService
 {
-	private static async Task HandleLaunchAsync(HttpListenerResponse response, string instanceId)
+	private static async Task HandleLaunchAsync(HttpListenerRequest request, HttpListenerResponse response, string instanceId)
 	{
+		// 「继续上次」直连失败时，界面会用 skipServer=true 再启动一次（只启动游戏，不进服）。
+		// 这是一个显式请求字段，不在服务端猜“上次服务器”。
+		bool skipServer = false;
+		try
+		{
+			using JsonDocument body = await ReadBodyAsync(request);
+			skipServer = body.RootElement.TryGetProperty("skipServer", out JsonElement skip)
+				&& skip.ValueKind == JsonValueKind.True;
+		}
+		catch
+		{
+			// 空 body / 非 JSON 不影响正常启动。
+		}
 		// MR03 收尾之三（A7 剩余项：**严格原子性**）：
 		// 把「检查是否在运行」与「登记启动中占位」合并为一次原子预约（TryBeginLaunch 内部用 TryAdd）。
 		// 修复前是「先 IsRunning 再 MarkRunning」，两次并发请求之间存在窗口，可能**都**通过检查
@@ -39,7 +52,7 @@ public static partial class LocalApiService
 
 		try
 		{
-			await LaunchBodyAsync(response, instanceId);
+			await LaunchBodyAsync(response, instanceId, skipServer);
 		}
 		finally
 		{
@@ -50,7 +63,7 @@ public static partial class LocalApiService
 		}
 	}
 
-	private static async Task LaunchBodyAsync(HttpListenerResponse response, string instanceId)
+	private static async Task LaunchBodyAsync(HttpListenerResponse response, string instanceId, bool skipServer = false)
 	{
 		// N09-09（退出归属，第六轮修复）：在进程拉起之前先读一次退出事件号，
 		// 随成功响应回传给界面作为「历史分界」——分界之后的退出才可能属于本次启动。
@@ -126,8 +139,8 @@ public static partial class LocalApiService
 			MaxMemoryMb = instance.MaxMemoryMb > 0 ? instance.MaxMemoryMb : config.MaxMemoryMb,
 			WindowWidth = instance.WindowWidth,
 			WindowHeight = instance.WindowHeight,
-			ServerHost = instance.ServerAddress?.Trim() ?? string.Empty,
-			ServerPort = instance.ServerPort > 0 ? instance.ServerPort.ToString() : "25565",
+			ServerHost = skipServer ? string.Empty : (instance.ServerAddress?.Trim() ?? string.Empty),
+			ServerPort = skipServer ? "25565" : (instance.ServerPort > 0 ? instance.ServerPort.ToString() : "25565"),
 			AccountMode = mode,
 			PlayerUuid = playerUuid,
 			AccessToken = accessToken,

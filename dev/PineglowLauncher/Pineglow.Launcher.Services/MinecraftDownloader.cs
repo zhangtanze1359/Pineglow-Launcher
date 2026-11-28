@@ -24,6 +24,12 @@ public sealed class MinecraftDownloader
 
 	private readonly Action<MinecraftDownloadProgress>? _progress;
 
+	// 字节级进度：用于任务卡的“已下 / 总大小”、速度和剩余时间。
+	// 多个库/资源文件并行下载，计数必须 Interlocked；总大小在版本元数据解析后估算。
+	private long _downloadedBytes;
+	private long _totalBytes;
+	private long _lastByteReportTicks;
+
 	public MinecraftDownloader(HttpClient http, Action<string> log, Action<MinecraftDownloadProgress>? progress = null)
 	{
 		_http = http;
@@ -110,6 +116,9 @@ public sealed class MinecraftDownloader
 		await DownloadFileAsync(selected.Url, versionJsonPath, null, ct);
 		Report("版本元数据下载完成", 0.05);
 		MinecraftVersion version = await VersionResolver.ResolveAsync(gameDirectory, selected.Id);
+		_totalBytes = EstimateVersionBytes(version) + await PrepareAssetIndexBytesAsync(gameDirectory, version, ct);
+		// 续传：.download 文件已经占了一些进度，不能从 0 重新算。
+		Interlocked.Exchange(ref _downloadedBytes, SumPartialBytes(gameDirectory));
 		await DownloadClientJarAsync(gameDirectory, selected.Id, version, ct);
 		Report("游戏客户端文件下载完成", 0.1);
 		await DownloadLibrariesAsync(gameDirectory, version, ct);
@@ -126,6 +135,23 @@ public sealed class MinecraftDownloader
 		await DownloadLibrariesAsync(gameDirectory, version, ct);
 		await DownloadAssetsAsync(gameDirectory, version, ct);
 		_log("已修复本地版本 " + versionId);
+	}
+
+	private static long SumPartialBytes(string gameDirectory)
+	{
+		try
+		{
+			return Directory.EnumerateFiles(gameDirectory, "*.download", SearchOption.AllDirectories)
+				.Sum(path =>
+				{
+					try { return new FileInfo(path).Length; }
+					catch { return 0L; }
+				});
+		}
+		catch
+		{
+			return 0;
+		}
 	}
 
 	private async Task DownloadClientJarAsync(string gameDirectory, string versionId, MinecraftVersion version, CancellationToken ct)
@@ -210,6 +236,72 @@ public sealed class MinecraftDownloader
 			_log(label + ": " + Path.GetFileName(text3));
 			await DownloadFileAsync(text2, text3, expectedSha, ct);
 		}
+	}
+
+	/// <summary>从版本 JSON 估算 client + libraries 的可下载字节数（不含资源对象）。</summary>
+	private static long EstimateVersionBytes(MinecraftVersion version)
+	{
+		long total = 0;
+		if (version.Downloads.HasValue
+			&& version.Downloads.Value.ValueKind == JsonValueKind.Object
+			&& version.Downloads.Value.TryGetProperty("client", out JsonElement client))
+		{
+			total += JsonUtil.GetInt64(client, "size") ?? 0;
+		}
+		foreach (JsonElement library in version.Libraries)
+		{
+			if (!RulesEvaluator.IsAllowed(library)
+				|| !library.TryGetProperty("downloads", out JsonElement downloads)
+				|| downloads.ValueKind != JsonValueKind.Object)
+			{
+				continue;
+			}
+			if (downloads.TryGetProperty("artifact", out JsonElement artifact))
+			{
+				total += JsonUtil.GetInt64(artifact, "size") ?? 0;
+			}
+			string classifier = SelectNativeClassifier(library);
+			if (!string.IsNullOrWhiteSpace(classifier)
+				&& downloads.TryGetProperty("classifiers", out JsonElement classifiers)
+				&& classifiers.ValueKind == JsonValueKind.Object
+				&& classifiers.TryGetProperty(classifier, out JsonElement native))
+			{
+				total += JsonUtil.GetInt64(native, "size") ?? 0;
+			}
+		}
+		return total;
+	}
+
+	/// <summary>
+	/// 先把资源索引取到本地并累加所有对象大小。索引很小，先取它可以让后续
+	/// 资源下载有准确的“总大小”，而不是边下边涨。
+	/// </summary>
+	private async Task<long> PrepareAssetIndexBytesAsync(string gameDirectory, MinecraftVersion version, CancellationToken ct)
+	{
+		JsonElement? assetIndex = version.AssetIndex;
+		if (!assetIndex.HasValue || assetIndex.Value.ValueKind != JsonValueKind.Object)
+		{
+			return 0;
+		}
+		JsonElement value = assetIndex.Value;
+		string id = JsonUtil.GetString(value, "id") ?? version.Assets ?? version.Id;
+		string url = JsonUtil.GetString(value, "url");
+		string sha1 = JsonUtil.GetString(value, "sha1");
+		if (string.IsNullOrWhiteSpace(url)) return 0;
+		string indexPath = Path.Combine(gameDirectory, "assets", "indexes", id + ".json");
+		Directory.CreateDirectory(Path.GetDirectoryName(indexPath));
+		await DownloadFileAsync(url, indexPath, sha1, ct, quiet: true);
+		long total = JsonUtil.GetInt64(value, "size") ?? 0;
+		using FileStream stream = File.OpenRead(indexPath);
+		using JsonDocument doc = await JsonDocument.ParseAsync(stream, default(JsonDocumentOptions), ct);
+		if (doc.RootElement.TryGetProperty("objects", out JsonElement objects) && objects.ValueKind == JsonValueKind.Object)
+		{
+			foreach (JsonProperty item in objects.EnumerateObject())
+			{
+				total += JsonUtil.GetInt64(item.Value, "size") ?? 0;
+			}
+		}
+		return total;
 	}
 
 	private async Task DownloadAssetsAsync(string gameDirectory, MinecraftVersion version, CancellationToken ct)
@@ -349,7 +441,15 @@ public sealed class MinecraftDownloader
 				await using (Stream input = await response.Content.ReadAsStreamAsync(ct))
 				{
 					await using FileStream output = new FileStream(temp, append ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
-					await input.CopyToAsync(output, ct);
+					byte[] buffer = new byte[81920];
+					while (true)
+					{
+						int read = await input.ReadAsync(buffer, ct);
+						if (read <= 0) break;
+						await output.WriteAsync(buffer.AsMemory(0, read), ct);
+						Interlocked.Add(ref _downloadedBytes, read);
+						ReportByteProgressIfDue(Path.GetFileName(outputPath));
+					}
 				}
 				if (!string.IsNullOrWhiteSpace(expectedSha1) && !Sha1Matches(temp, expectedSha1))
 				{
@@ -414,8 +514,24 @@ public sealed class MinecraftDownloader
 		return $"{(double)bytes / 1024.0:0.0} KB";
 	}
 
+	private void ReportByteProgressIfDue(string fileName)
+	{
+		long now = Stopwatch.GetTimestamp();
+		long last = Interlocked.Read(ref _lastByteReportTicks);
+		// ~250ms 一次，避免每个 80KB 块都推一条 UI 更新把通道刷爆。
+		if (now - last < Stopwatch.Frequency / 4) return;
+		if (Interlocked.CompareExchange(ref _lastByteReportTicks, now, last) != last) return;
+		Report("正在下载：" + fileName, 0.0);
+	}
+
 	private void Report(string message, double percentage)
 	{
-		_progress?.Invoke(new MinecraftDownloadProgress(message, Math.Clamp(percentage, 0.0, 1.0)));
+		long downloaded = Interlocked.Read(ref _downloadedBytes);
+		long total = Interlocked.Read(ref _totalBytes);
+		_progress?.Invoke(new MinecraftDownloadProgress(
+			message,
+			Math.Clamp(percentage, 0.0, 1.0),
+			downloaded,
+			total));
 	}
 }

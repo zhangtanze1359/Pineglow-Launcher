@@ -70,6 +70,9 @@ public static partial class LocalApiService
 
 		/* ---------- 实例 ---------- */
 
+		// 首次打开：扫描已有 .minecraft / PCL2 / HMCL 目录（只登记，不搬文件）。
+		r.Add(ApiRoute.Exact("GET", 3, "扫描已有游戏目录", (ctx, _) => HandleOnboardingScanAsync(ctx.Response), (1, "onboarding"), (2, "scan")));
+
 		r.Add(ApiRoute.Exact("GET", 2, "实例列表", (ctx, _) => HandleListInstancesAsync(ctx.Response), (1, "instances")));
 		r.Add(ApiRoute.Exact("POST", 2, "创建实例", (ctx, _) => HandleCreateInstanceAsync(ctx.Request, ctx.Response), (1, "instances")));
 		r.Add(ApiRoute.Exact("GET", 3, "实例详情", (ctx, s) => HandleInstanceDetailAsync(ctx.Response, s[2]), (1, "instances")));
@@ -82,8 +85,12 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("POST", 4, "追加分块", (ctx, _) => HandleImportUploadChunkAsync(ctx.Request, ctx.Response), (1, "instances"), (2, "import"), (3, "upload-chunk")));
 		r.Add(ApiRoute.Exact("POST", 4, "完成分块导入", (ctx, _) => HandleImportUploadFinishAsync(ctx.Request, ctx.Response), (1, "instances"), (2, "import"), (3, "upload-finish")));
 		r.Add(ApiRoute.Exact("POST", 3, "重新挂回磁盘上的游戏目录", (ctx, _) => HandleRegisterInstanceAsync(ctx.Request, ctx.Response), (1, "instances"), (2, "register")));
-		// D3②：实例级设置（目前只有「退出后自动备份」一个字段）。
+		// 实例级设置：目录 / Java / 内存 / 窗口 / 退出后自动备份。
 		r.Add(ApiRoute.Exact("POST", 3, "更新实例设置", (ctx, s) => HandleUpdateInstanceSettingsAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (2, "settings")));
+		// 复制配置：只复制配置项，不复制文件，共用原配置的游戏目录。
+		r.Add(ApiRoute.Exact("POST", 3, "复制实例配置", (ctx, s) => HandleDuplicateInstanceAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (2, "duplicate")));
+		r.Add(ApiRoute.Exact("POST", 3, "打开实例游戏目录", (ctx, s) => HandleOpenInstanceDirectoryAsync(ctx.Response, s[2]), (1, "instances"), (2, "open-directory")));
+		r.Add(ApiRoute.Exact("POST", 3, "补齐实例运行文件", (ctx, s) => HandleRepairInstanceAsync(ctx.Response, s[2]), (1, "instances"), (2, "repair")));
 
 		// 诊断取消必须先于任何更宽松的 diagnose 匹配。
 		r.Add(ApiRoute.Exact("POST", 5, "取消 AI 诊断", (ctx, s) => HandleCancelDiagnoseAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "diagnose"), (4, "cancel")));
@@ -127,7 +134,7 @@ public static partial class LocalApiService
 
 		// 长度 4 的实例动作：按 seg[3] 区分，逐一显式登记（不再有"通用块 + 内嵌守卫"）。
 		r.Add(ApiRoute.Exact("POST", 4, "删除实例", (ctx, s) => HandleDeleteInstanceAsync(ctx.Response, s[2]), (1, "instances"), (3, "delete")));
-		r.Add(ApiRoute.Exact("POST", 4, "启动游戏", (ctx, s) => HandleLaunchAsync(ctx.Response, s[2]), (1, "instances"), (3, "launch")));
+		r.Add(ApiRoute.Exact("POST", 4, "启动游戏", (ctx, s) => HandleLaunchAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "launch")));
 		r.Add(ApiRoute.Exact("POST", 4, "AI 诊断", (ctx, s) => HandleDiagnoseInstanceAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "diagnose")));
 		r.Add(ApiRoute.Exact("GET", 4, "启动前检查", (ctx, s) => HandlePrelaunchCheckAsync(ctx.Response, s[2]), (1, "instances"), (3, "prelaunch-check")));
 		r.Add(ApiRoute.Exact("GET", 4, "存档列表", (ctx, s) => HandleListSavesAsync(ctx.Response, s[2]), (1, "instances"), (3, "saves")));
@@ -160,6 +167,9 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("GET", 3, "远端版本列表", (ctx, _) => HandleListRemoteVersionsAsync(ctx.Response), (1, "versions"), (2, "remote")));
 		r.Add(ApiRoute.Exact("POST", 3, "下载版本", (ctx, _) => HandleDownloadVersionAsync(ctx.Request, ctx.Response), (1, "versions"), (2, "download")));
 		r.Add(ApiRoute.Exact("GET", 2, "下载任务列表", (ctx, _) => HandleListDownloadsAsync(ctx.Response), (1, "downloads")));
+		r.Add(ApiRoute.Exact("POST", 4, "暂停下载", (ctx, s) => HandlePauseDownloadAsync(ctx.Response, s[2]), (1, "downloads"), (3, "pause")));
+		r.Add(ApiRoute.Exact("POST", 4, "继续下载", (ctx, s) => HandleResumeDownloadAsync(ctx.Response, s[2], retry: false), (1, "downloads"), (3, "resume")));
+		r.Add(ApiRoute.Exact("POST", 4, "重试下载", (ctx, s) => HandleResumeDownloadAsync(ctx.Response, s[2], retry: true), (1, "downloads"), (3, "retry")));
 
 		/* ---------- 新闻 ---------- */
 
@@ -194,6 +204,7 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("GET", 2, "游玩统计", (ctx, _) => HandleGetStatsAsync(ctx.Response), (1, "stats")));
 		r.Add(ApiRoute.Exact("GET", 2, "下载源列表", (ctx, _) => HandleListSourcesAsync(ctx.Response), (1, "sources")));
 		r.Add(ApiRoute.Exact("POST", 3, "选择下载源", (ctx, _) => HandleSelectSourceAsync(ctx.Request, ctx.Response), (1, "sources"), (2, "select")));
+		r.Add(ApiRoute.Exact("POST", 3, "首次自动选择下载源", (ctx, _) => HandleAutoSelectSourceAsync(ctx.Response), (1, "sources"), (2, "auto-select")));
 
 		r.Add(ApiRoute.Exact("GET", 2, "服务器列表", (ctx, _) => HandleListServersAsync(ctx.Response), (1, "servers")));
 		r.Add(ApiRoute.Exact("POST", 2, "添加服务器", (ctx, _) => HandleAddServerAsync(ctx.Request, ctx.Response), (1, "servers")));

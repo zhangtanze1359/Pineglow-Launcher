@@ -62,11 +62,9 @@ public static partial class LocalApiService
 		string gameVersion = request.QueryString["gameVersion"] ?? string.Empty;
 		string loader = request.QueryString["loader"] ?? string.Empty;
 		string source = request.QueryString["source"] ?? "modrinth";
-		if (string.IsNullOrWhiteSpace(query))
-		{
-			await WriteJsonAsync(response, 200, new { results = new object[0] });
-			return;
-		}
+		// 空 query 不再直接返回空列表：前端把它当作「当前版本热门」浏览模式，
+		// 由各内容服务用 index=downloads 取热门项目（搜索框留空时也有内容可看）。
+		bool popular = string.IsNullOrWhiteSpace(query);
 
 		using CancellationTokenSource cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
 		AppConfig config = LoadConfig();
@@ -76,7 +74,7 @@ public static partial class LocalApiService
 			{
 				case "modpack":
 				{
-					List<ModpackProject> packs = await new ModrinthModpackService(Outbound.Api).SearchAsync(query, cts.Token);
+					List<ModpackProject> packs = await new ModrinthModpackService(Outbound.Api).SearchAsync(query, gameVersion, cts.Token);
 					// modpack 当前只走 Modrinth；保留 source 字段以便前端统一处理
 					string packSource = "modrinth";
 					foreach (ModpackProject p in packs)
@@ -141,6 +139,19 @@ public static partial class LocalApiService
 				default:
 				{
 					string modSource = source.Equals("curseforge", StringComparison.OrdinalIgnoreCase) ? "curseforge" : "modrinth";
+					if (popular && modSource == "curseforge")
+					{
+						// CurseForge 的搜索接口没有可靠的「空查询按下载量」模式；
+						// 与其返回假空态，不如给前端一个可执行的提示：输入关键词或切到 Modrinth。
+						await WriteJsonAsync(response, 400, new
+						{
+							ok = false,
+							code = "content.query-required",
+							results = new object[0],
+							error = "CurseForge 浏览热门需要关键词，请切到 Modrinth 查看当前版本热门。"
+						});
+						return;
+					}
 					ModSearchRequest req = new ModSearchRequest
 					{
 						Source = modSource == "curseforge" ? ModSource.CurseForge : ModSource.Modrinth,

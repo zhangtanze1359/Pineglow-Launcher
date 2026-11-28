@@ -43,6 +43,7 @@ const DEFAULT_DEPS = Object.freeze({
 	openModal: NOOP,
 	closeModal: NOOP,
 	invalidate: NOOP,
+	goTo: NOOP,
 	refreshSidebarAccount: NOOP,
 	openAiManage: NOOP,
 	addUpdateBindings: NOOP,
@@ -68,6 +69,8 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ 
 function uiText(zh, en) { return SG.locale === 'en' ? en : zh; }
 /* AI 设置防重锁：原在 launcher.js，随视图一起搬来（只有设置页用它） */
 let aiSettingsSaving = false;
+/** renderSettings 最近一次加载到的账号；bindSettings 里的切换/删除用它，避免引用 launcher 的私有变量。 */
+let accountCache = [];
 
 /* ---------------- 整页重渲染（本模块自递归） ---------------- */
 async function rerenderInPlace() {
@@ -169,6 +172,149 @@ function renderAccountCards(accounts) {
 	}).join('');
 }
 
+/* ==================== 账户入口：设置页与侧栏共用 ==================== */
+
+/**
+ * 微软设备码登录。设置页按钮、侧栏换号、启动时“登录过期”都调用同一个流程，
+ * 避免三处各写一套轮询。返回 true 表示登录成功。
+ */
+async function openMicrosoftLogin() {
+	try {
+		const info = await SG.api.microsoftDeviceStart();
+		if (!info || !info.ok) throw new Error((info && info.message) || '无法创建微软登录码');
+		const userCode = info.userCode || '';
+		const verifyUrl = info.verificationUriComplete || info.verificationUri || 'https://microsoft.com/link';
+		const interval = Math.max(3, info.interval || 5);
+		D.openModal([
+			'<div class="modal-title">' + esc(t('set.microsoftDeviceTitle')) + '</div>',
+			'<div class="page-sub">' + esc(t('set.microsoftDeviceDesc')) + '</div>',
+			'<div style="text-align:center;margin:18px 0;padding:22px;background:var(--card);border:1px solid var(--border);border-radius:12px;">',
+			'  <div style="font-size:13px;color:var(--muted);margin-bottom:10px;">' + esc(t('set.microsoftDeviceStep1')) + '</div>',
+			'  <a href="' + esc(verifyUrl) + '" target="_blank" rel="noopener" style="color:var(--green);font-weight:600;word-break:break-all;">' + esc(verifyUrl) + '</a>',
+			'  <div style="font-size:13px;color:var(--muted);margin:14px 0 8px;">' + esc(t('set.microsoftDeviceStep2')) + '</div>',
+			'  <div style="font-family:var(--font-head);font-size:34px;font-weight:700;letter-spacing:8px;color:var(--text);">' + esc(userCode) + '</div>',
+			'  <div style="font-size:12px;color:var(--muted);margin-top:14px;" id="msDeviceStatus">' + esc(t('set.microsoftDeviceWaiting')) + '</div>',
+			'</div>',
+			'<div class="modal-actions">',
+			'  <button class="modal-btn" id="msDeviceCancel">' + esc(t('common.cancel')) + '</button>',
+			'</div>'
+		].join(''));
+		document.getElementById('msDeviceCancel')?.addEventListener('click', D.closeModal);
+		const deadline = Date.now() + (info.expiresIn || 900) * 1000;
+		let finished = false;
+		while (Date.now() < deadline) {
+			await new Promise(r => setTimeout(r, interval * 1000));
+			const statusEl = document.getElementById('msDeviceStatus');
+			if (!statusEl) break;
+			try {
+				const poll = await SG.api.microsoftDevicePoll();
+				if (poll && poll.ok && poll.status === 'completed') { finished = true; break; }
+				if (poll && poll.status === 'failed') { statusEl.textContent = t('set.microsoftDeviceFailed') + (poll.message || ''); break; }
+			} catch (pollErr) {
+				statusEl.textContent = t('set.microsoftDeviceFailed') + (pollErr.message || '');
+				break;
+			}
+		}
+		D.closeModal();
+		if (finished) {
+			await D.loadAccounts(true);
+			D.invalidate('skins');
+			D.invalidate('home');
+			await rerenderInPlace();
+			D.refreshSidebarAccount();
+			D.toast(t('set.microsoftSuccess'));
+			return true;
+		}
+		return false;
+	} catch (e) {
+		D.toast(t('set.microsoftFailed') + (e.message || t('common.unknownError')));
+		return false;
+	}
+}
+
+function validOfflineName(name) {
+	return /^[A-Za-z0-9_]{3,16}$/.test(String(name || '').trim());
+}
+
+/** 添加离线账户的小窗。设置页和侧栏换号都走这里，统一拒绝默认的 Player。 */
+function openOfflineAccountDialog() {
+	D.openModal(`
+		<div class="modal-title">${esc(t('set.addOfflineTitle'))}</div>
+		<div class="page-sub">${esc(t('set.addOfflineDesc'))}</div>
+		<div class="modal-field"><span class="modal-label">${esc(t('set.playerNameLabel'))}</span>
+			<input class="modal-input" id="mAccName" maxlength="16" placeholder="${esc(t('set.playerNamePlaceholder'))}"></div>
+		<div class="modal-hint">${esc(t('set.playerNameHint'))}</div>
+		<div class="modal-actions">
+			<button class="modal-btn ghost" id="mCancel">${esc(t('common.cancel'))}</button>
+			<button class="modal-btn primary" id="mOk">${esc(t('set.add'))}</button>
+		</div>`);
+	document.getElementById('mCancel').onclick = D.closeModal;
+	document.getElementById('mOk').onclick = async () => {
+		const name = (document.getElementById('mAccName').value || '').trim();
+		if (!validOfflineName(name)) { D.toast(t('set.playerNameRequired')); return; }
+		if (name.toLowerCase() === 'player') { D.toast(t('set.playerNameNotDefault')); return; }
+		D.closeModal();
+		try {
+			await SG.api.addOfflineAccount(name);
+			await D.loadAccounts(true);
+			D.invalidate('skins');
+			D.invalidate('home');
+			await rerenderInPlace();
+			D.refreshSidebarAccount();
+			D.toast(t('set.accountAdded', { name }));
+		} catch (e) { D.toast(t('set.addFailed') + (e.message || t('common.unknownError'))); }
+	};
+}
+
+/** 侧栏头像：直接换号 / 添加离线 / Microsoft 登录 / 去设置管理。 */
+async function openAccountSwitcher() {
+	let accounts = [];
+	try { accounts = await D.loadAccounts(true) || []; }
+	catch (e) { accounts = (D.getState() && D.getState().accounts) || []; }
+	const selected = accounts.find(a => a.selected) || accounts[0] || null;
+	const rows = accounts.map(a => {
+		const typeLabel = a.type === 'microsoft' ? t('acc.microsoft') : a.type === 'authlib' ? t('acc.authlib') : t('acc.offline');
+		return `<button class="account-switch-row${a.selected ? ' selected' : ''}" data-switch-account="${esc(a.id)}" type="button">
+			<span class="account-switch-avatar">${SG.skinVisuals.faceThumb(36, a.skins && a.skins[0])}</span>
+			<span class="account-switch-main"><b>${esc(a.userName || t('shell.notSignedIn'))}</b><small>${esc(typeLabel)}</small></span>
+			${a.selected ? `<span class="account-switch-check">✓</span>` : ''}
+		</button>`;
+	}).join('');
+	const host = D.openModal(`
+		<div class="modal-title">${esc(t('acc.switchTitle'))}</div>
+		<div class="page-sub">${esc(t('acc.switchDesc'))}</div>
+		<div class="account-switch-list">${rows || `<p class="ui-muted">${esc(t('set.clickAddAccount'))}</p>`}</div>
+		<div class="account-switch-actions">
+			<button class="modal-btn ghost" id="accOffline" type="button">${esc(t('set.addAccount'))}</button>
+			<button class="modal-btn primary" id="accMs" type="button">${esc(t('set.microsoftLogin'))}</button>
+			<button class="modal-btn ghost" id="accManage" type="button">${esc(t('acc.manage'))}</button>
+		</div>
+		<div class="modal-actions"><button class="modal-btn" id="accClose" type="button">${esc(t('common.close'))}</button></div>`);
+	if (!host) return;
+	document.getElementById('accClose').onclick = D.closeModal;
+	document.getElementById('accManage').onclick = () => { D.closeModal(); D.goTo('settings'); };
+	document.getElementById('accMs').onclick = async () => { D.closeModal(); await openMicrosoftLogin(); };
+	document.getElementById('accOffline').onclick = () => { D.closeModal(); openOfflineAccountDialog(); };
+	host.querySelectorAll('[data-switch-account]').forEach(card => {
+		card.addEventListener('click', async () => {
+			const id = card.dataset.switchAccount;
+			const target = accounts.find(a => a.id === id);
+			if (!target || target.selected) { D.closeModal(); return; }
+			try {
+				await SG.api.selectAccount(id);
+				await D.loadAccounts(true);
+				D.invalidate('home');
+				D.invalidate('skins');
+				await rerenderInPlace();
+				D.refreshSidebarAccount();
+				D.closeModal();
+				D.toast(t('set.switchedTo', { name: target.userName }));
+			} catch (err) { D.toast(t('set.switchFailed') + (err.message || '')); }
+		});
+	});
+	void selected;
+}
+
 /* ==================== 原文：renderSettings ==================== */
 
 // GENSETTINGS-RENDER-BEGIN
@@ -177,6 +323,7 @@ async function renderSettings() {
 	const cfg = D.getState().config || {};
 	const java = D.getState().java || [];
 	const accounts = await D.loadAccounts();
+	accountCache = accounts || [];
 	const acc = accounts.find(a => a.selected) || accounts[0];
 
 	const MIN = 2, MAX = 16;
@@ -523,53 +670,8 @@ function bindSettings(el) {
 		if (!btn || btn.disabled) return;
 		btn.disabled = true;
 		btn.textContent = t('set.microsoftLoggingIn');
-		try {
-			const info = await SG.api.microsoftDeviceStart();
-			if (!info || !info.ok) throw new Error((info && info.message) || '无法创建微软登录码');
-			const userCode = info.userCode || '';
-			const verifyUrl = info.verificationUriComplete || info.verificationUri || 'https://microsoft.com/link';
-			const interval = Math.max(3, info.interval || 5);
-			D.openModal([
-				'<div class="modal-title">' + esc(t('set.microsoftDeviceTitle')) + '</div>',
-				'<div class="page-sub">' + esc(t('set.microsoftDeviceDesc')) + '</div>',
-				'<div style="text-align:center;margin:18px 0;padding:22px;background:var(--card);border:1px solid var(--border);border-radius:12px;">',
-				'  <div style="font-size:13px;color:var(--muted);margin-bottom:10px;">' + esc(t('set.microsoftDeviceStep1')) + '</div>',
-				'  <a href="' + esc(verifyUrl) + '" target="_blank" rel="noopener" style="color:var(--green);font-weight:600;word-break:break-all;">' + esc(verifyUrl) + '</a>',
-				'  <div style="font-size:13px;color:var(--muted);margin:14px 0 8px;">' + esc(t('set.microsoftDeviceStep2')) + '</div>',
-				'  <div style="font-family:var(--font-head);font-size:34px;font-weight:700;letter-spacing:8px;color:var(--text);">' + esc(userCode) + '</div>',
-				'  <div style="font-size:12px;color:var(--muted);margin-top:14px;" id="msDeviceStatus">' + esc(t('set.microsoftDeviceWaiting')) + '</div>',
-				'</div>',
-				'<div class="modal-actions">',
-				'  <button class="modal-btn" id="msDeviceCancel">' + esc(t('common.cancel')) + '</button>',
-				'</div>'
-			].join(''));
-			document.getElementById('msDeviceCancel')?.addEventListener('click', D.closeModal);
-			const deadline = Date.now() + (info.expiresIn || 900) * 1000;
-			let finished = false;
-			while (Date.now() < deadline) {
-				await new Promise(r => setTimeout(r, interval * 1000));
-				const statusEl = document.getElementById('msDeviceStatus');
-				if (!statusEl) break;
-				try {
-					const poll = await SG.api.microsoftDevicePoll();
-					if (poll && poll.ok && poll.status === 'completed') { finished = true; break; }
-					if (poll && poll.status === 'failed') { statusEl.textContent = t('set.microsoftDeviceFailed') + (poll.message || ''); break; }
-				} catch (pollErr) {
-					statusEl.textContent = t('set.microsoftDeviceFailed') + (pollErr.message || '');
-					break;
-				}
-			}
-			D.closeModal();
-			if (finished) {
-				await D.loadAccounts(true);
-				D.invalidate('skins');
-				await rerenderInPlace();
-				D.refreshSidebarAccount();
-				D.toast(t('set.microsoftSuccess'));
-			}
-		} catch (e) {
-			D.toast(t('set.microsoftFailed') + (e.message || t('common.unknownError')));
-		} finally {
+		try { await openMicrosoftLogin(); }
+		finally {
 			const b = document.getElementById('view-settings')?.querySelector('#btnMsLogin');
 			if (b) { b.disabled = false; b.textContent = t('set.microsoftLogin'); }
 		}
@@ -624,9 +726,9 @@ function bindSettings(el) {
 		};
 	});
 	el.querySelector('#btnSignOut')?.addEventListener('click', () => {
-		if (ACCOUNTS.length <= 1) { D.toast(t('set.onlyOneAccount')); return; }
-		const cur = ACCOUNTS.findIndex(a => a.selected);
-		const next = ACCOUNTS[(cur + 1) % ACCOUNTS.length];
+		if (accountCache.length <= 1) { D.toast(t('set.onlyOneAccount')); return; }
+		const cur = accountCache.findIndex(a => a.selected);
+		const next = accountCache[(cur + 1) % accountCache.length];
 		SG.api.selectAccount(next.id).then(async () => {
 			await D.loadAccounts(true);
 			D.invalidate('skins');
@@ -636,28 +738,7 @@ function bindSettings(el) {
 		}).catch(err => D.toast(t('set.switchFailed') + (err.message || '')));
 	});
 	el.querySelector('#btnAddAccount')?.addEventListener('click', () => {
-		D.openModal(`
-			<div class="modal-title">${esc(t('set.addOfflineTitle'))}</div>
-			<div class="page-sub">${esc(t('set.addOfflineDesc'))}</div>
-			<div class="modal-field"><span class="modal-label">${esc(t('set.playerNameLabel'))}</span><input class="modal-input" id="mAccName" placeholder="Player"></div>
-			<div class="modal-actions">
-				<button class="modal-btn ghost" id="mCancel">${esc(t('common.cancel'))}</button>
-				<button class="modal-btn primary" id="mOk">${esc(t('set.add'))}</button>
-			</div>`);
-		document.getElementById('mCancel').onclick = D.closeModal;
-		document.getElementById('mOk').onclick = async () => {
-			const name = document.getElementById('mAccName').value.trim();
-			if (!name) { D.toast(t('set.playerNameRequired')); return; }
-			D.closeModal();
-			try {
-				await SG.api.addOfflineAccount(name);
-				await D.loadAccounts(true);
-				D.invalidate('skins');
-				await rerenderInPlace();
-				D.refreshSidebarAccount();
-				D.toast(t('set.accountAdded', { name }));
-			} catch (e) { D.toast(t('set.addFailed') + (e.message || t('common.unknownError'))); }
-		};
+		openOfflineAccountDialog();
 	});
 
 	// 账号卡片：点击切换账户	// 账号卡片：点击切换账户
@@ -665,7 +746,7 @@ function bindSettings(el) {
 		card.addEventListener('click', async e => {
 			if (e.target.closest('.account-card-del')) return;
 			const id = card.dataset.account;
-			const target = ACCOUNTS.find(a => a.id === id);
+			const target = accountCache.find(a => a.id === id);
 			if (!target || target.selected) return;
 			try {
 				await SG.api.selectAccount(id);
@@ -682,7 +763,7 @@ function bindSettings(el) {
 		btn.addEventListener('click', async e => {
 			e.stopPropagation();
 			const id = btn.dataset.del;
-			const target = ACCOUNTS.find(a => a.id === id);
+			const target = accountCache.find(a => a.id === id);
 			if (!target) return;
 			if (!confirm(t('set.deleteConfirm', { name: target.userName }))) return;
 			try {
@@ -743,9 +824,13 @@ SG_NS.settings = {
 	render: renderSettings,
 	bind: bindSettings,
 	rerenderInPlace,
+	openMicrosoftLogin,
+	openAccountSwitcher,
+	openOfflineAccountDialog,
+	validOfflineName,
 	__wire: wire,
 	// 纯函数区（无 DOM / 无网络 / 无状态）：供 node:test 直接断言
-	core: { AUTH_PRESETS, sourceLabel },
+	core: { AUTH_PRESETS, sourceLabel, validOfflineName },
 };
 
 if (typeof module === 'object' && module.exports) module.exports = SG_NS.settings.core;

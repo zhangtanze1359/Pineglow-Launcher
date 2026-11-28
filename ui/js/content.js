@@ -136,9 +136,11 @@ async function renderContent() {
 	// 关键：v4 pageGen 校验。content 已切走（goTo 切到别处）时不再继续。
 	if (_pageGen() === -1) return '';
 	const instance = ((_getState() && _getState().instances) || []).find(i => i.id === _selectedInstanceId());
+	const popular = !String(contentQuery || '').trim();
+	const cfPopular = popular && contentSource === 'curseforge';
 	const filterHint = instance
 		? `${esc(instance.name || '')} · ${esc(instance.version || '')}${instance.loader && instance.loader !== 'Vanilla' ? ' · ' + esc(instance.loader) : ''}`
-		: t('content.unfiltered');
+		: (popular ? t('content.popularUnfiltered') : t('content.unfiltered'));
 	const filterBadge = renderContentFilterBadge(instance, filterHint);
 	let results = [];
 	try {
@@ -163,13 +165,15 @@ async function renderContent() {
 		? results.map(contentCardHtml).join('')
 		: (contentLoadError
 			? ''
-			: `<div class="empty-state"><div class="es-icon">\u{1F50D}</div>${esc(t('content.empty'))}</div>`);
+			: cfPopular
+				? `<div class="empty-state"><div class="es-icon">🔎</div>${esc(t('content.cfNeedsQuery'))}</div>`
+				: `<div class="empty-state"><div class="es-icon">\u{1F50D}</div>${esc(popular ? t('content.popularEmpty') : t('content.empty'))}</div>`);
 	const grid = errorBlock + gridInner;
 	return `
 	<div class="content-view">
 		<div class="page-head">
 			<div>
-				<h2 class="content-library-title">${esc(t('shell.contentLibrary'))}</h2><p class="ui-muted">${uiText('查找适合当前实例的内容','Find content for your current instance')}</p>
+				<h2 class="content-library-title">${esc(t('shell.contentLibrary'))}</h2><p class="ui-muted" id="contentSubtitle">${esc(popular ? t('content.popularSubtitle') : uiText('查找适合当前实例的内容','Find content for your current instance'))}</p>
 			</div>
             ${_uiSearch('contentSearch',t('content.searchPlaceholder'),contentQuery)}
         </div>
@@ -216,6 +220,10 @@ async function contentRerenderGrid(el) {
 	if (oldError) oldError.remove();
 	let results = [];
 	contentLoadError = null;
+	const popular = !String(contentQuery || '').trim();
+	const cfPopular = popular && contentSource === 'curseforge';
+	const subtitle = el.querySelector('#contentSubtitle');
+	if (subtitle) subtitle.textContent = popular ? t('content.popularSubtitle') : t('content.searchSubtitle');
 	try {
 		results = await SG.api.searchContent(contentQuery, contentCat, searchContentOptions());
 	} catch (e) {
@@ -234,7 +242,11 @@ async function contentRerenderGrid(el) {
 	const errorBlock = contentLoadError ? contentErrorBlockHtml(contentLoadError) : '';
 	const gridInner = results.length
 		? results.map(contentCardHtml).join('')
-		: (contentLoadError ? '' : `<div class="empty-state"><div class="es-icon">🔍</div>${esc(t('content.emptyShort'))}</div>`);
+		: (contentLoadError
+			? ''
+			: cfPopular
+				? `<div class="empty-state"><div class="es-icon">🔎</div>${esc(t('content.cfNeedsQuery'))}</div>`
+				: `<div class="empty-state"><div class="es-icon">🔍</div>${esc(popular ? t('content.popularEmpty') : t('content.emptyShort'))}</div>`);
 	if (grid) grid.innerHTML = errorBlock + gridInner;
 	bindContentInstalls(el);
 	// 关键：重渲染后旧 img 被回收，必须重新绑定图标四状态（否则永远停留在 loading）。
