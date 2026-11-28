@@ -153,7 +153,48 @@ public sealed class BatchUpdateTests : IDisposable
 		Assert.Equal("complete", done.Reason);
 	}
 
+	[Fact]
+	public void Planner_AfterFailure_RejectsNegativeIndex()
+	{
+		// Previously a negative index marked every Pending item Skipped, silently
+		// misreporting a caller bug as "the batch was interrupted".
+		List<BatchItemStatus> statuses = new()
+		{
+			BatchItemStatus.Pending, BatchItemStatus.Pending
+		};
+
+		Assert.Throws<ArgumentOutOfRangeException>(
+			() => BatchUpdatePlanner.AfterFailure(statuses, -1));
+	}
+
 	/* ===================== 更新检查（纯函数） ===================== */
+
+	[Fact]
+	public void ModUpdates_MisalignedOutcomes_ThrowsInsteadOfSkipping()
+	{
+		List<ModFile> mods = new()
+		{
+			new ModFile { FileName = "a.jar", OnlineSource = "modrinth", ProjectId = "p1", VersionId = "v1" },
+			new ModFile { FileName = "b.jar", OnlineSource = "modrinth", ProjectId = "p2", VersionId = "v1" }
+		};
+		List<ModQueryOutcome> outcomes = new() { ModQueryOutcome.NoMetadata() };
+
+		Assert.Throws<ArgumentException>(
+			() => ModUpdatePlanner.Plan(mods, outcomes));
+	}
+
+	[Fact]
+	public void ModUpdates_PairedInput_IsSelfChecking()
+	{
+		ModFile a = new ModFile { FileName = "a.jar", OnlineSource = "modrinth", ProjectId = "p1", VersionId = "v1" };
+		ModUpdatePlan plan = ModUpdatePlanner.Plan(new (ModFile, ModQueryOutcome?)[]
+		{
+			(a, ModQueryOutcome.Found(new ModVersion { VersionId = "v2", DownloadUrl = "https://cdn/x.jar" }))
+		});
+
+		Assert.Single(plan.Candidates);
+		Assert.Equal("a.jar", plan.Candidates[0].FileName);
+	}
 
 	[Fact]
 	public void ModUpdates_NoOnlineMetadata_IsSkipped()
