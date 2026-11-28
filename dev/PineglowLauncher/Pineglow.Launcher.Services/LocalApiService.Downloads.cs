@@ -110,7 +110,9 @@ public static partial class LocalApiService
 			{
 				lock (DownloadGate)
 				{
-					entry.Progress = progress.Percentage;
+					// 字节进度回调的 Percentage 是 0，只用于刷新速度/大小；
+					// 不能把阶段百分比覆盖回 0，否则进度条会倒退。
+					if (progress.Percentage > 0) entry.Progress = progress.Percentage;
 					entry.DownloadedBytes = progress.DownloadedBytes;
 					entry.TotalBytes = progress.TotalBytes;
 					if (!string.IsNullOrWhiteSpace(progress.Message))
