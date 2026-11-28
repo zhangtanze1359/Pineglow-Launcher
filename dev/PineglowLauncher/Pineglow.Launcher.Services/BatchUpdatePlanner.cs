@@ -52,15 +52,21 @@ public static class BatchUpdatePlanner
 		return new BatchUpdateStep(false, -1, "complete");
 	}
 
-	/// <summary>失败项之后所有未开始的条目变 Skipped；已成功的保持 Applied。</summary>
+	/// <summary>
+	/// 失败项之后所有未开始的条目变 Skipped；已成功的保持 Applied。
+	/// The failed index is required: callers with no failed item should not call this at all —
+	/// a negative index previously marked every pending item Skipped, which hid caller bugs.
+	/// </summary>
 	public static IReadOnlyList<BatchItemStatus> AfterFailure(IReadOnlyList<BatchItemStatus> statuses, int failedIndex)
 	{
-		BatchItemStatus[] result = statuses.ToArray();
-		if (failedIndex >= 0)
+		if (failedIndex < 0 || failedIndex >= statuses.Count)
 		{
-			result[failedIndex] = BatchItemStatus.Failed;
+			throw new ArgumentOutOfRangeException(nameof(failedIndex), "失败项索引必须落在状态数组内。");
 		}
-		for (int i = failedIndex + 1; i >= 0 && i < result.Length; i++)
+
+		BatchItemStatus[] result = statuses.ToArray();
+		result[failedIndex] = BatchItemStatus.Failed;
+		for (int i = failedIndex + 1; i < result.Length; i++)
 		{
 			if (result[i] == BatchItemStatus.Pending)
 			{

@@ -70,12 +70,12 @@ public static class ModUpdatePlanner
 	}
 
 	/// <summary>
-	/// 真实口径：输入是查询层给出的**逐项结果**，四种状态各自成计数与明细。
-	/// 这样"跳过 37 个：无元数据"不再是两个模块合计出来的半个真相。
+	/// Alignment-checking entry point: one pair per Mod makes "which outcome belongs to which
+	/// Mod" structural instead of an index convention that callers can silently get wrong.
 	/// </summary>
-	public static ModUpdatePlan Plan(IReadOnlyList<ModFile>? mods, IReadOnlyList<ModQueryOutcome>? outcomes)
+	public static ModUpdatePlan Plan(IReadOnlyList<(ModFile File, ModQueryOutcome? Outcome)>? pairs)
 	{
-		if (mods == null || mods.Count == 0)
+		if (pairs == null || pairs.Count == 0)
 		{
 			return new ModUpdatePlan(Array.Empty<ModUpdateCandidate>(), 0, 0, 0, 0);
 		}
@@ -88,12 +88,9 @@ public static class ModUpdatePlanner
 		int skippedQueryFailed = 0;
 		int skippedNoCompatible = 0;
 
-		for (int i = 0; i < mods.Count; i++)
+		foreach ((ModFile mod, ModQueryOutcome? outcomeOrNull) in pairs)
 		{
-			ModFile mod = mods[i];
-			ModQueryOutcome outcome = outcomes != null && i < outcomes.Count
-				? outcomes[i]
-				: ModQueryOutcome.NoMetadata();
+			ModQueryOutcome outcome = outcomeOrNull ?? ModQueryOutcome.NoMetadata();
 			ModVersion? version = outcome.Version;
 
 			if (outcome.Status == ModQueryStatus.NoMetadata)
@@ -150,7 +147,33 @@ public static class ModUpdatePlanner
 		}
 
 		return new ModUpdatePlan(
-			candidates, mods.Count, skippedNoMetadata, skippedUpToDate, skippedNoDownload,
+			candidates, pairs.Count, skippedNoMetadata, skippedUpToDate, skippedNoDownload,
 			skippedQueryFailed, skippedNoCompatible, skips);
+	}
+
+	/// <summary>
+	/// 真实口径：输入是查询层给出的**逐项结果**，四种状态各自成计数与明细。
+	/// Lengths must match — a mismatch is a caller bug, not something to silently paper over.
+	/// </summary>
+	public static ModUpdatePlan Plan(IReadOnlyList<ModFile>? mods, IReadOnlyList<ModQueryOutcome>? outcomes)
+	{
+		if (mods == null || mods.Count == 0)
+		{
+			return new ModUpdatePlan(Array.Empty<ModUpdateCandidate>(), 0, 0, 0, 0);
+		}
+
+		if (outcomes != null && outcomes.Count != mods.Count)
+		{
+			throw new ArgumentException(
+				$"Mod 列表({mods.Count})与查询结果({outcomes.Count})数量不一致，无法逐项对齐。", nameof(outcomes));
+		}
+
+		var pairs = new List<(ModFile File, ModQueryOutcome? Outcome)>(mods.Count);
+		for (int i = 0; i < mods.Count; i++)
+		{
+			pairs.Add((mods[i], outcomes != null ? outcomes[i] : null));
+		}
+
+		return Plan(pairs);
 	}
 }
