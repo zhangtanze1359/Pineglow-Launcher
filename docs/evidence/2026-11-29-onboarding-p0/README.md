@@ -29,7 +29,7 @@
 
 ## 关键验证
 
-在隔离副本 `D:/Projects/_worktrees/pg-onboarding-20261129` 执行（主工作区不用于得出产品测试数字）：
+在隔离工作树 `D:/Projects/_worktrees/pg-onboarding-verify2-20261129`（`7985ec2`）执行（主工作区不用于得出产品测试数字）：
 
 ```text
 node scripts/gates.cjs --baseline
