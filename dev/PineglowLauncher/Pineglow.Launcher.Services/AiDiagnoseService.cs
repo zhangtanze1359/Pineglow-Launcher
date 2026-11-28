@@ -37,14 +37,11 @@ public static class AiDiagnoseService
 		HttpClient, string, string, string, string, bool, CancellationToken,
 		Task<string?>>? SendWithRetryOverrideForTest;
 
-	/// <summary>组装发送给模型的 prompt：崩溃日志尾部 + 规则引擎预判 + Mod 健康报告。</summary>
-	public static string ComposePrompt(string tail, CrashAnalysis rule, ModHealthReport mods)
-	{
-		return ComposePrompt(tail, rule, mods, null);
-	}
-
-	/// <summary>组装发送给模型的 prompt：崩溃日志尾部 + 规则引擎预判 + Mod 健康报告 + 已安装 Mod 列表。</summary>
-	public static string ComposePrompt(string tail, CrashAnalysis rule, ModHealthReport mods, IReadOnlyList<string>? installedModFiles)
+	/// <summary>
+	/// 组装发送给模型的 prompt：崩溃日志尾部 + 规则引擎预判 + Mod 健康报告 + 已安装 Mod 列表。
+	/// One method with an optional parameter replaces the forwarding overload.
+	/// </summary>
+	public static string ComposePrompt(string tail, CrashAnalysis rule, ModHealthReport mods, IReadOnlyList<string>? installedModFiles = null)
 	{
 		StringBuilder sb = new StringBuilder();
 		sb.AppendLine("你是一名 Minecraft 启动器崩溃诊断助手。请阅读下面的崩溃信息，用中文自然语言解释崩溃原因，给出修复步骤，并指出最可疑的 Mod。");
@@ -231,8 +228,12 @@ public static class AiDiagnoseService
 		bool localOnly = false,
 		int evidenceBudget = 12000,
 		Action<AiDispatchAttempt>? onFirstSendAttempt = null,
-		string locale = "zh")
+		string locale = "zh",
+		Func<HttpClient, string, string, string, string, bool, CancellationToken, Task<string?>>? sendOverride = null)
 	{
+		// Per-call seam first, legacy process-global field only as fallback. Tests that pass
+		// sendOverride never touch shared state and can run in parallel.
+		var send = sendOverride ?? SendWithRetryOverrideForTest;
 		// Gate R2 修复 P0-2：localOnly 必须在 endpoint / confirm 之前判断。
 		// 仅本地分析是隐私保守路径，不允许被 endpoint 策略或 confirm 门禁错误阻断。
 		if (localOnly)
@@ -291,10 +292,10 @@ public static class AiDiagnoseService
 			}
 
 			string? content;
-			if (SendWithRetryOverrideForTest != null)
+			if (send != null)
 			{
 				// Fake seam 不是真实 HTTP 发送；不触发 dispatch 观测。
-				content = await SendWithRetryOverrideForTest(http, baseUrl, apiKey, model, prompt, true, ct).ConfigureAwait(false);
+				content = await send!(http, baseUrl, apiKey, model, prompt, true, ct).ConfigureAwait(false);
 			}
 			else
 			{
@@ -303,9 +304,9 @@ public static class AiDiagnoseService
 			if (string.IsNullOrWhiteSpace(content))
 			{
 				string fallbackPrompt = ComposeStructuredPrompt(snapshot, evidence, rule, mods, snapshot.Context.ModFiles, useJsonSchema: false, locale: normalizedLocale);
-				if (SendWithRetryOverrideForTest != null)
+				if (send != null)
 				{
-					content = await SendWithRetryOverrideForTest(http, baseUrl, apiKey, model, fallbackPrompt, false, ct).ConfigureAwait(false);
+					content = await send!(http, baseUrl, apiKey, model, fallbackPrompt, false, ct).ConfigureAwait(false);
 				}
 				else
 				{
@@ -322,8 +323,8 @@ public static class AiDiagnoseService
 			if (isMiniMax && !parsed.Ok && parsed.ErrorCode == "ai_invalid_response")
 			{
 				ct.ThrowIfCancellationRequested();
-				string? retryContent = SendWithRetryOverrideForTest != null
-					? await SendWithRetryOverrideForTest(http, baseUrl, apiKey, model, prompt, false, ct).ConfigureAwait(false)
+				string? retryContent = send != null
+					? await send!(http, baseUrl, apiKey, model, prompt, false, ct).ConfigureAwait(false)
 					: await SendWithRetryAsync(http, baseUrl, apiKey, model, prompt, false, ct, TryFire, retryInvalidResponse: false).ConfigureAwait(false);
 				if (!string.IsNullOrWhiteSpace(retryContent))
 				{

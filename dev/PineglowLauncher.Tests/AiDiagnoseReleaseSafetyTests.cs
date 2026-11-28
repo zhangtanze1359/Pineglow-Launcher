@@ -109,6 +109,33 @@ public sealed class AiDiagnoseReleaseSafetyTests
 		Assert.Equal("confirmation_required", result.ErrorCode);
 	}
 
+	/// <summary>
+	/// The per-call send seam replaces the process-global override: the fake is passed as an
+	/// argument, so two tests can use different fakes without sharing mutable state.
+	/// </summary>
+	[Fact]
+	public async Task PerCallSendOverride_DoesNotTouchGlobalSeam()
+	{
+		var handler = new CountingHandler(_ => JsonOk());
+		using HttpClient http = NewClient(handler);
+		int calls = 0;
+		Func<HttpClient, string, string, string, string, bool, CancellationToken, Task<string?>> seam =
+			(_, _, _, _, _, _, _) =>
+			{
+				calls++;
+				return Task.FromResult<string?>(StructuredSample);
+			};
+
+		AiDiagnoseResult result = await AiDiagnoseService.DiagnoseStructuredAsync(
+			http, "https://api.deepseek.com/v1", "sk", "deepseek-chat",
+			NewSnapshot(), NewRule(), NewMods(), CancellationToken.None,
+			confirmAiSend: true, sendOverride: seam);
+
+		Assert.Equal(1, calls);
+		Assert.True(result.Ok);
+		Assert.Null(AiDiagnoseService.SendWithRetryOverrideForTest);
+	}
+
 	// ============ A-03 GREEN: 仅本地分析 ============
 	[Fact]
 	public async Task A03_Green_DiagnoseStructuredAsync_LocalOnly_ReturnsLocalResultWithoutHttpCall()
