@@ -528,33 +528,12 @@ public sealed class FileRecoveryService
 
 	/* ===================== 工具 ===================== */
 
-	/// <summary>目标必须严格位于根目录内部（根目录自身不算）。</summary>
-	public static bool IsPathInside(string rootFullPath, string candidateFullPath)
-	{
-		if (string.IsNullOrWhiteSpace(rootFullPath) || string.IsNullOrWhiteSpace(candidateFullPath))
-		{
-			return false;
-		}
-
-		string root;
-		string candidate;
-		try
-		{
-			root = Path.GetFullPath(rootFullPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-			candidate = Path.GetFullPath(candidateFullPath);
-		}
-		catch
-		{
-			return false;
-		}
-
-		if (string.Equals(candidate, root, StringComparison.OrdinalIgnoreCase))
-		{
-			return false;
-		}
-
-		return candidate.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
-	}
+	/// <summary>
+	/// 目标必须严格位于根目录内部（根目录自身不算）。
+	/// Adapter over <see cref="PathSafetyGuard.IsPathInside"/> — one containment rule in the codebase.
+	/// </summary>
+	public static bool IsPathInside(string rootFullPath, string candidateFullPath) =>
+		PathSafetyGuard.IsPathInside(rootFullPath, candidateFullPath);
 
 	public static string HashFile(string path)
 	{
@@ -616,7 +595,7 @@ public sealed class FileRecoveryService
 			return false;
 		}
 
-		if (string.Equals(root, candidate, StringComparison.OrdinalIgnoreCase))
+		if (string.Equals(root, candidate, PathSafetyGuard.PathComparison))
 		{
 			error = "目标就是根目录自身";
 			return false;
