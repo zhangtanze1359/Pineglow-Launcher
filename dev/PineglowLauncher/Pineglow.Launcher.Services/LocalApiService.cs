@@ -101,6 +101,10 @@ public static partial class LocalApiService
 		public double Progress;
 		public string Message = string.Empty;
 		public DateTimeOffset StartedAt;
+		// N10-01（用户反馈「下载的版本启动不了」）：下载目标实例。非空时下载完成后
+		// 自动把该实例关联到新版本，用户从下载页一条路径即可「下载 → 启动」。
+		public string InstanceId = string.Empty;
+		public string ResultInstanceId = string.Empty;
 	}
 
 	private static readonly object DownloadGate = new object();

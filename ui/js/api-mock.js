@@ -339,12 +339,14 @@ SG.createMockApi = function (delay) {
 			}));
 			return this._mock(list);
 		},
-		async downloadVersion(versionId) {
+		async downloadVersion(versionId, instanceId) {
 			const v = (SG.mock.remoteVersions || []).find(x => x.id === versionId);
 			const task = {
 				id: 'dlv' + Date.now(),
 				name: 'Minecraft ' + versionId + ' 客户端',
 				versionId,
+				instanceId: instanceId || '',
+				resultInstanceId: '',
 				icon: '⛏️',
 				iconBg: 'linear-gradient(135deg,#5eead4,#0f766e)',
 				size: (v && v.sizeText) || '300 MB',
@@ -353,6 +355,12 @@ SG.createMockApi = function (delay) {
 				statusLabel: '排队中',
 			};
 			SG.mock.downloads.push(task);
+			// N10-01：与真实后端行为一致——下载完成即把实例关联到该版本
+			if (instanceId) {
+				const inst = (SG.mock.instances || []).find(x => x.id === instanceId);
+				if (inst) inst.minecraftVersion = versionId;
+				task.resultInstanceId = instanceId;
+			}
 			return this._mock(task);
 		},
 		async getDownloads() { return this._mock(SG.mock.downloads); },

@@ -254,6 +254,8 @@ SG.api = (() => {
 		id: t.id,
 		name: t.name || ('Minecraft ' + t.versionId + ' 客户端'),
 		versionId: t.versionId,
+		instanceId: t.instanceId || '',
+		resultInstanceId: t.resultInstanceId || '',
 		icon: '⛏️',
 		iconBg: 'linear-gradient(135deg,#5eead4,#0f766e)',
 		size: '—',
@@ -598,12 +600,13 @@ SG.api = (() => {
 				return localVersions;
 			}
 		},
-		async downloadVersion(versionId) {
-			const res = await _post('/api/versions/download', { versionId });
+		async downloadVersion(versionId, instanceId) {
+			const res = await _post('/api/versions/download', instanceId ? { versionId, instanceId } : { versionId });
 			return {
 				id: res.id,
 				name: 'Minecraft ' + res.versionId + ' 客户端',
 				versionId: res.versionId,
+				instanceId: res.instanceId || '',
 				icon: '⛏️',
 				iconBg: 'linear-gradient(135deg,#5eead4,#0f766e)',
 				size: '—',

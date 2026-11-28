@@ -31,6 +31,8 @@ function uiIcon(name) {
 let _toast = () => {};
 let _currentView = () => null;
 let _navigationCounts = null;
+let _refreshState = () => {};
+let _getSelectedInstanceId = () => '';
 
 function wire(deps) {
 	if (!deps) return;
@@ -38,6 +40,10 @@ function wire(deps) {
 	if (typeof deps.currentView === 'function') _currentView = deps.currentView;
 	// navigationCounts 是 launcher.js 的模块级对象（同一引用，写入即生效）
 	if (deps.navigationCounts && typeof deps.navigationCounts === 'object') _navigationCounts = deps.navigationCounts;
+	// N10-01：下载完成后刷新全局状态（实例版本自动关联后主页/实例页要反映）
+	if (typeof deps.refreshState === 'function') _refreshState = deps.refreshState;
+	// N10-01：当前选中实例 id（下载完成后服务端自动关联该实例）
+	if (typeof deps.getSelectedInstanceId === 'function') _getSelectedInstanceId = deps.getSelectedInstanceId;
 }
 
 /* CV-04（本次修复）：下载中心的「版本源」与「下载任务」是**两个互相独立的状态**。
@@ -151,6 +157,7 @@ function mountDownloads(view) {
 	dlTasks = emptySection();
 	view.innerHTML = downloadsPageHtml();
 	bindDownloads(view);
+	startTasksPoller(view);
 }
 
 function refreshDownloads(view) {
@@ -162,6 +169,46 @@ function leaveDownloads() {
 	dlRequests.tasks++;
 	dlPending.versions = null;
 	dlPending.tasks = null;
+	stopTasksPoller();
+}
+
+/* ---------------- N10-01/N10-02：下载任务轻轮询 ----------------
+ * 原始缺陷（用户反馈）：进度条要切页刷新才能看到最新进度、任务完成后实例版本
+ * 已被服务端自动关联但界面不知道。现在下载页挂载期间每 2 秒拉一次任务列表：
+ * 有活动任务（queued/downloading）才轮询；全部结束再补拉一次即停，不给本地 API 添负担。 */
+const DL_TASKS_POLL_MS = 2000;
+let dlTasksTimer = null;
+let dlTasksPollBusy = false;
+let dlLastActiveCount = 0;
+
+function startTasksPoller(view) {
+	stopTasksPoller();
+	dlLastActiveCount = -1;
+	dlTasksTimer = setInterval(async () => {
+		if (dlTasksPollBusy || _currentView() !== 'downloads') return;
+		dlTasksPollBusy = true;
+		try {
+			await reloadSection(view, 'tasks');
+			const tasks = dlTasks.items || [];
+			const active = tasks.filter(x => x.status === 'queued' || x.status === 'downloading').length;
+			const hadActive = dlLastActiveCount > 0;
+			// 活动任务从有到无：本轮收尾——任务里带 resultInstanceId 的（版本已自动
+			// 关联到实例）刷新全局状态，让主页/实例页立刻可启动。
+			if (dlLastActiveCount >= 0 && hadActive && active === 0) {
+				if (tasks.some(x => x.resultInstanceId)) await _refreshState();
+				stopTasksPoller();
+				return;
+			}
+			dlLastActiveCount = active;
+		} catch (e) { /* 下次轮询再试 */ }
+		finally { dlTasksPollBusy = false; }
+	}, DL_TASKS_POLL_MS);
+	// node 测试夹具里不要让轮询吊住进程；浏览器里 setInterval 返回数字，无 unref
+	if (dlTasksTimer && typeof dlTasksTimer.unref === 'function') dlTasksTimer.unref();
+}
+
+function stopTasksPoller() {
+	if (dlTasksTimer) { clearInterval(dlTasksTimer); dlTasksTimer = null; }
 }
 
 /* 纯呈现层：只读 dlVersions / dlTasks / dlVersionFilter，不发请求。
@@ -276,7 +323,10 @@ function bindVersionList(view, list) {
 		button.setAttribute('aria-label', t('dl.queuing'));
 		const minWait = new Promise(resolve => setTimeout(resolve, 900));
 		try {
-			await SG.api.downloadVersion(id);
+			// N10-01：带上当前选中实例——下载完成后服务端自动把实例关联到该版本，
+			// 用户回主页即可直接启动，不再出现「下载了版本但启动不了」的断链。
+			const target = _getSelectedInstanceId ? _getSelectedInstanceId() : '';
+			await SG.api.downloadVersion(id, target);
 			await minWait;
 			_toast(t('dl.queued', { id }));
 			await reloadSection(view, 'tasks');

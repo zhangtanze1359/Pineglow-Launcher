@@ -2560,22 +2560,30 @@ function bindInstallations(el) {
 	el.querySelector('#btnNewInstall')?.addEventListener('click', async () => {
 		let localVersions = [];
 		try { const vs = await SG.api.getVersions(); localVersions = vs.local || []; } catch (e) { /* ignore */ }
-		const opts = localVersions.length
-			? localVersions.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('')
-			: '<option value="1.21.1">1.21.1</option>';
+		// N10-03（用户反馈「创建实例不智能」）：本地一个版本都没有时，不再放一个
+		// 假的 1.21.1 选项（建出来的实例必然启动失败），而是明确引导先去下载版本。
+		const noVersions = !localVersions.length;
+		const opts = noVersions
+			? `<option value="" disabled selected>${esc(t('inst.noVersionsHint'))}</option>`
+			: localVersions.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
 		openModal(`
 			<div class="modal-title">${esc(t('inst.createTitle'))}</div>
 			<div class="modal-field"><span class="modal-label">${esc(t('inst.nameLabel'))}</span><input class="modal-input" id="mInstName" placeholder="${esc(t('inst.namePlaceholder'))}"></div>
-			<div class="modal-field"><span class="modal-label">${esc(t('inst.versionLabel'))}</span><select class="modal-select" id="mInstVer">${opts}</select></div>
+			<div class="modal-field"><span class="modal-label">${esc(t('inst.versionLabel'))}</span><select class="modal-select" id="mInstVer" ${noVersions ? 'data-no-versions="1"' : ''}>${opts}</select>
+			${noVersions ? `<button class="modal-btn ghost" id="mGoDownload" type="button">${esc(t('inst.goDownload'))}</button>` : ''}</div>
 			<div class="modal-actions">
 				<button class="modal-btn ghost" id="mCancel">${esc(t('common.cancel'))}</button>
 				<button class="modal-btn primary" id="mOk">${esc(t('inst.create'))}</button>
 			</div>`);
 		document.getElementById('mCancel').onclick = closeModal;
+		const goDownload = document.getElementById('mGoDownload');
+		if (goDownload) goDownload.onclick = () => { closeModal(); SG.goTo('downloads'); };
 		document.getElementById('mOk').onclick = async () => {
 			const name = document.getElementById('mInstName').value.trim();
 			const version = document.getElementById('mInstVer').value;
 			if (!name) { toast(t('inst.nameRequired')); return; }
+			// N10-03：没有选到真实版本就不许创建——避免必然启动失败的空实例。
+			if (!version) { toast(t('inst.versionRequired')); return; }
 			closeModal();
 			toast(t('inst.creating', { name }));
 			try {
@@ -3082,6 +3090,10 @@ SG.downloads.__wire({
 	toast,
 	currentView: () => currentView,
 	navigationCounts,
+	// N10-01：下载完成后让 launcher 重新拉全局状态（实例版本已自动关联）。
+	refreshState: () => loadState(true),
+	// 45 行的模块级变量直接读，不经 __test__
+	getSelectedInstanceId: () => selectedInstanceId,
 });
 
 /* M1-3 第三步后段：皮肤视图已拆至 js/skins.js（SG.skins）。同样的单向注入。
