@@ -285,6 +285,43 @@ public class UncoveredFileServiceTests : IDisposable
 		Assert.Equal("SURVIVE", File.ReadAllText(Path.Combine(restored, "marker.txt")));
 	}
 
+	/// <summary>
+	/// The injected ISaveStore seam: restore must delegate the final import to the adapter
+	/// supplied at construction, instead of new-ing SaveService internally.
+	/// </summary>
+	[Fact]
+	public void SaveBackup_Restore_UsesInjectedSaveStore()
+	{
+		string gameDir = Path.Combine(_root, "game");
+		string saves = Path.Combine(gameDir, "saves");
+		string dir = MakeSave(saves, "Injected");
+		var real = new SaveBackupService(gameDir);
+		string zip = real.CreateBackup(Instance(gameDir), new SaveInfo { FolderName = "Injected", FullPath = dir });
+
+		var fake = new RecordingSaveStore();
+		var svc = new SaveBackupService(fake);
+
+		string restored = svc.RestoreBackup(Instance(gameDir), zip);
+
+		Assert.Equal(1, fake.ImportCalls);
+		Assert.Equal("imported-by-fake", restored);
+	}
+
+	private sealed class RecordingSaveStore : ISaveStore
+	{
+		public int ImportCalls { get; private set; }
+
+		public string GetSavesDirectory(GameInstance instance) =>
+			Path.Combine(instance.GameDirectory, "saves");
+
+		public string ImportSave(GameInstance instance, string sourceFolderPath)
+		{
+			ImportCalls++;
+			Assert.True(File.Exists(Path.Combine(sourceFolderPath, "level.dat")));
+			return "imported-by-fake";
+		}
+	}
+
 	[Fact]
 	public void SaveBackup_Restore_MissingFile_Throws()
 	{
