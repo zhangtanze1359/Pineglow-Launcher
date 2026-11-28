@@ -1,5 +1,7 @@
 /* Pineglow visual refinement · 2026-10-03
-   Loaded after figma.css. Existing behavior and accessibility contracts stay in figma.css. */
+   Loaded after figma.css. Existing behavior and accessibility contracts stay in figma.css.
+   Wave3 冻结声明：本层只删不加。新样式一律写 redesign.css（最终层）；
+   本层的重复定义逐步向 redesign.css 收敛，删一处必须跑通 css-tokens + closure 门槛。 */
 :root {
   color-scheme: dark;
   --base: #10191b;

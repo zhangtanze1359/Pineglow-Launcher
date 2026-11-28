@@ -80,8 +80,9 @@ function versionRowHtml(v) {
 	</div>`;
 }
 function dlTaskHtml(t) {
+	const key = esc(String(t.id ?? t.name ?? ''));
 	return `
-	<div class="dl-task">
+	<div class="dl-task" data-task-id="${key}">
 		<div class="dl-task-icon">${uiIcon('download')}</div>
 		<div class="dl-task-body">
 			<div class="dl-task-top">
@@ -274,11 +275,39 @@ function paintSection(view, section) {
 		list.innerHTML = versionsHtml();
 		bindVersionList(view, list);
 	} else {
-		const list = view.querySelector('#dlTasks');
-		if (!list) return;
-		list.innerHTML = tasksHtml();
-		bindTaskList(view, list);
+		// Wave3：任务区增量更新——只改已有节点的 width/状态文本与类，
+		// 不重建整个列表，transition 不被重置，进度条肉眼连续。
+		// 结构变化（新增/消失/错误/空态）才回落到整块重绘。
+		if (!paintTasksIncremental(view)) {
+			const list = view.querySelector('#dlTasks');
+			if (!list) return;
+			list.innerHTML = tasksHtml();
+			bindTaskList(view, list);
+		}
 	}
+}
+
+/* 增量更新成功返回 true；任何结构不一致返回 false 由调用方整块重绘。 */
+function paintTasksIncremental(view) {
+	const list = view.querySelector('#dlTasks');
+	if (!list || dlTasks.status !== 'ready') return false;
+	const tasks = dlTasks.items || [];
+	const nodes = list.querySelectorAll(':scope > .dl-task[data-task-id]');
+	if (nodes.length !== tasks.length) return false;
+	const byId = new Map();
+	nodes.forEach(n => byId.set(n.getAttribute('data-task-id'), n));
+	for (const t of tasks) {
+		const node = byId.get(String(t.id ?? t.name ?? ''));
+		if (!node) return false;
+		const fill = node.querySelector('.dl-progress-fill');
+		const status = node.querySelector('.dl-task-status');
+		if (!fill || !status) return false;
+		fill.style.width = (t.progress || 0) + '%';
+		fill.classList.toggle('is-active', t.status === 'downloading' || t.status === 'queued');
+		fill.classList.toggle('is-done', t.status === 'completed');
+		status.textContent = (t.statusLabel || '') + (t.progress ? ' ' + t.progress + '%' : '');
+	}
+	return true;
 }
 
 async function reloadSection(view, section, button) {

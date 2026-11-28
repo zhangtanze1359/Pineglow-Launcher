@@ -256,6 +256,24 @@ test('createFallbackApi 是独立 seam：只读白名单与 _liveError 不依赖
 	assert.equal(wrapped._implMode, 'live');
 });
 
+/* ============== 9c. 只读白名单是显式集合，且与 live 方法面一致 ============== */
+test('READONLY_METHODS 与 live 的 get*/searchContent 方法面一致（新增只读端点必须登记）', () => {
+	const setBlock = API_JS.match(/const READONLY_METHODS = new Set\(\[([\s\S]*?)\]\)/);
+	assert.ok(setBlock, 'api.js 必须保留显式 READONLY_METHODS 集合（禁止退回前缀规则）');
+	const listed = [...setBlock[1].matchAll(/'([A-Za-z]+)'/g)].map(m => m[1]);
+	assert.ok(listed.length > 0, '白名单不能为空');
+	assert.equal(new Set(listed).size, listed.length, '白名单不得有重复项');
+
+	const liveStart = API_JS.indexOf('const live = {');
+	const mockStart = API_JS.indexOf('const mock', liveStart);
+	assert.ok(liveStart >= 0 && mockStart > liveStart, '能定位 live 对象范围');
+	const liveSrc = API_JS.slice(liveStart, mockStart);
+	const methods = [...liveSrc.matchAll(/async ([A-Za-z]+)\(/g)].map(m => m[1]);
+	const expected = methods.filter(k => k.startsWith('get') || k === 'searchContent');
+	assert.deepEqual([...listed].sort(), [...new Set(expected)].sort(),
+		'白名单必须恰好覆盖 live 的 get* 与 searchContent（行为与旧前缀规则一致）');
+});
+
 /* ============== 10. results 包含 source / category ============== */
 test('searchContent 返回 results 字段中包含 source / category', async () => {
 	const fakeResults = [
