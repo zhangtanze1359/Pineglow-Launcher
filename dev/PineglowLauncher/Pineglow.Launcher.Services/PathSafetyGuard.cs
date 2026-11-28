@@ -76,8 +76,47 @@ internal static class PathSafetyGuard
 		}
 	}
 
+	/// <summary>
+	/// Path comparison follows the filesystem: case-insensitive on Windows (NTFS default),
+	/// case-sensitive on POSIX. One helper so every containment decision uses the same rule.
+	/// </summary>
+	internal static StringComparison PathComparison =>
+		OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
 	public static bool PathsEqual(string a, string b) =>
-		string.Equals(Normalize(a), Normalize(b), StringComparison.OrdinalIgnoreCase);
+		string.Equals(Normalize(a), Normalize(b), PathComparison);
+
+	/// <summary>
+	/// The single containment primitive: candidate must be strictly inside root, not root itself.
+	/// FileRecoveryService keeps its public method as a thin adapter over this one.
+	/// </summary>
+	public static bool IsPathInside(string rootFullPath, string candidateFullPath)
+	{
+		if (string.IsNullOrWhiteSpace(rootFullPath) || string.IsNullOrWhiteSpace(candidateFullPath))
+		{
+			return false;
+		}
+
+		string root;
+		string candidate;
+		try
+		{
+			root = Path.GetFullPath(rootFullPath)
+				.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+			candidate = Path.GetFullPath(candidateFullPath);
+		}
+		catch
+		{
+			return false;
+		}
+
+		if (string.Equals(candidate, root, PathComparison))
+		{
+			return false;
+		}
+
+		return candidate.StartsWith(root + Path.DirectorySeparatorChar, PathComparison);
+	}
 
 	private static string Normalize(string path)
 	{
@@ -123,13 +162,13 @@ internal static class PathSafetyGuard
 			return false;
 		}
 
-		if (string.Equals(anchor, target, StringComparison.OrdinalIgnoreCase))
+		if (string.Equals(anchor, target, PathComparison))
 		{
 			error = "目标就是锚点目录自身";
 			return false;
 		}
 
-		if (!FileRecoveryService.IsPathInside(anchor, target))
+		if (!IsPathInside(anchor, target))
 		{
 			error = "目标不在锚点目录之内：" + target + " 不属于 " + anchor;
 			return false;
@@ -243,6 +282,16 @@ internal static class PathSafetyGuard
 				if ((File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0)
 				{
 					error = "目录是符号链接/重解析点：" + dir;
+					return false;
+				}
+
+				// POSIX re-resolution: a lexically-inside path can still resolve elsewhere
+				// through a link chain. Windows uses handle-real-path below; this is the
+				// closest portable equivalent and stays best-effort on non-delivery platforms.
+				FileSystemInfo? resolved = new DirectoryInfo(dir).ResolveLinkTarget(returnFinalTarget: true);
+				if (resolved != null && !PathsEqual(resolved.FullName, dir))
+				{
+					error = "目录通过符号链接指向别处：" + dir + " → " + resolved.FullName;
 					return false;
 				}
 			}

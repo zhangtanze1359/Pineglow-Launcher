@@ -567,6 +567,33 @@ public class PathSafetyGuardTests
 		}
 	}
 
+	/// <summary>
+	/// The comparison rule lives in one helper and follows the filesystem, not a hard-coded
+	/// OrdinalIgnoreCase. Non-delivery POSIX platforms now match case-sensitively.
+	/// </summary>
+	[Fact]
+	public void PathComparison_FollowsPlatform()
+	{
+		char sep = Path.DirectorySeparatorChar;
+		string path = sep + "Game" + sep + "Mods";
+
+		if (OperatingSystem.IsWindows())
+		{
+			Assert.True(PathSafetyGuard.PathsEqual(path, path.ToLowerInvariant()));
+			Assert.True(PathSafetyGuard.IsPathInside(path.ToLowerInvariant(), path + sep + "a.jar"));
+		}
+		else
+		{
+			Assert.False(PathSafetyGuard.PathsEqual(path, path.ToLowerInvariant()));
+			Assert.False(PathSafetyGuard.IsPathInside(path.ToLowerInvariant(), path + sep + "a.jar"));
+		}
+
+		// One containment primitive: the public adapter and the guard agree.
+		Assert.Equal(
+			PathSafetyGuard.IsPathInside(path, path + sep + "a.jar"),
+			FileRecoveryService.IsPathInside(path, path + sep + "a.jar"));
+	}
+
 	[Fact]
 	public void PathsEqual_StripsExtendedLengthPrefix()
 	{
