@@ -51,30 +51,19 @@ public sealed class SaveRecoveryService
 
 	private const string ReasonSaveDelete = "save-delete";
 
-	private static readonly JsonSerializerOptions RecordJsonOptions = new JsonSerializerOptions
-	{
-		PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-		WriteIndented = true
-	};
 
 	private readonly string _recoveryRoot;
 
 	/// <summary>
-	/// 仅测试用：替换「删源」这一步（2026-11-24 S1）。
-	///
-	/// 为什么需要它：「删源半途失败」在纯单元测试里无法用文件系统状态制造——
-	/// 复制+校验都成功之后，要让 Directory.Delete 恰好失败，需要在校验与删除之间
-	/// 改变世界状态（文件锁在快路径上不生效、同卷 Move 根本不删除）。
-	/// 与 AiDiagnoseService.SendWithRetryOverrideForTest 同一模式。
+	/// Fault-injection seams for S1, held on the instance rather than in process-global statics.
+	/// A global hook makes tests share mutable state and forbids parallel execution; an instance
+	/// hook keeps each test's world isolated and removes the save/restore-to-null ritual.
 	/// </summary>
-	/// <summary>注入「快路径 Directory.Move 失败」——迫使流程走跨卷退化路径（复制→校验→删源）。</summary>
-	internal static Func<string, Exception>? MoveOverrideForTest;
+	internal Func<string, Exception>? MoveOverrideForTest { get; set; }
 
-	/// <summary>注入「删源 Directory.Delete 失败」——只在跨卷退化路径的删源步生效。</summary>
-	internal static Func<string, Exception>? DeleteSourceOverrideForTest;
+	internal Func<string, Exception>? DeleteSourceOverrideForTest { get; set; }
 
-	/// <summary>注入「复制 CopyDirectory 失败」——发生在复制阶段（删源之前，源完好）。</summary>
-	internal static Func<string, string, Exception>? CopyOverrideForTest;
+	internal Func<string, string, Exception>? CopyOverrideForTest { get; set; }
 
 	public SaveRecoveryService(string recoveryRoot)
 	{
@@ -89,10 +78,10 @@ public sealed class SaveRecoveryService
 	public string RecoveryRoot => _recoveryRoot;
 
 	public string GetInstanceDirectory(string instanceId) =>
-		Path.Combine(_recoveryRoot, "saves", SafeSegment(instanceId));
+		Path.Combine(_recoveryRoot, "saves", RecoveryStoreSupport.SafeSegment(instanceId));
 
 	public string GetOperationDirectory(string instanceId, string operationId) =>
-		Path.Combine(GetInstanceDirectory(instanceId), SafeSegment(operationId));
+		Path.Combine(GetInstanceDirectory(instanceId), RecoveryStoreSupport.SafeSegment(operationId));
 
 	public static DateTimeOffset GetExpiresAt(SaveRecoveryRecord record) =>
 		record.CreatedAt.AddDays(DefaultRetentionDays);
@@ -172,7 +161,7 @@ public sealed class SaveRecoveryService
 			};
 
 			// 先落记录：此刻还没动任何数据，中断也能从记录里找回隔离位置。
-			await WriteRecordAsync(operationDir, record).ConfigureAwait(false);
+			await RecoveryStoreSupport.WriteRecordAsync(operationDir, record).ConfigureAwait(false);
 
 			try
 			{
@@ -185,7 +174,7 @@ public sealed class SaveRecoveryService
 				record.Status = "failed";
 				record.Error = "源目录在删除过程中部分丢失，完整副本已保留在恢复区：" + ex.Message;
 				record.OriginalPath = storedPath;   // 唯一完整副本的位置
-				await WriteRecordAsync(operationDir, record).ConfigureAwait(false);
+				await RecoveryStoreSupport.WriteRecordAsync(operationDir, record).ConfigureAwait(false);
 				throw new InvalidOperationException(
 					"存档删除失败：原目录已不完整，但完整副本已保留在恢复区（可在恢复区找回）。", ex);
 			}
@@ -198,12 +187,12 @@ public sealed class SaveRecoveryService
 
 				record.Status = "failed";
 				record.Error = ex.Message;
-				await WriteRecordAsync(operationDir, record).ConfigureAwait(false);
+				await RecoveryStoreSupport.WriteRecordAsync(operationDir, record).ConfigureAwait(false);
 				throw new InvalidOperationException("存档删除失败，原存档已保留在原处：" + ex.Message, ex);
 			}
 
 			record.Status = "quarantined";
-			await WriteRecordAsync(operationDir, record).ConfigureAwait(false);
+			await RecoveryStoreSupport.WriteRecordAsync(operationDir, record).ConfigureAwait(false);
 			return record;
 		}
 	}
@@ -218,7 +207,7 @@ public sealed class SaveRecoveryService
 	/// 安全顺序（跨卷）：先复制 → 校验副本 → **才**开始删源；
 	/// 删源失败时副本已校验过，是最后一份完整数据。
 	/// </summary>
-	private static bool MoveDirectory(string sourcePath, string storedPath, SaveManifest expected)
+	private bool MoveDirectory(string sourcePath, string storedPath, SaveManifest expected)
 	{
 		try
 		{
@@ -316,7 +305,7 @@ public sealed class SaveRecoveryService
 			try
 			{
 				SaveRecoveryRecord? record = JsonSerializer.Deserialize<SaveRecoveryRecord>(
-					File.ReadAllText(recordPath), RecordJsonOptions);
+					File.ReadAllText(recordPath), RecoveryStoreSupport.RecordJsonOptions);
 				if (record != null
 					&& string.Equals(record.InstanceId, instanceId, StringComparison.Ordinal))
 				{
@@ -343,7 +332,7 @@ public sealed class SaveRecoveryService
 
 		try
 		{
-			return JsonSerializer.Deserialize<SaveRecoveryRecord>(await File.ReadAllTextAsync(recordPath).ConfigureAwait(false), RecordJsonOptions);
+			return JsonSerializer.Deserialize<SaveRecoveryRecord>(await File.ReadAllTextAsync(recordPath).ConfigureAwait(false), RecoveryStoreSupport.RecordJsonOptions);
 		}
 		catch
 		{
@@ -432,7 +421,7 @@ public sealed class SaveRecoveryService
 		record.RestoredAt = DateTimeOffset.UtcNow;
 		record.RestoredPath = targetPath;
 		record.Error = null;
-		await WriteRecordAsync(operationDir, record).ConfigureAwait(false);
+		await RecoveryStoreSupport.WriteRecordAsync(operationDir, record).ConfigureAwait(false);
 		return record;
 	}
 
@@ -468,7 +457,7 @@ public sealed class SaveRecoveryService
 		TryDeleteDirectory(dataDir);
 
 		record.Status = "purged";
-		await WriteRecordAsync(operationDir, record).ConfigureAwait(false);
+		await RecoveryStoreSupport.WriteRecordAsync(operationDir, record).ConfigureAwait(false);
 	}
 
 	/* ===================== 清单（内容指纹）===================== */
@@ -594,31 +583,6 @@ public sealed class SaveRecoveryService
 		{
 			// 清理失败不能把主流程带崩；残留会由"保留期提示"暴露给用户。
 		}
-	}
-
-	private static string SafeSegment(string value)
-	{
-		if (string.IsNullOrWhiteSpace(value))
-		{
-			throw new InvalidOperationException("标识不能为空");
-		}
-
-		string cleaned = new string(value.Where(c => char.IsLetterOrDigit(c) || c == '-' || c == '_').ToArray());
-		if (string.IsNullOrEmpty(cleaned) || cleaned == "." || cleaned == "..")
-		{
-			throw new InvalidOperationException("标识含非法字符：" + value);
-		}
-
-		return cleaned;
-	}
-
-	private async Task WriteRecordAsync(string operationDir, SaveRecoveryRecord record)
-	{
-		Directory.CreateDirectory(operationDir);
-		string recordPath = Path.Combine(operationDir, "record.json");
-		string tempPath = recordPath + ".tmp";
-		await File.WriteAllTextAsync(tempPath, JsonSerializer.Serialize(record, RecordJsonOptions)).ConfigureAwait(false);
-		File.Move(tempPath, recordPath, overwrite: true);
 	}
 }
 

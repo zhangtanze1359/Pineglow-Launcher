@@ -7,7 +7,7 @@ using Pineglow.Launcher.Models;
 
 namespace Pineglow.Launcher.Services;
 
-public sealed class SaveService
+public sealed class SaveService : ISaveStore
 {
 	private readonly string _defaultGameDirectory;
 

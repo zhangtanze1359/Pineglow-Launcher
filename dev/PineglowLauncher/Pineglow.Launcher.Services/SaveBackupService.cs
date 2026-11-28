@@ -10,11 +10,16 @@ namespace Pineglow.Launcher.Services;
 
 public sealed class SaveBackupService
 {
-	private readonly SaveService _saves;
+	private readonly ISaveStore _saves;
 
-	public SaveBackupService(string gameDirectory)
+	public SaveBackupService(string gameDirectory) : this(new SaveService(gameDirectory))
 	{
-		_saves = new SaveService(gameDirectory);
+	}
+
+	/// <summary>Seam for substituting the save store; production callers use the directory overload.</summary>
+	public SaveBackupService(ISaveStore saves)
+	{
+		_saves = saves ?? throw new ArgumentNullException(nameof(saves));
 	}
 
 	public string CreateBackup(GameInstance instance, SaveInfo save)

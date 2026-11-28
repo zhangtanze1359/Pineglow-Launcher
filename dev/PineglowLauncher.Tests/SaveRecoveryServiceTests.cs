@@ -434,7 +434,7 @@ public sealed class SaveRecoveryServiceTests : IDisposable
 		// **无条件清掉恢复区副本**——源已残缺、副本又被删，两边都丢。
 		// 修复后：只有「删源已开始」的失败（SourceDeletionStartedException）才保留副本。
 		//
-		// 故障注入用两个 seam 串联：
+		// 故障注入用两个 seam 串联（现在是**实例级**，测试之间不共享可变状态）：
 		//   MoveOverrideForTest        → 让快路径改名失败，迫使流程走进跨卷退化路径
 		//   DeleteSourceOverrideForTest → 在「复制+校验都真实成功之后」的删源步强制失败
 		// 复制与校验**不做任何 mock**——这样恢复区副本的真实完整性才可断言。
@@ -443,23 +443,15 @@ public sealed class SaveRecoveryServiceTests : IDisposable
 		Assert.NotEqual(string.Empty, before.Sha256);
 
 		SaveRecoveryService svc = Service();
+		svc.MoveOverrideForTest = _ =>
+			new IOException("injected: force cross-volume fallback (S1 test)");
+		svc.DeleteSourceOverrideForTest = _ =>
+			new IOException("injected: delete failed midway (S1 regression test)");
 
 		Exception? thrown = null;
 		try
 		{
-			SaveRecoveryService.MoveOverrideForTest = _ =>
-				new IOException("injected: force cross-volume fallback (S1 test)");
-			SaveRecoveryService.DeleteSourceOverrideForTest = _ =>
-				new IOException("injected: delete failed midway (S1 regression test)");
-			try
-			{
-				await svc.DeleteAsync("inst-1", _gameDir, "LockedWorld");
-			}
-			finally
-			{
-				SaveRecoveryService.MoveOverrideForTest = null;
-				SaveRecoveryService.DeleteSourceOverrideForTest = null;
-			}
+			await svc.DeleteAsync("inst-1", _gameDir, "LockedWorld");
 		}
 		catch (Exception ex)
 		{
@@ -494,26 +486,18 @@ public sealed class SaveRecoveryServiceTests : IDisposable
 		string saveDir = CreateSave("EarlyFailWorld", regionFiles: 3);
 		SaveManifest before = SaveRecoveryService.ComputeManifest(saveDir);
 
-		SaveRecoveryService svc = Service();
-
 		// 注入：Move 失败（强制走退化路径）+ Copy 失败（复制阶段失败，删源从未开始）。
 		// 之前用"只读属性"试图让复制失败——Windows 上目录只读属性**不挡创建/写入**，注入无效。
+		SaveRecoveryService svc = Service();
+		svc.MoveOverrideForTest = _ =>
+			new IOException("injected: force cross-volume fallback (S1 control test)");
+		svc.CopyOverrideForTest = (_, _) =>
+			new IOException("injected: copy failed before deletion (S1 control test)");
+
 		Exception? thrown = null;
 		try
 		{
-			SaveRecoveryService.MoveOverrideForTest = _ =>
-				new IOException("injected: force cross-volume fallback (S1 control test)");
-			SaveRecoveryService.CopyOverrideForTest = (_, _) =>
-				new IOException("injected: copy failed before deletion (S1 control test)");
-			try
-			{
-				await svc.DeleteAsync("inst-1", _gameDir, "EarlyFailWorld");
-			}
-			finally
-			{
-				SaveRecoveryService.MoveOverrideForTest = null;
-				SaveRecoveryService.CopyOverrideForTest = null;
-			}
+			await svc.DeleteAsync("inst-1", _gameDir, "EarlyFailWorld");
 		}
 		catch (Exception ex)
 		{

@@ -29,11 +29,6 @@ public sealed class FileRecoveryService
 	/// <summary>V1 保留期（天）。只用于提示，不触发自动清理。</summary>
 	public const int DefaultRetentionDays = 30;
 
-	private static readonly JsonSerializerOptions RecordJsonOptions = new JsonSerializerOptions
-	{
-		PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-		WriteIndented = true
-	};
 
 	private readonly string _recoveryRoot;
 
@@ -49,10 +44,10 @@ public sealed class FileRecoveryService
 
 	public string RecoveryRoot => _recoveryRoot;
 
-	public string GetInstanceDirectory(string instanceId) => Path.Combine(_recoveryRoot, SafeSegment(instanceId));
+	public string GetInstanceDirectory(string instanceId) => Path.Combine(_recoveryRoot, RecoveryStoreSupport.SafeSegment(instanceId));
 
 	public string GetOperationDirectory(string instanceId, string operationId) =>
-		Path.Combine(GetInstanceDirectory(instanceId), SafeSegment(operationId));
+		Path.Combine(GetInstanceDirectory(instanceId), RecoveryStoreSupport.SafeSegment(operationId));
 
 	public static DateTimeOffset GetExpiresAt(FileRecoveryRecord record) =>
 		record.CreatedAt.AddDays(DefaultRetentionDays);
@@ -86,7 +81,7 @@ public sealed class FileRecoveryService
 		};
 
 		// 先落记录：此时还没有任何文件被移动，中断也不会丢信息。
-		await WriteRecordAsync(operationDir, record).ConfigureAwait(false);
+		await RecoveryStoreSupport.WriteRecordAsync(operationDir, record).ConfigureAwait(false);
 
 		foreach (string path in absolutePaths)
 		{
@@ -98,7 +93,7 @@ public sealed class FileRecoveryService
 			? "quarantined"
 			: (quarantined > 0 ? "partial" : "failed");
 
-		await WriteRecordAsync(operationDir, record).ConfigureAwait(false);
+		await RecoveryStoreSupport.WriteRecordAsync(operationDir, record).ConfigureAwait(false);
 		return record;
 	}
 
@@ -231,7 +226,7 @@ public sealed class FileRecoveryService
 			? "restored"
 			: (anyConflict ? "conflict" : (restored == 0 && anyFailed ? "failed" : "partial"));
 
-		await WriteRecordAsync(operationDir, record).ConfigureAwait(false);
+		await RecoveryStoreSupport.WriteRecordAsync(operationDir, record).ConfigureAwait(false);
 		return record;
 	}
 
@@ -479,7 +474,7 @@ public sealed class FileRecoveryService
 			try
 			{
 				FileRecoveryRecord? record = JsonSerializer.Deserialize<FileRecoveryRecord>(
-					File.ReadAllText(recordPath), RecordJsonOptions);
+					File.ReadAllText(recordPath), RecoveryStoreSupport.RecordJsonOptions);
 				if (record != null
 					&& string.Equals(record.InstanceId, instanceId, StringComparison.Ordinal))
 				{
@@ -506,7 +501,7 @@ public sealed class FileRecoveryService
 		try
 		{
 			FileRecoveryRecord? record = JsonSerializer.Deserialize<FileRecoveryRecord>(
-				File.ReadAllText(recordPath), RecordJsonOptions);
+				File.ReadAllText(recordPath), RecoveryStoreSupport.RecordJsonOptions);
 
 			// S2：请求标识必须与记录标识**逐字相等**（Ordinal，不做任何归一化）。
 			// `SafeSegment` 会剥掉非字母数字字符，`a-b` 与 `ab` 会落到同一个目录；
@@ -565,22 +560,6 @@ public sealed class FileRecoveryService
 	{
 		using FileStream fs = File.OpenRead(path);
 		return Convert.ToHexString(SHA256.HashData(fs));
-	}
-
-	private static string SafeSegment(string value)
-	{
-		if (string.IsNullOrWhiteSpace(value))
-		{
-			throw new InvalidOperationException("标识不能为空");
-		}
-
-		string cleaned = new string(value.Where(c => char.IsLetterOrDigit(c) || c == '-' || c == '_').ToArray());
-		if (string.IsNullOrEmpty(cleaned) || cleaned == "." || cleaned == "..")
-		{
-			throw new InvalidOperationException("标识含非法字符：" + value);
-		}
-
-		return cleaned;
 	}
 
 	private static string SafeFullPath(string path)
@@ -743,14 +722,5 @@ public sealed class FileRecoveryService
 		catch
 		{
 		}
-	}
-
-	private async Task WriteRecordAsync(string operationDir, FileRecoveryRecord record)
-	{
-		Directory.CreateDirectory(operationDir);
-		string recordPath = Path.Combine(operationDir, "record.json");
-		string tempPath = recordPath + ".tmp";
-		await File.WriteAllTextAsync(tempPath, JsonSerializer.Serialize(record, RecordJsonOptions)).ConfigureAwait(false);
-		File.Move(tempPath, recordPath, overwrite: true);
 	}
 }
