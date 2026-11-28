@@ -37,7 +37,13 @@
 
 ## 6. 门槛复核
 
-修复后在隔离工作树 `final2-check` 以 `52dd679` 跑 `node scripts/gates.cjs`，结果见本次会话原始输出（若基线提示过期属正常，因为改动了 `ui/js/launcher.js`）。
+修复后在隔离工作树 `final2-check` 以 `52dd679` 跑 `node scripts/gates.cjs`：
+
+- 首次 C# 门 FAIL（900s）——原因是实机 EXE（PID 40588）仍在监听 48123，占用了测试内 LocalApiService 的端口；停掉实机进程后重跑。
+- 第二次：**csharp PASS（100.6s，1541/0/0）、inventory PASS（525/0/0）、css-tokens PASS（78 token）、closure PASS**，exit 0。
+- 基线随后刷新（`a7c5afb`）：C# 1541 / 前端 525。
+
+这条也印证了 AGENTS 的纪律：测试数字必须在隔离工作树且端口未被占用时取得，不能引用被实机进程干扰的那次结果。
 
 ## 边界
 
