@@ -8,6 +8,15 @@ using System.Threading.Tasks;
 
 namespace Pineglow.Launcher.Services;
 
+/// <summary>
+/// A download source as a value object. Callers that rewrite URLs can pass this explicitly,
+/// so "which source is selected" is part of the interface instead of ambient mutable state.
+/// </summary>
+public readonly record struct DownloadSource(string Key)
+{
+	public bool Enabled => !Key.Equals("official", StringComparison.OrdinalIgnoreCase);
+}
+
 public sealed class DownloadSourceInfo
 {
 	public string Key = string.Empty;
@@ -30,6 +39,9 @@ public static class MirrorHelper
 	public static string SelectedKey { get; set; } = Official;
 
 	public static bool Enabled => !SelectedKey.Equals(Official, StringComparison.OrdinalIgnoreCase);
+
+	/// <summary>Explicit value for the currently selected source. Legacy callers use this adapter.</summary>
+	public static DownloadSource CurrentSource => new DownloadSource(Normalize(SelectedKey));
 
 	/// <summary>
 	/// 下载源键的**规范化 + 旧值迁移**。
@@ -88,23 +100,21 @@ public static class MirrorHelper
 		}
 	}
 
-	public static string Rewrite(string url)
+	/// <summary>The single authoritative rewrite: source is an explicit input, not ambient state.</summary>
+	public static string Rewrite(string url, DownloadSource source)
 	{
-		if (!Enabled)
+		if (!source.Enabled)
 		{
 			return url;
 		}
-		return RewriteCore(url);
+		return RewriteCore(url, source.Key);
 	}
 
-	public static string RewriteIfEnabled(string url, bool useMirror)
-	{
-		if (!useMirror)
-		{
-			return url;
-		}
-		return RewriteCore(url);
-	}
+	/// <summary>Legacy adapter over the explicit rewrite, kept for existing call sites.</summary>
+	public static string Rewrite(string url) => Rewrite(url, CurrentSource);
+
+	public static string RewriteIfEnabled(string url, bool useMirror) =>
+		useMirror ? Rewrite(url, CurrentSource) : url;
 
 	public static IReadOnlyList<string> GetCandidates(string url)
 	{
@@ -112,13 +122,14 @@ public static class MirrorHelper
 		{
 			return Array.Empty<string>();
 		}
-		string text = RewriteCore(url);
-		return ((!Enabled) ? new string[2] { url, text } : new string[2] { text, url }).Distinct<string>(StringComparer.OrdinalIgnoreCase).ToArray();
+		DownloadSource source = CurrentSource;
+		string text = Rewrite(url, source);
+		return ((!source.Enabled) ? new string[2] { url, text } : new string[2] { text, url }).Distinct<string>(StringComparer.OrdinalIgnoreCase).ToArray();
 	}
 
-	private static string RewriteCore(string url)
+	private static string RewriteCore(string url, string key)
 	{
-		string baseUrl = GetBaseUrl(SelectedKey);
+		string baseUrl = GetBaseUrl(key);
 		if (string.IsNullOrWhiteSpace(baseUrl))
 		{
 			return url;
