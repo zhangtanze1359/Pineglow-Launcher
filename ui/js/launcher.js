@@ -108,6 +108,21 @@ function faceThumb(scale, skin) { return SG.skinVisuals.faceThumb(scale, skin); 
 /* ================================================================
    视图渲染（真实数据）
    ================================================================ */
+// PERF-01：统计异步填充。按导航代次丢弃迟到响应；首次渲染与再次进入首页都调用。
+async function refreshHomeStats() {
+	const statsGen = navSeq;
+	try {
+		const st = await SG.api.getStats();
+		if (currentView !== 'home' || statsGen !== navSeq || !st) return;
+		const host = document.getElementById('view-home');
+		const stats = host && host.querySelector('.home-stats');
+		const values = stats && stats.querySelectorAll('b');
+		if (!values || values.length < 2) return;
+		values[0].innerHTML = uiPlayTime(st.totalPlaySeconds || 0);
+		values[1].textContent = String(st.totalPlayCount || 0);
+	} catch (e) { /* 统计失败或入口缺失都不影响首页可交互 */ }
+}
+
 async function renderHome() {
 	// Phase 3A：首页不等待新闻——先渲染骨架，新闻异步到位后就地刷新
 	SG.news.loadNews().then(() => SG.news.refreshSection('home'));
@@ -117,20 +132,7 @@ async function renderHome() {
 	const options = insts.map(i => `<option value="${esc(i.id)}"${i.id === (sel && sel.id) ? ' selected' : ''}>${esc(i.name)} · ${esc(i.version || '—')}</option>`).join('');
 
 	// PERF-01：统计不进首页关键路径——先用 0 渲染，到位后按导航代次就地更新两格。
-	// 迟到的响应若是旧页面（已切走或再次进入），一律丢弃，不污染当前视图。
-	const statsGen = navSeq;
-	try {
-		SG.api.getStats().then(st => {
-			if (currentView !== 'home' || statsGen !== navSeq || !st) return;
-			const host = document.getElementById('view-home');
-			const stats = host && host.querySelector('.home-stats');
-			const values = stats && stats.querySelectorAll('b');
-			if (!values || values.length < 2) return;
-			values[0].innerHTML = uiPlayTime(st.totalPlaySeconds || 0);
-			values[1].textContent = String(st.totalPlayCount || 0);
-		}).catch(() => { /* 统计失败不影响首页可交互 */ });
-	} catch (e) { /* 统计入口缺失时同样不影响首页可交互 */ }
-
+	refreshHomeStats();
 	return redesignedHome(insts, sel, options, 0, 0);
 }
 
@@ -2077,6 +2079,8 @@ async function goTo(nav) {
 	document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.nav === nav));
 	updateShell(nav);
 	currentView = nav;
+	// 返回已缓存的首页时 renderHome 不会再跑，统计在这里补刷新（同样不阻塞导航）。
+	if (nav === 'home') refreshHomeStats();
 	try { if (('#' + nav) !== location.hash) history.replaceState(null, '', '#' + nav); } catch (e) { /* file:// 下忽略 */ }
 	if (mountDownloads) await SG.downloads.refresh(el);
 }
