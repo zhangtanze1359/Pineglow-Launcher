@@ -2,8 +2,8 @@
 
 <!-- 由 node scripts/gates.cjs --baseline 生成；手改会在下次生成时被覆盖。 -->
 
-- 分支：`wave2/save-recovery` @ `c3368a2`
-- 生成时间：2026-11-28T15:05:52.269Z
+- 分支：`HEAD` @ `4759940`
+- 生成时间：2026-11-28T15:27:43.947Z
 - 命令：`node scripts/gates.cjs --baseline`
 
 | 门槛 | 结果 |
