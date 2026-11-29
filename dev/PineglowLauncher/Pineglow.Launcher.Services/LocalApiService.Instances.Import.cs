@@ -256,6 +256,35 @@ public static partial class LocalApiService
 		{
 		}
 
+		// 渲染器冲突：VulkanMod + Iris/OptiFine/光影包同时存在时，Vulkan 路径通常直接崩。
+		string vulkanModFile = string.Empty;
+		bool hasShaderContent = false;
+		try
+		{
+			foreach (ModFile mod in await new ModService(gameDir).GetModsAsync(instance))
+			{
+				if (!mod.IsEnabled) continue;
+				string haystack = ((mod.DisplayName ?? string.Empty) + " " + (mod.FileName ?? string.Empty)).ToLowerInvariant();
+				if (haystack.Contains("vulkan")) vulkanModFile = mod.FileName;
+				if (haystack.Contains("iris") || haystack.Contains("oculus") || haystack.Contains("optifine") || haystack.Contains("shader"))
+				{
+					hasShaderContent = true;
+				}
+			}
+		}
+		catch
+		{
+			// Mod 目录不可读时不阻断预检；只少一条提示。
+		}
+		try
+		{
+			string shaderDir = Path.Combine(gameDir, "shaderpacks");
+			if (Directory.Exists(shaderDir) && Directory.EnumerateFiles(shaderDir).Any()) hasShaderContent = true;
+		}
+		catch
+		{
+		}
+
 		PrelaunchFacts facts = new PrelaunchFacts(
 			instance.MinecraftVersion ?? string.Empty,
 			javaPath,
@@ -265,7 +294,12 @@ public static partial class LocalApiService
 			gameDirExists,
 			driveFree,
 			availableBytes,
-			maxMemoryMb) { JavaInstallMajor = javaInstallMajor };
+			maxMemoryMb)
+		{
+			JavaInstallMajor = javaInstallMajor,
+			VulkanModFile = vulkanModFile,
+			HasShaderMod = hasShaderContent
+		};
 
 		List<PrelaunchIssue> issues = PrelaunchCheckEvaluator.Evaluate(facts);
 

@@ -1479,11 +1479,24 @@ Object.assign(DICT.zh, {
   "import.sourceZip": "来源：本地压缩包 / CurseForge 导出（按内容自动识别）",
   "set.navLabel": "设置分组",
   "set.downloadSection": "下载与网络",
+  "set.updatePublished": "发布时间：{date}",
+  "set.updateNotesLink": "打开完整发布说明",
   "mod.updateDecisionTitle": "选择要更新的 Mod（{n} 个可用）",
   "mod.updateDecisionDesc": "取消勾选即可本次跳过；确认后后台逐项替换，失败会停在那一项，旧文件可撤销。",
   "mod.updateSelected": "更新选中项",
   "mod.updateNoneSelected": "没有选中任何 Mod。",
-  "mod.changelog": "更新日志"
+  "mod.changelog": "更新日志",
+  "launch.vulkanNotFound": "没有找到已启用的 VulkanMod。",
+  "launch.vulkanDisabled": "已禁用 VulkanMod（{file}），正在重新启动。",
+  "launch.vulkanDisableFailed": "禁用 VulkanMod 失败：",
+  "launch.exitNoticeAction": "点此查看处理建议。",
+  "launch.crashTitle": "游戏异常退出",
+  "launch.crashOpenLog": "打开日志",
+  "launch.crashRepair": "重新下载运行文件",
+  "launch.crashDisableVulkan": "禁用 VulkanMod",
+  "launch.crashDiagnose": "AI 诊断",
+  "launch.crashClose": "关闭",
+  "launch.crashRepairDone": "运行文件已重新校验/补齐。"
 });
 Object.assign(DICT.en, {
   "nav.group.system": "SYSTEM",
@@ -1654,11 +1667,24 @@ Object.assign(DICT.en, {
   "import.sourceZip": "Source: local archive / CurseForge export (detected from contents)",
   "set.navLabel": "Settings sections",
   "set.downloadSection": "Downloads & network",
+  "set.updatePublished": "Published: {date}",
+  "set.updateNotesLink": "Open full release notes",
   "mod.updateDecisionTitle": "Choose mods to update ({n} available)",
   "mod.updateDecisionDesc": "Uncheck to skip this time. Updates run in the background one by one; a failure stops at that item and the old file can be restored.",
   "mod.updateSelected": "Update selected",
   "mod.updateNoneSelected": "No mods selected.",
-  "mod.changelog": "Changelog"
+  "mod.changelog": "Changelog",
+  "launch.vulkanNotFound": "No enabled VulkanMod was found.",
+  "launch.vulkanDisabled": "Disabled VulkanMod ({file}); restarting.",
+  "launch.vulkanDisableFailed": "Could not disable VulkanMod: ",
+  "launch.exitNoticeAction": "Click for recovery actions.",
+  "launch.crashTitle": "Game exited unexpectedly",
+  "launch.crashOpenLog": "Open logs",
+  "launch.crashRepair": "Re-download runtime files",
+  "launch.crashDisableVulkan": "Disable VulkanMod",
+  "launch.crashDiagnose": "AI diagnosis",
+  "launch.crashClose": "Close",
+  "launch.crashRepairDone": "Runtime files were rechecked/repaired."
 });
 
 /* ---------------- 语言状态 ---------------- */

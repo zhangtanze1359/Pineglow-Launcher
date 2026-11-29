@@ -68,6 +68,46 @@ public class OnboardingWaveTests
 	}
 
 	[Fact]
+	public void Prelaunch_WarnsWhenVulkanModAndShadersAreBothPresent()
+	{
+		var facts = new PrelaunchFacts(
+			"1.21.4",
+			@"C:\Java\bin\java.exe",
+			true,
+			string.Empty,
+			@"D:\Games\.minecraft",
+			true,
+			10L * 1024 * 1024 * 1024,
+			16L * 1024 * 1024 * 1024,
+			4096)
+		{
+			VulkanModFile = "vulkanmod-1.0.jar",
+			HasShaderMod = true
+		};
+
+		var issues = PrelaunchCheckEvaluator.Evaluate(facts);
+
+		var conflict = Assert.Single(issues, i => i.Code == PrelaunchIssueCodes.RendererVulkanShaderConflict);
+		Assert.Equal(PrelaunchActions.DisableVulkanMod, conflict.Action);
+		Assert.Contains("OpenGL", conflict.Message);
+	}
+
+	[Fact]
+	public void Prelaunch_DoesNotWarnWhenOnlyOneSideOfTheConflictExists()
+	{
+		var baseFacts = new PrelaunchFacts(
+			"1.21.4", @"C:\Java\bin\java.exe", true, string.Empty,
+			@"D:\Games\.minecraft", true, 10L * 1024 * 1024 * 1024, 16L * 1024 * 1024 * 1024, 4096);
+
+		Assert.DoesNotContain(
+			PrelaunchCheckEvaluator.Evaluate(baseFacts with { VulkanModFile = "vulkanmod.jar" }),
+			i => i.Code == PrelaunchIssueCodes.RendererVulkanShaderConflict);
+		Assert.DoesNotContain(
+			PrelaunchCheckEvaluator.Evaluate(baseFacts with { HasShaderMod = true }),
+			i => i.Code == PrelaunchIssueCodes.RendererVulkanShaderConflict);
+	}
+
+	[Fact]
 	public void ChooseAutoSource_HonoursCustomAdvantageThreshold()
 	{
 		Assert.Equal("bmclapi", MirrorHelper.ChooseAutoSource(500, 300, minAdvantageMs: 200));
