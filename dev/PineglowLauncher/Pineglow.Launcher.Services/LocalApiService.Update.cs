@@ -247,6 +247,8 @@ public static partial class LocalApiService
 				updateAvailable = available,
 				latestVersion = manifest.Version,
 				notes = manifest.Notes,
+				publishedAt = manifest.PublishedAt,
+				releaseNotesUrl = manifest.ReleaseNotesUrl,
 				mandatory = manifest.Mandatory,
 				downloadUrl = manifest.Url,
 				manifestSource = UpdateService.Redact(fetch.SourceUrl),

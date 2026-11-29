@@ -56,6 +56,9 @@ public static class PrelaunchIssueCodes
 
 	public const string MemoryNearLimit = "memory.near-limit";
 
+	/// <summary>VulkanMod 与 Iris/光影同时存在：Vulkan 渲染器下光影通常直接崩溃。</summary>
+	public const string RendererVulkanShaderConflict = "renderer.vulkan-shader-conflict";
+
 	/// <summary>全部已知问题码。测试用它做「新增问题码必须登记」的门槛。</summary>
 	public static readonly string[] All =
 	{
@@ -65,6 +68,7 @@ public static class PrelaunchIssueCodes
 		GameDirMissing,
 		DiskLowSpace,
 		MemoryNearLimit,
+		RendererVulkanShaderConflict,
 	};
 }
 
@@ -85,7 +89,10 @@ public static class PrelaunchActions
 	/// <summary>去该实例的设置调整内存 / 游戏目录。</summary>
 	public const string OpenInstanceSettings = "open-instance-settings";
 
-	public static readonly string[] All = { InstallVersion, SelectJava, OpenInstanceSettings };
+	/// <summary>禁用 VulkanMod（回到 OpenGL 渲染路径）。</summary>
+	public const string DisableVulkanMod = "disable-vulkanmod";
+
+	public static readonly string[] All = { InstallVersion, SelectJava, OpenInstanceSettings, DisableVulkanMod };
 }
 
 /// <summary>
@@ -104,6 +111,12 @@ public sealed record PrelaunchFacts(
 	int MaxMemoryMb)
 {
 	public int JavaInstallMajor { get; init; }
+
+	/// <summary>检测到的 VulkanMod 文件名；空表示没有。</summary>
+	public string VulkanModFile { get; init; } = string.Empty;
+
+	/// <summary>是否检测到 Iris/Oculus/OptiFine 或 shaderpacks 内容。</summary>
+	public bool HasShaderMod { get; init; }
 
 	public const long LowDiskThresholdBytes = 512L * 1024 * 1024;
 
@@ -181,6 +194,15 @@ public static class PrelaunchCheckEvaluator
 				$"分配内存 {facts.MaxMemoryMb}MB 接近当前可用内存 {facts.AvailableMemoryBytes / (1024 * 1024)}MB，可能导致卡顿或启动失败",
 				PrelaunchActions.OpenInstanceSettings,
 				"打开实例设置"));
+		}
+
+		if (!string.IsNullOrWhiteSpace(facts.VulkanModFile) && facts.HasShaderMod)
+		{
+			issues.Add(PrelaunchIssue.Warning(
+				PrelaunchIssueCodes.RendererVulkanShaderConflict,
+				$"检测到 VulkanMod（{facts.VulkanModFile}）与 Iris/光影同时启用。Vulkan 渲染器下光影通常直接崩溃，建议先禁用 VulkanMod 回到 OpenGL。",
+				PrelaunchActions.DisableVulkanMod,
+				"禁用 VulkanMod（回到 OpenGL）"));
 		}
 
 		return issues;

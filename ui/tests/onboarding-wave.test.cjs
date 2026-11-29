@@ -85,6 +85,20 @@ test('Mod 更新弹窗：逐项勾选 + 变更日志', () => {
 	assert.match(src, /mod\.changelog/, '有 changelog 时展示更新日志');
 });
 
+test('渲染器冲突：预检动作与崩溃处理入口', () => {
+	const src = read('ui/js/launcher.js');
+	assert.match(src, /disable-vulkanmod/, '预检必须能一键禁用 VulkanMod');
+	assert.match(src, /function openCrashActions/, '异常退出提示必须能打开处理弹窗');
+	assert.match(src, /launch\.crashRepair/, '崩溃弹窗要有重新下载运行文件');
+	assert.match(src, /launch\.crashDiagnose/, '崩溃弹窗要有 AI 诊断');
+});
+
+test('更新提示：版本 + 时间 + 发布说明链接', () => {
+	const src = read('ui/js/launcher.js');
+	assert.match(src, /result\.publishedAt/, '有发布时间时展示');
+	assert.match(src, /releaseNotesUrl/, '有发布说明链接时展示');
+});
+
 test('下载任务卡：速度/剩余时间与暂停续传入口', () => {
 	const src = read('ui/js/downloads.js');
 	assert.match(src, /bytesPerSecond/, '任务模型必须消费服务端速度');

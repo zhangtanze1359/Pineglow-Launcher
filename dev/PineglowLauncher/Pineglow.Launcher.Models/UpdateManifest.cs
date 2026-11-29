@@ -18,5 +18,11 @@ public sealed class UpdateManifest
 
 	public string Notes { get; set; } = string.Empty;
 
+	/// <summary>发布时间（可选，ISO 8601）。界面只在有值时展示，不拿文件名猜日期。</summary>
+	public string PublishedAt { get; set; } = string.Empty;
+
+	/// <summary>发布页 / 更新日志链接（可选，https）。</summary>
+	public string ReleaseNotesUrl { get; set; } = string.Empty;
+
 	public bool Mandatory { get; set; }
 }

@@ -17,10 +17,11 @@ function sendNative(msg) {
 
 /* ---------------- toast ---------------- */
 let toastTimer;
-function toast(msg, durationMs) {
+function toast(msg, durationMs, onClick) {
 	const el = document.getElementById('toast');
 	if (!el) return;
 	el.textContent = msg;
+	el.onclick = typeof onClick === 'function' ? onClick : null;
 	el.classList.add('show');
 	clearTimeout(toastTimer);
 	// durationMs 可选：退出提示这类需要读完的消息用更长停留，其余沿用 2.2 秒
@@ -2566,7 +2567,28 @@ function openInstanceSettings(instanceId, options) {
 	return null;
 }
 
+async function disableVulkanMod(instanceId) {
+	const mods = await SG.api.getMods(instanceId);
+	const target = (mods || []).find(m => m && m.enabled && /vulkan/i.test(String(m.fileName || '') + ' ' + String(m.displayName || '')));
+	if (!target) throw new Error(t('launch.vulkanNotFound'));
+	await SG.api.toggleMod(instanceId, target.fileName);
+	return target.fileName;
+}
+
 function runPrelaunchAction(action, instanceId, code) {
+	if (action === 'disable-vulkanmod') {
+		(async () => {
+			try {
+				const file = await disableVulkanMod(instanceId);
+				toast(t('launch.vulkanDisabled', { file }));
+				const inst = (STATE.instances || []).find(i => i.id === instanceId);
+				await doLaunch(instanceId, inst ? inst.name : t('launch.game'));
+			} catch (e) {
+				toast(t('launch.vulkanDisableFailed') + (e.message || ''));
+			}
+		})();
+		return;
+	}
 	if (action === 'install-version') {
 		SG.goTo('downloads');
 		return;
@@ -2810,7 +2832,7 @@ function planGameExitNotices(status, baselineId) {
 		const eventId = Number(exit && exit.eventId) || 0;
 		if (!exit || eventId <= baseline) continue;
 		baseline = eventId;
-		if (exit.needsNotice) notices.push(gameExitNoticeText(exit));
+		if (exit.needsNotice) notices.push({ text: gameExitNoticeText(exit), exit });
 	}
 	return { notices, baseline };
 }
@@ -2822,10 +2844,48 @@ let exitNoticeActive = false;
 function pumpExitNotices() {
 	if (exitNoticeActive || exitNoticeQueue.length === 0) return;
 	exitNoticeActive = true;
-	toast(exitNoticeQueue.shift(), EXIT_NOTICE_MS);
+	const notice = exitNoticeQueue.shift();
+	const text = typeof notice === 'string' ? notice : notice.text;
+	const exit = typeof notice === 'string' ? null : notice.exit;
+	toast(text + ' ' + t('launch.exitNoticeAction'), EXIT_NOTICE_MS, exit ? () => openCrashActions(exit) : null);
 	const timer = setTimeout(() => { exitNoticeActive = false; pumpExitNotices(); }, EXIT_NOTICE_MS);
 	// node 测试夹具里不要让提示计时器吊住进程；浏览器里 setTimeout 返回数字，无 unref
 	if (timer && typeof timer.unref === 'function') timer.unref();
+}
+
+/* 崩溃处理弹窗：把“看日志”升级成可执行动作（修文件 / 禁 VulkanMod / AI 诊断）。 */
+function openCrashActions(exit) {
+	const inst = (STATE.instances || []).find(i => i.id === exit.instanceId);
+	const host = openModal(`
+		<div class="modal-title">${esc(t('launch.crashTitle'))}</div>
+		<div class="page-sub">${esc(gameExitNoticeText(exit))}</div>
+		<div class="modal-actions" style="flex-wrap:wrap;justify-content:flex-start">
+			<button class="modal-btn ghost" id="crashLog" type="button">${esc(t('launch.crashOpenLog'))}</button>
+			${inst ? `<button class="modal-btn ghost" id="crashRepair" type="button">${esc(t('launch.crashRepair'))}</button>` : ''}
+			${inst ? `<button class="modal-btn ghost" id="crashVulkan" type="button">${esc(t('launch.crashDisableVulkan'))}</button>` : ''}
+			${inst ? `<button class="modal-btn primary" id="crashDiag" type="button">${esc(t('launch.crashDiagnose'))}</button>` : ''}
+			<button class="modal-btn" id="crashClose" type="button">${esc(t('launch.crashClose'))}</button>
+		</div>`);
+	if (!host) return;
+	const close = () => closeModal();
+	document.getElementById('crashClose').onclick = close;
+	document.getElementById('crashLog').onclick = () => SG.api.openLogDirectory().catch(() => {});
+	const repair = document.getElementById('crashRepair');
+	if (repair) repair.onclick = async () => {
+		repair.disabled = true;
+		try { await SG.api.repairInstance(inst.id); toast(t('launch.crashRepairDone')); }
+		catch (e) { toast(t('inst.repairFailed') + (e.message || '')); }
+		finally { if (repair.isConnected) repair.disabled = false; }
+	};
+	const vulkan = document.getElementById('crashVulkan');
+	if (vulkan) vulkan.onclick = async () => {
+		vulkan.disabled = true;
+		try { const file = await disableVulkanMod(inst.id); toast(t('launch.vulkanDisabled', { file })); }
+		catch (e) { toast(t('launch.vulkanDisableFailed') + (e.message || '')); }
+		finally { if (vulkan.isConnected) vulkan.disabled = false; }
+	};
+	const diag = document.getElementById('crashDiag');
+	if (diag) diag.onclick = () => { close(); openAiDiagnose(inst); };
 }
 
 function handleGameExitStatus(status) {
@@ -2833,7 +2893,7 @@ function handleGameExitStatus(status) {
 	const advanced = baseline > Number(exitWatchBaselineId || 0);
 	exitWatchBaselineId = baseline;
 	if (notices.length === 0) return advanced ? 'seen' : 'none';
-	for (const text of notices) exitNoticeQueue.push(text);
+	for (const notice of notices) exitNoticeQueue.push(notice);
 	pumpExitNotices();
 	return 'notified';
 }
@@ -3332,13 +3392,23 @@ function renderUpdateNotice(result) {
 function showUpdateAnnouncement(result) {
 	const host = document.getElementById('modalHost');
 	if (!result || !host || !host.hidden || document.hidden) return false;
+	const notesUrl = (() => {
+		try {
+			const u = new URL(result.releaseNotesUrl || '');
+			return u.protocol === 'https:' && !u.username && !u.password ? u.toString() : '';
+		} catch (e) { return ''; }
+	})();
 	openModal(`<div class="modal-title">${esc(t('set.updateAvailable', { ver: result.latestVersion }))}</div>
 		<p class="page-sub">${esc(t('set.updateFromVersion', { ver: result.currentVersion }))}</p>
+		${result.publishedAt ? `<p class="page-sub">${esc(t('set.updatePublished', { date: result.publishedAt }))}</p>` : ''}
 		<div class="update-release-label">${esc(t('set.releaseNotes'))}</div>
 		<div class="update-release-notes">${esc(result.notes || t('set.noReleaseNotes'))}</div>
+		${notesUrl ? `<p class="page-sub"><button class="onboarding-link" id="updateNotesLink" type="button">${esc(t('set.updateNotesLink'))}</button></p>` : ''}
 		<div class="modal-actions"><button class="modal-btn ghost" id="updateLater">${esc(t('set.updateLater'))}</button>
 		<button class="modal-btn primary" id="updateOpenSettings">${esc(t('set.updateOpenSettings'))}</button></div>`);
 	document.getElementById('updateLater').onclick = closeModal;
+	const notesLink = document.getElementById('updateNotesLink');
+	if (notesLink && notesUrl) notesLink.onclick = () => { try { window.open(notesUrl, '_blank', 'noopener,noreferrer'); } catch (e) { /* ignore */ } };
 	document.getElementById('updateOpenSettings').onclick = async () => {
 		closeModal();
 		await goTo('settings');
@@ -3988,7 +4058,7 @@ SG.__test__ = {
 	handleGameExitStatus,
 	gameExitNoticeText,
 	planGameExitNotices,
-	getExitNoticeQueue() { return exitNoticeQueue.slice(); },
+	getExitNoticeQueue() { return exitNoticeQueue.map(x => typeof x === 'string' ? x : x.text); },
 	finishExitNotice() { exitNoticeActive = false; pumpExitNotices(); },
 	getExitWatchActive() { return exitWatchTimer !== null; },
 	startGameExitWatch,
