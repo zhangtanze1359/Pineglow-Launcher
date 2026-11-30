@@ -136,6 +136,8 @@ public static partial class LocalApiService
 		// 长度 4 的实例动作：按 seg[3] 区分，逐一显式登记（不再有"通用块 + 内嵌守卫"）。
 		r.Add(ApiRoute.Exact("POST", 4, "删除实例", (ctx, s) => HandleDeleteInstanceAsync(ctx.Response, s[2]), (1, "instances"), (3, "delete")));
 		r.Add(ApiRoute.Exact("POST", 4, "启动游戏", (ctx, s) => HandleLaunchAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "launch")));
+		// 2026-11-30 实机验证 D3：原本没有任何停止入口，用户只能去关游戏窗口或开任务管理器。
+		r.Add(ApiRoute.Exact("POST", 4, "结束游戏", (ctx, s) => HandleStopInstanceAsync(ctx.Response, s[2]), (1, "instances"), (3, "stop")));
 		r.Add(ApiRoute.Exact("POST", 4, "AI 诊断", (ctx, s) => HandleDiagnoseInstanceAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "diagnose")));
 		r.Add(ApiRoute.Exact("GET", 4, "启动前检查", (ctx, s) => HandlePrelaunchCheckAsync(ctx.Response, s[2]), (1, "instances"), (3, "prelaunch-check")));
 		r.Add(ApiRoute.Exact("GET", 4, "存档列表", (ctx, s) => HandleListSavesAsync(ctx.Response, s[2]), (1, "instances"), (3, "saves")));

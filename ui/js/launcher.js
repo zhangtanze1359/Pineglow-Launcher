@@ -2755,6 +2755,36 @@ function expandPlayBtn() {
 	btn.removeAttribute('aria-label');
 	btn.style.width = (btn.dataset.fullW || '') + 'px';
 	playSettleTimer = setTimeout(() => { btn.style.width = ''; }, PLAY_MORPH_MS);
+	// 加载/完成态期间文案是不更新的（会被隐藏），收起后按运行态补正
+	refreshPlayButton();
+}
+
+// 2026-11-30（实机验证 D3）：结束运行中的游戏。
+// 服务端优先请求关窗（正常存档退出），10 秒未退才强杀；这里只负责提示与状态回收，
+// 游玩时长由服务端既有的退出监听记账，前端不重复累加。
+function doStopGame(instanceId) {
+	if (!instanceId) return Promise.resolve(false);
+	toast(t('home.stopping'));
+	setPlayLaunching(true, false, t('home.stopping'));
+	return SG.api.stopInstance(instanceId)
+		.then(r => {
+			setPlayLaunching(false, !!(r && r.ok));
+			if (r && r.ok) {
+				toast(t('launch.stopped'));
+				gameRunningPid = 0;
+				refreshPlayButton();
+				// 立刻查一次退出状态，让观察窗口尽早收摊（正常退出通知仍由既有逻辑发出）
+				void gameExitTick();
+				return true;
+			}
+			toast(t('launch.stopFailed') + ((r && r.message) || t('common.unknownError')));
+			return false;
+		})
+		.catch(err => {
+			setPlayLaunching(false);
+			toast(t('launch.stopFailed') + ((err && err.message) || t('common.unknownError')));
+			return false;
+		});
 }
 
 function isReauthRequired(err) {
@@ -2775,6 +2805,9 @@ function doLaunchInternal(instanceId, label, javaInstallMajor, allowReauth = tru
 				setLaunchExitHorizon(r.exitEventBase);
 				toast(t('launch.sent'));
 				startGameExitWatch();
+				// D3：记下运行态，首页按钮切成「结束游戏」（pid 缺失时用 -1 表示"在跑但没拿到号"）
+				gameRunningPid = Number(r.pid) || -1;
+				refreshPlayButton();
 				// 快捷操作：启动后最小化启动器
 				const cfg = STATE.config || {};
 				if (cfg.minimizeOnLaunch) {
@@ -2816,6 +2849,23 @@ let exitWatchHorizonSet = false;  // 历史分界是否已采纳（本会话只�
 let exitWatchTimer = null;
 let exitWatchFastUntil = 0;
 let exitWatchGen = 0;  // 观察窗口纪元：每次启动开窗/收摊都递增，在途查询按纪元判断归属
+// 2026-11-30（实机验证 D3）：游戏运行态。>0 表示"本会话看到有游戏在跑"，
+// 此时首页同一个按钮变成「结束游戏」。0 表示没有（退出观察窗口收摊时归零）。
+let gameRunningPid = 0;
+
+// 把首页按钮在「开始游戏 / 结束游戏」之间切换。只改文案与状态类，不重建 DOM——
+// 既有用例按 id 取 btnPlay 并点击，重建会让它们拿到旧节点。
+function refreshPlayButton() {
+	const btn = document.getElementById('btnPlay');
+	if (!btn) return;
+	const label = btn.querySelector('span');
+	const running = gameRunningPid > 0;
+	btn.classList.toggle('is-running', running);
+	btn.setAttribute('aria-label', running ? t('home.stop') : t('home.play'));
+	if (label && !btn.classList.contains('is-launching')) {
+		label.textContent = running ? t('home.stop') : t('home.play');
+	}
+}
 
 // 判定（纯逻辑）：一批退出事件 → 要显示的提示文案与新基线。升序逐条处理，
 // 两次退出都发生在两次轮询之间时两条各提示一次、一条都不丢
@@ -2911,6 +2961,9 @@ function stopGameExitWatch() {
 	exitWatchGen++;
 	clearTimeout(exitWatchTimer);
 	exitWatchTimer = null;
+	// D3：观察窗口收摊 = 没有游戏在跑，按钮恢复「开始游戏」
+	gameRunningPid = 0;
+	refreshPlayButton();
 }
 
 function scheduleGameExitTick(delayMs) {
@@ -2998,9 +3051,13 @@ function bindHome(el) {
 	refreshHomeQueue(el);
 	const playBtn = el.querySelector('#btnPlay');
 	if (playBtn) playBtn.addEventListener('click', () => {
+		// D3：游戏运行中同一个按钮执行「结束游戏」
+		if (gameRunningPid > 0) { void doStopGame(selectedInstanceId); return; }
 		const inst = (STATE.instances || []).find(i => i.id === selectedInstanceId);
 		doLaunch(selectedInstanceId, inst ? inst.name : t('launch.game'));
 	});
+	// 视图重渲染后拿到的是新 DOM（例如从设置页返回首页），把运行态外观补回来
+	refreshPlayButton();
 }
 
 async function refreshHomeQueue(el) {
