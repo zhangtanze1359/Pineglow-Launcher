@@ -36,7 +36,11 @@ jobs:
   mirror:
     runs-on: ubuntu-latest
     # 全量推送可能要几分钟；给足但不无限。
-    timeout-minutes: 20
+    # 2026-11-30 实测：证据包入库后单次需上行的对象从数十 MB 增至约 130 MB，
+    # 20 分钟在 Gitee 侧不够用——run 46405294153 在「Mirror main -> gitee master」
+    # 步骤静默推送 19 分钟后被 20 分钟硬超时判定为 cancelled，Gitee 未更新。
+    # 故放宽到 60 分钟；日志无认证失败、无仓库超限报错，属带宽/体积问题，不是 token 问题。
+    timeout-minutes: 60
 
     steps:
       - name: Checkout (full history)
