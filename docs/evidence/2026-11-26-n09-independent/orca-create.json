@@ -1,0 +1,119 @@
+﻿{
+  "id": "b5cefb75-7710-4bfa-935b-475d17a251d7",
+  "ok": true,
+  "result": {
+    "worktree": {
+      "id": "60d89d36-9e50-4c71-bf5c-8d61e2735634::D:/Projects/_worktrees/松光启动器/pineglow-n09-independent",
+      "identity": {
+        "key": "wt2:local:5a24bf9c-1f4a-4061-a24e-bc66c34ec63d",
+        "executionHostId": "local",
+        "instanceId": "5a24bf9c-1f4a-4061-a24e-bc66c34ec63d"
+      },
+      "instanceId": "5a24bf9c-1f4a-4061-a24e-bc66c34ec63d",
+      "repoId": "60d89d36-9e50-4c71-bf5c-8d61e2735634",
+      "projectId": "github:zhangtanze1359/pineglow-launcher",
+      "hostId": "local",
+      "projectHostSetupId": "60d89d36-9e50-4c71-bf5c-8d61e2735634",
+      "creatorProvenance": {
+        "kind": "host"
+      },
+      "path": "D:/Projects/_worktrees/松光启动器/pineglow-n09-independent",
+      "head": "49b371bb39806fdc6796abc42784e09ba2af8dce",
+      "branch": "refs/heads/zhangtanze1359/pineglow-n09-independent",
+      "isBare": false,
+      "isMainWorktree": false,
+      "displayName": "pineglow-n09-independent",
+      "displayNameMode": "fixed",
+      "comment": "",
+      "linkedIssue": null,
+      "linkedPR": null,
+      "linkedLinearIssue": null,
+      "linkedLinearIssueWorkspaceId": null,
+      "linkedLinearIssueOrganizationUrlKey": null,
+      "linkedGitLabMR": null,
+      "linkedGitLabIssue": null,
+      "linkedBitbucketPR": null,
+      "linkedAzureDevOpsPR": null,
+      "linkedGiteaPR": null,
+      "linkedWorkItem": null,
+      "linkedTaskSourceContext": null,
+      "isArchived": false,
+      "isUnread": false,
+      "isPinned": false,
+      "sortOrder": 1795624183619,
+      "lastActivityAt": 1795624183619,
+      "createdAt": 1795624183619,
+      "cliProvenance": {
+        "kind": "created-by-cli",
+        "createdAt": 1795624180387
+      },
+      "baseRef": "49b371bb39806fdc6796abc42784e09ba2af8dce",
+      "workspaceStatus": "in-progress",
+      "parentWorktreeId": "60d89d36-9e50-4c71-bf5c-8d61e2735634::D:/Projects/松光启动器",
+      "childWorktreeIds": [],
+      "lineage": {
+        "worktreeId": "60d89d36-9e50-4c71-bf5c-8d61e2735634::D:/Projects/_worktrees/松光启动器/pineglow-n09-independent",
+        "worktreeInstanceId": "5a24bf9c-1f4a-4061-a24e-bc66c34ec63d",
+        "parentWorktreeId": "60d89d36-9e50-4c71-bf5c-8d61e2735634::D:/Projects/松光启动器",
+        "parentWorktreeInstanceId": "2ca02c24-7156-4cc0-b161-aa0b644a5873",
+        "origin": "cli",
+        "capture": {
+          "source": "cwd-context",
+          "confidence": "inferred"
+        },
+        "createdAt": 1795624183620
+      },
+      "workspaceLineage": {
+        "childWorkspaceKey": "worktree:60d89d36-9e50-4c71-bf5c-8d61e2735634::D:/Projects/_worktrees/松光启动器/pineglow-n09-independent",
+        "childInstanceId": "5a24bf9c-1f4a-4061-a24e-bc66c34ec63d",
+        "parentWorkspaceKey": "worktree:60d89d36-9e50-4c71-bf5c-8d61e2735634::D:/Projects/松光启动器",
+        "parentInstanceId": "2ca02c24-7156-4cc0-b161-aa0b644a5873",
+        "origin": "cli",
+        "capture": {
+          "source": "cwd-context",
+          "confidence": "inferred"
+        },
+        "createdAt": 1795624183620
+      },
+      "git": {
+        "path": "D:/Projects/_worktrees/松光启动器/pineglow-n09-independent",
+        "head": "49b371bb39806fdc6796abc42784e09ba2af8dce",
+        "branch": "refs/heads/zhangtanze1359/pineglow-n09-independent",
+        "isBare": false,
+        "isMainWorktree": false
+      }
+    },
+    "lineage": {
+      "worktreeId": "60d89d36-9e50-4c71-bf5c-8d61e2735634::D:/Projects/_worktrees/松光启动器/pineglow-n09-independent",
+      "worktreeInstanceId": "5a24bf9c-1f4a-4061-a24e-bc66c34ec63d",
+      "parentWorktreeId": "60d89d36-9e50-4c71-bf5c-8d61e2735634::D:/Projects/松光启动器",
+      "parentWorktreeInstanceId": "2ca02c24-7156-4cc0-b161-aa0b644a5873",
+      "origin": "cli",
+      "capture": {
+        "source": "cwd-context",
+        "confidence": "inferred"
+      },
+      "createdAt": 1795624183620
+    },
+    "workspaceLineage": {
+      "childWorkspaceKey": "worktree:60d89d36-9e50-4c71-bf5c-8d61e2735634::D:/Projects/_worktrees/松光启动器/pineglow-n09-independent",
+      "childInstanceId": "5a24bf9c-1f4a-4061-a24e-bc66c34ec63d",
+      "parentWorkspaceKey": "worktree:60d89d36-9e50-4c71-bf5c-8d61e2735634::D:/Projects/松光启动器",
+      "parentInstanceId": "2ca02c24-7156-4cc0-b161-aa0b644a5873",
+      "origin": "cli",
+      "capture": {
+        "source": "cwd-context",
+        "confidence": "inferred"
+      },
+      "createdAt": 1795624183620
+    },
+    "warnings": [],
+    "catalogVersion": {
+      "epoch": "47abe989-f4d3-4163-ade5-b067c02ba722",
+      "sequence": 8
+    }
+  },
+  "_meta": {
+    "runtimeId": "d2a4d244-647f-4c15-82c5-07e552468b25"
+  }
+}

@@ -1,0 +1,34 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="20c8ad96-be17-450b-85f4-002131b30c75" name="Administrator@PC-20260705RBJQ 2026-11-26 20:56:51" runUser="PC-20260705RBJQ\Administrator" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-11-26T20:56:51.5642139+08:00" queuing="2026-11-26T20:56:51.5642144+08:00" start="2026-11-26T20:52:09.1050829+08:00" finish="2026-11-26T20:56:51.5710059+08:00" />
+  <TestSettings name="default" id="c7b23269-14af-4928-b784-d18859032357">
+    <Deployment runDeploymentRoot="Administrator_PC-20260705RBJQ_2026-11-26_20_56_51" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="d8bfdc1e-02a8-4af4-918f-ce1049a77ea4" testId="cd598159-5904-4c55-c62f-7f975487273d" testName="Pineglow.Launcher.Tests.N09R7DesktopHost.ObserveCandidateDesktop" computerName="PC-20260705RBJQ" duration="00:04:41.7253746" startTime="2026-11-26T20:52:09.7474608+08:00" endTime="2026-11-26T20:56:51.4815773+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="d8bfdc1e-02a8-4af4-918f-ce1049a77ea4" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="Pineglow.Launcher.Tests.N09R7DesktopHost.ObserveCandidateDesktop" storage="d:\projects\_worktrees\pineglow-n09-r7-independent\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="cd598159-5904-4c55-c62f-7f975487273d">
+      <Execution id="d8bfdc1e-02a8-4af4-918f-ce1049a77ea4" />
+      <TestMethod codeBase="D:\Projects\_worktrees\pineglow-n09-r7-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.N09R7DesktopHost" name="ObserveCandidateDesktop" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="cd598159-5904-4c55-c62f-7f975487273d" executionId="d8bfdc1e-02a8-4af4-918f-ce1049a77ea4" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="列表中未列出的结果" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="所有已加载的结果" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="1" executed="1" passed="1" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.1.4+50e68bbb8b (64-bit .NET 10.0.9)&#xD;
+[xUnit.net 00:00:00.10]   Discovering: Pineglow.Launcher.Tests&#xD;
+[xUnit.net 00:00:00.24]   Discovered:  Pineglow.Launcher.Tests&#xD;
+[xUnit.net 00:00:00.26]   Starting:    Pineglow.Launcher.Tests&#xD;
+[xUnit.net 00:04:42.02]   Finished:    Pineglow.Launcher.Tests&#xD;
+</StdOut>
+    </Output>
+  </ResultSummary>
+</TestRun>

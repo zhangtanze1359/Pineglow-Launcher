@@ -1,0 +1,15 @@
+﻿Test run for D:\Projects\_worktrees\pineglow-n09-r2-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+D:\Projects\_worktrees\pineglow-n09-r2-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.1.4+50e68bbb8b (64-bit .NET 10.0.9)
+[xUnit.net 00:00:00.09]   Discovering: Pineglow.Launcher.Tests
+[xUnit.net 00:00:00.22]   Discovered:  Pineglow.Launcher.Tests
+[xUnit.net 00:00:00.24]   Starting:    Pineglow.Launcher.Tests
+[xUnit.net 00:01:33.12]   Finished:    Pineglow.Launcher.Tests
+  Passed Pineglow.Launcher.Tests.N09R2DesktopHost.SupportsRealWindowSaveFailureAndRetry [1 m 32 s]
+
+Test Run Successful.
+Total tests: 1
+     Passed: 1
+ Total time: 1.5591 Minutes
+Results File: D:\Projects\松光启动器\docs\evidence\2026-11-26-n09-r2-independent\desktop.trx

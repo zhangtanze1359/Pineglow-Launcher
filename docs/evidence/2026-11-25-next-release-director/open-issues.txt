@@ -1,0 +1,5 @@
+time=2026-11-25T22:36:13.9343261+08:00
+cwd=D:\Projects\松光启动器
+gh issue list -R zhangtanze1359/Pineglow-Launcher --state open --limit 30 --json number,title,updatedAt,url
+[]
+exit=0

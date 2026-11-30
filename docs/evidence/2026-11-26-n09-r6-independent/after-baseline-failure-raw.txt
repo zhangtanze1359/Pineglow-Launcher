@@ -1,0 +1,29 @@
+﻿{"timeline":["shared history read pending","shared history read fails","launch #1","event 1 recorded before success","status #2 sees 1","launch #2","status #3 sees 1","status #4 sees 1"],"statusReads":4,"notices":[],"baseline":1}
+✖ The next launch must not mark an unreported fast exit as history after the shared read failed (4329.4281ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4409.9584
+
+✖ failing tests:
+
+test at ..\..\松光启动器\docs\evidence\2026-11-26-n09-r6-independent\after-baseline-failure.test.cjs:9:1
+✖ The next launch must not mark an unreported fast exit as history after the shared read failed (4329.4281ms)
+  AssertionError [ERR_ASSERTION]: The unreported first exit must still notify exactly once
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (D:\Projects\松光启动器\docs\evidence\2026-11-26-n09-r6-independent\after-baseline-failure.test.cjs:66:16)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

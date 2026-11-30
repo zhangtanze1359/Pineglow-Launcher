@@ -1,0 +1,6 @@
+tag=v1.0.9
+name=Pineglow Launcher 1.0.9
+bodyLen=1667
+hasKnownIssue=true
+hasUpgradeLayers=true
+bodyHead=## 主要修复 |  | 本版是维护版，只包含用户反馈的三项启动与下载页问题，以及游戏秒退的显式提示。 |  | - **启动失败不再一点反馈都没有**：点“开始游戏”

@@ -1,0 +1,65 @@
+﻿  Determining projects to restore...
+  All projects are up-to-date for restore.
+  JavaProbe -> D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\JavaProbe\bin\Release\net10.0\JavaProbe.dll
+  [curseforge-key] 构建机未提供 PINEGLOW_CURSEFORGE_BUILD_KEY：产物不含内置 Key，CurseForge 需用户自行配置。
+  Pineglow.Launcher -> D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher\bin\Release\net10.0\Pineglow.Launcher.dll
+D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\AiCancelAndRedirectTests.cs(93,17): warning CS8618: Non-nullable property 'Location' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable. [D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\Pineglow.Launcher.Tests.csproj]
+D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\AiCancelAndRedirectTests.cs(94,17): warning CS8618: Non-nullable property 'Body' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable. [D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\Pineglow.Launcher.Tests.csproj]
+D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\WorkflowInvariantTests.cs(40,11): warning CS8600: Converting null literal or possible null value to non-nullable type. [D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\Pineglow.Launcher.Tests.csproj]
+D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\DiagnosticCaseSetInvariantTests.cs(50,11): warning CS8600: Converting null literal or possible null value to non-nullable type. [D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\Pineglow.Launcher.Tests.csproj]
+D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\LauncherStartupBoundaryTests.cs(185,11): warning CS8600: Converting null literal or possible null value to non-nullable type. [D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\Pineglow.Launcher.Tests.csproj]
+D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\OutboundEndpointPolicyTests.cs(43,11): warning CS8600: Converting null literal or possible null value to non-nullable type. [D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\Pineglow.Launcher.Tests.csproj]
+D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\SecretPersistenceContractTests.cs(44,11): warning CS8600: Converting null literal or possible null value to non-nullable type. [D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\Pineglow.Launcher.Tests.csproj]
+D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\AiDispatchMetadataTests.cs(238,3): warning xUnit2013: Do not use Assert.Equal() to check for collection size. Use Assert.Single instead. (https://xunit.net/xunit.analyzers/rules/xUnit2013) [D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\Pineglow.Launcher.Tests.csproj]
+D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\InstanceLaunchGuardTests.cs(193,9): warning xUnit1031: Test methods should not use blocking task operations, as they can cause deadlocks. Use an async test method and await instead. (https://xunit.net/xunit.analyzers/rules/xUnit1031) [D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\Pineglow.Launcher.Tests.csproj]
+D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\InstanceLaunchGuardTests.cs(233,9): warning xUnit1031: Test methods should not use blocking task operations, as they can cause deadlocks. Use an async test method and await instead. (https://xunit.net/xunit.analyzers/rules/xUnit1031) [D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\Pineglow.Launcher.Tests.csproj]
+D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\DownloadSourceHttpMigrationTests.cs(381,4): warning xUnit2013: Do not use Assert.Equal() to check for collection size. Use Assert.Single instead. (https://xunit.net/xunit.analyzers/rules/xUnit2013) [D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\Pineglow.Launcher.Tests.csproj]
+D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\ContentIconServiceTests.cs(1332,89): warning xUnit1031: Test methods should not use blocking task operations, as they can cause deadlocks. Use an async test method and await instead. (https://xunit.net/xunit.analyzers/rules/xUnit1031) [D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\Pineglow.Launcher.Tests.csproj]
+D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\ContentIconServiceTests.cs(1374,90): warning xUnit1031: Test methods should not use blocking task operations, as they can cause deadlocks. Use an async test method and await instead. (https://xunit.net/xunit.analyzers/rules/xUnit1031) [D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\Pineglow.Launcher.Tests.csproj]
+D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\ContentIconServiceTests.cs(1385,90): warning xUnit1031: Test methods should not use blocking task operations, as they can cause deadlocks. Use an async test method and await instead. (https://xunit.net/xunit.analyzers/rules/xUnit1031) [D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\Pineglow.Launcher.Tests.csproj]
+D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\LoaderAndContentServiceTests.cs(944,90): warning xUnit1031: Test methods should not use blocking task operations, as they can cause deadlocks. Use an async test method and await instead. (https://xunit.net/xunit.analyzers/rules/xUnit1031) [D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\Pineglow.Launcher.Tests.csproj]
+D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\ContentIconServiceTests.cs(1907,100): warning xUnit1031: Test methods should not use blocking task operations, as they can cause deadlocks. Use an async test method and await instead. (https://xunit.net/xunit.analyzers/rules/xUnit1031) [D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\Pineglow.Launcher.Tests.csproj]
+D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\ContentIconServiceTests.cs(1927,101): warning xUnit1031: Test methods should not use blocking task operations, as they can cause deadlocks. Use an async test method and await instead. (https://xunit.net/xunit.analyzers/rules/xUnit1031) [D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\Pineglow.Launcher.Tests.csproj]
+D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\MinecraftNewsServiceTests.cs(194,4): warning xUnit2013: Do not use Assert.Equal() to check for collection size. Use Assert.Single instead. (https://xunit.net/xunit.analyzers/rules/xUnit2013) [D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\Pineglow.Launcher.Tests.csproj]
+D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\ContentIconServiceTests.cs(2124,96): warning xUnit1031: Test methods should not use blocking task operations, as they can cause deadlocks. Use an async test method and await instead. (https://xunit.net/xunit.analyzers/rules/xUnit1031) [D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\Pineglow.Launcher.Tests.csproj]
+D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\MinecraftNewsServiceTests.cs(539,4): warning xUnit2013: Do not use Assert.Equal() to check for collection size. Use Assert.Single instead. (https://xunit.net/xunit.analyzers/rules/xUnit2013) [D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\Pineglow.Launcher.Tests.csproj]
+D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\UpdateApplyGuardTests.cs(134,4): warning xUnit2002: Do not use Assert.NotNull() on value type 'int'. Remove this assert. (https://xunit.net/xunit.analyzers/rules/xUnit2002) [D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\Pineglow.Launcher.Tests.csproj]
+  Pineglow.Launcher.Tests -> D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll
+Test run for D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.1.4+50e68bbb8b (64-bit .NET 10.0.9)
+[xUnit.net 00:00:00.10]   Discovering: Pineglow.Launcher.Tests
+[xUnit.net 00:00:00.22]   Discovered:  Pineglow.Launcher.Tests
+[xUnit.net 00:00:00.24]   Starting:    Pineglow.Launcher.Tests
+dotnet : [xUnit.net 00:05:00.29]     Pineglow.Launcher.Tests.N09IndependentGameProbe.OfflineVanillaThenFabricFromProduc
+tionRoute [FAIL]
+所在位置 行:39 字符: 1
++ dotnet test dev/PineglowLauncher.Tests -c Release --filter 'FullyQual ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([xUnit.net 00:0...ionRoute [FAIL]:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[xUnit.net 00:05:00.29]       System.Threading.Tasks.TaskCanceledException : A task was canceled.
+[xUnit.net 00:05:00.29]       Stack Trace:
+[xUnit.net 00:05:00.29]         D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher\Pineglow.Launcher.Services\MinecraftDownloader.cs(260,0): at Pineglow.Launcher.Services.MinecraftDownloader.DownloadAssetsAsync(String gameDirectory, MinecraftVersion version, CancellationToken ct)
+[xUnit.net 00:05:00.29]         D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher\Pineglow.Launcher.Services\MinecraftDownloader.cs(279,0): at Pineglow.Launcher.Services.MinecraftDownloader.DownloadAssetsAsync(String gameDirectory, MinecraftVersion version, CancellationToken ct)
+[xUnit.net 00:05:00.29]         D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher\Pineglow.Launcher.Services\MinecraftDownloader.cs(111,0): at Pineglow.Launcher.Services.MinecraftDownloader.InstallVersionAsync(String gameDirectory, String versionId, CancellationToken ct)
+[xUnit.net 00:05:00.29]         D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\N09IndependentGameProbe.cs(40,0): at Pineglow.Launcher.Tests.N09IndependentGameProbe.OfflineVanillaThenFabricFromProductionRoute()
+[xUnit.net 00:05:00.29]         --- End of stack trace from previous location ---
+[xUnit.net 00:05:00.30]   Finished:    Pineglow.Launcher.Tests
+  Failed Pineglow.Launcher.Tests.N09IndependentGameProbe.OfflineVanillaThenFabricFromProductionRoute [5 m]
+  Error Message:
+   System.Threading.Tasks.TaskCanceledException : A task was canceled.
+  Stack Trace:
+     at Pineglow.Launcher.Services.MinecraftDownloader.DownloadAssetsAsync(String gameDirectory, MinecraftVersion version, CancellationToken ct) in D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher\Pineglow.Launcher.Services\MinecraftDownloader.cs:line 260
+   at Pineglow.Launcher.Services.MinecraftDownloader.DownloadAssetsAsync(String gameDirectory, MinecraftVersion version, CancellationToken ct) in D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher\Pineglow.Launcher.Services\MinecraftDownloader.cs:line 279
+   at Pineglow.Launcher.Services.MinecraftDownloader.InstallVersionAsync(String gameDirectory, String versionId, CancellationToken ct) in D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher\Pineglow.Launcher.Services\MinecraftDownloader.cs:line 111
+   at Pineglow.Launcher.Tests.N09IndependentGameProbe.OfflineVanillaThenFabricFromProductionRoute() in D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\N09IndependentGameProbe.cs:line 40
+--- End of stack trace from previous location ---
+
+Test Run Failed.
+Total tests: 1
+     Failed: 1
+ Total time: 5.0119 Minutes
+Results File: D:\Projects\松光启动器\docs\evidence\2026-11-26-n09-independent\n09-game-retry.trx

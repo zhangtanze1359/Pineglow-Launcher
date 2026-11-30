@@ -1,0 +1,18 @@
+time=2026-11-25T22:36:56.9899916+08:00 cwd=D:\Projects\松光启动器
+gh run view 45392110813 -R zhangtanze1359/Pineglow-Launcher --log
+exit=0
+build (windows-latest, win-x64)	UNKNOWN STEP	2026-11-24T12:20:57.2707624Z Passed!  - Failed:     0, Passed:  1508, Skipped:     0, Total:  1508, Duration: 1 m 26 s - Pineglow.Launcher.Tests.dll (net10.0)
+build (ubuntu-latest, linux-x64)	UNKNOWN STEP	2026-11-24T12:19:09.2151027Z ℹ tests 508
+build (ubuntu-latest, linux-x64)	UNKNOWN STEP	2026-11-24T12:19:09.2151512Z ℹ pass 508
+build (ubuntu-latest, linux-x64)	UNKNOWN STEP	2026-11-24T12:19:09.2152261Z ℹ skipped 0
+build (ubuntu-latest, linux-x64)	UNKNOWN STEP	2026-11-24T12:20:37.6634385Z Passed!  - Failed:     0, Passed:  1508, Skipped:     0, Total:  1508, Duration: 1 m 8 s - Pineglow.Launcher.Tests.dll (net10.0)
+time=2026-11-25T22:37:00.2607272+08:00 cwd=D:\Projects\松光启动器
+gh run view 45383670479 -R zhangtanze1359/Pineglow-Launcher --log
+exit=0
+verify	Run Node front-end tests (from inventory)	2026-11-24T11:25:10.7873006Z ℹ tests 508
+verify	Run Node front-end tests (from inventory)	2026-11-24T11:25:10.7873365Z ℹ pass 508
+verify	Run Node front-end tests (from inventory)	2026-11-24T11:25:10.7873931Z ℹ skipped 0
+verify	Run C# tests	2026-11-24T11:27:09.5205035Z Passed!  - Failed:     0, Passed:  1508, Skipped:     0, Total:  1508, Duration: 1 m 31 s - Pineglow.Launcher.Tests.dll (net10.0)
+release	Mirror to Gitee (optional)	2026-11-24T11:29:22.0794812Z 上传附件尝试 #1 ...
+release	Mirror to Gitee (optional)	2026-11-24T11:29:32.7320982Z 上传附件尝试 #2 ...
+release	Mirror to Gitee (optional)	2026-11-24T11:34:32.7682201Z ##[error][镜像失败] Gitee 附件上传失败：未改写 manifest、未更新固定 update.json。manifest 保持 GitHub 直链。

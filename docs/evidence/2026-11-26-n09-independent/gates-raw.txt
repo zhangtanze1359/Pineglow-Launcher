@@ -1,0 +1,64 @@
+﻿
+▶ C# 全量测试 (csharp)
+  失败!  - 失败:    35，通过:  1479，已跳过:     0，总计:  1514，持续时间: 1 m 15 s - Pineglow.Launcher.Tests.dll (net10.0)
+
+▶ 前端全量 + 清单双向断言 (inventory)
+  ℹ pass 514
+  ℹ fail 0
+  ℹ skipped 0
+
+▶ CSS token 审计 (css-tokens)
+  [token-audit] OK：78 个 token，三层 CSS 无字面色值，无未定义引用，无死回退
+
+▶ UI 资源闭包 (closure)
+  [closure]   css: preview-motion.html -> css/figma.css
+  [closure]   css: preview-motion.html -> css/pineglow.css
+  [closure]   css: preview-motion.html -> css/redesign.css
+
+────────────────────────────────────────────────────────────
+分支 zhangtanze1359/pineglow-n09-independent @ 49b371b
+✘ csharp      FAIL     (91.1s)
+✔ inventory   PASS     (26.6s)
+✔ css-tokens  PASS     (0.1s)
+✔ closure     PASS     (0.1s)
+
+✘ 失败的用例（不用再去翻 trx）：
+  [csharp] Pineglow.Launcher.Tests.SaveRecoveryServiceTests.Purge_AfterRestore_IsRefused
+  [csharp] Pineglow.Launcher.Tests.SaveRecoveryServiceTests.Delete_MovesSaveIntoRecoveryArea_AndKeepsSourceGone
+  [csharp] Pineglow.Launcher.Tests.BatchUpdateTests.Runner_SecondItemFails_StopsAndKeepsFirst_ThenUndoRestoresIt
+  [csharp] Pineglow.Launcher.Tests.SaveRecoveryServiceTests.DeleteAsync_WhenSourceDeletionFailsMidway_KeepsVerifiedCopyInRecovery
+  [csharp] Pineglow.Launcher.Tests.SaveRecoveryServiceTests.Restore_NameConflict_CreatesACopyInsteadOfOverwriting
+  [csharp] Pineglow.Launcher.Tests.FileRecoveryEdgeCaseTests.Retention_ExpiredRecordsAreStillListed_NoSilentCleanup
+  [csharp] Pineglow.Launcher.Tests.SaveRecoveryServiceTests.Restore_RejectsRecordBelongingToAnotherGameDirectory
+  [csharp] Pineglow.Launcher.Tests.SaveRecoveryServiceTests.List_ReturnsNewestFirst_AndIsScopedToInstance
+  [csharp] Pineglow.Launcher.Tests.PathSafetyGuardTests.Pin_CreatesMissingTargetDirectoryWhenAllowed
+  [csharp] Pineglow.Launcher.Tests.SaveRecoveryServiceTests.Purge_RemovesStoredCopy_AndMarksRecord
+  [csharp] Pineglow.Launcher.Tests.PathSafetyGuardTests.Pin_AcceptsRelativePathInsideAnchor
+  [csharp] Pineglow.Launcher.Tests.SaveRecoveryServiceTests.Restore_PutsTheSaveBack_WithIdenticalContent
+  [csharp] Pineglow.Launcher.Tests.PathSafetyGuardTests.Pin_RefusesToCreateMissingTargetDirectoryWhenNotAllowed
+  [csharp] Pineglow.Launcher.Tests.PathSafetyGuardTests.PinnedPath_PreventsDirectoryRenameWhileHeld
+  [csharp] Pineglow.Launcher.Tests.SaveRecoveryServiceTests.DeleteAndRestore_HandlesChineseAndSpaceInName
+  [csharp] Pineglow.Launcher.Tests.PathSafetyGuardTests.Pin_AcceptsExistingChainAndReportsHandleLocks
+  [csharp] Pineglow.Launcher.Tests.SaveRecoveryServiceTests.Restore_IsIdempotent_SecondCallDoesNotDuplicate
+  [csharp] Pineglow.Launcher.Tests.SaveRecoveryServiceTests.DeleteAsync_WhenFailureHappensBeforeDeletion_ReportsSourceIntact
+  [csharp] Pineglow.Launcher.Tests.RouteReachabilityTests.Saves_BackupListRestoreDelete_ReachHandler
+  [csharp] Pineglow.Launcher.Tests.RemediationBoundaryRegressionTests.Restore_RejectsWhenStoredSourceShaDoesNotMatchRecord
+  [csharp] Pineglow.Launcher.Tests.RemediationBoundaryRegressionTests.RollbackSuccess_HttpReportsNoRecoveryNeeded
+  [csharp] Pineglow.Launcher.Tests.RemediationBoundaryRegressionTests.ModReplaceUndo_NormalRestore_StillWorksWithTrustedRoot
+  [csharp] Pineglow.Launcher.Tests.RemediationBoundaryRegressionTests.MetadataFailure_HttpExposesStructuredFields
+  [csharp] Pineglow.Launcher.Tests.ModReplacementTests.Undo_AfterReplace_RestoresOldVersionAtOriginalPath
+  [csharp] Pineglow.Launcher.Tests.ModReplacementTests.Replace_WhenCommitFails_RollsBackOldJarAndSidecar
+  [csharp] Pineglow.Launcher.Tests.ModReplacementTests.Replace_WhenMetadataWriteFails_RollsBackOldJarAndSidecar
+  [csharp] Pineglow.Launcher.Tests.FinalAcceptanceRegressionTests.Restore_DefaultDoesNotOverwrite_ButExplicitOverwriteRestoresByteIdenticalContent
+  [csharp] Pineglow.Launcher.Tests.FinalAcceptanceRegressionTests.Restore_HandlesChineseSpaceHyphenNames_ForJarAndSidecar
+  [csharp] Pineglow.Launcher.Tests.FinalAcceptanceRegressionTests.Replace_WhenRollbackCannotRestore_ReportsNeedsRecovery_AndNeverSaysRolledBack
+  [csharp] Pineglow.Launcher.Tests.FinalAcceptanceRegressionTests.Restore_RecreatesMissingParentDirectories_InsideGameRoot
+  [csharp] Pineglow.Launcher.Tests.FinalAcceptanceRegressionTests.Replace_WhenRollbackSucceeds_StillReportsTheRealRollback
+  [csharp] Pineglow.Launcher.Tests.FileRecoveryTests.Restore_Twice_IsIdempotent_AndKeepsFileContent
+  [csharp] Pineglow.Launcher.Tests.FileRecoveryTests.Quarantine_AcrossVolumes_CopiesVerifiesThenRemovesSource
+  [csharp] Pineglow.Launcher.Tests.FileRecoveryTests.Restore_WithDifferentFileAtOriginalPath_ReportsConflictAndDoesNotOverwrite
+  [csharp] Pineglow.Launcher.Tests.FileRecoveryTests.Restore_PutsJarAndSidecarBackByteIdentical
+
+⚠ docs/baseline.md 已过期：它记的是 40e1340，当前 HEAD 是 49b371b。（基线之后动过硬门槛的路径：dev/PineglowLauncher/Pineglow.Launcher.csproj、release-notes/v1.0.8.md）
+  里面的 1508 条通过 / 跳过 0 条 不是本分支的数字，不要拿它当判据。
+  要刷新：node scripts/gates.cjs --baseline（必须四道门全绿时才刷）

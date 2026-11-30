@@ -1,0 +1,6 @@
+﻿command=recursive SHA256 compare ui/ between pineglow-n09-r2-independent and pineglow-n09-r3-independent
+start=2026-11-26T14:13:04.9085359+08:00
+result=UI directories byte-identical; settings page identical to round 2
+settings.js r2 SHA256=BDBDAC1EBD2C51DDFD725734E4B1D2D1DFE0611BF68316E2A8CB7CD16D4D47DE
+settings.js r3 SHA256=BDBDAC1EBD2C51DDFD725734E4B1D2D1DFE0611BF68316E2A8CB7CD16D4D47DE
+end=2026-11-26T14:13:05.1213570+08:00

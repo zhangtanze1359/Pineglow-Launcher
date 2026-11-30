@@ -1,0 +1,22 @@
+{
+  "occurrenceUtc": "2026-11-25T09:31:03Z",
+  "checkedAt": "2026-11-25T17:31:16+08:00",
+  "source": "Orca escalation msg_rest_dadb332f17dede6e336a42b5",
+  "dispatch": "ctx_6b2b0a94313b",
+  "task": "task_55bb6ce3405c",
+  "requestId": "legacy:claude:6d32d104-b53b-415b-98d6-d1c4d50250a6:turn-lifecycle%3A5838faa8-717f-4770-af0f-a1c0addced53",
+  "error": "API Error: 524 origin_response_timeout",
+  "detail": "The origin web server did not return a complete response within the 120-second Proxy Read Timeout window. The connection was established, but the origin took too long to respond.",
+  "zone": "amr-link.open-design.ai",
+  "rayId": "a5ffa04fe9d4ca2b",
+  "retryAfterSeconds": 120,
+  "worktree": "D:/Projects/_worktrees/松光启动器/pg-arch1",
+  "head": "49b371bb39806fdc6796abc42784e09ba2af8dce",
+  "gitStatus": [],
+  "workerState": "ready",
+  "activity": "idle",
+  "candidateEvidence": "absent",
+  "workerHandoff": "absent",
+  "formalPhaseApproval": "NOT_GRANTED",
+  "decision": "Retain original task and replacement session. No automatic resubmission to unchanged failing gateway."
+}

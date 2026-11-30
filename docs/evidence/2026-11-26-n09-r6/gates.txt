@@ -1,0 +1,25 @@
+﻿
+鈻?C# 鍏ㄩ噺娴嬭瘯 (csharp)
+  宸查€氳繃! - 澶辫触:     0锛岄€氳繃:  1524锛屽凡璺宠繃:     0锛屾€昏:  1524锛屾寔缁椂闂? 1 m 13 s - Pineglow.Launcher.Tests.dll (net10.0)
+
+鈻?鍓嶇鍏ㄩ噺 + 娓呭崟鍙屽悜鏂█ (inventory)
+  鈩?pass 518
+  鈩?fail 0
+  鈩?skipped 0
+
+鈻?CSS token 瀹¤ (css-tokens)
+  [token-audit] OK锛?8 涓?token锛屼笁灞?CSS 鏃犲瓧闈㈣壊鍊硷紝鏃犳湭瀹氫箟寮曠敤锛屾棤姝诲洖閫€
+
+鈻?UI 璧勬簮闂寘 (closure)
+  [closure]   css: preview-motion.html -> css/figma.css
+  [closure]   css: preview-motion.html -> css/pineglow.css
+  [closure]   css: preview-motion.html -> css/redesign.css
+
+鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+鍒嗘敮 HEAD @ 49b371b
+鉁?csharp      PASS     (76.2s)
+鉁?inventory   PASS     (24.8s)
+鉁?css-tokens  PASS     (0.1s)
+鉁?closure     PASS     (0.1s)
+
+鈿?docs/baseline.md 宸茶繃鏈燂細瀹冭鐨勬槸 40e1340锛屽綋鍓?HEAD 鏄?49b371b銆傦紙鍩虹嚎涔嬪悗鍔ㄨ繃纭棬妲涚殑璺緞锛歞ev/PineglowLauncher/Pineglow.Launcher.csproj銆乺elease-notes/v1.0.8.md锛?  閲岄潰鐨?1508 鏉￠€氳繃 / 璺宠繃 0 鏉?涓嶆槸鏈垎鏀殑鏁板瓧锛屼笉瑕佹嬁瀹冨綋鍒ゆ嵁銆?  瑕佸埛鏂帮細node scripts/gates.cjs --baseline锛堝繀椤诲洓閬撻棬鍏ㄧ豢鏃舵墠鍒凤級

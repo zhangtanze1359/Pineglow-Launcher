@@ -1,0 +1,37 @@
+time=2026-11-25T22:36:47.6002096+08:00 cwd=D:\Projects\松光启动器
+gh run view 45392110813 -R zhangtanze1359/Pineglow-Launcher --json jobs
+exit=0
+build (windows-latest, win-x64): success
+  Restore tests with lock file (non-RID): success
+  Verify test inventory (R04): skipped
+  Run Node front-end tests (from inventory): skipped
+  Run tests (windows + ubuntu): success
+  Publish (win-x64): success
+build (macos-latest, osx-x64): success
+  Restore tests with lock file (non-RID): success
+  Verify test inventory (R04): skipped
+  Run Node front-end tests (from inventory): skipped
+  Run tests (windows + ubuntu): skipped
+  Publish (osx-x64): success
+build (ubuntu-latest, linux-x64): success
+  Restore tests with lock file (non-RID): success
+  Verify test inventory (R04): success
+  Run Node front-end tests (from inventory): success
+  Run tests (windows + ubuntu): success
+  Publish (linux-x64): success
+time=2026-11-25T22:36:50.8213770+08:00 cwd=D:\Projects\松光启动器
+gh run view 45383670479 -R zhangtanze1359/Pineglow-Launcher --json jobs
+exit=0
+verify: success
+  Restore tests with lock file (non-RID): success
+  Verify test inventory (R04): success
+  Run Node front-end tests (from inventory): success
+  Run C# tests: success
+release: success
+  Publish (win-x64 single file): success
+  Mirror to Gitee (optional): success
+time=2026-11-25T22:36:53.9975181+08:00 cwd=D:\Projects\松光启动器
+gh run view 45392110843 -R zhangtanze1359/Pineglow-Launcher --json jobs
+exit=0
+mirror: success
+  Mirror main -> gitee master: success

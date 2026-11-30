@@ -1,0 +1,168 @@
+{"ts":"2026-11-26T05:24:01.479Z","type":"listen","root":"D:\\Projects\\_worktrees\\pineglow-n09-r3-independent\\.qa\\desktop\\v108\\ui","tag":"v108","pid":18244}
+{"ts":"2026-11-26T05:24:07.131Z","type":"other-route","pathname":"/api/news","method":"GET"}
+{"ts":"2026-11-26T05:24:07.131Z","type":"other-route","pathname":"/api/state","method":"GET"}
+{"ts":"2026-11-26T05:24:10.131Z","type":"other-route","pathname":"/api/update/check","method":"GET"}
+{"ts":"2026-11-26T05:24:57.079Z","type":"listen","root":"D:\\Projects\\_worktrees\\pineglow-n09-r3-independent\\.qa\\desktop\\v108\\ui","tag":"v108","pid":25320}
+{"ts":"2026-11-26T05:25:02.502Z","type":"other-route","pathname":"/api/news","method":"GET"}
+{"ts":"2026-11-26T05:25:05.502Z","type":"other-route","pathname":"/api/update/check","method":"GET"}
+{"ts":"2026-11-26T05:25:14.846Z","type":"begin","n":1,"label":"fast","tasks":80,"versions":140,"status":200}
+{"ts":"2026-11-26T05:25:14.849Z","type":"request","n":1,"pathname":"/api/downloads","status":200,"wait":80}
+{"ts":"2026-11-26T05:25:14.849Z","type":"request","n":1,"pathname":"/api/versions","status":200,"wait":0}
+{"ts":"2026-11-26T05:25:14.851Z","type":"response","n":1,"pathname":"/api/versions","status":200,"ms":1.6050999999970372}
+{"ts":"2026-11-26T05:25:14.854Z","type":"request","n":1,"pathname":"/api/versions/remote","status":200,"wait":140}
+{"ts":"2026-11-26T05:25:14.929Z","type":"response","n":1,"pathname":"/api/downloads","status":200,"ms":79.93310000000201}
+{"ts":"2026-11-26T05:25:14.994Z","type":"response","n":1,"pathname":"/api/versions/remote","status":200,"ms":140.42729999999938}
+{"ts":"2026-11-26T05:25:15.011Z","type":"sample","n":1,"scenario":"fast","skeleton":158.3000000002794,"tasks":158.3000000002794,"versions":158.3000000002794,"valid":true,"error":false,"localVersionVisible":true,"taskVisible":true,"userAgent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"}
+{"ts":"2026-11-26T05:25:15.136Z","type":"begin","n":2,"label":"slow-versions","tasks":80,"versions":10000,"status":200}
+{"ts":"2026-11-26T05:25:15.139Z","type":"request","n":2,"pathname":"/api/versions","status":200,"wait":0}
+{"ts":"2026-11-26T05:25:15.139Z","type":"request","n":2,"pathname":"/api/downloads","status":200,"wait":80}
+{"ts":"2026-11-26T05:25:15.141Z","type":"response","n":2,"pathname":"/api/versions","status":200,"ms":2.448499999998603}
+{"ts":"2026-11-26T05:25:15.144Z","type":"request","n":2,"pathname":"/api/versions/remote","status":200,"wait":10000}
+{"ts":"2026-11-26T05:25:15.220Z","type":"response","n":2,"pathname":"/api/downloads","status":200,"ms":81.1218000000008}
+{"ts":"2026-11-26T05:25:25.146Z","type":"response","n":2,"pathname":"/api/versions/remote","status":200,"ms":10001.3116}
+{"ts":"2026-11-26T05:25:25.151Z","type":"sample","n":2,"scenario":"slow-versions","skeleton":10010.30000000028,"tasks":10010.30000000028,"versions":10010.30000000028,"valid":true,"error":false,"localVersionVisible":true,"taskVisible":true,"userAgent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"}
+{"ts":"2026-11-26T05:25:25.276Z","type":"begin","n":3,"label":"slow-tasks","tasks":10000,"versions":80,"status":200}
+{"ts":"2026-11-26T05:25:25.279Z","type":"request","n":3,"pathname":"/api/downloads","status":200,"wait":10000}
+{"ts":"2026-11-26T05:25:25.279Z","type":"request","n":3,"pathname":"/api/versions","status":200,"wait":0}
+{"ts":"2026-11-26T05:25:25.281Z","type":"response","n":3,"pathname":"/api/versions","status":200,"ms":1.8676000000014028}
+{"ts":"2026-11-26T05:25:25.284Z","type":"request","n":3,"pathname":"/api/versions/remote","status":200,"wait":80}
+{"ts":"2026-11-26T05:25:25.364Z","type":"response","n":3,"pathname":"/api/versions/remote","status":200,"ms":80.27629999999772}
+{"ts":"2026-11-26T05:25:35.279Z","type":"response","n":3,"pathname":"/api/downloads","status":200,"ms":10000.3875}
+{"ts":"2026-11-26T05:25:35.285Z","type":"sample","n":3,"scenario":"slow-tasks","skeleton":10004.799999999814,"tasks":10004.799999999814,"versions":10004.799999999814,"valid":true,"error":false,"localVersionVisible":true,"taskVisible":true,"userAgent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"}
+{"ts":"2026-11-26T05:25:35.411Z","type":"begin","n":4,"label":"offline-versions","tasks":80,"versions":260,"status":502}
+{"ts":"2026-11-26T05:25:35.414Z","type":"request","n":4,"pathname":"/api/versions","status":200,"wait":0}
+{"ts":"2026-11-26T05:25:35.414Z","type":"request","n":4,"pathname":"/api/downloads","status":200,"wait":80}
+{"ts":"2026-11-26T05:25:35.415Z","type":"response","n":4,"pathname":"/api/versions","status":200,"ms":1.4854000000050291}
+{"ts":"2026-11-26T05:25:35.417Z","type":"request","n":4,"pathname":"/api/versions/remote","status":502,"wait":260}
+{"ts":"2026-11-26T05:25:35.494Z","type":"response","n":4,"pathname":"/api/downloads","status":200,"ms":79.90249999999651}
+{"ts":"2026-11-26T05:25:35.679Z","type":"response","n":4,"pathname":"/api/versions/remote","status":502,"ms":261.2225000000035}
+{"ts":"2026-11-26T05:25:35.704Z","type":"sample","n":4,"scenario":"offline-versions","skeleton":289,"tasks":289,"versions":289,"valid":true,"error":true,"localVersionVisible":true,"taskVisible":true,"userAgent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"}
+{"ts":"2026-11-26T05:25:35.829Z","type":"begin","n":5,"label":"fast","tasks":80,"versions":140,"status":200}
+{"ts":"2026-11-26T05:25:35.831Z","type":"request","n":5,"pathname":"/api/versions","status":200,"wait":0}
+{"ts":"2026-11-26T05:25:35.831Z","type":"request","n":5,"pathname":"/api/downloads","status":200,"wait":80}
+{"ts":"2026-11-26T05:25:35.832Z","type":"response","n":5,"pathname":"/api/versions","status":200,"ms":1.565099999999802}
+{"ts":"2026-11-26T05:25:35.834Z","type":"request","n":5,"pathname":"/api/versions/remote","status":200,"wait":140}
+{"ts":"2026-11-26T05:25:35.911Z","type":"response","n":5,"pathname":"/api/downloads","status":200,"ms":79.32050000000163}
+{"ts":"2026-11-26T05:25:35.974Z","type":"response","n":5,"pathname":"/api/versions/remote","status":200,"ms":140.22460000000137}
+{"ts":"2026-11-26T05:25:35.980Z","type":"sample","n":5,"scenario":"fast","skeleton":148.6999999997206,"tasks":148.6999999997206,"versions":148.6999999997206,"valid":true,"error":false,"localVersionVisible":true,"taskVisible":true,"userAgent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"}
+{"ts":"2026-11-26T05:25:36.106Z","type":"begin","n":6,"label":"slow-versions","tasks":80,"versions":10000,"status":200}
+{"ts":"2026-11-26T05:25:36.109Z","type":"request","n":6,"pathname":"/api/versions","status":200,"wait":0}
+{"ts":"2026-11-26T05:25:36.109Z","type":"request","n":6,"pathname":"/api/downloads","status":200,"wait":80}
+{"ts":"2026-11-26T05:25:36.110Z","type":"response","n":6,"pathname":"/api/versions","status":200,"ms":0.58009999999922}
+{"ts":"2026-11-26T05:25:36.111Z","type":"request","n":6,"pathname":"/api/versions/remote","status":200,"wait":10000}
+{"ts":"2026-11-26T05:25:36.190Z","type":"response","n":6,"pathname":"/api/downloads","status":200,"ms":80.3978999999963}
+{"ts":"2026-11-26T05:25:46.113Z","type":"response","n":6,"pathname":"/api/versions/remote","status":200,"ms":10002.6178}
+{"ts":"2026-11-26T05:25:46.121Z","type":"sample","n":6,"scenario":"slow-versions","skeleton":10010.5,"tasks":10010.5,"versions":10010.5,"valid":true,"error":false,"localVersionVisible":true,"taskVisible":true,"userAgent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"}
+{"ts":"2026-11-26T05:25:46.246Z","type":"begin","n":7,"label":"slow-tasks","tasks":10000,"versions":80,"status":200}
+{"ts":"2026-11-26T05:25:46.249Z","type":"request","n":7,"pathname":"/api/versions","status":200,"wait":0}
+{"ts":"2026-11-26T05:25:46.250Z","type":"request","n":7,"pathname":"/api/downloads","status":200,"wait":10000}
+{"ts":"2026-11-26T05:25:46.252Z","type":"response","n":7,"pathname":"/api/versions","status":200,"ms":2.8049000000028173}
+{"ts":"2026-11-26T05:25:46.254Z","type":"request","n":7,"pathname":"/api/versions/remote","status":200,"wait":80}
+{"ts":"2026-11-26T05:25:46.335Z","type":"response","n":7,"pathname":"/api/versions/remote","status":200,"ms":80.1597000000038}
+{"ts":"2026-11-26T05:25:56.250Z","type":"response","n":7,"pathname":"/api/downloads","status":200,"ms":10000.612400000005}
+{"ts":"2026-11-26T05:25:56.256Z","type":"sample","n":7,"scenario":"slow-tasks","skeleton":10004.899999999907,"tasks":10004.899999999907,"versions":10004.899999999907,"valid":true,"error":false,"localVersionVisible":true,"taskVisible":true,"userAgent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"}
+{"ts":"2026-11-26T05:25:56.381Z","type":"begin","n":8,"label":"offline-versions","tasks":80,"versions":260,"status":502}
+{"ts":"2026-11-26T05:25:56.385Z","type":"request","n":8,"pathname":"/api/versions","status":200,"wait":0}
+{"ts":"2026-11-26T05:25:56.385Z","type":"request","n":8,"pathname":"/api/downloads","status":200,"wait":80}
+{"ts":"2026-11-26T05:25:56.387Z","type":"response","n":8,"pathname":"/api/versions","status":200,"ms":2.0802000000039698}
+{"ts":"2026-11-26T05:25:56.388Z","type":"request","n":8,"pathname":"/api/versions/remote","status":502,"wait":260}
+{"ts":"2026-11-26T05:25:56.465Z","type":"response","n":8,"pathname":"/api/downloads","status":200,"ms":80.28280000000086}
+{"ts":"2026-11-26T05:25:56.649Z","type":"response","n":8,"pathname":"/api/versions/remote","status":502,"ms":260.6313000000009}
+{"ts":"2026-11-26T05:25:56.655Z","type":"sample","n":8,"scenario":"offline-versions","skeleton":269.60000000009313,"tasks":269.60000000009313,"versions":269.60000000009313,"valid":true,"error":true,"localVersionVisible":true,"taskVisible":true,"userAgent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"}
+{"ts":"2026-11-26T05:25:56.781Z","type":"begin","n":9,"label":"fast","tasks":80,"versions":140,"status":200}
+{"ts":"2026-11-26T05:25:56.783Z","type":"request","n":9,"pathname":"/api/versions","status":200,"wait":0}
+{"ts":"2026-11-26T05:25:56.783Z","type":"request","n":9,"pathname":"/api/downloads","status":200,"wait":80}
+{"ts":"2026-11-26T05:25:56.785Z","type":"response","n":9,"pathname":"/api/versions","status":200,"ms":2.0850999999966007}
+{"ts":"2026-11-26T05:25:56.786Z","type":"request","n":9,"pathname":"/api/versions/remote","status":200,"wait":140}
+{"ts":"2026-11-26T05:25:56.864Z","type":"response","n":9,"pathname":"/api/downloads","status":200,"ms":81.28830000000016}
+{"ts":"2026-11-26T05:25:56.926Z","type":"response","n":9,"pathname":"/api/versions/remote","status":200,"ms":139.96680000000197}
+{"ts":"2026-11-26T05:25:56.933Z","type":"sample","n":9,"scenario":"fast","skeleton":149.60000000009313,"tasks":149.60000000009313,"versions":149.60000000009313,"valid":true,"error":false,"localVersionVisible":true,"taskVisible":true,"userAgent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"}
+{"ts":"2026-11-26T05:25:57.058Z","type":"begin","n":10,"label":"slow-versions","tasks":80,"versions":10000,"status":200}
+{"ts":"2026-11-26T05:25:57.059Z","type":"request","n":10,"pathname":"/api/versions","status":200,"wait":0}
+{"ts":"2026-11-26T05:25:57.060Z","type":"request","n":10,"pathname":"/api/downloads","status":200,"wait":80}
+{"ts":"2026-11-26T05:25:57.062Z","type":"response","n":10,"pathname":"/api/versions","status":200,"ms":2.8689999999987776}
+{"ts":"2026-11-26T05:25:57.064Z","type":"request","n":10,"pathname":"/api/versions/remote","status":200,"wait":10000}
+{"ts":"2026-11-26T05:25:57.142Z","type":"response","n":10,"pathname":"/api/downloads","status":200,"ms":80.78139999999985}
+{"ts":"2026-11-26T05:26:07.065Z","type":"response","n":10,"pathname":"/api/versions/remote","status":200,"ms":10000.163499999995}
+{"ts":"2026-11-26T05:26:07.074Z","type":"sample","n":10,"scenario":"slow-versions","skeleton":10012.69999999972,"tasks":10012.69999999972,"versions":10012.69999999972,"valid":true,"error":false,"localVersionVisible":true,"taskVisible":true,"userAgent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"}
+{"ts":"2026-11-26T05:26:07.200Z","type":"begin","n":11,"label":"slow-tasks","tasks":10000,"versions":80,"status":200}
+{"ts":"2026-11-26T05:26:07.203Z","type":"request","n":11,"pathname":"/api/versions","status":200,"wait":0}
+{"ts":"2026-11-26T05:26:07.203Z","type":"request","n":11,"pathname":"/api/downloads","status":200,"wait":10000}
+{"ts":"2026-11-26T05:26:07.203Z","type":"response","n":11,"pathname":"/api/versions","status":200,"ms":0.5270000000018626}
+{"ts":"2026-11-26T05:26:07.205Z","type":"request","n":11,"pathname":"/api/versions/remote","status":200,"wait":80}
+{"ts":"2026-11-26T05:26:07.285Z","type":"response","n":11,"pathname":"/api/versions/remote","status":200,"ms":79.91220000000612}
+{"ts":"2026-11-26T05:26:17.205Z","type":"response","n":11,"pathname":"/api/downloads","status":200,"ms":10001.713600000003}
+{"ts":"2026-11-26T05:26:17.214Z","type":"sample","n":11,"scenario":"slow-tasks","skeleton":10010.700000000186,"tasks":10010.700000000186,"versions":10010.700000000186,"valid":true,"error":false,"localVersionVisible":true,"taskVisible":true,"userAgent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"}
+{"ts":"2026-11-26T05:26:17.340Z","type":"begin","n":12,"label":"offline-versions","tasks":80,"versions":260,"status":502}
+{"ts":"2026-11-26T05:26:17.343Z","type":"request","n":12,"pathname":"/api/versions","status":200,"wait":0}
+{"ts":"2026-11-26T05:26:17.343Z","type":"request","n":12,"pathname":"/api/downloads","status":200,"wait":80}
+{"ts":"2026-11-26T05:26:17.344Z","type":"response","n":12,"pathname":"/api/versions","status":200,"ms":0.6489000000001397}
+{"ts":"2026-11-26T05:26:17.345Z","type":"request","n":12,"pathname":"/api/versions/remote","status":502,"wait":260}
+{"ts":"2026-11-26T05:26:17.425Z","type":"response","n":12,"pathname":"/api/downloads","status":200,"ms":81.58979999998701}
+{"ts":"2026-11-26T05:26:17.606Z","type":"response","n":12,"pathname":"/api/versions/remote","status":502,"ms":260.9768999999942}
+{"ts":"2026-11-26T05:26:17.614Z","type":"sample","n":12,"scenario":"offline-versions","skeleton":270.60000000009313,"tasks":270.60000000009313,"versions":270.60000000009313,"valid":true,"error":true,"localVersionVisible":true,"taskVisible":true,"userAgent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"}
+{"ts":"2026-11-26T05:26:17.740Z","type":"begin","n":13,"label":"fast","tasks":80,"versions":140,"status":200}
+{"ts":"2026-11-26T05:26:17.742Z","type":"request","n":13,"pathname":"/api/versions","status":200,"wait":0}
+{"ts":"2026-11-26T05:26:17.743Z","type":"request","n":13,"pathname":"/api/downloads","status":200,"wait":80}
+{"ts":"2026-11-26T05:26:17.743Z","type":"response","n":13,"pathname":"/api/versions","status":200,"ms":0.9504999999917345}
+{"ts":"2026-11-26T05:26:17.745Z","type":"request","n":13,"pathname":"/api/versions/remote","status":200,"wait":140}
+{"ts":"2026-11-26T05:26:17.823Z","type":"response","n":13,"pathname":"/api/downloads","status":200,"ms":80.54760000000533}
+{"ts":"2026-11-26T05:26:17.886Z","type":"response","n":13,"pathname":"/api/versions/remote","status":200,"ms":140.98480000000563}
+{"ts":"2026-11-26T05:26:17.892Z","type":"sample","n":13,"scenario":"fast","skeleton":149.39999999990687,"tasks":149.39999999990687,"versions":149.39999999990687,"valid":true,"error":false,"localVersionVisible":true,"taskVisible":true,"userAgent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"}
+{"ts":"2026-11-26T05:26:18.018Z","type":"begin","n":14,"label":"slow-versions","tasks":80,"versions":10000,"status":200}
+{"ts":"2026-11-26T05:26:18.021Z","type":"request","n":14,"pathname":"/api/versions","status":200,"wait":0}
+{"ts":"2026-11-26T05:26:18.021Z","type":"request","n":14,"pathname":"/api/downloads","status":200,"wait":80}
+{"ts":"2026-11-26T05:26:18.021Z","type":"response","n":14,"pathname":"/api/versions","status":200,"ms":0.5716000000102213}
+{"ts":"2026-11-26T05:26:18.023Z","type":"request","n":14,"pathname":"/api/versions/remote","status":200,"wait":10000}
+{"ts":"2026-11-26T05:26:18.102Z","type":"response","n":14,"pathname":"/api/downloads","status":200,"ms":80.41749999999593}
+{"ts":"2026-11-26T05:26:28.023Z","type":"response","n":14,"pathname":"/api/versions/remote","status":200,"ms":10000.597899999993}
+{"ts":"2026-11-26T05:26:28.028Z","type":"sample","n":14,"scenario":"slow-versions","skeleton":10005.5,"tasks":10005.5,"versions":10005.5,"valid":true,"error":false,"localVersionVisible":true,"taskVisible":true,"userAgent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"}
+{"ts":"2026-11-26T05:26:28.155Z","type":"begin","n":15,"label":"slow-tasks","tasks":10000,"versions":80,"status":200}
+{"ts":"2026-11-26T05:26:28.157Z","type":"request","n":15,"pathname":"/api/versions","status":200,"wait":0}
+{"ts":"2026-11-26T05:26:28.158Z","type":"request","n":15,"pathname":"/api/downloads","status":200,"wait":10000}
+{"ts":"2026-11-26T05:26:28.158Z","type":"response","n":15,"pathname":"/api/versions","status":200,"ms":1.1058999999950174}
+{"ts":"2026-11-26T05:26:28.160Z","type":"request","n":15,"pathname":"/api/versions/remote","status":200,"wait":80}
+{"ts":"2026-11-26T05:26:28.242Z","type":"response","n":15,"pathname":"/api/versions/remote","status":200,"ms":81.58890000000247}
+{"ts":"2026-11-26T05:26:38.158Z","type":"response","n":15,"pathname":"/api/downloads","status":200,"ms":10000.871299999999}
+{"ts":"2026-11-26T05:26:38.167Z","type":"sample","n":15,"scenario":"slow-tasks","skeleton":10008.69999999972,"tasks":10008.69999999972,"versions":10008.69999999972,"valid":true,"error":false,"localVersionVisible":true,"taskVisible":true,"userAgent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"}
+{"ts":"2026-11-26T05:26:38.291Z","type":"begin","n":16,"label":"offline-versions","tasks":80,"versions":260,"status":502}
+{"ts":"2026-11-26T05:26:38.293Z","type":"request","n":16,"pathname":"/api/versions","status":200,"wait":0}
+{"ts":"2026-11-26T05:26:38.294Z","type":"request","n":16,"pathname":"/api/downloads","status":200,"wait":80}
+{"ts":"2026-11-26T05:26:38.295Z","type":"response","n":16,"pathname":"/api/versions","status":200,"ms":2.0966999999945983}
+{"ts":"2026-11-26T05:26:38.297Z","type":"request","n":16,"pathname":"/api/versions/remote","status":502,"wait":260}
+{"ts":"2026-11-26T05:26:38.375Z","type":"response","n":16,"pathname":"/api/downloads","status":200,"ms":80.82489999999234}
+{"ts":"2026-11-26T05:26:38.557Z","type":"response","n":16,"pathname":"/api/versions/remote","status":502,"ms":260.24069999999483}
+{"ts":"2026-11-26T05:26:38.562Z","type":"sample","n":16,"scenario":"offline-versions","skeleton":267.89999999990687,"tasks":267.89999999990687,"versions":267.89999999990687,"valid":true,"error":true,"localVersionVisible":true,"taskVisible":true,"userAgent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"}
+{"ts":"2026-11-26T05:26:38.688Z","type":"begin","n":17,"label":"fast","tasks":80,"versions":140,"status":200}
+{"ts":"2026-11-26T05:26:38.690Z","type":"request","n":17,"pathname":"/api/versions","status":200,"wait":0}
+{"ts":"2026-11-26T05:26:38.690Z","type":"request","n":17,"pathname":"/api/downloads","status":200,"wait":80}
+{"ts":"2026-11-26T05:26:38.692Z","type":"response","n":17,"pathname":"/api/versions","status":200,"ms":1.885099999999511}
+{"ts":"2026-11-26T05:26:38.694Z","type":"request","n":17,"pathname":"/api/versions/remote","status":200,"wait":140}
+{"ts":"2026-11-26T05:26:38.772Z","type":"response","n":17,"pathname":"/api/downloads","status":200,"ms":81.89009999998962}
+{"ts":"2026-11-26T05:26:38.836Z","type":"response","n":17,"pathname":"/api/versions/remote","status":200,"ms":141.9444000000076}
+{"ts":"2026-11-26T05:26:38.841Z","type":"sample","n":17,"scenario":"fast","skeleton":149.60000000009313,"tasks":149.60000000009313,"versions":149.60000000009313,"valid":true,"error":false,"localVersionVisible":true,"taskVisible":true,"userAgent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"}
+{"ts":"2026-11-26T05:26:38.966Z","type":"begin","n":18,"label":"slow-versions","tasks":80,"versions":10000,"status":200}
+{"ts":"2026-11-26T05:26:38.968Z","type":"request","n":18,"pathname":"/api/versions","status":200,"wait":0}
+{"ts":"2026-11-26T05:26:38.968Z","type":"request","n":18,"pathname":"/api/downloads","status":200,"wait":80}
+{"ts":"2026-11-26T05:26:38.969Z","type":"response","n":18,"pathname":"/api/versions","status":200,"ms":0.5056999999942491}
+{"ts":"2026-11-26T05:26:38.970Z","type":"request","n":18,"pathname":"/api/versions/remote","status":200,"wait":10000}
+{"ts":"2026-11-26T05:26:39.049Z","type":"response","n":18,"pathname":"/api/downloads","status":200,"ms":80.58049999999639}
+{"ts":"2026-11-26T05:26:48.970Z","type":"response","n":18,"pathname":"/api/versions/remote","status":200,"ms":9999.712500000009}
+{"ts":"2026-11-26T05:26:48.975Z","type":"sample","n":18,"scenario":"slow-versions","skeleton":10005.200000000186,"tasks":10005.200000000186,"versions":10005.200000000186,"valid":true,"error":false,"localVersionVisible":true,"taskVisible":true,"userAgent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"}
+{"ts":"2026-11-26T05:26:49.101Z","type":"begin","n":19,"label":"slow-tasks","tasks":10000,"versions":80,"status":200}
+{"ts":"2026-11-26T05:26:49.103Z","type":"request","n":19,"pathname":"/api/versions","status":200,"wait":0}
+{"ts":"2026-11-26T05:26:49.103Z","type":"request","n":19,"pathname":"/api/downloads","status":200,"wait":10000}
+{"ts":"2026-11-26T05:26:49.104Z","type":"response","n":19,"pathname":"/api/versions","status":200,"ms":0.7408999999897787}
+{"ts":"2026-11-26T05:26:49.107Z","type":"request","n":19,"pathname":"/api/versions/remote","status":200,"wait":80}
+{"ts":"2026-11-26T05:26:49.188Z","type":"response","n":19,"pathname":"/api/versions/remote","status":200,"ms":81.09949999999662}
+{"ts":"2026-11-26T05:26:59.105Z","type":"response","n":19,"pathname":"/api/downloads","status":200,"ms":10001.1633}
+{"ts":"2026-11-26T05:26:59.113Z","type":"sample","n":19,"scenario":"slow-tasks","skeleton":10009.400000000373,"tasks":10009.400000000373,"versions":10009.400000000373,"valid":true,"error":false,"localVersionVisible":true,"taskVisible":true,"userAgent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"}
+{"ts":"2026-11-26T05:26:59.238Z","type":"begin","n":20,"label":"offline-versions","tasks":80,"versions":260,"status":502}
+{"ts":"2026-11-26T05:26:59.242Z","type":"request","n":20,"pathname":"/api/versions","status":200,"wait":0}
+{"ts":"2026-11-26T05:26:59.242Z","type":"request","n":20,"pathname":"/api/downloads","status":200,"wait":80}
+{"ts":"2026-11-26T05:26:59.244Z","type":"response","n":20,"pathname":"/api/versions","status":200,"ms":2.11710000000312}
+{"ts":"2026-11-26T05:26:59.246Z","type":"request","n":20,"pathname":"/api/versions/remote","status":502,"wait":260}
+{"ts":"2026-11-26T05:26:59.324Z","type":"response","n":20,"pathname":"/api/downloads","status":200,"ms":82.18510000000242}
+{"ts":"2026-11-26T05:26:59.507Z","type":"response","n":20,"pathname":"/api/versions/remote","status":502,"ms":260.2966000000015}
+{"ts":"2026-11-26T05:26:59.513Z","type":"sample","n":20,"scenario":"offline-versions","skeleton":271,"tasks":271,"versions":271,"valid":true,"error":true,"localVersionVisible":true,"taskVisible":true,"userAgent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"}
+{"ts":"2026-11-26T05:26:59.513Z","type":"complete","count":20}

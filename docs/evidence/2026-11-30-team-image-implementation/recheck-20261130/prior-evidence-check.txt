@@ -1,0 +1,8 @@
+time: 2026-11-30T09:06:54.324278+08:00
+prior evidence directory: D:\Projects\松光启动器\docs\evidence\2026-11-30-team-image-implementation
+files: after-diff.txt; after-head.txt; after-status.txt; agents-before.sha256; branches.txt; created.txt; develop.txt; hashes.txt; orca-agents.txt; orca-bots.txt; orca-version.txt; playwright.txt; source-cached.txt; source-diff.txt; source-head.txt; source-root.txt; source-status.txt; verification.txt; workspace-cached.txt; workspace-diff.txt; workspace-head.txt; workspace-root.txt; workspace-status.txt; worktrees.txt
+AGENTS saved pre-append sha256: eb5abf6e8fef837a9bc210d4fa8a7f02ec0094391bf06079fc6c1602d9323578
+current prefix before appended marker sha256: eb5abf6e8fef837a9bc210d4fa8a7f02ec0094391bf06079fc6c1602d9323578
+marker found: True
+pre-append prefix matches saved hash: True
+created.txt is post-operation list, not an operation log. hashes.txt is after-operation. No pre-write hashes or backups of all prior untracked files located in this evidence directory. Original session contained Python exclusive-create source and output, but no preserved independent operation-level log was found here; cannot prove no concurrent overwrite for all targets.

@@ -1,0 +1,64 @@
+﻿[
+    {
+        "Id":  "ef9c1657079a4cbeb6c05dacd03ccf2e",
+        "Name":  "QA Vanilla 1.21.1",
+        "MinecraftVersion":  "1.21.1",
+        "GameDirectory":  "D:\\Projects\\_worktrees\\pineglow-n09-r3-independent\\.qa\\session\\game\\minecraft",
+        "JavaPath":  "",
+        "MaxMemoryMb":  2048,
+        "UseAutoMemory":  true,
+        "WindowWidth":  1280,
+        "WindowHeight":  720,
+        "ServerAddress":  "",
+        "ServerPort":  25565,
+        "AccountMode":  "offline",
+        "LoaderType":  "Vanilla",
+        "LoaderVersion":  "",
+        "BaseMinecraftVersion":  "",
+        "LastLaunchTime":  "2026-11-26T17:08:39.1533368+08:00",
+        "TotalPlaySeconds":  239,
+        "PlayCount":  1,
+        "PlaySessions":  [
+                             {
+                                 "StartedAt":  "2026-11-26T17:08:39.1533368+08:00",
+                                 "EndedAt":  "2026-11-26T17:12:38.5530792+08:00"
+                             }
+                         ],
+        "AutoBackupOnExit":  false,
+        "Notes":  "",
+        "CustomJvmArgs":  "",
+        "CustomGameArgs":  "--quickPlaySingleplayer QA-Vanilla-World",
+        "Modpack":  null
+    },
+    {
+        "Id":  "qa-fabric",
+        "Name":  "QA Fabric 0.20.1",
+        "MinecraftVersion":  "fabric-loader-0.20.1-1.21.1",
+        "GameDirectory":  "D:\\Projects\\_worktrees\\pineglow-n09-r3-independent\\.qa\\session\\game\\minecraft",
+        "JavaPath":  "",
+        "MaxMemoryMb":  2048,
+        "UseAutoMemory":  false,
+        "WindowWidth":  1280,
+        "WindowHeight":  720,
+        "ServerAddress":  "",
+        "ServerPort":  25565,
+        "AccountMode":  "offline",
+        "LoaderType":  "Fabric",
+        "LoaderVersion":  "0.20.1",
+        "BaseMinecraftVersion":  "1.21.1",
+        "LastLaunchTime":  "2026-11-26T17:14:51.7393769+08:00",
+        "TotalPlaySeconds":  145,
+        "PlayCount":  1,
+        "PlaySessions":  [
+                             {
+                                 "StartedAt":  "2026-11-26T17:14:51.7393769+08:00",
+                                 "EndedAt":  "2026-11-26T17:17:17.6246846+08:00"
+                             }
+                         ],
+        "AutoBackupOnExit":  false,
+        "Notes":  "",
+        "CustomJvmArgs":  "",
+        "CustomGameArgs":  "--quickPlaySingleplayer QA-Vanilla-World",
+        "Modpack":  null
+    }
+]

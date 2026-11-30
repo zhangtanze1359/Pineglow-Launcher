@@ -1,0 +1,51 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="0a16c805-d503-4dbe-b91a-9e7be8054700" name="Administrator@PC-20260705RBJQ 2026-11-26 20:36:43" runUser="PC-20260705RBJQ\Administrator" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-11-26T20:36:43.0053790+08:00" queuing="2026-11-26T20:36:43.0053793+08:00" start="2026-11-26T20:30:42.1873934+08:00" finish="2026-11-26T20:36:43.0114608+08:00" />
+  <TestSettings name="default" id="c2c1550e-4a00-4458-be0a-571d236d2c93">
+    <Deployment runDeploymentRoot="Administrator_PC-20260705RBJQ_2026-11-26_20_36_43" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="6316700d-9a38-433f-85c5-ec526c3b9de2" testId="cd598159-5904-4c55-c62f-7f975487273d" testName="Pineglow.Launcher.Tests.N09R7DesktopHost.ObserveCandidateDesktop" computerName="PC-20260705RBJQ" duration="00:06:00.0437450" startTime="2026-11-26T20:30:42.8715795+08:00" endTime="2026-11-26T20:36:42.9276172+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="6316700d-9a38-433f-85c5-ec526c3b9de2">
+      <Output>
+        <ErrorInfo>
+          <Message>System.Threading.Tasks.TaskCanceledException : A task was canceled.</Message>
+          <StackTrace>   at Pineglow.Launcher.Tests.N09R7DesktopHost.ObserveCandidateDesktop() in D:\Projects\_worktrees\pineglow-n09-r7-independent\dev\PineglowLauncher.Tests\N09R7DesktopHost.cs:line 46&#xD;
+--- End of stack trace from previous location ---</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="Pineglow.Launcher.Tests.N09R7DesktopHost.ObserveCandidateDesktop" storage="d:\projects\_worktrees\pineglow-n09-r7-independent\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="cd598159-5904-4c55-c62f-7f975487273d">
+      <Execution id="6316700d-9a38-433f-85c5-ec526c3b9de2" />
+      <TestMethod codeBase="D:\Projects\_worktrees\pineglow-n09-r7-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.N09R7DesktopHost" name="ObserveCandidateDesktop" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="cd598159-5904-4c55-c62f-7f975487273d" executionId="6316700d-9a38-433f-85c5-ec526c3b9de2" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="列表中未列出的结果" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="所有已加载的结果" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="1" executed="1" passed="0" failed="1" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.1.4+50e68bbb8b (64-bit .NET 10.0.9)&#xD;
+[xUnit.net 00:00:00.12]   Discovering: Pineglow.Launcher.Tests&#xD;
+[xUnit.net 00:00:00.26]   Discovered:  Pineglow.Launcher.Tests&#xD;
+[xUnit.net 00:00:00.28]   Starting:    Pineglow.Launcher.Tests&#xD;
+[xUnit.net 00:06:00.35]       System.Threading.Tasks.TaskCanceledException : A task was canceled.&#xD;
+[xUnit.net 00:06:00.36]       Stack Trace:&#xD;
+[xUnit.net 00:06:00.36]         D:\Projects\_worktrees\pineglow-n09-r7-independent\dev\PineglowLauncher.Tests\N09R7DesktopHost.cs(46,0): at Pineglow.Launcher.Tests.N09R7DesktopHost.ObserveCandidateDesktop()&#xD;
+[xUnit.net 00:06:00.36]         --- End of stack trace from previous location ---&#xD;
+[xUnit.net 00:06:00.37]   Finished:    Pineglow.Launcher.Tests&#xD;
+</StdOut>
+    </Output>
+    <RunInfos>
+      <RunInfo computerName="PC-20260705RBJQ" outcome="Error" timestamp="2026-11-26T20:36:42.9304281+08:00">
+        <Text>[xUnit.net 00:06:00.35]     Pineglow.Launcher.Tests.N09R7DesktopHost.ObserveCandidateDesktop [FAIL]</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>

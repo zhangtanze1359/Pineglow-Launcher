@@ -1,0 +1,4 @@
+command=node --test ui/tests/current-version-errors.test.cjs D:/Projects/ËÉ¹âÆô¶¯Æ÷/docs/evidence/2026-11-26-n09-r3-independent/r2-ui-independent.cjs
+cwd=D:\Projects\_worktrees\pineglow-n09-r3-independent
+start=2026-11-26T13:29:06.5288871+08:00
+exit=0 elapsedSeconds=3.3428655 end=2026-11-26T13:29:09.8747509+08:00

@@ -1,0 +1,14 @@
+frozen-patch=docs/evidence/2026-11-26-n09-r7/n09-start-download-r7.patch
+sha256=F66AFAB28635CBF429F2A7E7EBE6310FA90B1953A7EEC29AC43CD6E447858B65
+size=90143
+files=21 (19 modified + 2 new; packages.lock.json EXCLUDED - dotnet restore side effect, 0 mentions in patch)
+baseline=49b371bb39806fdc6796abc42784e09ba2af8dce
+clean-apply=D:/Projects/_worktrees/pineglow-n09-r7-verify (clean baseline + git apply) -> APPLY OK
+content-compare=21/21 files identical to executor tree after line-ending normalization (0 mismatch)
+package-tree=D:/Projects/_worktrees/pineglow-n09-r4-package (clean baseline + full patch)
+candidate-exe=portable/Pineglow.Launcher.exe
+candidate-sha256=85F596B4666E50234BB1AD3361198791064C86DD6283E337F7D9E4A40DDF6D4F
+candidate-size=53429554
+candidate-version=1.0.8+49b371bb39806fdc6796abc42784e09ba2af8dce (no CurseForge release key injected)
+executor-tree=D:/Projects/_worktrees/pineglow-n09-remediation (r6 state + server-side exit attribution)
+r7-change=RunningInstanceRegistry.cs (CurrentExitEventSeq) + LocalApiService.Instances.Launch.cs (launch response carries exitEventBase captured before process spawn) + ui/js/api.js (map exitEventBase) + ui/js/launcher.js (horizon adopted once from the launch response; NO history reads at all) + GameExitNoticeTests.cs + game-exit-notice.test.cjs

@@ -1,0 +1,313 @@
+cwd: D:\Projects\松光启动器
+time: 2026-11-30T09:00:21.038922+08:00
+command: ['git', 'worktree', 'list', '--porcelain']
+exit: 0
+worktree D:/Projects/松光启动器
+HEAD 0fcb35d01c5253c5404d16d8628089a6d9bd0c7a
+branch refs/heads/main
+
+worktree C:/temp/pineglow-head
+HEAD 02f972eaa2f73d2a2e44508a4a57ce6caafc6f08
+detached
+prunable gitdir file points to non-existent location
+
+worktree C:/Users/Administrator/.t3/worktrees/松光启动器/t3-01bed7a7-3338033de2098165
+HEAD ed2e92cbc9ced6ef9cb16d93d9b1474dceb62556
+branch refs/heads/t3/review-open05-audit-patch
+
+worktree C:/Users/Administrator/.t3/worktrees/松光启动器/t3-024ad193-82324e07acc90184
+HEAD 274675f0aaf686833239811adc39684d5b02743c
+branch refs/heads/t3/review-open02-v4
+
+worktree C:/Users/Administrator/.t3/worktrees/松光启动器/t3-0fc59f52-4e70cb11eb60f08e
+HEAD 320963f5cf9ce0490ea97b3fe202784cd6f50d77
+branch refs/heads/t3/review-open04-retirement
+
+worktree C:/Users/Administrator/.t3/worktrees/松光启动器/t3-1dc5e363-3d50ed11564a4317
+HEAD 453f18f03f001982e008f8ed94d8f5b00b12dcaa
+branch refs/heads/t3/review-open04-closure
+
+worktree C:/Users/Administrator/.t3/worktrees/松光启动器/t3-1fe68549-c9d64f5f6ec791ce
+HEAD fe49b34f15c3ca39207fc64bcde34aec73ead74e
+branch refs/heads/t3/review-open05-r4
+
+worktree C:/Users/Administrator/.t3/worktrees/松光启动器/t3-245d9d92-1ad3683ed8bc7f83
+HEAD 63dadf7caf84657c30011fc2770af9f5b56e7cea
+branch refs/heads/t3/review-open04-fourth-pass
+
+worktree C:/Users/Administrator/.t3/worktrees/松光启动器/t3-273e3ece-7636d8970fd6e582
+HEAD 327f8ff4d439ef3592dd8d37a6adbc6286eaf73d
+branch refs/heads/t3/open04-closeout-review
+
+worktree C:/Users/Administrator/.t3/worktrees/松光启动器/t3-28b7c963-4364fbeef2007652
+HEAD d716740606cb58716a19011d831cf9a0298dc837
+branch refs/heads/t3/next-version-planning
+
+worktree C:/Users/Administrator/.t3/worktrees/松光启动器/t3-3640cdba-44c6bd9a8c050fee
+HEAD a5e97306d8251976ac11035dfb9ca6b8c41151d4
+branch refs/heads/t3/3640cdba
+
+worktree C:/Users/Administrator/.t3/worktrees/松光启动器/t3-399f2fe4-9138d141e7975b6e
+HEAD ca7a9ddd4b800ef67b26be400ff46091e02f7cb0
+branch refs/heads/t3/review-open04-evidence
+
+worktree C:/Users/Administrator/.t3/worktrees/松光启动器/t3-40880673-e6c2e08f6799cbd5
+HEAD 63dadf7caf84657c30011fc2770af9f5b56e7cea
+branch refs/heads/t3/40880673
+
+worktree C:/Users/Administrator/.t3/worktrees/松光启动器/t3-52116068-d623d76bc2634b4e
+HEAD 274675f0aaf686833239811adc39684d5b02743c
+branch refs/heads/t3/review-open02-v3
+
+worktree C:/Users/Administrator/.t3/worktrees/松光启动器/t3-67fccb24-6b8820a955ecf42e
+HEAD 01b422a2e50c1e500b97c6a0f3514930773ab72c
+branch refs/heads/t3/plan-v1-0-8-release
+
+worktree C:/Users/Administrator/.t3/worktrees/松光启动器/t3-857f93cf-c98b7232fe8581a3
+HEAD 932115c6651d86081491f8fa401d8534dbbd9485
+branch refs/heads/t3/857f93cf
+
+worktree C:/Users/Administrator/.t3/worktrees/松光启动器/t3-8ac6a811-03104f6f8d74e172
+HEAD f585b14b2763d68083c289fd01504313bb5c6e61
+branch refs/heads/t3/open08-round3-review
+
+worktree C:/Users/Administrator/.t3/worktrees/松光启动器/t3-958bee8f-2d7d5358975ac51e
+HEAD f3899b3866ca8460c51893c98e36c5b65867c1cc
+branch refs/heads/t3/review-open08-curseforge-key
+
+worktree C:/Users/Administrator/.t3/worktrees/松光启动器/t3-99a80d57-9b3ea9f13c390253
+HEAD 274675f0aaf686833239811adc39684d5b02743c
+branch refs/heads/t3/open02-second-round-acceptance
+
+worktree C:/Users/Administrator/.t3/worktrees/松光启动器/t3-a7f4affd-204d2a4797602429
+HEAD 0bbc63ed006c1966cf8e4d62569fdb838ac6cf97
+branch refs/heads/t3/a7f4affd
+
+worktree C:/Users/Administrator/.t3/worktrees/松光启动器/t3-b52b197b-fdd5b8648d3cdf7b
+HEAD 8586e92f5f725039eb0b587e26f6b1941394dac1
+branch refs/heads/t3/review-open05-closeout
+
+worktree C:/Users/Administrator/.t3/worktrees/松光启动器/t3-b8e17a78-c244607ac2e04676
+HEAD 2695987d9075f9e7d926c89f6268d6101dde1c38
+branch refs/heads/t3/review-open04-round2
+
+worktree C:/Users/Administrator/.t3/worktrees/松光启动器/t3-d5c8bb85-36c12a80f74ee483
+HEAD 274675f0aaf686833239811adc39684d5b02743c
+branch refs/heads/t3/verify-open02-download-migration
+
+worktree C:/Users/Administrator/.t3/worktrees/松光启动器/t3-e7793f14-84e84c6d5686f841
+HEAD 25c7e2b95e58e2714969a159bec4319de59bd1c0
+branch refs/heads/t3/review-open04-update-flake
+
+worktree C:/Users/Administrator/.t3/worktrees/松光启动器/t3-ee80bf66-8bd811ecd78b5687
+HEAD 63dadf7caf84657c30011fc2770af9f5b56e7cea
+branch refs/heads/t3/ee80bf66
+
+worktree C:/Users/Administrator/.t3/worktrees/松光启动器/t3-fad32806-c6c25d46e2c2d50c
+HEAD 51bea1c44a890b07f1bf0edc54adbe16cfed7049
+branch refs/heads/t3/open08-round2-review
+
+worktree C:/Users/Administrator/orca/workspaces/松光启动器/pineglow-team-inventory
+HEAD 2fe00396e443811ae2359a930eb3c4b4dae14741
+branch refs/heads/zhangtanze1359/pineglow-team-inventory
+
+worktree C:/Users/Administrator/orca/workspaces/松光启动器/pineglow-team-review
+HEAD 0fcb35d01c5253c5404d16d8628089a6d9bd0c7a
+branch refs/heads/zhangtanze1359/pineglow-team-review
+
+worktree D:/Projects/_worktrees/lf-pilot
+HEAD 5e5d97b8050c185c6027a27ad3c1147c0e89fb2a
+branch refs/heads/sop/pineglow-candidate-4
+
+worktree D:/Projects/_worktrees/pg-audit
+HEAD b655752d2b488ad285733a12fdea33fbc2e6f37e
+detached
+
+worktree D:/Projects/_worktrees/pg-o4-40880673
+HEAD 63dadf7caf84657c30011fc2770af9f5b56e7cea
+detached
+
+worktree D:/Projects/_worktrees/pg-open04-ee80-63dadf7
+HEAD 63dadf7caf84657c30011fc2770af9f5b56e7cea
+detached
+
+worktree D:/Projects/_worktrees/pg-open04-r2-2695987
+HEAD 2695987d9075f9e7d926c89f6268d6101dde1c38
+detached
+
+worktree D:/Projects/_worktrees/pg-open04-review4-20261123
+HEAD ca7a9ddd4b800ef67b26be400ff46091e02f7cb0
+detached
+
+worktree D:/Projects/_worktrees/pg-r10-arch
+HEAD 49b371bb39806fdc6796abc42784e09ba2af8dce
+detached
+
+worktree D:/Projects/_worktrees/pg-v109-arch
+HEAD 49b371bb39806fdc6796abc42784e09ba2af8dce
+detached
+
+worktree D:/Projects/_worktrees/pineglow-backport-20261117
+HEAD ce568c0eec9f65b25efb0b7cf59f241c6e4a95fa
+branch refs/heads/backport/v1.0.4-to-main-20261117
+
+worktree D:/Projects/_worktrees/pineglow-docs-remediation
+HEAD efb3b410a6e2fe9e89c134f3f5cff0042591a483
+branch refs/heads/docs/remediation-20261106
+
+worktree D:/Projects/_worktrees/pineglow-integration-20261107
+HEAD ef00cb52413e629c778f060d0b183b61698ed91d
+branch refs/heads/integration/v1.1.0-20261107
+
+worktree D:/Projects/_worktrees/pineglow-linux-baseline-20261103
+HEAD 37c342106f0f5279b90b6df977a47e7768bc3b95
+branch refs/heads/codex/release-linux-baseline-20261103
+
+worktree D:/Projects/_worktrees/pineglow-n09-r10-verify
+HEAD 49b371bb39806fdc6796abc42784e09ba2af8dce
+detached
+
+worktree D:/Projects/_worktrees/pineglow-n09-r2-independent
+HEAD 49b371bb39806fdc6796abc42784e09ba2af8dce
+detached
+
+worktree D:/Projects/_worktrees/pineglow-n09-r2-package
+HEAD 49b371bb39806fdc6796abc42784e09ba2af8dce
+detached
+
+worktree D:/Projects/_worktrees/pineglow-n09-r3-independent
+HEAD 49b371bb39806fdc6796abc42784e09ba2af8dce
+detached
+
+worktree D:/Projects/_worktrees/pineglow-n09-r3-package
+HEAD 49b371bb39806fdc6796abc42784e09ba2af8dce
+detached
+
+worktree D:/Projects/_worktrees/pineglow-n09-r4-package
+HEAD 49b371bb39806fdc6796abc42784e09ba2af8dce
+detached
+
+worktree D:/Projects/_worktrees/pineglow-n09-r4-verify
+HEAD 49b371bb39806fdc6796abc42784e09ba2af8dce
+detached
+
+worktree D:/Projects/_worktrees/pineglow-n09-r5-verify
+HEAD 49b371bb39806fdc6796abc42784e09ba2af8dce
+detached
+
+worktree D:/Projects/_worktrees/pineglow-n09-r6-verify
+HEAD 49b371bb39806fdc6796abc42784e09ba2af8dce
+detached
+
+worktree D:/Projects/_worktrees/pineglow-n09-r7-independent
+HEAD 49b371bb39806fdc6796abc42784e09ba2af8dce
+detached
+
+worktree D:/Projects/_worktrees/pineglow-n09-r7-verify
+HEAD 49b371bb39806fdc6796abc42784e09ba2af8dce
+detached
+
+worktree D:/Projects/_worktrees/pineglow-n09-r9-director
+HEAD 49b371bb39806fdc6796abc42784e09ba2af8dce
+detached
+
+worktree D:/Projects/_worktrees/pineglow-n09-r9-release
+HEAD 49b371bb39806fdc6796abc42784e09ba2af8dce
+detached
+
+worktree D:/Projects/_worktrees/pineglow-n09-r9-verify
+HEAD 49b371bb39806fdc6796abc42784e09ba2af8dce
+detached
+
+worktree D:/Projects/_worktrees/pineglow-n09-remediation
+HEAD 49b371bb39806fdc6796abc42784e09ba2af8dce
+detached
+
+worktree D:/Projects/_worktrees/pineglow-n09-start-download
+HEAD 49b371bb39806fdc6796abc42784e09ba2af8dce
+detached
+
+worktree D:/Projects/_worktrees/pineglow-n10-core
+HEAD 2fe00396e443811ae2359a930eb3c4b4dae14741
+detached
+
+worktree D:/Projects/_worktrees/pineglow-n10-core-verify
+HEAD 2fe00396e443811ae2359a930eb3c4b4dae14741
+detached
+
+worktree D:/Projects/_worktrees/pineglow-n10-frontend-sync
+HEAD 2fe00396e443811ae2359a930eb3c4b4dae14741
+detached
+
+worktree D:/Projects/_worktrees/pineglow-n10-ux
+HEAD 2fe00396e443811ae2359a930eb3c4b4dae14741
+detached
+
+worktree D:/Projects/_worktrees/pineglow-open02-20261122
+HEAD 274675f0aaf686833239811adc39684d5b02743c
+detached
+
+worktree D:/Projects/_worktrees/pineglow-open02-verify2-20261122
+HEAD 274675f0aaf686833239811adc39684d5b02743c
+detached
+
+worktree D:/Projects/_worktrees/pineglow-open02-verify3-20261122
+HEAD 274675f0aaf686833239811adc39684d5b02743c
+detached
+
+worktree D:/Projects/_worktrees/pineglow-open05-worker-20261119
+HEAD 291c819c4dfed7ff2a785166bd4d0fe954ccb7ce
+branch refs/heads/open05-worker-20261119
+
+worktree D:/Projects/_worktrees/pineglow-release-fix-20261103
+HEAD 30f7b56e97370246628c7a1df6276af8c02fdb86
+branch refs/heads/codex/release-fix-20261103
+
+worktree D:/Projects/_worktrees/pineglow-release-snapshot-20261103
+HEAD 6a64a0130ad3b82f0eee23e82d956d2096f35509
+branch refs/heads/codex/release-diagnose-20261103
+
+worktree D:/Projects/_worktrees/pineglow-release-v104
+HEAD f02184df346f34b757e9a7b7a6197f5cb06111d6
+branch refs/heads/release/v1.0.4
+
+worktree D:/Projects/_worktrees/pineglow-v105-candidate-20261119
+HEAD f02184df346f34b757e9a7b7a6197f5cb06111d6
+detached
+
+worktree D:/Projects/_worktrees/pineglow-v105-release-20261119
+HEAD e1b77f19b542c191426a62f39a2ea6459161f056
+branch refs/heads/v105-release-20261119
+
+worktree D:/Projects/_worktrees/pineglow-v105-upgrade-20261119
+HEAD f02184df346f34b757e9a7b7a6197f5cb06111d6
+detached
+
+worktree D:/Projects/_worktrees/pineglow-v109-candidate
+HEAD 49b371bb39806fdc6796abc42784e09ba2af8dce
+detached
+
+worktree D:/Projects/_worktrees/pineglow-v110-prep
+HEAD 2fe00396e443811ae2359a930eb3c4b4dae14741
+detached
+
+worktree D:/Projects/_worktrees/pineglow-v110-remediation
+HEAD 27545a8498ff88569021bdb7ccef1a24bdd6c86f
+branch refs/heads/remediation/v1.1.0
+
+worktree D:/Projects/_worktrees/松光启动器/pg-arch1
+HEAD 49b371bb39806fdc6796abc42784e09ba2af8dce
+branch refs/heads/zhangtanze1359/pg-arch1
+
+worktree D:/Projects/_worktrees/松光启动器/pg-archv
+HEAD 49b371bb39806fdc6796abc42784e09ba2af8dce
+branch refs/heads/zhangtanze1359/pg-archv
+
+worktree D:/Projects/_worktrees/松光启动器/pg-oc2
+HEAD 49b371bb39806fdc6796abc42784e09ba2af8dce
+branch refs/heads/zhangtanze1359/pg-oc2
+
+worktree D:/Projects/_worktrees/松光启动器/pineglow-n09-independent
+HEAD 49b371bb39806fdc6796abc42784e09ba2af8dce
+branch refs/heads/zhangtanze1359/pineglow-n09-independent
+

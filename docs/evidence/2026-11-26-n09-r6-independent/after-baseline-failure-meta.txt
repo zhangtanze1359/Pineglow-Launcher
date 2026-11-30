@@ -1,0 +1,5 @@
+command=node --test D:/Projects/ËÉ¹âÆô¶¯Æ÷/docs/evidence/2026-11-26-n09-r6-independent/after-baseline-failure.test.cjs
+cwd=D:\Projects\_worktrees\pineglow-n09-r6-independent
+start=2026-11-26T19:37:09.7334648+08:00
+end=2026-11-26T19:37:14.1931723+08:00
+exit=1

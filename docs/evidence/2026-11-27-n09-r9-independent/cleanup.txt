@@ -1,0 +1,7 @@
+﻿cwd=D:\Projects\松光启动器
+target=D:\Projects\_worktrees\pineglow-n09-r9-independent
+command=git worktree remove --force D:/Projects/_worktrees/pineglow-n09-r9-independent
+start=2026-11-27T09:02:59.6998029+08:00
+exit=0
+stillExists=False
+end=2026-11-27T09:03:01.7796459+08:00

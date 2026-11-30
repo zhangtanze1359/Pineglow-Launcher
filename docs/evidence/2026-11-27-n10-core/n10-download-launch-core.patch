@@ -1,0 +1,1075 @@
+diff --git a/dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Downloads.cs b/dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Downloads.cs
+index f5f09be..5257277 100644
+--- a/dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Downloads.cs
++++ b/dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Downloads.cs
+@@ -58,6 +58,16 @@ public static partial class LocalApiService
+ 		AppConfig config = LoadConfig();
+ 		string gameDir = ResolveGameDirectory(config, null);
+ 
++		// N10-01：可选 instanceId。给出时下载完成后自动把该实例关联到新版本——
++		// 用户反馈「下载页下载的版本启动不了」的根因就是下载只落文件、从不与实例关联，
++		// 小白用户下载完回到主页点开始，实例仍无版本或仍是旧版本。
++		string linkInstanceId = JsonUtil.GetString(body.RootElement, "instanceId")?.Trim() ?? string.Empty;
++		if (!string.IsNullOrWhiteSpace(linkInstanceId))
++		{
++			// 提前校验实例存在，错误在排队前就报给用户，而不是下载完成后才失败。
++			RequireInstance(config, linkInstanceId);
++		}
++
+ 		DownloadTaskEntry entry;
+ 		lock (DownloadGate)
+ 		{
+@@ -67,13 +77,14 @@ public static partial class LocalApiService
+ 				VersionId = versionId,
+ 				Status = "queued",
+ 				Message = "排队中",
+-				StartedAt = DateTimeOffset.Now
++				StartedAt = DateTimeOffset.Now,
++				InstanceId = linkInstanceId
+ 			};
+ 			DownloadTasks.Add(entry);
+ 		}
+ 
+ 		_ = Task.Run(() => RunDownloadTaskAsync(entry, gameDir));
+-		await WriteJsonAsync(response, 200, new { ok = true, id = entry.Id, versionId, status = "queued" });
++		await WriteJsonAsync(response, 200, new { ok = true, id = entry.Id, versionId, status = "queued", instanceId = entry.InstanceId });
+ 	}
+ 
+ 	private static async Task RunDownloadTaskAsync(DownloadTaskEntry entry, string gameDir)
+@@ -105,10 +116,25 @@ public static partial class LocalApiService
+ 			});
+ 
+ 			await downloader.InstallVersionAsync(gameDir, entry.VersionId, CancellationToken.None);
++			// N10-01：下载完成后把目标实例关联到新版本（请求时指定了 instanceId 才做）。
++			// 只在实例当前没有版本时才顺带补 BaseMinecraftVersion，避免覆盖加载器信息。
++			string linkedInstanceId = entry.InstanceId;
++			if (!string.IsNullOrWhiteSpace(linkedInstanceId))
++			{
++				AppConfig linkConfig = LoadConfig();
++				GameInstance linkInstance = RequireInstance(linkConfig, linkedInstanceId);
++				linkInstance.MinecraftVersion = entry.VersionId;
++				if (string.IsNullOrWhiteSpace(linkInstance.BaseMinecraftVersion))
++				{
++					linkInstance.BaseMinecraftVersion = entry.VersionId;
++				}
++				SaveConfig(linkConfig);
++			}
+ 			lock (DownloadGate)
+ 			{
+ 				entry.Status = "completed";
+ 				entry.Progress = 1.0;
++				entry.ResultInstanceId = linkedInstanceId;
+ 				entry.Message = "安装完成";
+ 			}
+ 		}
+@@ -131,6 +157,8 @@ public static partial class LocalApiService
+ 			{
+ 				t.Id,
+ 				t.VersionId,
++				t.InstanceId,
++				t.ResultInstanceId,
+ 				name = "Minecraft " + t.VersionId + " 客户端",
+ 				t.Status,
+ 				t.Progress,
+diff --git a/dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.cs b/dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.cs
+index 614fa39..fad54a3 100644
+--- a/dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.cs
++++ b/dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.cs
+@@ -101,6 +101,10 @@ public static partial class LocalApiService
+ 		public double Progress;
+ 		public string Message = string.Empty;
+ 		public DateTimeOffset StartedAt;
++		// N10-01（用户反馈「下载的版本启动不了」）：下载目标实例。非空时下载完成后
++		// 自动把该实例关联到新版本，用户从下载页一条路径即可「下载 → 启动」。
++		public string InstanceId = string.Empty;
++		public string ResultInstanceId = string.Empty;
+ 	}
+ 
+ 	private static readonly object DownloadGate = new object();
+diff --git a/ui/js/api-mock.js b/ui/js/api-mock.js
+index 5e2a1ed..d1322b4 100644
+--- a/ui/js/api-mock.js
++++ b/ui/js/api-mock.js
+@@ -339,12 +339,14 @@ SG.createMockApi = function (delay) {
+ 			}));
+ 			return this._mock(list);
+ 		},
+-		async downloadVersion(versionId) {
++		async downloadVersion(versionId, instanceId) {
+ 			const v = (SG.mock.remoteVersions || []).find(x => x.id === versionId);
+ 			const task = {
+ 				id: 'dlv' + Date.now(),
+ 				name: 'Minecraft ' + versionId + ' 客户端',
+ 				versionId,
++				instanceId: instanceId || '',
++				resultInstanceId: '',
+ 				icon: '⛏️',
+ 				iconBg: 'linear-gradient(135deg,#5eead4,#0f766e)',
+ 				size: (v && v.sizeText) || '300 MB',
+@@ -353,6 +355,12 @@ SG.createMockApi = function (delay) {
+ 				statusLabel: '排队中',
+ 			};
+ 			SG.mock.downloads.push(task);
++			// N10-01：与真实后端行为一致——下载完成即把实例关联到该版本
++			if (instanceId) {
++				const inst = (SG.mock.instances || []).find(x => x.id === instanceId);
++				if (inst) inst.minecraftVersion = versionId;
++				task.resultInstanceId = instanceId;
++			}
+ 			return this._mock(task);
+ 		},
+ 		async getDownloads() { return this._mock(SG.mock.downloads); },
+diff --git a/ui/js/api.js b/ui/js/api.js
+index 3f50f4c..e036530 100644
+--- a/ui/js/api.js
++++ b/ui/js/api.js
+@@ -215,6 +215,8 @@ SG.api = (() => {
+ 		id: t.id,
+ 		name: t.name || ('Minecraft ' + t.versionId + ' 客户端'),
+ 		versionId: t.versionId,
++		instanceId: t.instanceId || '',
++		resultInstanceId: t.resultInstanceId || '',
+ 		icon: '⛏️',
+ 		iconBg: 'linear-gradient(135deg,#5eead4,#0f766e)',
+ 		size: '—',
+@@ -559,12 +561,13 @@ SG.api = (() => {
+ 				return localVersions;
+ 			}
+ 		},
+-		async downloadVersion(versionId) {
+-			const res = await _post('/api/versions/download', { versionId });
++		async downloadVersion(versionId, instanceId) {
++			const res = await _post('/api/versions/download', instanceId ? { versionId, instanceId } : { versionId });
+ 			return {
+ 				id: res.id,
+ 				name: 'Minecraft ' + res.versionId + ' 客户端',
+ 				versionId: res.versionId,
++				instanceId: res.instanceId || '',
+ 				icon: '⛏️',
+ 				iconBg: 'linear-gradient(135deg,#5eead4,#0f766e)',
+ 				size: '—',
+diff --git a/ui/js/downloads.js b/ui/js/downloads.js
+index 788f0a1..ffaeb15 100644
+--- a/ui/js/downloads.js
++++ b/ui/js/downloads.js
+@@ -1,328 +1,378 @@
+-/* ================================================================
+-   松光启动器 · 下载中心（M1-3 第三步，自 launcher.js 按视图拆出）
+-   ================================================================
+- * 拆分说明（延续 playtime.js / news.js 的先例模式）：
+- *   - 本文件承载下载中心的**全部**前端逻辑：版本源与下载任务两套独立状态、
+- *     请求代际、重试防连发、筛选保留、错误块与成功空态的区分。
+- *   - 加载顺序在 launcher.js **之前**（见 ui/tests/helpers/ui-script-order.cjs），
+- *     因此不能直接引用 launcher.js IIFE 内部的 esc/uiIcon/toast/currentView
+- *     与 navigationCounts；这些由 launcher.js 在启动时经 `SG.downloads.__wire({...})`
+- *     单向注入，注入前调用它们是空操作（模块加载期不触发任何渲染）。
+- *   - 与 news.js 相同：模块自带的纯辅助（esc / uiIcon）与 launcher.js 内同名实现
+- *     逐字符一致；任何带全局状态或 DOM 副作用的逻辑只能经 __wire 注入。
+- */
+-
+-(function (root) {
+-'use strict';
+-if (!root || !root.SG) return;
+-const SG = root.SG;
+-
+-/* ---------------- 本模块自带的纯辅助 ---------------- */
+-const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+-const t = (k, vars) => (SG.t ? SG.t(k, vars) : k);
+-
+-/* uiIcon 的图标表与 launcher.js 内实现保持逐字符一致（只取本模块用到的 download）。 */
+-const UI_ICON_PATHS = { download: '<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>' };
+-function uiIcon(name) {
+-	return `<svg viewBox="0 0 24 24" aria-hidden="true">${UI_ICON_PATHS[name] || UI_ICON_PATHS.download}</svg>`;
+-}
+-
+-/* ---------------- launcher.js 基础设施（运行时经 __wire 注入） ---------------- */
+-let _toast = () => {};
+-let _currentView = () => null;
+-let _navigationCounts = null;
+-
+-function wire(deps) {
+-	if (!deps) return;
+-	if (typeof deps.toast === 'function') _toast = deps.toast;
+-	if (typeof deps.currentView === 'function') _currentView = deps.currentView;
+-	// navigationCounts 是 launcher.js 的模块级对象（同一引用，写入即生效）
+-	if (deps.navigationCounts && typeof deps.navigationCounts === 'object') _navigationCounts = deps.navigationCounts;
+-}
+-
+-/* CV-04（本次修复）：下载中心的「版本源」与「下载任务」是**两个互相独立的状态**。
+- * 原始缺陷（RED 证据 docs/current-version-audit-2026-10-13/independent-ui-red.json CV-04）：
+- *   `catch (e) { versions = []; }` 把"请求失败"降级成"成功空列表"，外部源不可用时界面显示
+- *   "暂无可下载版本" —— 把失败伪造成事实，用户既看不到错误也没有真实重试入口。
+- * 口径（与 Cloud 状态矩阵 normal/loading/error/empty 一致）：
+- *   versions.status: 'loading' | 'ready' | 'error'
+- *     ready + 数据        → 版本列表
+- *     ready + []          → 真正的**成功空态**（dl.noVersions）
+- *     ready + 过滤后为空  → dl.noVersionsForFilter（有数据，只是当前筛选没命中）
+- *     error               → .download-source-error 错误块 + 真实重试（绝不显示空态）
+- *   tasks.status: 'loading' | 'ready' | 'error'
+- *     error → 显式任务错误块，**不能**假装"暂无下载任务"。
+- *   两者互不影响：版本源失败时，已有任务来自独立数据源，照常显示。
+- *   各分区请求代际：迟到的旧响应（成功或失败）都不得覆盖较新的状态或已切走的页面。 */
+-let dlVersionFilter = 'release';
+-const emptySection = () => ({ status: 'loading', error: null, items: [] });
+-let dlVersions = emptySection();
+-let dlTasks = emptySection();
+-const dlRequests = { versions: 0, tasks: 0 };
+-const dlPending = { versions: null, tasks: null };
+-
+-function versionRowHtml(v) {
+-	const installed = v.installed;
+-	return `
+-	<div class="version-row">
+-		<div class="version-left">
+-			<span class="version-id">${esc(v.id)}</span>
+-			<span class="version-type ${v.type}">${v.type === 'snapshot' ? t('dl.snapshot') : t('dl.release')}</span>
+-			<span class="version-date">${esc(v.releaseTime || '')}</span>
+-		</div>
+-		<button class="version-dl-btn ${installed ? 'installed' : ''}" ${installed ? '' : `data-dlver="${esc(v.id)}"`}>${installed ? t('dl.installed') : t('dl.download')}</button>
+-	</div>`;
+-}
+-function dlTaskHtml(t) {
+-	return `
+-	<div class="dl-task">
+-		<div class="dl-task-icon">${uiIcon('download')}</div>
+-		<div class="dl-task-body">
+-			<div class="dl-task-top">
+-				<span class="dl-task-name">${esc(t.name)}</span>
+-				<span class="dl-task-status">${esc(t.statusLabel || '')} ${t.progress ? (t.progress + '%') : ''}</span>
+-			</div>
+-			<div class="dl-progress"><div class="dl-progress-fill" style="width:${t.progress || 0}%"></div></div>
+-		</div>
+-	</div>`;
+-}
+-
+-/* CV-04 / CV-06：版本源错误块。通俗主说明 + 可展开技术详情 + 真实重试。
+- * 设计来源：pineglow-state-components.css 的 `.download-source-error` / `.download-retry-btn` /
+- * `.tech-details` / `.tech-body`（integration-notes.md §4 第 1 条）。 */
+-function dlSourceErrorHtml(errText) {
+-	const tech = String(errText == null ? '' : errText);
+-	return `<div class="download-source-error" data-error="1" role="alert">
+-		<div class="state-icon state-icon--danger" aria-hidden="true">!</div>
+-		<div class="state-main">
+-			<div class="state-title">${esc(t('dl.sourceErrorTitle'))}</div>
+-			<p class="state-desc">${esc(t('dl.sourceErrorDesc'))}</p>
+-			<div class="state-actions"><button class="download-retry-btn" type="button" data-dl-retry="1">${esc(t('dl.retry'))}</button></div>
+-			${tech ? `<details class="tech-details"><summary>${esc(t('dl.techDetails'))}</summary><pre class="tech-body">${esc(tech)}</pre></details>` : ''}
+-		</div>
+-	</div>`;
+-}
+-
+-/* CV-04：下载任务错误块。任务接口失败必须显式报错，绝不回落成"暂无下载任务"。 */
+-function dlTasksErrorHtml(errText) {
+-	const tech = String(errText == null ? '' : errText);
+-	return `<div class="download-source-error download-tasks-error" data-tasks-error="1" role="alert">
+-		<div class="state-icon state-icon--danger" aria-hidden="true">!</div>
+-		<div class="state-main">
+-			<div class="state-title">${esc(t('dl.tasksErrorTitle'))}</div>
+-			<p class="state-desc">${esc(t('dl.tasksErrorDesc'))}</p>
+-			<div class="state-actions"><button class="download-retry-btn" type="button" data-dl-tasks-retry="1">${esc(t('dl.retry'))}</button></div>
+-			${tech ? `<details class="tech-details"><summary>${esc(t('dl.techDetails'))}</summary><pre class="tech-body">${esc(tech)}</pre></details>` : ''}
+-		</div>
+-	</div>`;
+-}
+-
+-async function loadSection(section, view = null) {
+-	const generation = ++dlRequests[section];
+-	const isVersions = section === 'versions';
+-	let state;
+-	try {
+-		const items = isVersions
+-			? await SG.api.getRemoteVersions({ throwOnRemoteError: true, preferRemote: true })
+-			: await SG.api.getDownloads();
+-		state = { status: 'ready', error: null, items: Array.isArray(items) ? items : [] };
+-	} catch (error) {
+-		state = {
+-			status: 'error',
+-			error: error?.message || String(error),
+-			items: isVersions && Array.isArray(error?.localVersions) ? error.localVersions : [],
+-		};
+-	}
+-	if (generation !== dlRequests[section] || (view && _currentView() !== 'downloads')) return false;
+-	if (isVersions) dlVersions = state;
+-	else dlTasks = state;
+-	if (view) paintSection(view, section);
+-	return true;
+-}
+-
+-async function renderDownloads() {
+-	const applied = await Promise.all([loadSection('versions'), loadSection('tasks')]);
+-	return applied.every(Boolean) ? downloadsPageHtml() : '';
+-}
+-
+-function mountDownloads(view) {
+-	leaveDownloads();
+-	dlVersions = emptySection();
+-	dlTasks = emptySection();
+-	view.innerHTML = downloadsPageHtml();
+-	bindDownloads(view);
+-}
+-
+-function refreshDownloads(view) {
+-	return Promise.all([reloadSection(view, 'versions'), reloadSection(view, 'tasks')]);
+-}
+-
+-function leaveDownloads() {
+-	dlRequests.versions++;
+-	dlRequests.tasks++;
+-	dlPending.versions = null;
+-	dlPending.tasks = null;
+-}
+-
+-/* 纯呈现层：只读 dlVersions / dlTasks / dlVersionFilter，不发请求。
+- * 这样"失败"与"成功空态"是同一次状态判定的两个分支，不可能再退化成一个。 */
+-function versionsHtml() {
+-	const versions = dlVersions.items;
+-	const filtered = versions.filter(v => dlVersionFilter === 'all' || v.type === dlVersionFilter);
+-	const rows = filtered.slice(0, 60).map(versionRowHtml).join('');
+-	if (dlVersions.status === 'error') return dlSourceErrorHtml(dlVersions.error) + rows;
+-	if (dlVersions.status === 'loading') return `<div class="loading-state">${esc(t('common.loading'))}</div>`;
+-	if (rows) return rows;
+-	return versions.length
+-		? `<div class="empty-state" data-empty="filter">${esc(t('dl.noVersionsForFilter'))}</div>`
+-		: `<div class="empty-state" data-empty="source">${esc(t('dl.noVersions'))}</div>`;
+-}
+-
+-function tasksHtml() {
+-	const tasks = dlTasks.items;
+-	if (dlTasks.status === 'ready' && _navigationCounts) {
+-		_navigationCounts.downloads = tasks.filter(x => x.status === 'queued' || x.status === 'downloading').length;
+-	}
+-	if (dlTasks.status === 'error') return dlTasksErrorHtml(dlTasks.error);
+-	if (dlTasks.status === 'loading') return `<div class="loading-state">${esc(t('common.loading'))}</div>`;
+-	if (tasks.length) return tasks.map(dlTaskHtml).join('');
+-	return `<div class="empty-state" style="padding:32px" data-empty="tasks"><div class="es-icon">📥</div>${esc(t('dl.noTasks'))}</div>`;
+-}
+-
+-function downloadsPageHtml() {
+-	const vlist = versionsHtml();
+-	const tlist = tasksHtml();
+-	return `
+-	<div class="content-view">
+-		<div class="page-head">
+-			<div>
+-				<div class="page-title">${esc(t('dl.title'))}</div>
+-				<div class="page-sub">${esc(t('dl.subtitle'))}</div>
+-			</div>
+-		</div>
+-		<div class="dl-layout">
+-			<div>
+-				<div class="dl-section-title">
+-					<span>${esc(t('dl.available'))}</span>
+-					<div class="filters">
+-						<button class="filter ${dlVersionFilter === 'release' ? 'active' : ''}" data-vfilter="release">${esc(t('dl.release'))}</button>
+-						<button class="filter ${dlVersionFilter === 'snapshot' ? 'active' : ''}" data-vfilter="snapshot">${esc(t('dl.snapshot'))}</button>
+-						<button class="filter ${dlVersionFilter === 'all' ? 'active' : ''}" data-vfilter="all">${esc(t('dl.all'))}</button>
+-					</div>
+-				</div>
+-				<div class="version-list" id="versionList">${vlist}</div>
+-			</div>
+-			<div>
+-				<div class="dl-section-title"><span>${esc(t('dl.tasks'))}</span></div>
+-				<div class="list-grid download-tasks" id="dlTasks">${tlist}</div>
+-			</div>
+-		</div>
+-	</div>`;
+-}
+-
+-function paintSection(view, section) {
+-	if (section === 'versions') {
+-		const list = view.querySelector('#versionList');
+-		if (!list) return;
+-		list.innerHTML = versionsHtml();
+-		bindVersionList(view, list);
+-	} else {
+-		const list = view.querySelector('#dlTasks');
+-		if (!list) return;
+-		list.innerHTML = tasksHtml();
+-		bindTaskList(view, list);
+-	}
+-}
+-
+-async function reloadSection(view, section, button) {
+-	if (_currentView() !== 'downloads' || dlPending[section]) return false;
+-	if (button) button.disabled = true;
+-	const request = loadSection(section, view);
+-	dlPending[section] = request;
+-	try {
+-		return await request;
+-	} finally {
+-		if (dlPending[section] === request) dlPending[section] = null;
+-		if (button) button.disabled = false;
+-	}
+-}
+-
+-function bindDownloads(view) {
+-	view.querySelectorAll('[data-vfilter]').forEach(button => button.addEventListener('click', () => {
+-		dlVersionFilter = button.dataset.vfilter;
+-		view.querySelectorAll('[data-vfilter]').forEach(item => {
+-			item.classList.toggle('active', item.dataset.vfilter === dlVersionFilter);
+-		});
+-		paintSection(view, 'versions');
+-		return reloadSection(view, 'versions');
+-	}));
+-	bindVersionList(view, view.querySelector('#versionList') || view);
+-	bindTaskList(view, view.querySelector('#dlTasks') || view);
+-}
+-
+-function bindVersionList(view, list) {
+-	list.querySelectorAll('[data-dl-retry]').forEach(button => button.addEventListener('click', () => {
+-		return reloadSection(view, 'versions', button);
+-	}));
++/* ================================================================
++   松光启动器 · 下载中心（M1-3 第三步，自 launcher.js 按视图拆出）
++   ================================================================
++ * 拆分说明（延续 playtime.js / news.js 的先例模式）：
++ *   - 本文件承载下载中心的**全部**前端逻辑：版本源与下载任务两套独立状态、
++ *     请求代际、重试防连发、筛选保留、错误块与成功空态的区分。
++ *   - 加载顺序在 launcher.js **之前**（见 ui/tests/helpers/ui-script-order.cjs），
++ *     因此不能直接引用 launcher.js IIFE 内部的 esc/uiIcon/toast/currentView
++ *     与 navigationCounts；这些由 launcher.js 在启动时经 `SG.downloads.__wire({...})`
++ *     单向注入，注入前调用它们是空操作（模块加载期不触发任何渲染）。
++ *   - 与 news.js 相同：模块自带的纯辅助（esc / uiIcon）与 launcher.js 内同名实现
++ *     逐字符一致；任何带全局状态或 DOM 副作用的逻辑只能经 __wire 注入。
++ */
++
++(function (root) {
++'use strict';
++if (!root || !root.SG) return;
++const SG = root.SG;
++
++/* ---------------- 本模块自带的纯辅助 ---------------- */
++const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
++const t = (k, vars) => (SG.t ? SG.t(k, vars) : k);
++
++/* uiIcon 的图标表与 launcher.js 内实现保持逐字符一致（只取本模块用到的 download）。 */
++const UI_ICON_PATHS = { download: '<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>' };
++function uiIcon(name) {
++	return `<svg viewBox="0 0 24 24" aria-hidden="true">${UI_ICON_PATHS[name] || UI_ICON_PATHS.download}</svg>`;
++}
++
++/* ---------------- launcher.js 基础设施（运行时经 __wire 注入） ---------------- */
++let _toast = () => {};
++let _currentView = () => null;
++let _navigationCounts = null;
++let _refreshState = () => {};
++let _getSelectedInstanceId = () => '';
++
++function wire(deps) {
++	if (!deps) return;
++	if (typeof deps.toast === 'function') _toast = deps.toast;
++	if (typeof deps.currentView === 'function') _currentView = deps.currentView;
++	// navigationCounts 是 launcher.js 的模块级对象（同一引用，写入即生效）
++	if (deps.navigationCounts && typeof deps.navigationCounts === 'object') _navigationCounts = deps.navigationCounts;
++	// N10-01：下载完成后刷新全局状态（实例版本自动关联后主页/实例页要反映）
++	if (typeof deps.refreshState === 'function') _refreshState = deps.refreshState;
++	// N10-01：当前选中实例 id（下载完成后服务端自动关联该实例）
++	if (typeof deps.getSelectedInstanceId === 'function') _getSelectedInstanceId = deps.getSelectedInstanceId;
++}
++
++/* CV-04（本次修复）：下载中心的「版本源」与「下载任务」是**两个互相独立的状态**。
++ * 原始缺陷（RED 证据 docs/current-version-audit-2026-10-13/independent-ui-red.json CV-04）：
++ *   `catch (e) { versions = []; }` 把"请求失败"降级成"成功空列表"，外部源不可用时界面显示
++ *   "暂无可下载版本" —— 把失败伪造成事实，用户既看不到错误也没有真实重试入口。
++ * 口径（与 Cloud 状态矩阵 normal/loading/error/empty 一致）：
++ *   versions.status: 'loading' | 'ready' | 'error'
++ *     ready + 数据        → 版本列表
++ *     ready + []          → 真正的**成功空态**（dl.noVersions）
++ *     ready + 过滤后为空  → dl.noVersionsForFilter（有数据，只是当前筛选没命中）
++ *     error               → .download-source-error 错误块 + 真实重试（绝不显示空态）
++ *   tasks.status: 'loading' | 'ready' | 'error'
++ *     error → 显式任务错误块，**不能**假装"暂无下载任务"。
++ *   两者互不影响：版本源失败时，已有任务来自独立数据源，照常显示。
++ *   各分区请求代际：迟到的旧响应（成功或失败）都不得覆盖较新的状态或已切走的页面。 */
++let dlVersionFilter = 'release';
++const emptySection = () => ({ status: 'loading', error: null, items: [] });
++let dlVersions = emptySection();
++let dlTasks = emptySection();
++const dlRequests = { versions: 0, tasks: 0 };
++const dlPending = { versions: null, tasks: null };
++
++function versionRowHtml(v) {
++	const installed = v.installed;
++	return `
++	<div class="version-row">
++		<div class="version-left">
++			<span class="version-id">${esc(v.id)}</span>
++			<span class="version-type ${v.type}">${v.type === 'snapshot' ? t('dl.snapshot') : t('dl.release')}</span>
++			<span class="version-date">${esc(v.releaseTime || '')}</span>
++		</div>
++		<button class="version-dl-btn ${installed ? 'installed' : ''}" ${installed ? '' : `data-dlver="${esc(v.id)}"`}>${installed ? t('dl.installed') : t('dl.download')}</button>
++	</div>`;
++}
++function dlTaskHtml(t) {
++	return `
++	<div class="dl-task">
++		<div class="dl-task-icon">${uiIcon('download')}</div>
++		<div class="dl-task-body">
++			<div class="dl-task-top">
++				<span class="dl-task-name">${esc(t.name)}</span>
++				<span class="dl-task-status">${esc(t.statusLabel || '')} ${t.progress ? (t.progress + '%') : ''}</span>
++			</div>
++			<div class="dl-progress"><div class="dl-progress-fill" style="width:${t.progress || 0}%"></div></div>
++		</div>
++	</div>`;
++}
++
++/* CV-04 / CV-06：版本源错误块。通俗主说明 + 可展开技术详情 + 真实重试。
++ * 设计来源：pineglow-state-components.css 的 `.download-source-error` / `.download-retry-btn` /
++ * `.tech-details` / `.tech-body`（integration-notes.md §4 第 1 条）。 */
++function dlSourceErrorHtml(errText) {
++	const tech = String(errText == null ? '' : errText);
++	return `<div class="download-source-error" data-error="1" role="alert">
++		<div class="state-icon state-icon--danger" aria-hidden="true">!</div>
++		<div class="state-main">
++			<div class="state-title">${esc(t('dl.sourceErrorTitle'))}</div>
++			<p class="state-desc">${esc(t('dl.sourceErrorDesc'))}</p>
++			<div class="state-actions"><button class="download-retry-btn" type="button" data-dl-retry="1">${esc(t('dl.retry'))}</button></div>
++			${tech ? `<details class="tech-details"><summary>${esc(t('dl.techDetails'))}</summary><pre class="tech-body">${esc(tech)}</pre></details>` : ''}
++		</div>
++	</div>`;
++}
++
++/* CV-04：下载任务错误块。任务接口失败必须显式报错，绝不回落成"暂无下载任务"。 */
++function dlTasksErrorHtml(errText) {
++	const tech = String(errText == null ? '' : errText);
++	return `<div class="download-source-error download-tasks-error" data-tasks-error="1" role="alert">
++		<div class="state-icon state-icon--danger" aria-hidden="true">!</div>
++		<div class="state-main">
++			<div class="state-title">${esc(t('dl.tasksErrorTitle'))}</div>
++			<p class="state-desc">${esc(t('dl.tasksErrorDesc'))}</p>
++			<div class="state-actions"><button class="download-retry-btn" type="button" data-dl-tasks-retry="1">${esc(t('dl.retry'))}</button></div>
++			${tech ? `<details class="tech-details"><summary>${esc(t('dl.techDetails'))}</summary><pre class="tech-body">${esc(tech)}</pre></details>` : ''}
++		</div>
++	</div>`;
++}
++
++async function loadSection(section, view = null) {
++	const generation = ++dlRequests[section];
++	const isVersions = section === 'versions';
++	let state;
++	try {
++		const items = isVersions
++			? await SG.api.getRemoteVersions({ throwOnRemoteError: true, preferRemote: true })
++			: await SG.api.getDownloads();
++		state = { status: 'ready', error: null, items: Array.isArray(items) ? items : [] };
++	} catch (error) {
++		state = {
++			status: 'error',
++			error: error?.message || String(error),
++			items: isVersions && Array.isArray(error?.localVersions) ? error.localVersions : [],
++		};
++	}
++	if (generation !== dlRequests[section] || (view && _currentView() !== 'downloads')) return false;
++	if (isVersions) dlVersions = state;
++	else dlTasks = state;
++	if (view) paintSection(view, section);
++	return true;
++}
++
++async function renderDownloads() {
++	const applied = await Promise.all([loadSection('versions'), loadSection('tasks')]);
++	return applied.every(Boolean) ? downloadsPageHtml() : '';
++}
++
++function mountDownloads(view) {
++	leaveDownloads();
++	dlVersions = emptySection();
++	dlTasks = emptySection();
++	view.innerHTML = downloadsPageHtml();
++	bindDownloads(view);
++	startTasksPoller(view);
++}
++
++function refreshDownloads(view) {
++	return Promise.all([reloadSection(view, 'versions'), reloadSection(view, 'tasks')]);
++}
++
++function leaveDownloads() {
++	dlRequests.versions++;
++	dlRequests.tasks++;
++	dlPending.versions = null;
++	dlPending.tasks = null;
++	stopTasksPoller();
++}
++
++/* ---------------- N10-01/N10-02：下载任务轻轮询 ----------------
++ * 原始缺陷（用户反馈）：进度条要切页刷新才能看到最新进度、任务完成后实例版本
++ * 已被服务端自动关联但界面不知道。现在下载页挂载期间每 2 秒拉一次任务列表：
++ * 有活动任务（queued/downloading）才轮询；全部结束再补拉一次即停，不给本地 API 添负担。 */
++const DL_TASKS_POLL_MS = 2000;
++let dlTasksTimer = null;
++let dlTasksPollBusy = false;
++let dlLastActiveCount = 0;
++
++function startTasksPoller(view) {
++	stopTasksPoller();
++	dlLastActiveCount = -1;
++	dlTasksTimer = setInterval(async () => {
++		if (dlTasksPollBusy || _currentView() !== 'downloads') return;
++		dlTasksPollBusy = true;
++		try {
++			await reloadSection(view, 'tasks');
++			const tasks = dlTasks.items || [];
++			const active = tasks.filter(x => x.status === 'queued' || x.status === 'downloading').length;
++			const hadActive = dlLastActiveCount > 0;
++			// 活动任务从有到无：本轮收尾——任务里带 resultInstanceId 的（版本已自动
++			// 关联到实例）刷新全局状态，让主页/实例页立刻可启动。
++			if (dlLastActiveCount >= 0 && hadActive && active === 0) {
++				if (tasks.some(x => x.resultInstanceId)) await _refreshState();
++				stopTasksPoller();
++				return;
++			}
++			dlLastActiveCount = active;
++		} catch (e) { /* 下次轮询再试 */ }
++		finally { dlTasksPollBusy = false; }
++	}, DL_TASKS_POLL_MS);
++	// node 测试夹具里不要让轮询吊住进程；浏览器里 setInterval 返回数字，无 unref
++	if (dlTasksTimer && typeof dlTasksTimer.unref === 'function') dlTasksTimer.unref();
++}
++
++function stopTasksPoller() {
++	if (dlTasksTimer) { clearInterval(dlTasksTimer); dlTasksTimer = null; }
++}
++
++/* 纯呈现层：只读 dlVersions / dlTasks / dlVersionFilter，不发请求。
++ * 这样"失败"与"成功空态"是同一次状态判定的两个分支，不可能再退化成一个。 */
++function versionsHtml() {
++	const versions = dlVersions.items;
++	const filtered = versions.filter(v => dlVersionFilter === 'all' || v.type === dlVersionFilter);
++	const rows = filtered.slice(0, 60).map(versionRowHtml).join('');
++	if (dlVersions.status === 'error') return dlSourceErrorHtml(dlVersions.error) + rows;
++	if (dlVersions.status === 'loading') return `<div class="loading-state">${esc(t('common.loading'))}</div>`;
++	if (rows) return rows;
++	return versions.length
++		? `<div class="empty-state" data-empty="filter">${esc(t('dl.noVersionsForFilter'))}</div>`
++		: `<div class="empty-state" data-empty="source">${esc(t('dl.noVersions'))}</div>`;
++}
++
++function tasksHtml() {
++	const tasks = dlTasks.items;
++	if (dlTasks.status === 'ready' && _navigationCounts) {
++		_navigationCounts.downloads = tasks.filter(x => x.status === 'queued' || x.status === 'downloading').length;
++	}
++	if (dlTasks.status === 'error') return dlTasksErrorHtml(dlTasks.error);
++	if (dlTasks.status === 'loading') return `<div class="loading-state">${esc(t('common.loading'))}</div>`;
++	if (tasks.length) return tasks.map(dlTaskHtml).join('');
++	return `<div class="empty-state" style="padding:32px" data-empty="tasks"><div class="es-icon">📥</div>${esc(t('dl.noTasks'))}</div>`;
++}
++
++function downloadsPageHtml() {
++	const vlist = versionsHtml();
++	const tlist = tasksHtml();
++	return `
++	<div class="content-view">
++		<div class="page-head">
++			<div>
++				<div class="page-title">${esc(t('dl.title'))}</div>
++				<div class="page-sub">${esc(t('dl.subtitle'))}</div>
++			</div>
++		</div>
++		<div class="dl-layout">
++			<div>
++				<div class="dl-section-title">
++					<span>${esc(t('dl.available'))}</span>
++					<div class="filters">
++						<button class="filter ${dlVersionFilter === 'release' ? 'active' : ''}" data-vfilter="release">${esc(t('dl.release'))}</button>
++						<button class="filter ${dlVersionFilter === 'snapshot' ? 'active' : ''}" data-vfilter="snapshot">${esc(t('dl.snapshot'))}</button>
++						<button class="filter ${dlVersionFilter === 'all' ? 'active' : ''}" data-vfilter="all">${esc(t('dl.all'))}</button>
++					</div>
++				</div>
++				<div class="version-list" id="versionList">${vlist}</div>
++			</div>
++			<div>
++				<div class="dl-section-title"><span>${esc(t('dl.tasks'))}</span></div>
++				<div class="list-grid download-tasks" id="dlTasks">${tlist}</div>
++			</div>
++		</div>
++	</div>`;
++}
++
++function paintSection(view, section) {
++	if (section === 'versions') {
++		const list = view.querySelector('#versionList');
++		if (!list) return;
++		list.innerHTML = versionsHtml();
++		bindVersionList(view, list);
++	} else {
++		const list = view.querySelector('#dlTasks');
++		if (!list) return;
++		list.innerHTML = tasksHtml();
++		bindTaskList(view, list);
++	}
++}
++
++async function reloadSection(view, section, button) {
++	if (_currentView() !== 'downloads' || dlPending[section]) return false;
++	if (button) button.disabled = true;
++	const request = loadSection(section, view);
++	dlPending[section] = request;
++	try {
++		return await request;
++	} finally {
++		if (dlPending[section] === request) dlPending[section] = null;
++		if (button) button.disabled = false;
++	}
++}
++
++function bindDownloads(view) {
++	view.querySelectorAll('[data-vfilter]').forEach(button => button.addEventListener('click', () => {
++		dlVersionFilter = button.dataset.vfilter;
++		view.querySelectorAll('[data-vfilter]').forEach(item => {
++			item.classList.toggle('active', item.dataset.vfilter === dlVersionFilter);
++		});
++		paintSection(view, 'versions');
++		return reloadSection(view, 'versions');
++	}));
++	bindVersionList(view, view.querySelector('#versionList') || view);
++	bindTaskList(view, view.querySelector('#dlTasks') || view);
++}
++
++function bindVersionList(view, list) {
++	list.querySelectorAll('[data-dl-retry]').forEach(button => button.addEventListener('click', () => {
++		return reloadSection(view, 'versions', button);
++	}));
+ 	list.querySelectorAll('[data-dlver]').forEach(button => button.addEventListener('click', async () => {
+-		if (button.disabled) return;
+-		button.disabled = true;
+-		const id = button.dataset.dlver;
+-		const full = button.offsetWidth;
+-		button.style.width = full + 'px';
+-		void button.offsetWidth;
+-		button.classList.add('is-queuing');
+-		button.style.width = '28px';
+-		button.setAttribute('aria-label', t('dl.queuing'));
+-		const minWait = new Promise(resolve => setTimeout(resolve, 900));
+-		try {
+-			await SG.api.downloadVersion(id);
+-			await minWait;
+-			_toast(t('dl.queued', { id }));
+-			await reloadSection(view, 'tasks');
+-		} catch (error) {
+-			await minWait;
+-			_toast(t('dl.downloadFailed') + (error.message || t('common.unknownError')));
+-		} finally {
+-			button.disabled = false;
+-			button.classList.remove('is-queuing');
+-			button.removeAttribute('aria-label');
+-			button.style.width = full + 'px';
+-			setTimeout(() => { button.style.width = ''; }, 900);
+-		}
+-	}));
+-}
+-
+-function bindTaskList(view, list) {
+-	list.querySelectorAll('[data-dl-tasks-retry]').forEach(button => button.addEventListener('click', () => {
+-		return reloadSection(view, 'tasks', button);
+-	}));
+-}
+-
+-/* ---------------- 对外表面（launcher.js / 测试经 SG.downloads 调用） ---------------- */
+-SG.downloads = {
+-	render: renderDownloads,
+-	bind: bindDownloads,
+-	mount: mountDownloads,
+-	refresh: refreshDownloads,
+-	leave: leaveDownloads,
+-	getState() {
+-		return {
+-			versions: { status: dlVersions.status, error: dlVersions.error },
+-			tasks: { status: dlTasks.status, error: dlTasks.error },
+-		};
+-	},
+-	reset() {
+-		dlVersionFilter = 'release';
+-		leaveDownloads();
+-		dlVersions = emptySection();
+-		dlTasks = emptySection();
+-	},
+-	// launcher.js 启动时注入基础设施（toast / currentView / navigationCounts），单向
+-	__wire: wire,
+-	// 纯函数区（无 DOM / 无网络 / 无状态）：供 node:test 直接断言
+-	core: { versionRowHtml, dlTaskHtml, dlSourceErrorHtml, dlTasksErrorHtml, downloadsPageHtml, esc, uiIcon },
+-};
+-
+-if (typeof module === 'object' && module.exports) module.exports = SG.downloads.core;
+-})(typeof window === 'undefined' ? null : window);
++		if (button.disabled) return;
++		button.disabled = true;
++		const id = button.dataset.dlver;
++		const full = button.offsetWidth;
++		button.style.width = full + 'px';
++		void button.offsetWidth;
++		button.classList.add('is-queuing');
++		button.style.width = '28px';
++		button.setAttribute('aria-label', t('dl.queuing'));
++		const minWait = new Promise(resolve => setTimeout(resolve, 900));
++		try {
++			// N10-01：带上当前选中实例——下载完成后服务端自动把实例关联到该版本，
++			// 用户回主页即可直接启动，不再出现「下载了版本但启动不了」的断链。
++			const target = _getSelectedInstanceId ? _getSelectedInstanceId() : '';
++			await SG.api.downloadVersion(id, target);
++			await minWait;
++			_toast(t('dl.queued', { id }));
++			await reloadSection(view, 'tasks');
++		} catch (error) {
++			await minWait;
++			_toast(t('dl.downloadFailed') + (error.message || t('common.unknownError')));
++		} finally {
++			button.disabled = false;
++			button.classList.remove('is-queuing');
++			button.removeAttribute('aria-label');
++			button.style.width = full + 'px';
++			setTimeout(() => { button.style.width = ''; }, 900);
++		}
++	}));
++}
++
++function bindTaskList(view, list) {
++	list.querySelectorAll('[data-dl-tasks-retry]').forEach(button => button.addEventListener('click', () => {
++		return reloadSection(view, 'tasks', button);
++	}));
++}
++
++/* ---------------- 对外表面（launcher.js / 测试经 SG.downloads 调用） ---------------- */
++SG.downloads = {
++	render: renderDownloads,
++	bind: bindDownloads,
++	mount: mountDownloads,
++	refresh: refreshDownloads,
++	leave: leaveDownloads,
++	getState() {
++		return {
++			versions: { status: dlVersions.status, error: dlVersions.error },
++			tasks: { status: dlTasks.status, error: dlTasks.error },
++		};
++	},
++	reset() {
++		dlVersionFilter = 'release';
++		leaveDownloads();
++		dlVersions = emptySection();
++		dlTasks = emptySection();
++	},
++	// launcher.js 启动时注入基础设施（toast / currentView / navigationCounts），单向
++	__wire: wire,
++	// 纯函数区（无 DOM / 无网络 / 无状态）：供 node:test 直接断言
++	core: { versionRowHtml, dlTaskHtml, dlSourceErrorHtml, dlTasksErrorHtml, downloadsPageHtml, esc, uiIcon },
++};
++
++if (typeof module === 'object' && module.exports) module.exports = SG.downloads.core;
++})(typeof window === 'undefined' ? null : window);
+diff --git a/ui/js/i18n.js b/ui/js/i18n.js
+index dc70b4e..6bbee24 100644
+--- a/ui/js/i18n.js
++++ b/ui/js/i18n.js
+@@ -144,6 +144,9 @@ const DICT = {
+ 		'inst.versionLabel': 'Minecraft 版本',
+ 		'inst.create': '创建',
+ 		'inst.nameRequired': '请填写实例名称',
++		'inst.versionRequired': '还没有可选的版本，请先下载一个',
++		'inst.noVersionsHint': '暂无已安装版本',
++		'inst.goDownload': '先去下载版本',
+ 		'inst.creating': '正在创建实例「{name}」…',
+ 		'inst.created': '实例已创建',
+ 		'inst.createFailed': '创建失败：',
+@@ -785,6 +788,9 @@ const DICT = {
+ 		'inst.versionLabel': 'Minecraft Version',
+ 		'inst.create': 'Create',
+ 		'inst.nameRequired': 'Please enter an instance name',
++		'inst.versionRequired': 'No version available yet — download one first',
++		'inst.noVersionsHint': 'No installed versions',
++		'inst.goDownload': 'Download a version first',
+ 		'inst.creating': 'Creating instance "{name}"…',
+ 		'inst.created': 'Instance created',
+ 		'inst.createFailed': 'Create failed: ',
+diff --git a/ui/js/launcher.js b/ui/js/launcher.js
+index cec012e..67b4e45 100644
+--- a/ui/js/launcher.js
++++ b/ui/js/launcher.js
+@@ -2560,22 +2560,30 @@ function bindInstallations(el) {
+ 	el.querySelector('#btnNewInstall')?.addEventListener('click', async () => {
+ 		let localVersions = [];
+ 		try { const vs = await SG.api.getVersions(); localVersions = vs.local || []; } catch (e) { /* ignore */ }
+-		const opts = localVersions.length
+-			? localVersions.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('')
+-			: '<option value="1.21.1">1.21.1</option>';
++		// N10-03（用户反馈「创建实例不智能」）：本地一个版本都没有时，不再放一个
++		// 假的 1.21.1 选项（建出来的实例必然启动失败），而是明确引导先去下载版本。
++		const noVersions = !localVersions.length;
++		const opts = noVersions
++			? `<option value="" disabled selected>${esc(t('inst.noVersionsHint'))}</option>`
++			: localVersions.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+ 		openModal(`
+ 			<div class="modal-title">${esc(t('inst.createTitle'))}</div>
+ 			<div class="modal-field"><span class="modal-label">${esc(t('inst.nameLabel'))}</span><input class="modal-input" id="mInstName" placeholder="${esc(t('inst.namePlaceholder'))}"></div>
+-			<div class="modal-field"><span class="modal-label">${esc(t('inst.versionLabel'))}</span><select class="modal-select" id="mInstVer">${opts}</select></div>
++			<div class="modal-field"><span class="modal-label">${esc(t('inst.versionLabel'))}</span><select class="modal-select" id="mInstVer" ${noVersions ? 'data-no-versions="1"' : ''}>${opts}</select>
++			${noVersions ? `<button class="modal-btn ghost" id="mGoDownload" type="button">${esc(t('inst.goDownload'))}</button>` : ''}</div>
+ 			<div class="modal-actions">
+ 				<button class="modal-btn ghost" id="mCancel">${esc(t('common.cancel'))}</button>
+ 				<button class="modal-btn primary" id="mOk">${esc(t('inst.create'))}</button>
+ 			</div>`);
+ 		document.getElementById('mCancel').onclick = closeModal;
++		const goDownload = document.getElementById('mGoDownload');
++		if (goDownload) goDownload.onclick = () => { closeModal(); SG.goTo('downloads'); };
+ 		document.getElementById('mOk').onclick = async () => {
+ 			const name = document.getElementById('mInstName').value.trim();
+ 			const version = document.getElementById('mInstVer').value;
+ 			if (!name) { toast(t('inst.nameRequired')); return; }
++			// N10-03：没有选到真实版本就不许创建——避免必然启动失败的空实例。
++			if (!version) { toast(t('inst.versionRequired')); return; }
+ 			closeModal();
+ 			toast(t('inst.creating', { name }));
+ 			try {
+@@ -3082,6 +3090,10 @@ SG.downloads.__wire({
+ 	toast,
+ 	currentView: () => currentView,
+ 	navigationCounts,
++	// N10-01：下载完成后让 launcher 重新拉全局状态（实例版本已自动关联）。
++	refreshState: () => loadState(true),
++	// 45 行的模块级变量直接读，不经 __test__
++	getSelectedInstanceId: () => selectedInstanceId,
+ });
+ 
+ /* M1-3 第三步后段：皮肤视图已拆至 js/skins.js（SG.skins）。同样的单向注入。
+diff --git a/ui/tests/current-version-errors.test.cjs b/ui/tests/current-version-errors.test.cjs
+index c7c0dff..30bea81 100644
+--- a/ui/tests/current-version-errors.test.cjs
++++ b/ui/tests/current-version-errors.test.cjs
+@@ -947,3 +947,41 @@ test('CV-06: 状态组件样式存在（长文本换行、焦点可见、窄窗
+ 	assert.match(block, /focus-visible/, '重试按钮与 summary 必须有可见焦点环');
+ 	assert.match(block, /@media \(max-width: 1000px\)/, '960px 窗口需要窄宽度规则兜住横向溢出');
+ });
++
++/* ============================================================================
++ * N10-01（用户反馈「下载的版本启动不了」）：下载页把当前选中实例一并传给后端，
++ * 下载完成后由服务端自动把实例关联到新版本——前端契约回归钉。
++ * ========================================================================== */
++test('N10-01: 下载版本时把当前选中实例 id 传给后端（下载完成自动关联版本）', async () => {
++	const h = loadLauncher({
++		versions: () => [{ id: '1.21.1', type: 'release' }],
++		tasks: () => [],
++	});
++	h.api.downloadVersion = async (id, instanceId) => { h.api.calls.lastInstance = instanceId; return { ok: true }; };
++	await h.T.loadState(true);
++	await h.T.goTo('downloads');
++	await flush();
++	const btn = h.viewDownloads.querySelector('[data-dlver="1.21.1"]');
++	assert.ok(btn, '应有可点下载按钮');
++	btn.dispatchEvent('click', {});
++	// 下载按钮点击后有 900ms 的最小等待动画，等它真正发出请求
++	for (let i = 0; i < 40 && h.api.calls.lastInstance === undefined; i++) await new Promise(r => setTimeout(r, 50));
++	assert.equal(h.api.calls.lastInstance, 'i1', '必须携带当前选中实例 id');
++});
++
++test('N10-01: 无选中实例时 downloadVersion 仍可用（不传 instanceId）', async () => {
++	const h = loadLauncher({
++		versions: () => [{ id: '1.21.4', type: 'release' }],
++		tasks: () => [],
++	});
++	h.api.getState = async () => ({ config: { selectedInstanceId: '' }, instances: [], accounts: [], java: [] });
++	h.api.downloadVersion = async (id, instanceId) => { h.api.calls.lastInstance = instanceId; return { ok: true }; };
++	await h.T.loadState(true);
++	await h.T.goTo('downloads');
++	await flush();
++	const btn = h.viewDownloads.querySelector('[data-dlver="1.21.4"]');
++	assert.ok(btn, '应有可点下载按钮');
++	btn.dispatchEvent('click', {});
++	for (let i = 0; i < 40 && h.api.calls.lastInstance === undefined; i++) await new Promise(r => setTimeout(r, 50));
++	assert.ok(!h.api.calls.lastInstance, '无选中实例时不携带 instanceId（空串或 null），任务仍应创建');
++});
+diff --git a/dev/PineglowLauncher.Tests/DownloadVersionLinkTests.cs b/dev/PineglowLauncher.Tests/DownloadVersionLinkTests.cs
+new file mode 100644
+index 0000000..9aa9da6
+--- /dev/null
++++ b/dev/PineglowLauncher.Tests/DownloadVersionLinkTests.cs
+@@ -0,0 +1,89 @@
++using System;
++using System.Collections.Generic;
++using System.IO;
++using System.Linq;
++using System.Net.Http;
++using System.Text.Json;
++using System.Threading.Tasks;
++using Pineglow.Launcher.Models;
++using Pineglow.Launcher.Services;
++using Xunit;
++
++namespace Pineglow.Launcher.Tests;
++
++/// <summary>
++/// N10-01（用户反馈「从启动器里直接下载的游戏版本也启动不了」）：
++/// 下载页 POST /api/versions/download 带 instanceId 时，下载任务完成后**自动把该实例
++/// 关联到新版本**（MinecraftVersion 写入、BaseMinecraftVersion 缺失时补上）。
++///
++/// 原始缺陷：下载只落文件、从不与实例关联——小白用户从预检「去安装版本」跳到下载页
++/// 下载完成后，实例仍无版本，回主页点开始仍然失败，形成"下载了也启动不了"的死胡同。
++///
++/// 本文件不真下游戏文件（不触网）：真实下载由独立复验的实包链路取证；
++/// 这里验证的是**契约**：请求接受 instanceId、响应回传、任务列表带 instanceId 字段。
++/// </summary>
++[Collection("LocalApiService")]
++public sealed class DownloadVersionLinkTests : IAsyncLifetime
++{
++	private LocalApiTestHarness _harness = null!;
++	private string _root = string.Empty;
++	private GameInstance _instance = null!;
++
++	public async Task InitializeAsync()
++	{
++		_root = Path.Combine(Path.GetTempPath(), "pg-dl-link-" + Guid.NewGuid().ToString("N").Substring(0, 8));
++		Directory.CreateDirectory(_root);
++		_instance = new GameInstance
++		{
++			Id = "inst-dl-link",
++			Name = "下载关联测试实例",
++			MinecraftVersion = string.Empty, // 预检会报 no-version 的现场
++			GameDirectory = _root,
++			LoaderType = "Vanilla"
++		};
++		AppConfig config = new AppConfig
++		{
++			GameDirectory = _root,
++			Instances = new List<GameInstance> { _instance }
++		};
++		_harness = await LocalApiTestHarness.StartAsync(config);
++	}
++
++	public async Task DisposeAsync()
++	{
++		await _harness.DisposeAsync();
++		if (Directory.Exists(_root)) Directory.Delete(_root, true);
++	}
++
++	[Fact]
++	public async Task DownloadVersion_WithInstanceId_AcceptsAndEchoesLink()
++	{
++		(int status, string body) = await _harness.SendAsync(HttpMethod.Post, "/api/versions/download",
++			new { versionId = "1.21.1", instanceId = "inst-dl-link" });
++		Assert.Equal(200, status);
++		using JsonDocument doc = JsonDocument.Parse(body);
++		Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
++		Assert.Equal("inst-dl-link", doc.RootElement.GetProperty("instanceId").GetString());
++		// 实例不存在时必须在排队前就报错，而不是下载完成后才失败
++		(int badStatus, _) = await _harness.SendAsync(HttpMethod.Post, "/api/versions/download",
++			new { versionId = "1.21.1", instanceId = "no-such-instance" });
++		Assert.NotEqual(200, badStatus);
++	}
++
++	[Fact]
++	public async Task DownloadTaskList_CarriesInstanceLinkFields()
++	{
++		(int status, string body) = await _harness.SendAsync(HttpMethod.Post, "/api/versions/download",
++			new { versionId = "1.21.1", instanceId = "inst-dl-link" });
++		Assert.Equal(200, status);
++		// 后台任务立刻处于排队/下载中；任务列表必须带 instanceId / resultInstanceId 字段
++		(_, string listBody) = await _harness.SendAsync(HttpMethod.Get, "/api/downloads");
++		using JsonDocument doc = JsonDocument.Parse(listBody);
++		JsonElement[] tasks = doc.RootElement.GetProperty("tasks").EnumerateArray().ToArray();
++		Assert.NotEmpty(tasks);
++		JsonElement first = tasks[0];
++		Assert.Equal("inst-dl-link", first.GetProperty("instanceId").GetString());
++		// resultInstanceId 字段必须存在（未完成时为空字符串）
++		Assert.True(first.TryGetProperty("resultInstanceId", out _));
++	}
++}

@@ -1,0 +1,28 @@
+{
+  "occurrenceUtc": "2026-11-25T09:11:55Z",
+  "checkedAt": "2026-11-25T17:12:05+08:00",
+  "source": "Orca escalation msg_rest_a6a690243bddb8f64fdfbd69",
+  "dispatch": "ctx_87aad59d7b92",
+  "task": "task_55bb6ce3405c",
+  "requestId": "legacy:claude:8fdcd05d-cb0d-4611-b696-06895ae1ccb9:turn-lifecycle%3A449b5ff0-2762-4945-aebb-b94266550cdb",
+  "error": "API Error: 524 origin_response_timeout",
+  "detail": "The origin web server did not return a complete response within the 120-second Proxy Read Timeout window. The connection was established, but the origin took too long to respond.",
+  "zone": "amr-link.open-design.ai",
+  "rayId": "a5ff84473a05aa75",
+  "retryAfterSeconds": 120,
+  "previousRecoveryMessage": "msg_406952d5f51c",
+  "observedTimeoutTimesUtc": [
+    "2026-11-25T08:44:26Z",
+    "2026-11-25T09:04:33Z",
+    "2026-11-25T09:11:55Z"
+  ],
+  "worktree": "D:/Projects/_worktrees/松光启动器/pg-arch1",
+  "head": "49b371bb39806fdc6796abc42784e09ba2af8dce",
+  "gitStatus": [],
+  "workerState": "ready",
+  "activity": "idle",
+  "candidateEvidence": "absent",
+  "workerHandoff": "absent",
+  "formalPhaseApproval": "NOT_GRANTED",
+  "decision": "No further automatic retry against the same inference gateway; retain original dispatch and worktree."
+}

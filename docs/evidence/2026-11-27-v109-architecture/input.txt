@@ -1,0 +1,14 @@
+﻿2026-11-27T00:52:10.8780718+08:00
+D:\Projects\_worktrees\pg-v109-arch
+D:/Projects/_worktrees/pg-v109-arch
+49b371bb39806fdc6796abc42784e09ba2af8dce
+Patch apply check, apply, diff --check exit=0
+n09-start-download-r8-v109.patch bytes=102674 SHA-256=8D1D94FB5EE7DCEFCC865509848597D0674461DD3904E1E80761C3915AB02C8D
+candidate-v109-1.0.9.exe bytes=53429554 SHA-256=3C1F250C492D2D19670E47BDFF00E92E3092F35A4FED1ADD859215D83733EDB2
+
+FileVersion ProductVersion                                
+----------- --------------                                
+1.0.9.0     1.0.9+49b371bb39806fdc6796abc42784e09ba2af8dce
+
+
+

@@ -1,0 +1,9 @@
+{
+    "checkedAt":  "2026-11-25T16:46:17.7159191+08:00",
+    "dispatch":  "ctx_87aad59d7b92",
+    "activity":  "working",
+    "liveness":  "live",
+    "userResumeTime":  "2026-11-25T16:44:37.9220000+08:00",
+    "workerOutputAfterResume":  true,
+    "action":  "Retained the existing active dispatch, no duplicate prompt"
+}

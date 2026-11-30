@@ -1,0 +1,1 @@
+{"before":{"lastGameExit":null,"exits":[],"lastEventId":0,"runningCount":0},"after":{"lastGameExit":{"eventId":1,"instanceId":"a","exitCode":22,"durationMs":84.0519,"quickExit":true,"needsNotice":true},"exits":[{"eventId":1,"instanceId":"a","exitCode":22,"durationMs":84.0519,"quickExit":true,"needsNotice":true}],"lastEventId":1,"runningCount":0}}

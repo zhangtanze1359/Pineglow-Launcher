@@ -1,0 +1,7 @@
+﻿command=dotnet publish dev/PineglowLauncher/Pineglow.Launcher.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false -p:Version=1.0.8 -o D:\Projects\_worktrees\松光启动器\pineglow-n09-independent/.qa/win
+cwd=D:\Projects\_worktrees\松光启动器\pineglow-n09-independent
+start=2026-11-26T00:35:30.5163436+08:00
+temp=D:\Projects\_worktrees\松光启动器\pineglow-n09-independent/.qa/tmp
+end=2026-11-26T00:35:40.8356826+08:00
+elapsedSeconds=10.319339
+exit=0

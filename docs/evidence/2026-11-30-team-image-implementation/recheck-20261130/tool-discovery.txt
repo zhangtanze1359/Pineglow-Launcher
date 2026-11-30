@@ -1,0 +1,5 @@
+时间 2026-11-30 09:06–09:07 +08:00
+当前会话可调用工具元数据检索（名称匹配）：GitHub 89 项、Figma 52 项；Context7 0 项、Playwright 0 项、OpenDesign 0 项。工具目录发现不证明认证、授权或服务功能。
+本机 Get-Command 发现 orca、node、npx、playwright；playwright 的路径和 playwright --version 原始命令结果见 playwright-location.txt 和 playwright-version.txt。
+OpenDesign skill 文件 C:/Users/Administrator/.codex/plugins/cache/open-design/open-design/0.5.3/skills/open-design-mode/SKILL.md 的 Test-Path=True；本地技能存在不证明服务已连通。
+上一轮项目目录 Node 的 require.resolve('playwright') 失败仅证明该 Node 解析上下文缺失；Python 安装的 Playwright CLI 版本 1.62.0、exit 0，不证明浏览器、自动化任务或其他 bot 可用。本轮未登录、未联网认证、未安装。

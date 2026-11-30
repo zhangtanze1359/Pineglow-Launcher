@@ -1,0 +1,35 @@
+﻿2026-11-27T10:28:09.8389371+08:00
+D:\Projects\_worktrees\pg-r10-arch
+D:/Projects/_worktrees/pg-r10-arch
+49b371bb39806fdc6796abc42784e09ba2af8dce
+git status --short --untracked-files=all
+apply --check=0
+apply=0
+diff --check=0
+SHA-256=
+45AA130D825819DD077150BB1A656204A9DB58EF216D9494A064A10F86B233BD
+length=
+110193
+ M dev/PineglowLauncher.Tests/DownloadSourceHttpMigrationTests.cs
+ M dev/PineglowLauncher.Tests/JavaLocatorProcessTests.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.Services/JavaRuntimeService.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Downloads.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Instances.Import.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Instances.Launch.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.Services/MinecraftDownloader.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.Services/PrelaunchCheck.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.Services/RunningInstanceRegistry.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.csproj
+ M scripts/test-inventory.txt
+ M ui/js/api-mock.js
+ M ui/js/api.js
+ M ui/js/downloads.js
+ M ui/js/i18n.js
+ M ui/js/launcher.js
+ M ui/js/settings.js
+ M ui/tests/current-version-errors.test.cjs
+ M ui/tests/feature-state-regression.test.cjs
+?? dev/PineglowLauncher.Tests/GameExitNoticeTests.cs
+?? release-notes/v1.0.9.md
+?? ui/tests/game-exit-notice.test.cjs

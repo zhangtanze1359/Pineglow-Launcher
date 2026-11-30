@@ -1,0 +1,5 @@
+﻿cwd=D:\Projects\_worktrees\pineglow-n09-r10-independent
+command=node --test --test-name-pattern '^(10|11)[.]' D:\Projects\松光启动器\docs\evidence\2026-11-27-n09-r10-independent\additional-in-flight.test.cjs
+start=2026-11-27T10:19:32.8762670+08:00
+exit=0
+end=2026-11-27T10:19:33.0510783+08:00

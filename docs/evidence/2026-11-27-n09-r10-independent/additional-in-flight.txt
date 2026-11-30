@@ -1,0 +1,10 @@
+﻿✔ 10. A stale HTTP failure leaves B polling timer in place (25.4146ms)
+✔ 11. Late idle status while the new query is in flight delivers A once without rescheduling (7.6103ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 113.1601

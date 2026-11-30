@@ -1,0 +1,21 @@
+﻿base=49b371bb39806fdc6796abc42784e09ba2af8dce
+sha256=86AB310AB7AFA298B6CD501EE075B46C643ED731918D4808F1275EFD4A1B93A2
+size=60596
+git diff --check=0
+git apply --check --reverse=0
+ .../DownloadSourceHttpMigrationTests.cs            |  96 ++++++++
+ .../JavaLocatorProcessTests.cs                     |  38 ++++
+ .../JavaRuntimeService.cs                          |  20 +-
+ .../LocalApiService.Downloads.cs                   |   7 +-
+ .../LocalApiService.Instances.Import.cs            |  38 +++-
+ .../LocalApiService.Instances.Launch.cs            |  95 +++-----
+ .../MinecraftDownloader.cs                         |  86 ++++---
+ .../Pineglow.Launcher.Services/PrelaunchCheck.cs   |   4 +-
+ ui/js/api.js                                       |  20 +-
+ ui/js/downloads.js                                 | 251 ++++++++++++---------
+ ui/js/i18n.js                                      |   4 +
+ ui/js/launcher.js                                  |  34 ++-
+ ui/js/settings.js                                  |  11 +-
+ ui/tests/current-version-errors.test.cjs           | 132 +++++++++--
+ ui/tests/feature-state-regression.test.cjs         |  12 +
+ 15 files changed, 573 insertions(+), 275 deletions(-)

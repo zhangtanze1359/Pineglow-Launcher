@@ -1,0 +1,134 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="1192b01c-af80-4fc4-88e6-3f5dfb84202a" name="Administrator@PC-20260705RBJQ 2026-11-26 00:35:48" runUser="PC-20260705RBJQ\Administrator" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-11-26T00:35:48.6980102+08:00" queuing="2026-11-26T00:35:48.6980106+08:00" start="2026-11-26T00:35:46.8131836+08:00" finish="2026-11-26T00:36:24.4763248+08:00" />
+  <TestSettings name="default" id="df983641-fe1c-4f68-8090-6d0e9f301527">
+    <Deployment runDeploymentRoot="Administrator_PC-20260705RBJQ_2026-11-26_00_35_48" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="6cb6b2e3-fb20-43c2-a3cf-ef826629011a" testId="7c0f7b84-0f19-3540-4d83-db269f93e999" testName="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_MalformedManifestFallsBackToNextSource" computerName="PC-20260705RBJQ" duration="00:00:00.0012077" startTime="2026-11-26T00:36:24.3719483+08:00" endTime="2026-11-26T00:36:24.3731688+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="6cb6b2e3-fb20-43c2-a3cf-ef826629011a" />
+    <UnitTestResult executionId="74d453ee-63fe-4b8e-91be-1224c95bf780" testId="c672d2fc-27ad-4331-5f8b-cd278c8aed95" testName="Pineglow.Launcher.Tests.N09IndependentProbe.MalformedMirrorMustUseOfficial(mirrorBody: &quot;{\&quot;versions\&quot;:{}}&quot;)" computerName="PC-20260705RBJQ" duration="00:00:00.0128500" startTime="2026-11-26T00:35:47.5049537+08:00" endTime="2026-11-26T00:35:47.5235330+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="74d453ee-63fe-4b8e-91be-1224c95bf780" />
+    <UnitTestResult executionId="81a22f25-64fa-4247-8879-02961baf3060" testId="5591a308-8ab3-0286-8494-bc54819222e0" testName="Pineglow.Launcher.Tests.JavaLocatorProcessTests.Prelaunch_ValidatesPinnedJavaBeforeReportingSuccess(mode: &quot;normal&quot;, version: &quot;1.20.4&quot;, expected: False)" computerName="PC-20260705RBJQ" duration="00:00:00.0528072" startTime="2026-11-26T00:36:24.2579971+08:00" endTime="2026-11-26T00:36:24.3107685+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="81a22f25-64fa-4247-8879-02961baf3060" />
+    <UnitTestResult executionId="73625677-4077-4e6b-94e6-96a831d0d5eb" testId="cdcfa09e-6de6-d450-400f-9f990d6f3908" testName="Pineglow.Launcher.Tests.N09IndependentProbe.SlowFirstSourceAndOfflineUseBoundedAttempts(offline: True)" computerName="PC-20260705RBJQ" duration="00:00:24.0114640" startTime="2026-11-26T00:35:48.1819395+08:00" endTime="2026-11-26T00:36:12.1938250+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="73625677-4077-4e6b-94e6-96a831d0d5eb" />
+    <UnitTestResult executionId="1525c1d4-aceb-4b51-a7ed-48a4f2d2003a" testId="30476f88-aed0-f312-35ad-8674aff29d4d" testName="Pineglow.Launcher.Tests.N09IndependentProbe.SlowFirstSourceAndOfflineUseBoundedAttempts(offline: False)" computerName="PC-20260705RBJQ" duration="00:00:12.0025730" startTime="2026-11-26T00:36:12.1946306+08:00" endTime="2026-11-26T00:36:24.1968096+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="1525c1d4-aceb-4b51-a7ed-48a4f2d2003a" />
+    <UnitTestResult executionId="a4242293-af50-4a98-ad09-839e7c0a7456" testId="e468a971-9f9d-f09d-06db-3228ab0f0a65" testName="Pineglow.Launcher.Tests.JavaLocatorProcessTests.Prelaunch_ValidatesPinnedJavaBeforeReportingSuccess(mode: &quot;normal&quot;, version: &quot;1.21.1&quot;, expected: True)" computerName="PC-20260705RBJQ" duration="00:00:00.0531151" startTime="2026-11-26T00:36:24.3108891+08:00" endTime="2026-11-26T00:36:24.3642121+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="a4242293-af50-4a98-ad09-839e7c0a7456" />
+    <UnitTestResult executionId="cf780063-47ab-4f4b-858c-07a12d5df518" testId="3d6564da-ce96-8c46-bebd-837460156ef8" testName="Pineglow.Launcher.Tests.JavaLocatorProcessTests.Prelaunch_ValidatesPinnedJavaBeforeReportingSuccess(mode: &quot;invalid&quot;, version: &quot;1.21.1&quot;, expected: False)" computerName="PC-20260705RBJQ" duration="00:00:00.0587782" startTime="2026-11-26T00:36:24.1988913+08:00" endTime="2026-11-26T00:36:24.2578728+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="cf780063-47ab-4f4b-858c-07a12d5df518" />
+    <UnitTestResult executionId="e64d56cc-07be-4458-af5b-270924f56797" testId="1a1136f4-6386-2670-9b03-371983cdf1c2" testName="Pineglow.Launcher.Tests.N09IndependentProbe.MalformedMirrorMustUseOfficial(mirrorBody: &quot;{\&quot;versions\&quot;:[]}&quot;)" computerName="PC-20260705RBJQ" duration="00:00:00.0008162" startTime="2026-11-26T00:35:47.5337585+08:00" endTime="2026-11-26T00:35:47.5346849+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="e64d56cc-07be-4458-af5b-270924f56797">
+      <Output>
+        <ErrorInfo>
+          <Message>Mirror input {"versions":[]}; return count 0; hosts bmclapi2.bangbang93.com</Message>
+          <StackTrace>   at Pineglow.Launcher.Tests.N09IndependentProbe.MalformedMirrorMustUseOfficial(String mirrorBody) in D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\N09IndependentProbe.cs:line 26&#xD;
+--- End of stack trace from previous location ---</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="dda58b64-4da4-435e-985b-10b6ce65f815" testId="d23a7823-fbf1-45e2-ba80-ec31143ebf0e" testName="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_PerSourceTimeoutLeavesTimeForFallback" computerName="PC-20260705RBJQ" duration="00:00:00.0526445" startTime="2026-11-26T00:36:24.3732376+08:00" endTime="2026-11-26T00:36:24.4261260+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="dda58b64-4da4-435e-985b-10b6ce65f815" />
+    <UnitTestResult executionId="2026ff74-06e2-48e4-9e44-1ca659f30df9" testId="878e30db-65d3-5f86-52d9-27690c326a82" testName="Pineglow.Launcher.Tests.N09IndependentProbe.BrokenJavawIsNotValidatedByWorkingConsoleSibling" computerName="PC-20260705RBJQ" duration="00:00:00.6438265" startTime="2026-11-26T00:35:47.5409676+08:00" endTime="2026-11-26T00:35:48.1809763+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="2026ff74-06e2-48e4-9e44-1ca659f30df9" />
+    <UnitTestResult executionId="d98b4b29-585a-46da-9d2a-bfb787f9e8d0" testId="9751bf2f-208a-5e57-848d-a48bf2894e9f" testName="Pineglow.Launcher.Tests.JavaLocatorProcessTests.Prelaunch_WithoutGameVersionDoesNotReportAnUncheckedJava" computerName="PC-20260705RBJQ" duration="00:00:00.0071956" startTime="2026-11-26T00:36:24.3643499+08:00" endTime="2026-11-26T00:36:24.3717250+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="d98b4b29-585a-46da-9d2a-bfb787f9e8d0" />
+    <UnitTestResult executionId="ca8a875d-7e2d-40dc-9b48-81a87cb0d3f9" testId="f7be656e-4aae-cb30-a161-d4b7ddff0fee" testName="Pineglow.Launcher.Tests.N09IndependentProbe.MalformedMirrorMustUseOfficial(mirrorBody: &quot;{\&quot;versions\&quot;:[{}]}&quot;)" computerName="PC-20260705RBJQ" duration="00:00:00.0001413" startTime="2026-11-26T00:35:47.5397735+08:00" endTime="2026-11-26T00:35:47.5398266+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="ca8a875d-7e2d-40dc-9b48-81a87cb0d3f9">
+      <Output>
+        <ErrorInfo>
+          <Message>Mirror input {"versions":[{}]}; return count 0; hosts bmclapi2.bangbang93.com</Message>
+          <StackTrace>   at Pineglow.Launcher.Tests.N09IndependentProbe.MalformedMirrorMustUseOfficial(String mirrorBody) in D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\N09IndependentProbe.cs:line 26&#xD;
+--- End of stack trace from previous location ---</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="Pineglow.Launcher.Tests.JavaLocatorProcessTests.Prelaunch_ValidatesPinnedJavaBeforeReportingSuccess(mode: &quot;normal&quot;, version: &quot;1.20.4&quot;, expected: False)" storage="d:\projects\_worktrees\松光启动器\pineglow-n09-independent\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="5591a308-8ab3-0286-8494-bc54819222e0">
+      <Execution id="81a22f25-64fa-4247-8879-02961baf3060" />
+      <TestMethod codeBase="D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.JavaLocatorProcessTests" name="Prelaunch_ValidatesPinnedJavaBeforeReportingSuccess" />
+    </UnitTest>
+    <UnitTest name="Pineglow.Launcher.Tests.N09IndependentProbe.SlowFirstSourceAndOfflineUseBoundedAttempts(offline: True)" storage="d:\projects\_worktrees\松光启动器\pineglow-n09-independent\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="cdcfa09e-6de6-d450-400f-9f990d6f3908">
+      <Execution id="73625677-4077-4e6b-94e6-96a831d0d5eb" />
+      <TestMethod codeBase="D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.N09IndependentProbe" name="SlowFirstSourceAndOfflineUseBoundedAttempts" />
+    </UnitTest>
+    <UnitTest name="Pineglow.Launcher.Tests.JavaLocatorProcessTests.Prelaunch_WithoutGameVersionDoesNotReportAnUncheckedJava" storage="d:\projects\_worktrees\松光启动器\pineglow-n09-independent\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="9751bf2f-208a-5e57-848d-a48bf2894e9f">
+      <Execution id="d98b4b29-585a-46da-9d2a-bfb787f9e8d0" />
+      <TestMethod codeBase="D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.JavaLocatorProcessTests" name="Prelaunch_WithoutGameVersionDoesNotReportAnUncheckedJava" />
+    </UnitTest>
+    <UnitTest name="Pineglow.Launcher.Tests.JavaLocatorProcessTests.Prelaunch_ValidatesPinnedJavaBeforeReportingSuccess(mode: &quot;normal&quot;, version: &quot;1.21.1&quot;, expected: True)" storage="d:\projects\_worktrees\松光启动器\pineglow-n09-independent\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="e468a971-9f9d-f09d-06db-3228ab0f0a65">
+      <Execution id="a4242293-af50-4a98-ad09-839e7c0a7456" />
+      <TestMethod codeBase="D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.JavaLocatorProcessTests" name="Prelaunch_ValidatesPinnedJavaBeforeReportingSuccess" />
+    </UnitTest>
+    <UnitTest name="Pineglow.Launcher.Tests.N09IndependentProbe.MalformedMirrorMustUseOfficial(mirrorBody: &quot;{\&quot;versions\&quot;:[]}&quot;)" storage="d:\projects\_worktrees\松光启动器\pineglow-n09-independent\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="1a1136f4-6386-2670-9b03-371983cdf1c2">
+      <Execution id="e64d56cc-07be-4458-af5b-270924f56797" />
+      <TestMethod codeBase="D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.N09IndependentProbe" name="MalformedMirrorMustUseOfficial" />
+    </UnitTest>
+    <UnitTest name="Pineglow.Launcher.Tests.JavaLocatorProcessTests.Prelaunch_ValidatesPinnedJavaBeforeReportingSuccess(mode: &quot;invalid&quot;, version: &quot;1.21.1&quot;, expected: False)" storage="d:\projects\_worktrees\松光启动器\pineglow-n09-independent\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="3d6564da-ce96-8c46-bebd-837460156ef8">
+      <Execution id="cf780063-47ab-4f4b-858c-07a12d5df518" />
+      <TestMethod codeBase="D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.JavaLocatorProcessTests" name="Prelaunch_ValidatesPinnedJavaBeforeReportingSuccess" />
+    </UnitTest>
+    <UnitTest name="Pineglow.Launcher.Tests.N09IndependentProbe.BrokenJavawIsNotValidatedByWorkingConsoleSibling" storage="d:\projects\_worktrees\松光启动器\pineglow-n09-independent\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="878e30db-65d3-5f86-52d9-27690c326a82">
+      <Execution id="2026ff74-06e2-48e4-9e44-1ca659f30df9" />
+      <TestMethod codeBase="D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.N09IndependentProbe" name="BrokenJavawIsNotValidatedByWorkingConsoleSibling" />
+    </UnitTest>
+    <UnitTest name="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_PerSourceTimeoutLeavesTimeForFallback" storage="d:\projects\_worktrees\松光启动器\pineglow-n09-independent\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="d23a7823-fbf1-45e2-ba80-ec31143ebf0e">
+      <Execution id="dda58b64-4da4-435e-985b-10b6ce65f815" />
+      <TestMethod codeBase="D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests" name="VersionList_PerSourceTimeoutLeavesTimeForFallback" />
+    </UnitTest>
+    <UnitTest name="Pineglow.Launcher.Tests.N09IndependentProbe.MalformedMirrorMustUseOfficial(mirrorBody: &quot;{\&quot;versions\&quot;:{}}&quot;)" storage="d:\projects\_worktrees\松光启动器\pineglow-n09-independent\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="c672d2fc-27ad-4331-5f8b-cd278c8aed95">
+      <Execution id="74d453ee-63fe-4b8e-91be-1224c95bf780" />
+      <TestMethod codeBase="D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.N09IndependentProbe" name="MalformedMirrorMustUseOfficial" />
+    </UnitTest>
+    <UnitTest name="Pineglow.Launcher.Tests.N09IndependentProbe.MalformedMirrorMustUseOfficial(mirrorBody: &quot;{\&quot;versions\&quot;:[{}]}&quot;)" storage="d:\projects\_worktrees\松光启动器\pineglow-n09-independent\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="f7be656e-4aae-cb30-a161-d4b7ddff0fee">
+      <Execution id="ca8a875d-7e2d-40dc-9b48-81a87cb0d3f9" />
+      <TestMethod codeBase="D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.N09IndependentProbe" name="MalformedMirrorMustUseOfficial" />
+    </UnitTest>
+    <UnitTest name="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_MalformedManifestFallsBackToNextSource" storage="d:\projects\_worktrees\松光启动器\pineglow-n09-independent\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="7c0f7b84-0f19-3540-4d83-db269f93e999">
+      <Execution id="6cb6b2e3-fb20-43c2-a3cf-ef826629011a" />
+      <TestMethod codeBase="D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests" name="VersionList_MalformedManifestFallsBackToNextSource" />
+    </UnitTest>
+    <UnitTest name="Pineglow.Launcher.Tests.N09IndependentProbe.SlowFirstSourceAndOfflineUseBoundedAttempts(offline: False)" storage="d:\projects\_worktrees\松光启动器\pineglow-n09-independent\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="30476f88-aed0-f312-35ad-8674aff29d4d">
+      <Execution id="1525c1d4-aceb-4b51-a7ed-48a4f2d2003a" />
+      <TestMethod codeBase="D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.N09IndependentProbe" name="SlowFirstSourceAndOfflineUseBoundedAttempts" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="7c0f7b84-0f19-3540-4d83-db269f93e999" executionId="6cb6b2e3-fb20-43c2-a3cf-ef826629011a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="c672d2fc-27ad-4331-5f8b-cd278c8aed95" executionId="74d453ee-63fe-4b8e-91be-1224c95bf780" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="5591a308-8ab3-0286-8494-bc54819222e0" executionId="81a22f25-64fa-4247-8879-02961baf3060" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="cdcfa09e-6de6-d450-400f-9f990d6f3908" executionId="73625677-4077-4e6b-94e6-96a831d0d5eb" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="30476f88-aed0-f312-35ad-8674aff29d4d" executionId="1525c1d4-aceb-4b51-a7ed-48a4f2d2003a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="e468a971-9f9d-f09d-06db-3228ab0f0a65" executionId="a4242293-af50-4a98-ad09-839e7c0a7456" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="3d6564da-ce96-8c46-bebd-837460156ef8" executionId="cf780063-47ab-4f4b-858c-07a12d5df518" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="1a1136f4-6386-2670-9b03-371983cdf1c2" executionId="e64d56cc-07be-4458-af5b-270924f56797" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="d23a7823-fbf1-45e2-ba80-ec31143ebf0e" executionId="dda58b64-4da4-435e-985b-10b6ce65f815" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="878e30db-65d3-5f86-52d9-27690c326a82" executionId="2026ff74-06e2-48e4-9e44-1ca659f30df9" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="9751bf2f-208a-5e57-848d-a48bf2894e9f" executionId="d98b4b29-585a-46da-9d2a-bfb787f9e8d0" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="f7be656e-4aae-cb30-a161-d4b7ddff0fee" executionId="ca8a875d-7e2d-40dc-9b48-81a87cb0d3f9" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="列表中未列出的结果" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="所有已加载的结果" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="12" executed="12" passed="10" failed="2" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.1.4+50e68bbb8b (64-bit .NET 10.0.9)&#xD;
+[xUnit.net 00:00:00.10]   Discovering: Pineglow.Launcher.Tests&#xD;
+[xUnit.net 00:00:00.25]   Discovered:  Pineglow.Launcher.Tests&#xD;
+[xUnit.net 00:00:00.29]   Starting:    Pineglow.Launcher.Tests&#xD;
+[xUnit.net 00:00:00.34]       Mirror input {"versions":[]}; return count 0; hosts bmclapi2.bangbang93.com&#xD;
+[xUnit.net 00:00:00.34]       Stack Trace:&#xD;
+[xUnit.net 00:00:00.34]         D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\N09IndependentProbe.cs(26,0): at Pineglow.Launcher.Tests.N09IndependentProbe.MalformedMirrorMustUseOfficial(String mirrorBody)&#xD;
+[xUnit.net 00:00:00.34]         --- End of stack trace from previous location ---&#xD;
+[xUnit.net 00:00:00.34]       Mirror input {"versions":[{}]}; return count 0; hosts bmclapi2.bangbang93.com&#xD;
+[xUnit.net 00:00:00.34]       Stack Trace:&#xD;
+[xUnit.net 00:00:00.34]         D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\N09IndependentProbe.cs(26,0): at Pineglow.Launcher.Tests.N09IndependentProbe.MalformedMirrorMustUseOfficial(String mirrorBody)&#xD;
+[xUnit.net 00:00:00.34]         --- End of stack trace from previous location ---&#xD;
+offline=True; milliseconds=24002; attempts=�汾�嵥��Դ bmclapi2.bangbang93.com ʧ�ܣ�TaskCanceledException��12000 ms�������Կ��õı���Դ��; �汾�嵥��Դ piston-meta.mojang.com ʧ�ܣ�TaskCanceledException��12000 ms�������Կ��õı���Դ��&#xD;
+offline=False; milliseconds=12001; attempts=�汾�嵥��Դ bmclapi2.bangbang93.com ʧ�ܣ�TaskCanceledException��12000 ms�������Կ��õı���Դ��; �汾�嵥��Դ piston-meta.mojang.com����Ӧͷ 0 ms����ȡ����� 0 ms��&#xD;
+[xUnit.net 00:00:37.23]   Finished:    Pineglow.Launcher.Tests&#xD;
+</StdOut>
+    </Output>
+    <RunInfos>
+      <RunInfo computerName="PC-20260705RBJQ" outcome="Error" timestamp="2026-11-26T00:35:47.5373904+08:00">
+        <Text>[xUnit.net 00:00:00.34]     Pineglow.Launcher.Tests.N09IndependentProbe.MalformedMirrorMustUseOfficial(mirrorBody: "{\"versions\":[]}") [FAIL]</Text>
+      </RunInfo>
+      <RunInfo computerName="PC-20260705RBJQ" outcome="Error" timestamp="2026-11-26T00:35:47.5401674+08:00">
+        <Text>[xUnit.net 00:00:00.34]     Pineglow.Launcher.Tests.N09IndependentProbe.MalformedMirrorMustUseOfficial(mirrorBody: "{\"versions\":[{}]}") [FAIL]</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>

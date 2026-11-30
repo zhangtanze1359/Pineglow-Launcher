@@ -1,0 +1,26 @@
+﻿ M dev/PineglowLauncher.Tests/DownloadSourceHttpMigrationTests.cs
+ M dev/PineglowLauncher.Tests/JavaLocatorProcessTests.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.Services/JavaRuntimeService.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Downloads.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Instances.Import.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Instances.Launch.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.Services/MinecraftDownloader.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.Services/PrelaunchCheck.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.Services/RunningInstanceRegistry.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.csproj
+ M dev/PineglowLauncher/packages.lock.json
+ M scripts/test-inventory.txt
+ M ui/js/api-mock.js
+ M ui/js/api.js
+ M ui/js/downloads.js
+ M ui/js/i18n.js
+ M ui/js/launcher.js
+ M ui/js/settings.js
+ M ui/tests/current-version-errors.test.cjs
+ M ui/tests/feature-state-regression.test.cjs
+?? dev/PineglowLauncher.Tests/GameExitNoticeTests.cs
+?? portable/libHarfBuzzSharp.pdb
+?? portable/libSkiaSharp.pdb
+?? release-notes/v1.0.9.md
+?? ui/tests/game-exit-notice.test.cjs

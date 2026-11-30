@@ -1,0 +1,5 @@
+﻿Test run for D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+Results File: D:\Projects\松光启动器\docs\evidence\2026-11-26-n09-independent\n09-game-resume.trx
+
+Passed!  - Failed:     0, Passed:     1, Skipped:     0, Total:     1, Duration: 2 m 34 s - Pineglow.Launcher.Tests.dll (net10.0)

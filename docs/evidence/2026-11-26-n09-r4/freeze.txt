@@ -1,0 +1,13 @@
+frozen-patch=docs/evidence/2026-11-26-n09-r4/n09-start-download-r4.patch
+sha256=50B2D239AE6C61CB6B77139715D2CB771CF6ACC0378A91EBB977F3B9C8C50655
+size=83299
+files=21 (19 modified + 2 new: GameExitNoticeTests.cs / game-exit-notice.test.cjs)
+baseline=49b371bb39806fdc6796abc42784e09ba2af8dce
+clean-apply=D:/Projects/_worktrees/pineglow-n09-r4-verify (clean baseline + git apply) -> APPLY OK
+content-compare=21/21 files identical to executor tree; the 2 new files identical after line-ending normalization (LF source vs CRLF written by git apply per autocrlf; no content difference)
+package-tree=D:/Projects/_worktrees/pineglow-n09-r4-package (clean baseline + patch + new files)
+candidate-exe=portable/Pineglow.Launcher.exe
+candidate-sha256=C8DF59B081F7BC02EBAF6EEF6A5C3FA1AAC6A97D2D15B7BAB68B7EFBBEEE48F8
+candidate-size=53429554
+candidate-version=1.0.8+49b371bb39806fdc6796abc42784e09ba2af8dce (no CurseForge release key injected)
+executor-tree=D:/Projects/_worktrees/pineglow-n09-remediation (r3 state + exit-notice change)

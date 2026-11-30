@@ -84,3 +84,12 @@ docs/ui-fix-2026-10-15/native-final/
 # 不能进版本控制：否则 mirror-gitee.yml 的整分支强制推送会用仓库里的旧版本
 # 覆盖 Gitee 上已更新的清单（2026-11-24 实测发生过：v1.0.7 被退回 1.0.6）。
 /update.json
+
+# ===== 工具自动生成的本地目录（不进仓库，2026-11-30 接管核实后补） =====
+# NuGet/ 是 dotnet restore 在工作区根误建的空目录（内含空的 Migrations/），非数据。
+/NuGet/
+# .pibot/ 与 .qa/ 是 agent 执行器的临时输出与门槛日志暂存，均由脚本按需重建。
+/.pibot/
+/.qa/
+# skips 是本地运行时探测留下的单行状态文件（wait 标记），不属证据。
+/skips

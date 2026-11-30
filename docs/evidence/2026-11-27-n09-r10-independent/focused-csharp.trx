@@ -1,0 +1,66 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="63f7905c-d404-47c5-b6e5-8de1fc52009c" name="Administrator@PC-20260705RBJQ 2026-11-27 10:20:33" runUser="PC-20260705RBJQ\Administrator" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-11-27T10:20:33.3616540+08:00" queuing="2026-11-27T10:20:33.3616543+08:00" start="2026-11-27T10:20:32.4882131+08:00" finish="2026-11-27T10:20:33.3661732+08:00" />
+  <TestSettings name="default" id="755a287c-0aa2-4f0a-ae95-e1c9af2dfa80">
+    <Deployment runDeploymentRoot="Administrator_PC-20260705RBJQ_2026-11-27_10_20_33" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="6b42ee36-09bb-481e-8e3a-1299f67f7e8e" testId="56f4e4a3-35fb-3668-b03e-706e5be76fec" testName="Pineglow.Launcher.Tests.GameExitNoticeTests.RecordGameExit_ExitsAfter_ReturnsBatchWithoutLoss" computerName="PC-20260705RBJQ" duration="00:00:00.0048461" startTime="2026-11-27T10:20:33.2592601+08:00" endTime="2026-11-27T10:20:33.2593124+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="6b42ee36-09bb-481e-8e3a-1299f67f7e8e" />
+    <UnitTestResult executionId="3eb7f4c2-2fbf-467c-8019-c45e42a27d1e" testId="647186d0-8bc8-6a86-cdae-ec2152065f76" testName="Pineglow.Launcher.Tests.GameExitNoticeTests.RunningCount_TracksObservedGamesForWatchLifecycle" computerName="PC-20260705RBJQ" duration="00:00:00.0006453" startTime="2026-11-27T10:20:33.2584920+08:00" endTime="2026-11-27T10:20:33.2585797+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="3eb7f4c2-2fbf-467c-8019-c45e42a27d1e" />
+    <UnitTestResult executionId="6a50b053-b27a-4af8-917d-773248671ba8" testId="906a6515-b464-07b3-8d81-b0215c7d897a" testName="Pineglow.Launcher.Tests.GameExitNoticeTests.RecordGameExit_QuickExitWithErrorCode_NeedsNoticeAndEventIdMonotonic" computerName="PC-20260705RBJQ" duration="00:00:00.0036157" startTime="2026-11-27T10:20:33.2594263+08:00" endTime="2026-11-27T10:20:33.2602345+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="6a50b053-b27a-4af8-917d-773248671ba8">
+      <Output>
+        <StdOut>[exit] first: eventId=1 durationMs=34.0 quick=True notice=True</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="adf5e2a3-7095-4c96-9867-b9fea3f6f454" testId="9e7b2d49-47cb-9875-72dd-243ca9402e41" testName="Pineglow.Launcher.Tests.GameExitNoticeTests.GameStatusRoute_IsRegistered" computerName="PC-20260705RBJQ" duration="00:00:00.0246051" startTime="2026-11-27T10:20:33.2151301+08:00" endTime="2026-11-27T10:20:33.2483400+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="adf5e2a3-7095-4c96-9867-b9fea3f6f454" />
+    <UnitTestResult executionId="9352a115-157d-405d-9c31-17ae4cf3cff8" testId="bbecea64-358f-eaee-159b-0e1b06104bef" testName="Pineglow.Launcher.Tests.GameExitNoticeTests.RecordGameExit_NormalLongSessionSilent_ButMidSessionCrashStillNotifies" computerName="PC-20260705RBJQ" duration="00:00:00.0003503" startTime="2026-11-27T10:20:33.2606591+08:00" endTime="2026-11-27T10:20:33.2607389+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="9352a115-157d-405d-9c31-17ae4cf3cff8">
+      <Output>
+        <StdOut>[exit] normal: quick=False notice=False</StdOut>
+      </Output>
+    </UnitTestResult>
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="Pineglow.Launcher.Tests.GameExitNoticeTests.RecordGameExit_ExitsAfter_ReturnsBatchWithoutLoss" storage="d:\projects\_worktrees\pineglow-n09-r10-independent\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="56f4e4a3-35fb-3668-b03e-706e5be76fec">
+      <Execution id="6b42ee36-09bb-481e-8e3a-1299f67f7e8e" />
+      <TestMethod codeBase="D:\Projects\_worktrees\pineglow-n09-r10-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.GameExitNoticeTests" name="RecordGameExit_ExitsAfter_ReturnsBatchWithoutLoss" />
+    </UnitTest>
+    <UnitTest name="Pineglow.Launcher.Tests.GameExitNoticeTests.RecordGameExit_QuickExitWithErrorCode_NeedsNoticeAndEventIdMonotonic" storage="d:\projects\_worktrees\pineglow-n09-r10-independent\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="906a6515-b464-07b3-8d81-b0215c7d897a">
+      <Execution id="6a50b053-b27a-4af8-917d-773248671ba8" />
+      <TestMethod codeBase="D:\Projects\_worktrees\pineglow-n09-r10-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.GameExitNoticeTests" name="RecordGameExit_QuickExitWithErrorCode_NeedsNoticeAndEventIdMonotonic" />
+    </UnitTest>
+    <UnitTest name="Pineglow.Launcher.Tests.GameExitNoticeTests.GameStatusRoute_IsRegistered" storage="d:\projects\_worktrees\pineglow-n09-r10-independent\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="9e7b2d49-47cb-9875-72dd-243ca9402e41">
+      <Execution id="adf5e2a3-7095-4c96-9867-b9fea3f6f454" />
+      <TestMethod codeBase="D:\Projects\_worktrees\pineglow-n09-r10-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.GameExitNoticeTests" name="GameStatusRoute_IsRegistered" />
+    </UnitTest>
+    <UnitTest name="Pineglow.Launcher.Tests.GameExitNoticeTests.RecordGameExit_NormalLongSessionSilent_ButMidSessionCrashStillNotifies" storage="d:\projects\_worktrees\pineglow-n09-r10-independent\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="bbecea64-358f-eaee-159b-0e1b06104bef">
+      <Execution id="9352a115-157d-405d-9c31-17ae4cf3cff8" />
+      <TestMethod codeBase="D:\Projects\_worktrees\pineglow-n09-r10-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.GameExitNoticeTests" name="RecordGameExit_NormalLongSessionSilent_ButMidSessionCrashStillNotifies" />
+    </UnitTest>
+    <UnitTest name="Pineglow.Launcher.Tests.GameExitNoticeTests.RunningCount_TracksObservedGamesForWatchLifecycle" storage="d:\projects\_worktrees\pineglow-n09-r10-independent\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="647186d0-8bc8-6a86-cdae-ec2152065f76">
+      <Execution id="3eb7f4c2-2fbf-467c-8019-c45e42a27d1e" />
+      <TestMethod codeBase="D:\Projects\_worktrees\pineglow-n09-r10-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.GameExitNoticeTests" name="RunningCount_TracksObservedGamesForWatchLifecycle" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="56f4e4a3-35fb-3668-b03e-706e5be76fec" executionId="6b42ee36-09bb-481e-8e3a-1299f67f7e8e" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="647186d0-8bc8-6a86-cdae-ec2152065f76" executionId="3eb7f4c2-2fbf-467c-8019-c45e42a27d1e" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="906a6515-b464-07b3-8d81-b0215c7d897a" executionId="6a50b053-b27a-4af8-917d-773248671ba8" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="9e7b2d49-47cb-9875-72dd-243ca9402e41" executionId="adf5e2a3-7095-4c96-9867-b9fea3f6f454" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="bbecea64-358f-eaee-159b-0e1b06104bef" executionId="9352a115-157d-405d-9c31-17ae4cf3cff8" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="列表中未列出的结果" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="所有已加载的结果" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="5" executed="5" passed="5" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.1.4+50e68bbb8b (64-bit .NET 10.0.9)&#xD;
+[xUnit.net 00:00:00.11]   Discovering: Pineglow.Launcher.Tests&#xD;
+[xUnit.net 00:00:00.26]   Discovered:  Pineglow.Launcher.Tests&#xD;
+[xUnit.net 00:00:00.29]   Starting:    Pineglow.Launcher.Tests&#xD;
+[xUnit.net 00:00:00.36]   Finished:    Pineglow.Launcher.Tests&#xD;
+</StdOut>
+    </Output>
+  </ResultSummary>
+</TestRun>

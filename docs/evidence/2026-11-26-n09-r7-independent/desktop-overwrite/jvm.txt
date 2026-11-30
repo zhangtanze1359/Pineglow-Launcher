@@ -1,0 +1,4 @@
+2026-11-26T22:03:05.7473017+08:00 READY mode=overwrite ui=D:\Projects\_worktrees\pineglow-n09-r7-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\UI
+2026-11-26T22:05:46.8634463+08:00 eventId=1; exitCode=1; durationMs=27.16; quickExit=True; needsNotice=True; timestamp=2026-11-26T22:05:46.8408136+08:00; no JVM remains
+2026-11-26T22:05:47.6438596+08:00 second eventId=2; exitCode=1; durationMs=21.63; quickExit=True; needsNotice=True; timestamp=2026-11-26T22:05:47.6416777+08:00; no JVM remains
+2026-11-26T22:09:10.4505908+08:00 done; production credential backend calls=0

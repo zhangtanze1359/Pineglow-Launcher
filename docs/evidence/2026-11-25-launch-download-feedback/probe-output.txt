@@ -1,0 +1,19 @@
+sourceTag=v1.0.8
+sourceCommit=1713c9e4153ea16ef5a0e3d7c2a929ba48417e0f
+node=v24.19.0
+run=1 time=2026-11-25T22:51:40.5814785+08:00 cwd=D:\Projects\_worktrees\2026-11-25-launch-download-feedback command=node 'D:\Projects\松光启动器\docs\evidence\2026-11-25-launch-download-feedback\probe.cjs' 'D:\Projects\_worktrees\2026-11-25-launch-download-feedback'
+{"scenario":"download","slowEndpoint":"/api/versions/remote","rejected":false,"before":{"homeHidden":true,"downloadsHidden":true},"after":{"downloadsHidden":false,"states":{"versions":{"status":"ready","error":null},"tasks":{"status":"ready","error":null}}}}
+{"scenario":"download","slowEndpoint":"/api/versions/remote","rejected":true,"before":{"homeHidden":true,"downloadsHidden":true},"after":{"downloadsHidden":false,"states":{"versions":{"status":"error","error":"controlled version source timeout"},"tasks":{"status":"ready","error":null}}}}
+{"scenario":"download","slowEndpoint":"/api/downloads","rejected":false,"before":{"homeHidden":true,"downloadsHidden":true},"after":{"downloadsHidden":false,"states":{"versions":{"status":"ready","error":null},"tasks":{"status":"ready","error":null}}}}
+{"scenario":"launch","rejected":true,"before":{"precheck":1,"launch":0,"launchAnimation":false},"after":{"launch":0,"errorVisible":true,"fixActionVisible":false}}
+{"scenario":"launch","rejected":false,"before":{"precheck":1,"launch":0,"launchAnimation":false},"after":{"launch":1,"errorVisible":false,"fixActionVisible":false}}
+observations=5, assertions_failed=0 (known behavior, no product fix)
+exit=0
+run=2 time=2026-11-25T22:51:40.6945108+08:00 cwd=D:\Projects\_worktrees\2026-11-25-launch-download-feedback command=node 'D:\Projects\松光启动器\docs\evidence\2026-11-25-launch-download-feedback\probe.cjs' 'D:\Projects\_worktrees\2026-11-25-launch-download-feedback'
+{"scenario":"download","slowEndpoint":"/api/versions/remote","rejected":false,"before":{"homeHidden":true,"downloadsHidden":true},"after":{"downloadsHidden":false,"states":{"versions":{"status":"ready","error":null},"tasks":{"status":"ready","error":null}}}}
+{"scenario":"download","slowEndpoint":"/api/versions/remote","rejected":true,"before":{"homeHidden":true,"downloadsHidden":true},"after":{"downloadsHidden":false,"states":{"versions":{"status":"error","error":"controlled version source timeout"},"tasks":{"status":"ready","error":null}}}}
+{"scenario":"download","slowEndpoint":"/api/downloads","rejected":false,"before":{"homeHidden":true,"downloadsHidden":true},"after":{"downloadsHidden":false,"states":{"versions":{"status":"ready","error":null},"tasks":{"status":"ready","error":null}}}}
+{"scenario":"launch","rejected":true,"before":{"precheck":1,"launch":0,"launchAnimation":false},"after":{"launch":0,"errorVisible":true,"fixActionVisible":false}}
+{"scenario":"launch","rejected":false,"before":{"precheck":1,"launch":0,"launchAnimation":false},"after":{"launch":1,"errorVisible":false,"fixActionVisible":false}}
+observations=5, assertions_failed=0 (known behavior, no product fix)
+exit=0

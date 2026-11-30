@@ -1,0 +1,4 @@
+﻿command=dotnet test dev/PineglowLauncher.Tests -c Release --filter FullyQualifiedName~N09R2IndependentProbe|FullyQualifiedName~N09R3ArrayPositionProbe|FullyQualifiedName~DownloadSourceHttpMigrationTests.VersionList --logger console;verbosity=detailed --logger trx;LogFileName=focused.trx --results-directory D:/Projects/松光启动器/docs/evidence/2026-11-26-n09-r3-independent
+cwd=D:\Projects\_worktrees\pineglow-n09-r3-independent
+start=2026-11-26T13:22:34.8831074+08:00
+exit=0 elapsedSeconds=6.7574995 end=2026-11-26T13:22:41.6456070+08:00

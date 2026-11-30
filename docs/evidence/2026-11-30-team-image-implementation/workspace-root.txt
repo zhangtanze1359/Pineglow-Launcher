@@ -1,0 +1,5 @@
+cwd: C:\Users\Administrator\orca\workspaces\松光启动器\pineglow-team-inventory
+time: 2026-11-30T09:00:21.068218+08:00
+command: ['git', 'rev-parse', '--show-toplevel']
+exit: 0
+C:/Users/Administrator/orca/workspaces/松光启动器/pineglow-team-inventory

@@ -1,0 +1,1752 @@
+diff --git a/dev/PineglowLauncher.Tests/DownloadSourceHttpMigrationTests.cs b/dev/PineglowLauncher.Tests/DownloadSourceHttpMigrationTests.cs
+index 5d180dc..6ec9b4b 100644
+--- a/dev/PineglowLauncher.Tests/DownloadSourceHttpMigrationTests.cs
++++ b/dev/PineglowLauncher.Tests/DownloadSourceHttpMigrationTests.cs
+@@ -5,6 +5,7 @@ using System.Linq;
+ using System.Net.Http;
+ using System.Text.Json;
+ using System.Text.Json.Nodes;
++using System.Threading;
+ using System.Threading.Tasks;
+ using Pineglow.Launcher.Models;
+ using Pineglow.Launcher.Services;
+@@ -16,6 +17,101 @@ namespace Pineglow.Launcher.Tests;
+ [Collection("LocalApiService")]
+ public sealed class DownloadSourceHttpMigrationTests
+ {
++	[Theory]
++	[InlineData("""{"unexpected":[]}""")]
++	[InlineData("""{"versions":[{}]}""")]
++	[InlineData("""{"versions":[null,false,18,"bad record",[]]}""")]
++	[InlineData("""{"versions":[{"id":" "},{"id":42},{"id":null}]}""")]
++	public async Task VersionList_MalformedManifestFallsBackToNextSource(string mirrorJson)
++	{
++		string previousSource = MirrorHelper.SelectedKey;
++		MirrorHelper.SelectedKey = "bmclapi";
++		try
++		{
++			using var handler = new VersionManifestHandler((url, _) => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
++			{
++				Content = new StringContent(url.Host.StartsWith("bmclapi", StringComparison.Ordinal)
++					? mirrorJson
++					: """{"versions":[{"id":"1.21.1","type":"release"}]}""")
++			}));
++			using var http = new HttpClient(handler);
++			var versions = await new MinecraftDownloader(http, _ => { }).FetchOnlineVersionsAsync();
++			Assert.Equal("1.21.1", Assert.Single(versions).Id);
++			Assert.Equal(new[] { "bmclapi2.bangbang93.com", "piston-meta.mojang.com" }, handler.Hosts);
++		}
++		finally
++		{
++			MirrorHelper.SelectedKey = previousSource;
++		}
++	}
++
++	[Theory]
++	[InlineData("""{"versions":[]}""", "")]
++	[InlineData("""{"versions":[{},{"id":" "},{"id":8},{"id":"1.21.1"}]}""", "1.21.1")]
++	[InlineData("""{"versions":[null,{"id":"1.21.1"}]}""", "1.21.1")]
++	[InlineData("""{"versions":[{"id":"1.21.2"},"bad record",9,false,[],{"id":"1.21.1"}]}""", "1.21.2,1.21.1")]
++	public async Task VersionList_ValidEmptyAndMixedManifestsPreserveBehavior(string json, string expectedIds)
++	{
++		string previousSource = MirrorHelper.SelectedKey;
++		MirrorHelper.SelectedKey = "bmclapi";
++		try
++		{
++			using var handler = new VersionManifestHandler((_, _) => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
++			{
++				Content = new StringContent(json)
++			}));
++			using var http = new HttpClient(handler);
++			var versions = await new MinecraftDownloader(http, _ => { }).FetchOnlineVersionsAsync();
++			Assert.Equal(expectedIds, string.Join(",", versions.Select(version => version.Id)));
++			Assert.Equal("bmclapi2.bangbang93.com", Assert.Single(handler.Hosts));
++		}
++		finally
++		{
++			MirrorHelper.SelectedKey = previousSource;
++		}
++	}
++
++	[Fact]
++	public async Task VersionList_PerSourceTimeoutLeavesTimeForFallback()
++	{
++		string previousSource = MirrorHelper.SelectedKey;
++		MirrorHelper.SelectedKey = "bmclapi";
++		try
++		{
++			using var handler = new VersionManifestHandler(async (url, token) =>
++			{
++				if (url.Host.StartsWith("bmclapi", StringComparison.Ordinal))
++					await Task.Delay(Timeout.InfiniteTimeSpan, token);
++				return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
++				{
++					Content = new StringContent("""{"versions":[{"id":"1.21.1","type":"release"}]}""")
++				};
++			});
++			using var http = new HttpClient(handler);
++			using var overall = new CancellationTokenSource(TimeSpan.FromSeconds(5));
++			var versions = await new MinecraftDownloader(http, _ => { })
++				.FetchOnlineVersionsAsync(overall.Token, TimeSpan.FromMilliseconds(50));
++			Assert.Equal("1.21.1", Assert.Single(versions).Id);
++			Assert.Equal(new[] { "bmclapi2.bangbang93.com", "piston-meta.mojang.com" }, handler.Hosts);
++		}
++		finally
++		{
++			MirrorHelper.SelectedKey = previousSource;
++		}
++	}
++
++	private sealed class VersionManifestHandler(Func<Uri, CancellationToken, Task<HttpResponseMessage>> respond) : HttpMessageHandler
++	{
++		public List<string> Hosts { get; } = new();
++
++		protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
++		{
++			Uri url = request.RequestUri!;
++			Hosts.Add(url.Host);
++			return respond(url, cancellationToken);
++		}
++	}
++
+ 	[Theory]
+ 	[InlineData("mcbbs", "bmclapi", 1)]
+ 	[InlineData("MCBBS", "bmclapi", 1)]
+diff --git a/dev/PineglowLauncher.Tests/GameExitNoticeTests.cs b/dev/PineglowLauncher.Tests/GameExitNoticeTests.cs
+new file mode 100644
+index 0000000..c3e3b7b
+--- /dev/null
++++ b/dev/PineglowLauncher.Tests/GameExitNoticeTests.cs
+@@ -0,0 +1,81 @@
++using System;
++using Pineglow.Launcher.Services;
++using Xunit;
++using Xunit.Abstractions;
++
++namespace Pineglow.Launcher.Tests;
++
++/// <summary>
++/// N09-09 补充（游戏退出显式提示）：退出登记与提示判定。
++///
++/// 背景：用户反馈「启动不了游戏、点了没反应」——游戏秒退时「ExitCode=…」只写
++/// 启动器日志，界面无任何提示。候选改为：退出监听登记 <see cref="RunningInstanceRegistry.GameExitInfo"/>，
++/// 前端观察窗口按事件号去重，对「秒退（&lt;15 秒）或退出码非 0」给一条持久提示。
++///
++/// 覆盖：秒退 + 非 0 退出码必须提示；事件号单调递增且 LastGameExit 指向最新
++/// （前端去重依据）；正常长会话结束不提示；运行中崩溃（长会话非 0 码）仍提示；
++/// /api/game-status 路由已登记（漏登记就是前端轮询 404、提示永不出现）。
++///
++/// 未覆盖：真实 WebView2 里 toast 的呈现与时长——由独立复验的桌面级实测取证。
++/// </summary>
++[Collection("LocalApiService")]
++public class GameExitNoticeTests
++{
++	private readonly ITestOutputHelper _out;
++
++	public GameExitNoticeTests(ITestOutputHelper output)
++	{
++		_out = output;
++		RunningInstanceRegistry.ResetGameExitForTest();
++		RunningInstanceRegistry.ResetForTest();
++	}
++
++	[Fact]
++	public void RecordGameExit_QuickExitWithErrorCode_NeedsNoticeAndEventIdMonotonic()
++	{
++		// 秒退 34ms + ExitCode=1：即用户反馈的「点了没反应」现场，必须显式提示
++		DateTimeOffset started = DateTimeOffset.Now;
++		RunningInstanceRegistry.GameExitInfo first = RunningInstanceRegistry.RecordGameExit(
++			"inst-a", 1, started, started.AddMilliseconds(34));
++		_out.WriteLine($"[exit] first: eventId={first.EventId} durationMs={first.DurationMs:F1} quick={first.QuickExit} notice={first.NeedsNotice}");
++		Assert.True(first.QuickExit);
++		Assert.True(first.NeedsNotice);
++		Assert.Equal(1, first.EventId);
++		Assert.Equal(1, first.ExitCode);
++
++		// 第二次退出：事件号单调递增，LastGameExit 指向最新（前端按事件号去重）
++		RunningInstanceRegistry.GameExitInfo second = RunningInstanceRegistry.RecordGameExit(
++			"inst-b", 0, started, started.AddMilliseconds(200));
++		Assert.Equal(2, second.EventId);
++		Assert.Same(second, RunningInstanceRegistry.LastGameExit);
++	}
++
++	[Fact]
++	public void RecordGameExit_NormalLongSessionSilent_ButMidSessionCrashStillNotifies()
++	{
++		DateTimeOffset started = DateTimeOffset.Now.AddHours(-1);
++
++		// 正常游玩一小时后退出（ExitCode=0）：不打扰用户
++		RunningInstanceRegistry.GameExitInfo normal = RunningInstanceRegistry.RecordGameExit(
++			"inst-a", 0, started, started.AddMinutes(60));
++		_out.WriteLine($"[exit] normal: quick={normal.QuickExit} notice={normal.NeedsNotice}");
++		Assert.False(normal.QuickExit);
++		Assert.False(normal.NeedsNotice);
++
++		// 运行中崩溃（长会话但退出码非 0）：仍然要提示
++		RunningInstanceRegistry.GameExitInfo crashed = RunningInstanceRegistry.RecordGameExit(
++			"inst-a", 1, started, started.AddMinutes(10));
++		Assert.False(crashed.QuickExit);
++		Assert.True(crashed.NeedsNotice);
++	}
++
++	[Fact]
++	public void GameStatusRoute_IsRegistered()
++	{
++		// 前端观察窗口轮询的正是这条路由；漏登记 = 轮询 404、提示永不出现
++		ApiRoute? route = LocalApiService.ResolveRoute("GET", new[] { "api", "game-status" });
++		Assert.NotNull(route);
++		Assert.Equal(2, route!.MaxSegments);
++		Assert.Null(LocalApiService.ResolveRoute("POST", new[] { "api", "game-status" }));
++	}
++}
+diff --git a/dev/PineglowLauncher.Tests/JavaLocatorProcessTests.cs b/dev/PineglowLauncher.Tests/JavaLocatorProcessTests.cs
+index 5808a10..f46af82 100644
+--- a/dev/PineglowLauncher.Tests/JavaLocatorProcessTests.cs
++++ b/dev/PineglowLauncher.Tests/JavaLocatorProcessTests.cs
+@@ -25,6 +25,44 @@ public sealed class JavaLocatorProcessTests : IDisposable
+         Assert.Single(found);
+     }
+ 
++    [Theory]
++    [InlineData("invalid", "1.21.1", false)]
++    [InlineData("normal", "1.20.4", false)]
++    [InlineData("normal", "1.21.1", true)]
++    public async Task Prelaunch_ValidatesPinnedJavaBeforeReportingSuccess(string mode, string version, bool expected)
++    {
++        string probe = Probe(mode);
++        var instance = new GameInstance { Id = "pinned", Name = "pinned", JavaPath = probe, GameDirectory = root, MinecraftVersion = version };
++        var config = new AppConfig { GameDirectory = root, Instances = new() { instance }, SelectedInstanceId = instance.Id };
++        await using var harness = await LocalApiTestHarness.StartAsync(config);
++        var (status, body) = await harness.SendAsync(HttpMethod.Get, "/api/instances/pinned/prelaunch-check");
++        Assert.Equal(200, status);
++        using var json = JsonDocument.Parse(body);
++        Assert.Equal(expected, json.RootElement.GetProperty("ok").GetBoolean());
++        if (!expected)
++        {
++            var issue = Assert.Single(json.RootElement.GetProperty("issues").EnumerateArray(), value => value.GetProperty("severity").GetString() == "error");
++            Assert.Equal("select-java", issue.GetProperty("action").GetString());
++        }
++    }
++
++    [Fact]
++    public async Task Prelaunch_WithoutGameVersionDoesNotReportAnUncheckedJava()
++    {
++        var instance = new GameInstance { Id = "no-version", Name = "no-version", GameDirectory = root };
++        Directory.CreateDirectory(root);
++        var config = new AppConfig { GameDirectory = root, Instances = new() { instance }, SelectedInstanceId = instance.Id };
++        await using var harness = await LocalApiTestHarness.StartAsync(config);
++        var (status, body) = await harness.SendAsync(HttpMethod.Get, "/api/instances/no-version/prelaunch-check");
++        Assert.Equal(200, status);
++        using var json = JsonDocument.Parse(body);
++        var result = json.RootElement;
++        Assert.False(result.GetProperty("ok").GetBoolean());
++        Assert.Equal(0, result.GetProperty("javaInstallMajor").GetInt32());
++        var error = Assert.Single(result.GetProperty("issues").EnumerateArray(), value => value.GetProperty("severity").GetString() == "error");
++        Assert.Equal("install-version", error.GetProperty("action").GetString());
++    }
++
+     private string Probe(string mode)
+     {
+         Directory.CreateDirectory(root);
+diff --git a/dev/PineglowLauncher/Pineglow.Launcher.Services/JavaRuntimeService.cs b/dev/PineglowLauncher/Pineglow.Launcher.Services/JavaRuntimeService.cs
+index 234fc61..dc4bb5d 100644
+--- a/dev/PineglowLauncher/Pineglow.Launcher.Services/JavaRuntimeService.cs
++++ b/dev/PineglowLauncher/Pineglow.Launcher.Services/JavaRuntimeService.cs
+@@ -27,23 +27,11 @@ public sealed class JavaRuntimeService
+ 		_log = log;
+ 	}
+ 
++	internal static bool SupportsAutomaticInstall(int majorVersion) => majorVersion is 8 or 16 or 17 or 21 or 25;
++
+ 	public async Task<JavaInstallation> InstallAsync(int majorVersion, IProgress<JavaRuntimeProgress>? progress = null, CancellationToken ct = default(CancellationToken))
+ 	{
+-		bool flag;
+-		switch (majorVersion)
+-		{
+-		case 8:
+-		case 16:
+-		case 17:
+-		case 21:
+-		case 25:
+-			flag = true;
+-			break;
+-		default:
+-			flag = false;
+-			break;
+-		}
+-		if (!flag)
++		if (!SupportsAutomaticInstall(majorVersion))
+ 		{
+ 			throw new InvalidOperationException($"暂不支持自动下载 Java {majorVersion}。");
+ 		}
+@@ -91,7 +79,7 @@ public sealed class JavaRuntimeService
+ 			try
+ 			{
+ 				await DownloadAsync(text, archivePath, majorVersion, progress, ct);
+-				flag = !string.IsNullOrWhiteSpace(checksum);
++				bool flag = !string.IsNullOrWhiteSpace(checksum);
+ 				if (flag)
+ 				{
+ 					flag = !(await Sha256MatchesAsync(archivePath, checksum, ct));
+diff --git a/dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Downloads.cs b/dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Downloads.cs
+index 2a5020f..f5f09be 100644
+--- a/dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Downloads.cs
++++ b/dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Downloads.cs
+@@ -36,12 +36,13 @@ public static partial class LocalApiService
+ 		AppConfig config = LoadConfig();
+ 		string gameDir = ResolveGameDirectory(config, null);
+ 		using CancellationTokenSource cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+-		List<VersionEntry> online = await new MinecraftDownloader(Outbound.Api, _ => { }).FetchOnlineVersionsAsync(cts.Token);
+-		List<string> local = VersionResolver.ListLocalVersions(gameDir);
++		List<VersionEntry> online = await new MinecraftDownloader(Outbound.Api, message => LauncherLog.Info("[versions] " + message))
++			.FetchOnlineVersionsAsync(cts.Token, perSourceTimeout: TimeSpan.FromSeconds(12));
++		var installed = new HashSet<string>(VersionResolver.ListLocalVersions(gameDir), StringComparer.Ordinal);
+ 		await WriteJsonAsync(response, 200, new
+ 		{
+ 			gameDir,
+-			versions = online.Select(v => new { v.Id, v.Type, v.ReleaseTime, installed = local.Contains(v.Id) })
++			versions = online.Select(v => new { v.Id, v.Type, v.ReleaseTime, installed = installed.Contains(v.Id) })
+ 		});
+ 	}
+ 
+diff --git a/dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Instances.Import.cs b/dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Instances.Import.cs
+index 0f862ce..6878ab6 100644
+--- a/dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Instances.Import.cs
++++ b/dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Instances.Import.cs
+@@ -198,16 +198,27 @@ public static partial class LocalApiService
+ 		string javaPath = string.Empty;
+ 		bool javaExists = false;
+ 		string javaError = string.Empty;
+-		try
+-		{
+-			javaPath = await ResolveJavaPathAsync(config, instance, instance.MinecraftVersion ?? string.Empty);
+-			javaExists = File.Exists(javaPath);
+-		}
+-		catch (Exception ex)
++		int javaInstallMajor = 0;
++		if (!string.IsNullOrWhiteSpace(instance.MinecraftVersion))
+ 		{
+-			// 解析抛异常是"该去重新选 Java"，与"路径存在但文件没了"不是一回事，
+-			// 所以单独记在 JavaResolveError 上，由判定层给出不同的问题码。
+-			javaError = ex.Message;
++			try
++			{
++				var (path, requiredMajor) = await FindLaunchJavaAsync(config, instance, instance.MinecraftVersion);
++				javaPath = path ?? string.Empty;
++				javaExists = path != null && File.Exists(path);
++				if (path == null && JavaRuntimeService.SupportsAutomaticInstall(requiredMajor))
++				{
++					javaInstallMajor = requiredMajor;
++				}
++				else if (path == null)
++				{
++					javaError = $"未找到兼容的 Java {requiredMajor}，请在设置中手动指定。";
++				}
++			}
++			catch (Exception ex)
++			{
++				javaError = ex.Message;
++			}
+ 		}
+ 
+ 		// ---- 采集：游戏目录 ----
+@@ -254,10 +265,16 @@ public static partial class LocalApiService
+ 			gameDirExists,
+ 			driveFree,
+ 			availableBytes,
+-			maxMemoryMb);
++			maxMemoryMb) { JavaInstallMajor = javaInstallMajor };
+ 
+ 		List<PrelaunchIssue> issues = PrelaunchCheckEvaluator.Evaluate(facts);
+ 
++		if (string.IsNullOrWhiteSpace(instance.MinecraftVersion))
++		{
++			// Java detection was deferred until a game version is selected.
++			issues.RemoveAll(issue => issue.Code == PrelaunchIssueCodes.JavaMissing);
++		}
++
+ 		// 由 issues 派生旧字段，保证两套口径**不可能**互相矛盾。
+ 		List<string> errors = issues.Where(x => x.IsError).Select(x => x.Message).ToList();
+ 		List<string> warnings = issues.Where(x => !x.IsError).Select(x => x.Message).ToList();
+@@ -268,6 +285,7 @@ public static partial class LocalApiService
+ 			errors,
+ 			warnings,
+ 			issues,
++			javaInstallMajor = errors.Count == 0 ? javaInstallMajor : 0,
+ 			maxMemoryMb,
+ 			gameDir
+ 		});
+diff --git a/dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Instances.Launch.cs b/dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Instances.Launch.cs
+index 12d04d9..22f64c0 100644
+--- a/dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Instances.Launch.cs
++++ b/dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Instances.Launch.cs
+@@ -149,6 +149,11 @@ public static partial class LocalApiService
+ 			try
+ 			{
+ 				await process.WaitForExitAsync();
++				// N09-09 补充（游戏退出显式提示）：登记本次退出（退出码 + 运行时长）。
++				// 界面观察窗口按事件号去重后，对「秒退 / 退出码非 0」给一条持久提示。
++				int? gameExitCode;
++				try { gameExitCode = process.ExitCode; } catch { gameExitCode = null; }
++				RunningInstanceRegistry.RecordGameExit(instanceId, gameExitCode, playStartedAt, DateTimeOffset.Now);
+ 				lock (ConfigGate)
+ 				{
+ 					AppConfig latest = LoadConfig();
+@@ -200,6 +205,28 @@ public static partial class LocalApiService
+ 		await WriteJsonAsync(response, 200, new { ok = true, pid = process.Id, minimizeOnLaunch });
+ 	}
+ 
++	/// <summary>
++	/// N09-09 补充（游戏退出显式提示）：轻量游戏状态查询。
++	/// 只读运行注册表——不加载配置、不扫描 Java / 存档 / Mod，
++	/// 供前端在启动后的观察窗口里轮询「最近一次退出」，不给首屏性能添负担。
++	/// </summary>
++	private static async Task HandleGameStatusAsync(HttpListenerResponse response)
++	{
++		RunningInstanceRegistry.GameExitInfo? exit = RunningInstanceRegistry.LastGameExit;
++		object? lastGameExit = exit == null
++			? null
++			: new
++			{
++				eventId = exit.EventId,
++				instanceId = exit.InstanceId,
++				exitCode = exit.ExitCode,
++				durationMs = exit.DurationMs,
++				quickExit = exit.QuickExit,
++				needsNotice = exit.NeedsNotice
++			};
++		await WriteJsonAsync(response, 200, new { lastGameExit });
++	}
++
+ 	/// <summary>
+ 	/// D3②：游戏进程退出后跑一次自动备份。**永不抛异常**——它跑在退出监听里，
+ 	/// 一旦抛出去会让"记录游玩时长 / 清理运行态 / 自动关窗"全部跳过。
+@@ -257,86 +284,49 @@ public static partial class LocalApiService
+ 		}
+ 	}
+ 
+-	private static async Task<string> ResolveJavaPathAsync(AppConfig config, GameInstance instance, string minecraftVersion)
++	private static async Task<(string? Path, int RequiredMajor)> FindLaunchJavaAsync(AppConfig config, GameInstance instance, string minecraftVersion)
+ 	{
+-		if (!string.IsNullOrWhiteSpace(instance.JavaPath))
+-		{
+-			return instance.JavaPath;
+-		}
+-
+-		if (!string.IsNullOrWhiteSpace(config.JavaPath))
+-		{
+-			return config.JavaPath;
+-		}
+-
+-		List<JavaInstallation> found = JavaLocator.ScanAsync(null).GetAwaiter().GetResult();
+-		// 关键：把**游戏目录**一起传进去，让匹配走版本 JSON 里的 `javaVersion.majorVersion`（并可沿 inheritsFrom 上溯）。
+-		// 只传版本字符串时，`neoforge-21.1.230` / `1.20.1-forge-47.4.3` 这类**加载器版本 id** 解析不出主版本，
+-		// 会默认成 Java 17 ⇒ MC 1.21+ 实例的 JVM 立刻退出：
+-		//   java.lang.module.InvalidModuleDescriptorException: Unsupported major.minor version 65.0
+-		string javaGameDir = ResolveGameDirectory(config, instance);
+-		JavaInstallation match = JavaLocator.MatchForMinecraftVersion(found, minecraftVersion, javaGameDir);
+-		if (match != null)
+-		{
+-			return match.JavaPath;
+-		}
+-
+-		int requiredMajor = JavaVersionMatcher.GetRequiredJavaMajor(minecraftVersion, javaGameDir);
+-		JavaInfo any = JavaLocator.FindAsync().GetAwaiter().GetResult();
+-		if (any != null)
++		string gameDir = ResolveGameDirectory(config, instance);
++		int requiredMajor = JavaVersionMatcher.GetRequiredJavaMajor(minecraftVersion, gameDir);
++		string configured = !string.IsNullOrWhiteSpace(instance.JavaPath) ? instance.JavaPath : config.JavaPath;
++		if (!string.IsNullOrWhiteSpace(configured))
+ 		{
+-			// 只有"任意 Java"确实满足要求时才用它；主版本未知（<=0）也**不**视为兼容。
+-			if (any.VersionMajor > 0 && JavaVersionMatcher.IsCompatible(any.VersionMajor, requiredMajor))
++			// javaw.exe can omit console version output. Verify its sibling from the same installation.
++			string probePath = configured;
++			if (OperatingSystem.IsWindows() && File.Exists(configured)
++				&& Path.GetFileName(configured).Equals("javaw.exe", StringComparison.OrdinalIgnoreCase))
+ 			{
+-				return any.Path;
++				string consoleJava = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(configured))!, "java.exe");
++				if (File.Exists(consoleJava)) probePath = consoleJava;
+ 			}
+-
+-			// 2026-11-24 用户反馈「Java 缺失不能自动配置」：
+-			// 此前这里直接抛异常，提示"整合包导入会自动安装所需 Java"——
+-			// 等于让用户为了装 Java 去导入一个整合包。而自动安装能力
+-			//（JavaRuntimeService.InstallAsync，Adoptium API）早已存在，
+-			// 只是没接进启动路径。现在接上：扫不到就自动下载。
+-			try
+-			{
+-				JavaInstallation installed = await new JavaRuntimeService(Outbound.Api, _ => { })
+-					.InstallAsync(requiredMajor);
+-				if (installed != null && !string.IsNullOrWhiteSpace(installed.JavaPath))
+-				{
+-					return installed.JavaPath;
+-				}
+-			}
+-			catch (OperationCanceledException) { throw; }
+-			catch (Exception ex)
++			JavaInstallation? pinned = await JavaLocator.ValidateInstallationAsync(probePath);
++			if (pinned == null || !JavaVersionMatcher.IsCompatible(pinned.VersionMajor, requiredMajor))
+ 			{
+-				throw new InvalidOperationException(
+-					$"该版本需要 Java {requiredMajor}，自动安装失败：{ex.Message}。"
+-					+ $"请在设置中手动指定 Java {requiredMajor} 的路径。", ex);
++				string actual = pinned == null ? "无法运行或识别版本" : $"实际为 Java {pinned.VersionMajor}";
++				throw new InvalidOperationException($"已指定的 Java {actual}。该实例需要 Java {requiredMajor}，请在设置中重新选择或清除该路径以启用自动安装。");
+ 			}
+-
+-			throw new InvalidOperationException(
+-				$"该版本需要 Java {requiredMajor}，自动安装未返回可用路径。请在设置中手动指定。");
++			return (probePath == configured ? pinned.JavaPath : configured, requiredMajor);
+ 		}
+ 
+-		// 完全没找到任何 Java：同样走自动安装。
++		List<JavaInstallation> found = await JavaLocator.ScanAsync();
++		JavaInstallation? match = JavaLocator.MatchForMinecraftVersion(found, minecraftVersion, gameDir);
++		return (match?.JavaPath, requiredMajor);
++	}
++
++	private static async Task<string> ResolveJavaPathAsync(AppConfig config, GameInstance instance, string minecraftVersion)
++	{
++		var (path, requiredMajor) = await FindLaunchJavaAsync(config, instance, minecraftVersion);
++		if (path != null) return path;
+ 		try
+ 		{
+-			JavaInstallation installed = await new JavaRuntimeService(Outbound.Api, _ => { })
+-				.InstallAsync(requiredMajor);
+-			if (installed != null && !string.IsNullOrWhiteSpace(installed.JavaPath))
+-			{
+-				return installed.JavaPath;
+-			}
++			JavaInstallation installed = await new JavaRuntimeService(Outbound.Api, _ => { }).InstallAsync(requiredMajor);
++			return installed.JavaPath;
+ 		}
+-		catch (OperationCanceledException) { throw; }
+-		catch (Exception ex)
++		catch (Exception ex) when (ex is not OperationCanceledException)
+ 		{
+ 			throw new InvalidOperationException(
+-				$"未找到可用的 Java 运行时（该版本需要 Java {requiredMajor}），自动安装失败：{ex.Message}。"
+-				+ $"请在设置中手动指定 Java 路径。", ex);
++				$"该实例需要 Java {requiredMajor}，自动安装失败：{ex.Message}。请重试或在设置中选择兼容的 Java。", ex);
+ 		}
+-
+-		throw new InvalidOperationException(
+-			$"未找到可用的 Java 运行时（该版本需要 Java {requiredMajor}），自动安装未返回可用路径，请先在设置中指定 Java 路径");
+ 	}
+ 
+ 	private static string AppendJvmArgument(string existing, string argument)
+diff --git a/dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs b/dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs
+index 7e28925..23f9dd2 100644
+--- a/dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs
++++ b/dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs
+@@ -50,6 +50,10 @@ public static partial class LocalApiService
+ 		// 存活检查：原条件为 seg.Length >= 2，保持"前缀匹配"语义不变。
+ 		r.Add(ApiRoute.Range("GET", 2, Any, "存活检查", (ctx, _) => WriteHealthAsync(ctx.Response), (1, "health")));
+ 		r.Add(ApiRoute.Exact("GET", 2, "全局状态", (ctx, _) => HandleGetStateAsync(ctx.Response), (1, "state")));
++		// N09-09 补充（游戏退出显式提示）：轻量「最近一次游戏退出」状态。
++		// 与 /api/state 分开：state 要扫 Java/存档/Mod，本端点只读运行注册表，
++		// 供前端启动后观察窗口低频轮询，不给已知的首屏瓶颈加负担。
++		r.Add(ApiRoute.Exact("GET", 2, "游戏运行状态", (ctx, _) => HandleGameStatusAsync(ctx.Response), (1, "game-status")));
+ 		r.Add(ApiRoute.Exact("POST", 2, "打开日志目录", (ctx, _) =>
+ 		{
+ 			HandleOpenLogDirectory(ctx.Response);
+diff --git a/dev/PineglowLauncher/Pineglow.Launcher.Services/MinecraftDownloader.cs b/dev/PineglowLauncher/Pineglow.Launcher.Services/MinecraftDownloader.cs
+index 5ccdc9e..2e29910 100644
+--- a/dev/PineglowLauncher/Pineglow.Launcher.Services/MinecraftDownloader.cs
++++ b/dev/PineglowLauncher/Pineglow.Launcher.Services/MinecraftDownloader.cs
+@@ -1,5 +1,6 @@
+ using System;
+ using System.Collections.Generic;
++using System.Diagnostics;
+ using System.IO;
+ using System.Linq;
+ using System.Net;
+@@ -30,51 +31,64 @@ public sealed class MinecraftDownloader
+ 		_progress = progress;
+ 	}
+ 
+-	public async Task<List<VersionEntry>> FetchOnlineVersionsAsync(CancellationToken ct = default(CancellationToken))
++	public Task<List<VersionEntry>> FetchOnlineVersionsAsync(CancellationToken ct = default) =>
++		FetchOnlineVersionsAsync(ct, perSourceTimeout: null);
++
++	internal async Task<List<VersionEntry>> FetchOnlineVersionsAsync(CancellationToken ct, TimeSpan? perSourceTimeout)
+ 	{
+-		Exception lastError = null;
+-		JsonDocument doc = null;
+-		foreach (string url in MirrorHelper.GetCandidates("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"))
++		Exception? lastError = null;
++		IReadOnlyList<string> sources = MirrorHelper.GetCandidates(ManifestUrl);
++		foreach (string url in sources)
+ 		{
++			using var attempt = CancellationTokenSource.CreateLinkedTokenSource(ct);
++			if (sources.Count > 1 && perSourceTimeout.HasValue) attempt.CancelAfter(perSourceTimeout.Value);
++			string host = new Uri(url).Host;
++			var timer = Stopwatch.StartNew();
+ 			try
+ 			{
+-				using HttpResponseMessage response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
++				using HttpResponseMessage response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, attempt.Token);
++				long headersMs = timer.ElapsedMilliseconds;
+ 				response.EnsureSuccessStatusCode();
+-				await using Stream stream = await response.Content.ReadAsStreamAsync(ct);
+-				CancellationToken cancellationToken = ct;
+-				doc = await JsonDocument.ParseAsync(stream, default(JsonDocumentOptions), cancellationToken);
+-			}
+-			catch (OperationCanceledException) when (ct.IsCancellationRequested)
+-			{
+-				throw;
+-			}
+-			catch (Exception ex2) when (((ex2 is HttpRequestException || ex2 is TaskCanceledException || ex2 is IOException || ex2 is JsonException) ? 1 : 0) != 0)
+-			{
+-				lastError = ex2;
+-				_log("版本列表来源不可用，正在尝试备用下载源：" + new Uri(url).Host);
+-				continue;
++				await using Stream stream = await response.Content.ReadAsStreamAsync(attempt.Token);
++				using JsonDocument document = await JsonDocument.ParseAsync(stream, cancellationToken: attempt.Token);
++				if (document.RootElement.ValueKind != JsonValueKind.Object
++					|| !document.RootElement.TryGetProperty("versions", out JsonElement versions)
++					|| versions.ValueKind != JsonValueKind.Array)
++				{
++					throw new JsonException("版本清单缺少 versions 数组。");
++				}
++
++				var entries = new List<VersionEntry>();
++				foreach (JsonElement item in versions.EnumerateArray())
++				{
++					if (item.ValueKind != JsonValueKind.Object) continue;
++					if (!item.TryGetProperty("id", out JsonElement idValue) || idValue.ValueKind != JsonValueKind.String) continue;
++					string? id = idValue.GetString();
++					if (string.IsNullOrWhiteSpace(id)) continue;
++					entries.Add(new VersionEntry
++					{
++						Id = id,
++						Type = JsonUtil.GetString(item, "type") ?? string.Empty,
++						Url = JsonUtil.GetString(item, "url") ?? string.Empty,
++						ReleaseTime = JsonUtil.GetString(item, "releaseTime") ?? string.Empty
++					});
++				}
++				if (versions.GetArrayLength() > 0 && entries.Count == 0)
++				{
++					throw new JsonException("版本清单中没有带有效 id 的版本记录。");
++				}
++				_log($"版本清单来源 {host}：响应头 {headersMs} ms，读取与解析 {timer.ElapsedMilliseconds - headersMs} ms。");
++				return entries;
+ 			}
+-			break;
+-		}
+-		if (doc == null)
+-		{
+-			throw new HttpRequestException("无法连接 Minecraft 版本下载源，已自动尝试官方和镜像地址。请检查网络后重试。", lastError);
+-		}
+-		using (doc)
+-		{
+-			List<VersionEntry> list = new List<VersionEntry>();
+-			foreach (JsonElement item in doc.RootElement.GetProperty("versions").EnumerateArray())
++			catch (Exception ex) when (!ct.IsCancellationRequested
++				&& ex is HttpRequestException or OperationCanceledException or IOException or JsonException)
+ 			{
+-				list.Add(new VersionEntry
+-				{
+-					Id = (JsonUtil.GetString(item, "id") ?? string.Empty),
+-					Type = (JsonUtil.GetString(item, "type") ?? string.Empty),
+-					Url = (JsonUtil.GetString(item, "url") ?? string.Empty),
+-					ReleaseTime = (JsonUtil.GetString(item, "releaseTime") ?? string.Empty)
+-				});
++				lastError = ex;
++				_log($"版本清单来源 {host} 失败（{ex.GetType().Name}，{timer.ElapsedMilliseconds} ms），尝试可用的备用源。");
+ 			}
+-			return list.Where((VersionEntry v) => !string.IsNullOrWhiteSpace(v.Id)).ToList();
+ 		}
++		ct.ThrowIfCancellationRequested();
++		throw new HttpRequestException("无法连接 Minecraft 版本下载源。请检查网络、代理或下载源设置后重试。", lastError);
+ 	}
+ 
+ 	public async Task InstallVersionAsync(string gameDirectory, string versionId, CancellationToken ct = default(CancellationToken))
+diff --git a/dev/PineglowLauncher/Pineglow.Launcher.Services/PrelaunchCheck.cs b/dev/PineglowLauncher/Pineglow.Launcher.Services/PrelaunchCheck.cs
+index 964b397..f56abb6 100644
+--- a/dev/PineglowLauncher/Pineglow.Launcher.Services/PrelaunchCheck.cs
++++ b/dev/PineglowLauncher/Pineglow.Launcher.Services/PrelaunchCheck.cs
+@@ -103,6 +103,8 @@ public sealed record PrelaunchFacts(
+ 	long AvailableMemoryBytes,
+ 	int MaxMemoryMb)
+ {
++	public int JavaInstallMajor { get; init; }
++
+ 	public const long LowDiskThresholdBytes = 512L * 1024 * 1024;
+ 
+ 	/// <summary>可用内存占比达到该值时提示（不是错误，只是可能卡顿）。</summary>
+@@ -140,7 +142,7 @@ public static class PrelaunchCheckEvaluator
+ 				PrelaunchActions.SelectJava,
+ 				"选择 Java"));
+ 		}
+-		else if (!facts.JavaPathExists)
++		else if (!facts.JavaPathExists && facts.JavaInstallMajor == 0)
+ 		{
+ 			issues.Add(PrelaunchIssue.Error(
+ 				PrelaunchIssueCodes.JavaMissing,
+diff --git a/dev/PineglowLauncher/Pineglow.Launcher.Services/RunningInstanceRegistry.cs b/dev/PineglowLauncher/Pineglow.Launcher.Services/RunningInstanceRegistry.cs
+index eeceda4..25dd7d1 100644
+--- a/dev/PineglowLauncher/Pineglow.Launcher.Services/RunningInstanceRegistry.cs
++++ b/dev/PineglowLauncher/Pineglow.Launcher.Services/RunningInstanceRegistry.cs
+@@ -187,6 +187,60 @@ public static bool IsRunning(string instanceId) => IsRunning(instanceId, out _);
+ 	/// <summary>测试缝：直接登记一个 PID（通常用测试进程自己的 PID，保证"活着"）。</summary>
+ 	internal static void MarkRunningForTest(string instanceId, int pid) => MarkRunningPid(instanceId, pid);
+ 
++	/* ================= 游戏退出记录（N09-09 补充：秒退/异常退出显式提示） =================
++	 * 背景：游戏秒退时「ExitCode=…」只写启动器日志，界面无任何提示，
++	 * 用户体感是「点了开始游戏没反应」。退出监听把最近一次退出登记在这里，
++	 * 前端观察窗口经轻量端点轮询，按事件号去重后给一条持久提示。
++	 */
++
++	/// <summary>一次游戏退出记录。<see cref="EventId"/> 单调递增，供界面按事件去重。</summary>
++	public sealed record GameExitInfo(long EventId, string InstanceId, int? ExitCode, double DurationMs, DateTimeOffset StartedAt, DateTimeOffset ExitedAt)
++	{
++		/// <summary>秒退阈值：从拉起进程到退出不足 15 秒视为秒退。</summary>
++		public const double QuickExitThresholdMs = 15000;
++
++		/// <summary>秒退：进程存活不足 <see cref="QuickExitThresholdMs"/>。</summary>
++		public bool QuickExit => DurationMs < QuickExitThresholdMs;
++
++		/// <summary>需要显式提示用户：秒退，或退出码非 0（运行中崩溃）。</summary>
++		public bool NeedsNotice => QuickExit || ExitCode != 0;
++	}
++
++	private static readonly object ExitGate = new object();
++	private static long _exitEventSeq;
++	private static GameExitInfo? _lastGameExit;
++
++	/// <summary>最近一次游戏退出记录；尚无退出则为 null。线程安全。</summary>
++	public static GameExitInfo? LastGameExit
++	{
++		get { lock (ExitGate) { return _lastGameExit; } }
++	}
++
++	/// <summary>
++	/// 退出监听里调用：登记一次游戏退出并返回该记录。
++	/// 事件号在锁内自增，保证界面「先见 A、后见 B」的去重不会倒序。
++	/// </summary>
++	public static GameExitInfo RecordGameExit(string instanceId, int? exitCode, DateTimeOffset startedAt, DateTimeOffset exitedAt)
++	{
++		double durationMs = Math.Max(0, (exitedAt - startedAt).TotalMilliseconds);
++		lock (ExitGate)
++		{
++			_exitEventSeq++;
++			_lastGameExit = new GameExitInfo(_exitEventSeq, instanceId ?? string.Empty, exitCode, durationMs, startedAt, exitedAt);
++			return _lastGameExit;
++		}
++	}
++
++	/// <summary>测试缝：清空退出记录与事件号。</summary>
++	internal static void ResetGameExitForTest()
++	{
++		lock (ExitGate)
++		{
++			_lastGameExit = null;
++			_exitEventSeq = 0;
++		}
++	}
++
+ 	/// <summary>测试缝：清空注册表。</summary>
+ 	internal static void ResetForTest() => Running.Clear();
+ }
+diff --git a/scripts/test-inventory.txt b/scripts/test-inventory.txt
+index 3584cbb..49c4015 100644
+--- a/scripts/test-inventory.txt
++++ b/scripts/test-inventory.txt
+@@ -32,6 +32,7 @@ node ui/tests/current-version-errors.test.cjs
+ node ui/tests/diagnostic-history.test.cjs
+ node ui/tests/file-recovery.test.cjs
+ node ui/tests/feature-state-regression.test.cjs
++node ui/tests/game-exit-notice.test.cjs
+ node ui/tests/goal-core-flow.test.cjs
+ node ui/tests/import-cancel.test.cjs
+ node ui/tests/instance-removal.test.cjs
+diff --git a/ui/js/api-mock.js b/ui/js/api-mock.js
+index 768d2b0..e871bd5 100644
+--- a/ui/js/api-mock.js
++++ b/ui/js/api-mock.js
+@@ -180,6 +180,10 @@ SG.createMockApi = function (delay) {
+ 		async getState() {
+ 			return this._mock({ config: SG.mock.settings, memory: SG.mock.memoryRecommendation, instances: SG.mock.instances, accounts: SG.mock.accounts, java: SG.mock.java });
+ 		},
++		async getGameStatus() {
++			// N09-09 补充（游戏退出显式提示）：mock 世界里没有游戏在跑，也没有退出记录。
++			return this._mock({ lastGameExit: null });
++		},
+ 		async updateConfig(patch) {
+ 			Object.assign(SG.mock.settings, patch);
+ 			return this._mock({ ok: true, config: SG.mock.settings });
+diff --git a/ui/js/api.js b/ui/js/api.js
+index 360aebd..52a7568 100644
+--- a/ui/js/api.js
++++ b/ui/js/api.js
+@@ -265,6 +265,23 @@ SG.api = (() => {
+ 				java: (data.java || []).map(j => ({ path: j.javaPath, versionMajor: j.versionMajor, versionText: j.versionText, vendor: j.vendor, valid: !!j.isValid })),
+ 			};
+ 		},
++		/** N09-09 补充（游戏退出显式提示）：轻量「最近一次游戏退出」状态。
++		 *  只读运行注册表，不含配置与 Java 扫描——启动后观察窗口轮询用。 */
++		async getGameStatus() {
++			const data = await _req('/api/game-status');
++			const e = data && data.lastGameExit;
++			if (!e) return { lastGameExit: null };
++			return {
++				lastGameExit: {
++					eventId: Number(e.eventId) || 0,
++					instanceId: e.instanceId || '',
++					exitCode: (e.exitCode === null || e.exitCode === undefined) ? null : Number(e.exitCode),
++					durationMs: Number(e.durationMs) || 0,
++					quickExit: !!e.quickExit,
++					needsNotice: !!e.needsNotice,
++				},
++			};
++		},
+ 		async updateConfig(patch) {
+ 			await _post('/api/config', patch);
+ 			const s = await this.getState();
+@@ -517,13 +534,18 @@ SG.api = (() => {
+ 			return { ok: !!res.ok, selected: res.selected || '', useMirror: !!res.useMirror };
+ 		},
+ 		async getRemoteVersions(options) {
+-			const data = await _req('/api/versions');
++			let local = options?.preferRemote ? null : (await _req('/api/versions')).local || [];
+ 			try {
+-				const r = await _req('/api/versions/remote');
+-				return (r.versions || []).map(v => mapVersion(v, data.local));
++				const remote = await _req('/api/versions/remote');
++				const versions = remote.versions || [];
++				if (!local && versions.some(version => version.installed === undefined)) {
++					local = (await _req('/api/versions')).local || [];
++				}
++				return versions.map(version => mapVersion(version, local));
+ 			} catch (e) {
+-				const localVersions = (data.local || []).map(id => ({ id, type: 'release', releaseTime: '', sizeText: '已安装', installed: true }));
+-				if (options && options.throwOnRemoteError) {
++				local ??= await _req('/api/versions').then(data => data.local || [], () => []);
++				const localVersions = local.map(id => ({ id, type: 'release', releaseTime: '', sizeText: '已安装', installed: true }));
++				if (options?.throwOnRemoteError) {
+ 					const error = new Error((e && e.message) || String(e));
+ 					error.localVersions = localVersions;
+ 					throw error;
+@@ -861,8 +883,11 @@ SG.api = (() => {
+ 		},
+ 		async prelaunchCheck(instanceId) {
+ 			const data = await _req('/api/instances/' + encodeURIComponent(instanceId) + '/prelaunch-check');
++			if (!data || typeof data.ok !== 'boolean') return null;
+ 			return {
+-				ok: !!data.ok,
++				ok: data.ok,
++				issues: Array.isArray(data.issues) ? data.issues : [],
++				javaInstallMajor: data.javaInstallMajor || 0,
+ 				errors: data.errors || [],
+ 				warnings: data.warnings || [],
+ 				maxMemoryMb: data.maxMemoryMb || 0,
+diff --git a/ui/js/downloads.js b/ui/js/downloads.js
+index 69f5054..788f0a1 100644
+--- a/ui/js/downloads.js
++++ b/ui/js/downloads.js
+@@ -53,13 +53,13 @@ function wire(deps) {
+  *   tasks.status: 'loading' | 'ready' | 'error'
+  *     error → 显式任务错误块，**不能**假装"暂无下载任务"。
+  *   两者互不影响：版本源失败时，已有任务来自独立数据源，照常显示。
+- *   dlReqGen 请求代际：迟到的旧响应（成功或失败）都不得覆盖较新的状态或已切走的页面。 */
++ *   各分区请求代际：迟到的旧响应（成功或失败）都不得覆盖较新的状态或已切走的页面。 */
+ let dlVersionFilter = 'release';
+-let dlPollTimer = null;
+-let dlVersions = { status: 'loading', error: null, items: [] };
+-let dlTasks = { status: 'loading', error: null, items: [] };
+-let dlReqGen = 0;
+-let dlReloadInFlight = false;   // 重试防连发：按钮 disabled + 逻辑门双保险
++const emptySection = () => ({ status: 'loading', error: null, items: [] });
++let dlVersions = emptySection();
++let dlTasks = emptySection();
++const dlRequests = { versions: 0, tasks: 0 };
++const dlPending = { versions: null, tasks: null };
+ 
+ function versionRowHtml(v) {
+ 	const installed = v.installed;
+@@ -117,60 +117,81 @@ function dlTasksErrorHtml(errText) {
+ 	</div>`;
+ }
+ 
++async function loadSection(section, view = null) {
++	const generation = ++dlRequests[section];
++	const isVersions = section === 'versions';
++	let state;
++	try {
++		const items = isVersions
++			? await SG.api.getRemoteVersions({ throwOnRemoteError: true, preferRemote: true })
++			: await SG.api.getDownloads();
++		state = { status: 'ready', error: null, items: Array.isArray(items) ? items : [] };
++	} catch (error) {
++		state = {
++			status: 'error',
++			error: error?.message || String(error),
++			items: isVersions && Array.isArray(error?.localVersions) ? error.localVersions : [],
++		};
++	}
++	if (generation !== dlRequests[section] || (view && _currentView() !== 'downloads')) return false;
++	if (isVersions) dlVersions = state;
++	else dlTasks = state;
++	if (view) paintSection(view, section);
++	return true;
++}
++
+ async function renderDownloads() {
+-	const gen = ++dlReqGen;
+-	// 两个请求并发且彼此独立：任一失败都不影响另一个的结果落地（版本失败仍保留任务）。
+-	const versionsPromise = Promise.resolve()
+-		.then(() => SG.api.getRemoteVersions({ throwOnRemoteError: true }))
+-		.then(items => ({ ok: true, items: Array.isArray(items) ? items : [] }))
+-		.catch(e => ({ ok: false, error: (e && e.message) ? e.message : String(e), items: e && Array.isArray(e.localVersions) ? e.localVersions : [] }));
+-	const tasksPromise = Promise.resolve()
+-		.then(() => SG.api.getDownloads())
+-		.then(items => ({ ok: true, items: Array.isArray(items) ? items : [] }))
+-		.catch(e => ({ ok: false, error: (e && e.message) ? e.message : String(e) }));
+-	const results = await Promise.all([versionsPromise, tasksPromise]);
+-	// 关键：代际校验。迟到的旧请求（无论成功还是失败）都不得覆盖较新的状态。
+-	if (gen !== dlReqGen) return '';
+-	const vRes = results[0], tRes = results[1];
+-	dlVersions = vRes.ok
+-		? { status: 'ready', error: null, items: vRes.items }
+-		: { status: 'error', error: vRes.error, items: vRes.items };
+-	dlTasks = tRes.ok
+-		? { status: 'ready', error: null, items: tRes.items }
+-		: { status: 'error', error: tRes.error, items: [] };
+-	return downloadsPageHtml();
++	const applied = await Promise.all([loadSection('versions'), loadSection('tasks')]);
++	return applied.every(Boolean) ? downloadsPageHtml() : '';
++}
++
++function mountDownloads(view) {
++	leaveDownloads();
++	dlVersions = emptySection();
++	dlTasks = emptySection();
++	view.innerHTML = downloadsPageHtml();
++	bindDownloads(view);
++}
++
++function refreshDownloads(view) {
++	return Promise.all([reloadSection(view, 'versions'), reloadSection(view, 'tasks')]);
++}
++
++function leaveDownloads() {
++	dlRequests.versions++;
++	dlRequests.tasks++;
++	dlPending.versions = null;
++	dlPending.tasks = null;
+ }
+ 
+ /* 纯呈现层：只读 dlVersions / dlTasks / dlVersionFilter，不发请求。
+  * 这样"失败"与"成功空态"是同一次状态判定的两个分支，不可能再退化成一个。 */
+-function downloadsPageHtml() {
++function versionsHtml() {
+ 	const versions = dlVersions.items;
++	const filtered = versions.filter(v => dlVersionFilter === 'all' || v.type === dlVersionFilter);
++	const rows = filtered.slice(0, 60).map(versionRowHtml).join('');
++	if (dlVersions.status === 'error') return dlSourceErrorHtml(dlVersions.error) + rows;
++	if (dlVersions.status === 'loading') return `<div class="loading-state">${esc(t('common.loading'))}</div>`;
++	if (rows) return rows;
++	return versions.length
++		? `<div class="empty-state" data-empty="filter">${esc(t('dl.noVersionsForFilter'))}</div>`
++		: `<div class="empty-state" data-empty="source">${esc(t('dl.noVersions'))}</div>`;
++}
++
++function tasksHtml() {
+ 	const tasks = dlTasks.items;
+-	if (dlTasks.status === 'ready' && _navigationCounts) _navigationCounts.downloads = tasks.filter(x => x.status === 'queued' || x.status === 'downloading').length;
+-	const filtered = versions.filter(v => dlVersionFilter === 'all' ? true : v.type === dlVersionFilter);
+-	let vlist;
+-	if (dlVersions.status === 'error') {
+-		vlist = dlSourceErrorHtml(dlVersions.error) + filtered.slice(0, 60).map(versionRowHtml).join('');
+-	} else if (dlVersions.status === 'loading') {
+-		vlist = `<div class="loading-state">${esc(t('common.loading'))}</div>`;
+-	} else if (filtered.length) {
+-		vlist = filtered.slice(0, 60).map(versionRowHtml).join('');
+-	} else {
+-		// 成功空态：区分"源里一个都没有"与"当前筛选没命中"。
+-		vlist = versions.length
+-			? `<div class="empty-state" data-empty="filter">${esc(t('dl.noVersionsForFilter'))}</div>`
+-			: `<div class="empty-state" data-empty="source">${esc(t('dl.noVersions'))}</div>`;
+-	}
+-	let tlist;
+-	if (dlTasks.status === 'error') {
+-		tlist = dlTasksErrorHtml(dlTasks.error);
+-	} else if (dlTasks.status === 'loading') {
+-		tlist = `<div class="loading-state">${esc(t('common.loading'))}</div>`;
+-	} else if (tasks.length) {
+-		tlist = tasks.map(dlTaskHtml).join('');
+-	} else {
+-		tlist = `<div class="empty-state" style="padding:32px" data-empty="tasks"><div class="es-icon">📥</div>${esc(t('dl.noTasks'))}</div>`;
++	if (dlTasks.status === 'ready' && _navigationCounts) {
++		_navigationCounts.downloads = tasks.filter(x => x.status === 'queued' || x.status === 'downloading').length;
+ 	}
++	if (dlTasks.status === 'error') return dlTasksErrorHtml(dlTasks.error);
++	if (dlTasks.status === 'loading') return `<div class="loading-state">${esc(t('common.loading'))}</div>`;
++	if (tasks.length) return tasks.map(dlTaskHtml).join('');
++	return `<div class="empty-state" style="padding:32px" data-empty="tasks"><div class="es-icon">📥</div>${esc(t('dl.noTasks'))}</div>`;
++}
++
++function downloadsPageHtml() {
++	const vlist = versionsHtml();
++	const tlist = tasksHtml();
+ 	return `
+ 	<div class="content-view">
+ 		<div class="page-head">
+@@ -199,76 +220,92 @@ function downloadsPageHtml() {
+ 	</div>`;
+ }
+ 
+-/* CV-04：重载下载页（筛选切换 / 下载排队 / 重试都走这里）。
+- * - 防连发：dlReloadInFlight 逻辑门 + 触发按钮 disabled，进行中的重复点击不产生并发请求；
+- * - 页面已切走（currentView !== 'downloads'）时不写 DOM，旧请求结束不会覆盖较新状态；
+- * - 重渲染后错误块自然消失（恢复），dlVersionFilter 是模块级状态 → 版本筛选被保留。 */
+-async function reloadDownloadsView(el, triggerBtn) {
+-	if (dlReloadInFlight) return false;
+-	dlReloadInFlight = true;
+-	if (triggerBtn && typeof triggerBtn === 'object') triggerBtn.disabled = true;
+-	let rendered = false;
++function paintSection(view, section) {
++	if (section === 'versions') {
++		const list = view.querySelector('#versionList');
++		if (!list) return;
++		list.innerHTML = versionsHtml();
++		bindVersionList(view, list);
++	} else {
++		const list = view.querySelector('#dlTasks');
++		if (!list) return;
++		list.innerHTML = tasksHtml();
++		bindTaskList(view, list);
++	}
++}
++
++async function reloadSection(view, section, button) {
++	if (_currentView() !== 'downloads' || dlPending[section]) return false;
++	if (button) button.disabled = true;
++	const request = loadSection(section, view);
++	dlPending[section] = request;
+ 	try {
+-		const html = await renderDownloads();
+-		if (!html) return false;                        // 代际已过期：更新的请求已接管
+-		if (_currentView() !== 'downloads') return false;  // 页面已切走：绝不写 DOM
+-		const view = document.getElementById('view-downloads') || el;
+-		if (!view) return false;
+-		view.innerHTML = html;
+-		bindDownloads(view);
+-		rendered = true;
+-		return true;
++		return await request;
+ 	} finally {
+-		dlReloadInFlight = false;
+-		// 没有重渲染（页面已切走 / 代际过期）时把按钮恢复可用。
+-		// 否则用户切走再回来会看到一个永远禁用的重试按钮（DOM 没被替换，disabled 就留在原地）。
+-		if (!rendered && triggerBtn && typeof triggerBtn === 'object') triggerBtn.disabled = false;
++		if (dlPending[section] === request) dlPending[section] = null;
++		if (button) button.disabled = false;
+ 	}
+ }
+ 
+-function bindDownloads(el) {
+-	el.querySelectorAll('[data-vfilter]').forEach(b => b.addEventListener('click', async () => {
+-		dlVersionFilter = b.dataset.vfilter;   // 筛选是模块级状态：重试/重渲染后保持
+-		await reloadDownloadsView(el);
++function bindDownloads(view) {
++	view.querySelectorAll('[data-vfilter]').forEach(button => button.addEventListener('click', () => {
++		dlVersionFilter = button.dataset.vfilter;
++		view.querySelectorAll('[data-vfilter]').forEach(item => {
++			item.classList.toggle('active', item.dataset.vfilter === dlVersionFilter);
++		});
++		paintSection(view, 'versions');
++		return reloadSection(view, 'versions');
++	}));
++	bindVersionList(view, view.querySelector('#versionList') || view);
++	bindTaskList(view, view.querySelector('#dlTasks') || view);
++}
++
++function bindVersionList(view, list) {
++	list.querySelectorAll('[data-dl-retry]').forEach(button => button.addEventListener('click', () => {
++		return reloadSection(view, 'versions', button);
+ 	}));
+-	el.querySelectorAll('[data-dlver]').forEach(b => b.addEventListener('click', async () => {
+-		const id = b.dataset.dlver;
+-		const original = b.textContent;
+-		// 与 Play 按钮相同的形变：先固定当前宽度，再收缩为圆形加载
+-		const full = b.offsetWidth;
+-		b.style.width = full + 'px';
+-		void b.offsetWidth;
+-		b.classList.add('is-queuing');
+-		b.style.width = '28px';
+-		b.setAttribute('aria-label', t('dl.queuing'));
+-		// 动效完整播完（约 0.9 秒）后再刷新列表，即使请求很快返回也不截断动画
+-		const minWait = new Promise(res => setTimeout(res, 900));
++	list.querySelectorAll('[data-dlver]').forEach(button => button.addEventListener('click', async () => {
++		if (button.disabled) return;
++		button.disabled = true;
++		const id = button.dataset.dlver;
++		const full = button.offsetWidth;
++		button.style.width = full + 'px';
++		void button.offsetWidth;
++		button.classList.add('is-queuing');
++		button.style.width = '28px';
++		button.setAttribute('aria-label', t('dl.queuing'));
++		const minWait = new Promise(resolve => setTimeout(resolve, 900));
+ 		try {
+ 			await SG.api.downloadVersion(id);
+ 			await minWait;
+ 			_toast(t('dl.queued', { id }));
+-			await reloadDownloadsView(el);
+-		} catch (e) {
++			await reloadSection(view, 'tasks');
++		} catch (error) {
+ 			await minWait;
+-			// 失败时展开回原按钮，避免一直停在加载状态
+-			b.classList.remove('is-queuing');
+-			b.removeAttribute('aria-label');
+-			b.style.width = full + 'px';
+-			setTimeout(() => { b.style.width = ''; }, 900);
+-			b.textContent = original;
+-			_toast(t('dl.downloadFailed') + (e.message || t('common.unknownError')));
++			_toast(t('dl.downloadFailed') + (error.message || t('common.unknownError')));
++		} finally {
++			button.disabled = false;
++			button.classList.remove('is-queuing');
++			button.removeAttribute('aria-label');
++			button.style.width = full + 'px';
++			setTimeout(() => { button.style.width = ''; }, 900);
+ 		}
+ 	}));
+-	// CV-04：真实的"重试"入口（版本源与下载任务各自独立）。
+-	el.querySelectorAll('[data-dl-retry]').forEach(b => b.addEventListener('click', () => { reloadDownloadsView(el, b); }));
+-	el.querySelectorAll('[data-dl-tasks-retry]').forEach(b => b.addEventListener('click', () => { reloadDownloadsView(el, b); }));
++}
++
++function bindTaskList(view, list) {
++	list.querySelectorAll('[data-dl-tasks-retry]').forEach(button => button.addEventListener('click', () => {
++		return reloadSection(view, 'tasks', button);
++	}));
+ }
+ 
+ /* ---------------- 对外表面（launcher.js / 测试经 SG.downloads 调用） ---------------- */
+ SG.downloads = {
+ 	render: renderDownloads,
+ 	bind: bindDownloads,
+-	reload: reloadDownloadsView,
++	mount: mountDownloads,
++	refresh: refreshDownloads,
++	leave: leaveDownloads,
+ 	getState() {
+ 		return {
+ 			versions: { status: dlVersions.status, error: dlVersions.error },
+@@ -277,11 +314,9 @@ SG.downloads = {
+ 	},
+ 	reset() {
+ 		dlVersionFilter = 'release';
+-		dlPollTimer = null;
+-		dlVersions = { status: 'loading', error: null, items: [] };
+-		dlTasks = { status: 'loading', error: null, items: [] };
+-		dlReqGen = 0;
+-		dlReloadInFlight = false;
++		leaveDownloads();
++		dlVersions = emptySection();
++		dlTasks = emptySection();
+ 	},
+ 	// launcher.js 启动时注入基础设施（toast / currentView / navigationCounts），单向
+ 	__wire: wire,
+diff --git a/ui/js/i18n.js b/ui/js/i18n.js
+index e1d200d..dc70b4e 100644
+--- a/ui/js/i18n.js
++++ b/ui/js/i18n.js
+@@ -624,11 +624,15 @@ const DICT = {
+ 
+ 		// 启动
+ 		'launch.selectFirst': '请先选择一个实例',
++		'launch.checking': '正在检查游戏和 Java 环境…',
++		'launch.preparingJava': '正在准备 Java {major}，完成后将启动游戏…',
+ 		'launch.starting': '正在启动「{name}」…',
+ 		'launch.game': '游戏',
+ 		'launch.sent': '已发出启动指令',
+ 		'launch.failed': '启动失败',
+ 		'launch.failedPrefix': '启动失败：',
++		'launch.exitNotice': '游戏进程已退出：ExitCode {code}，共运行 {seconds} 秒。若未能进入游戏，请在「设置 → 本地诊断」查看日志。',
++		'launch.exitUnknownCode': '未知',
+ 		'launch.checkTitle': '启动前检查未通过',
+ 		'launch.checkIncompleteTitle': '启动前检查未完成',
+ 		'launch.checkIncompleteDesc': '尚未启动游戏。请重试检查，确认环境可用后再启动。',
+@@ -1253,11 +1257,15 @@ const DICT = {
+ 		'dl.noVersionsForFilter': 'No versions match this filter — try another filter.',
+ 
+ 		'launch.selectFirst': 'Please select an instance first',
++		'launch.checking': 'Checking the game and Java setup…',
++		'launch.preparingJava': 'Preparing Java {major} before launching the game…',
+ 		'launch.starting': 'Launching "{name}"…',
+ 		'launch.game': 'Game',
+ 		'launch.sent': 'Launch command sent',
+ 		'launch.failed': 'Launch failed',
+ 		'launch.failedPrefix': 'Launch failed: ',
++		'launch.exitNotice': 'Game process exited: ExitCode {code}, ran {seconds}s. If the game did not start, check logs in Settings > Local Diagnostics.',
++		'launch.exitUnknownCode': 'unknown',
+ 		'launch.checkTitle': 'Pre-launch check failed',
+ 		'launch.checkIncompleteTitle': 'Pre-launch check incomplete',
+ 		'launch.checkIncompleteDesc': 'The game has not started. Retry the check before launching.',
+diff --git a/ui/js/launcher.js b/ui/js/launcher.js
+index 2b9154b..7e00665 100644
+--- a/ui/js/launcher.js
++++ b/ui/js/launcher.js
+@@ -17,13 +17,15 @@ function sendNative(msg) {
+ 
+ /* ---------------- toast ---------------- */
+ let toastTimer;
+-function toast(msg) {
++function toast(msg, durationMs) {
+ 	const el = document.getElementById('toast');
+ 	if (!el) return;
+ 	el.textContent = msg;
+ 	el.classList.add('show');
+ 	clearTimeout(toastTimer);
+-	toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
++	// durationMs 可选：退出提示这类需要读完的消息用更长停留，其余沿用 2.2 秒
++	const ms = Number.isFinite(durationMs) && durationMs > 0 ? durationMs : 2200;
++	toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+ }
+ window.SG = window.SG || {};
+ SG.toast = toast;
+@@ -2008,6 +2010,10 @@ async function goTo(nav) {
+ 	if (nav === 'content' && currentView !== 'content') {
+ 		contentPageGen = myseq;
+ 	}
++	if (currentView === 'downloads' && nav !== 'downloads') {
++		SG.downloads.leave();
++		invalidate('downloads');
++	}
+ 	if (currentView === 'skins' && nav !== 'skins') SG.skins.dispose();
+ 	if (currentView === 'playtime' && nav !== 'playtime' && SG.playtime) SG.playtime.dispose();
+ 	document.querySelectorAll('.view').forEach(v => { v.hidden = true; });
+@@ -2017,7 +2023,11 @@ async function goTo(nav) {
+ 	// 关键（v5）：进入 content 时记录本次 goTo 的 pageGen。提交结果前再校验，
+ 	// 避免"旧 renderContent 写空 innerHTML + 设置 rendered + 绑定事件"。
+ 	let expectedPageGen = (nav === 'content') ? contentPageGen : null;
+-	if (!el.dataset.rendered) {
++	const mountDownloads = nav === 'downloads' && !el.dataset.rendered;
++	if (mountDownloads) {
++		SG.downloads.mount(el);
++		el.dataset.rendered = '1';
++	} else if (!el.dataset.rendered) {
+ 		el.innerHTML = '<div style="padding:40px;color:var(--muted,#8b91a1);font-size:13px">' + esc(t('common.loading')) + '</div>';
+ 		// 关键：把 render 结果存到局部变量，提交 DOM 前再检查 navSeq。
+ 		// 否则过期请求的 render() 结果（可能为空字符串）会先写入 el.innerHTML，
+@@ -2057,6 +2067,7 @@ async function goTo(nav) {
+ 	updateShell(nav);
+ 	currentView = nav;
+ 	try { if (('#' + nav) !== location.hash) history.replaceState(null, '', '#' + nav); } catch (e) { /* file:// 下忽略 */ }
++	if (mountDownloads) await SG.downloads.refresh(el);
+ }
+ SG.goTo = goTo;
+ 
+@@ -2123,9 +2134,12 @@ async function doLaunch(instanceId, label) {
+ 	try {
+ 	// 启动前环境检查
+ 	let check;
++	toast(t('launch.checking'));
++	setPlayLaunching(true, false, t('launch.checking'));
+ 	try {
+ 		check = await SG.api.prelaunchCheck(instanceId);
+ 	} catch (e) { check = null; }
++	finally { setPlayLaunching(false); }
+ 	if (!check || typeof check.ok !== 'boolean') {
+ 		openModal(`<div class="modal-title">${esc(t('launch.checkIncompleteTitle'))}</div>
+ 			<p>${esc(t('launch.checkIncompleteDesc'))}</p>
+@@ -2181,12 +2195,12 @@ async function doLaunch(instanceId, label) {
+ 		document.getElementById('pcOk').onclick = async () => {
+ 			if (launchInFlight) return;
+ 			launchInFlight = true;
+-			try { closeModal(); await doLaunchInternal(instanceId, label); }
++			try { closeModal(); await doLaunchInternal(instanceId, label, check.javaInstallMajor); }
+ 			finally { launchInFlight = false; }
+ 		};
+ 		return;
+ 	}
+-	await doLaunchInternal(instanceId, label);
++	await doLaunchInternal(instanceId, label, check.javaInstallMajor);
+ 	} finally { launchInFlight = false; }
+ }
+ 
+@@ -2199,7 +2213,7 @@ const PLAY_DONE_MS = 1500;        // 成功对勾停留时长，之后按钮展
+ const PLAY_MORPH_MS = 500;        // 与 CSS 中宽度过渡时长保持一致
+ // 形变链：宽按钮 → 圆形加载 → (成功)圆形对勾 → 宽按钮
+ // 宽度必须在两个像素值之间过渡（auto 无法过渡），因此收缩前记录实际宽度，展开后再清除内联宽度
+-function setPlayLaunching(on, ok) {
++function setPlayLaunching(on, ok, label = t('home.play')) {
+ 	clearTimeout(playLaunchTimer);
+ 	clearTimeout(playDoneTimer);
+ 	clearTimeout(playSettleTimer);
+@@ -2218,7 +2232,7 @@ function setPlayLaunching(on, ok) {
+ 		btn.style.width = '44px';
+ 		// 文字在加载/完成态被隐藏，这里保留可访问名称并标记忙碌状态
+ 		btn.setAttribute('aria-busy', 'true');
+-		btn.setAttribute('aria-label', t('home.play'));
++		btn.setAttribute('aria-label', label);
+ 		return;
+ 	}
+ 	const wait = Math.max(0, PLAY_LAUNCH_MIN_MS - (Date.now() - playLaunchStartedAt));
+@@ -2242,14 +2256,18 @@ function expandPlayBtn() {
+ 	playSettleTimer = setTimeout(() => { btn.style.width = ''; }, PLAY_MORPH_MS);
+ }
+ 
+-function doLaunchInternal(instanceId, label) {
+-	toast(t('launch.starting', { name: label || t('launch.game') }));
+-	setPlayLaunching(true);
++function doLaunchInternal(instanceId, label, javaInstallMajor) {
++	const message = Number.isInteger(javaInstallMajor) && javaInstallMajor > 0
++		? t('launch.preparingJava', { major: javaInstallMajor })
++		: t('launch.starting', { name: label || t('launch.game') });
++	toast(message);
++	setPlayLaunching(true, false, message);
+ 	return SG.api.launchInstance(instanceId)
+ 		.then(r => {
+ 			setPlayLaunching(false, !!(r && r.ok));
+ 			if (r && r.ok) {
+ 				toast(t('launch.sent'));
++				startGameExitWatch();
+ 				// 快捷操作：启动后最小化启动器
+ 				const cfg = STATE.config || {};
+ 				if (cfg.minimizeOnLaunch) {
+@@ -2261,6 +2279,80 @@ function doLaunchInternal(instanceId, label) {
+ 		.catch(err => { setPlayLaunching(false); toast(t('launch.failedPrefix') + ((err && err.message) || t('common.unknownError'))); });
+ }
+ 
++/* ---------------- 游戏退出显式提示（N09-09 补充） ----------------
++ * 背景：用户反馈「启动不了游戏、点了没反应」——游戏秒退时退出码只进日志，
++ * 界面无任何提示。现在启动成功后开一个观察窗口轮询轻量端点 /api/game-status，
++ * 发现「秒退（<15 秒）或退出码非 0」的退出就给一条持久 toast；
++ * 正常长会话结束不打扰。同一退出事件只提示一次（按事件号去重）。 */
++const EXIT_NOTICE_MS = 10000;           // 退出提示停留时长：比普通 toast 持久，足够读完
++const EXIT_WATCH_FAST_MS = 2000;        // 启动后快轮询：秒退发生在头几秒
++const EXIT_WATCH_SLOW_MS = 10000;       // 一分钟后降频：覆盖运行中崩溃
++const EXIT_WATCH_FAST_WINDOW_MS = 60000;
++let exitWatchBaselineId = 0;   // 已见过的最大退出事件号；更早的退出（含启动器重启前历史）不再提示
++let exitWatchTimer = null;
++let exitWatchFastUntil = 0;
++
++// 判定（纯逻辑）：一次状态查询要不要提示。事件号不大于基线 = 已见过；
++// needsNotice=false（正常长会话结束）只静默推进基线，不打扰用户。
++function handleGameExitStatus(status) {
++	const exit = status && status.lastGameExit;
++	const eventId = exit ? Number(exit.eventId) || 0 : 0;
++	if (!exit || eventId <= Number(exitWatchBaselineId || 0)) return 'none';
++	exitWatchBaselineId = eventId;
++	if (exit.needsNotice) {
++		toast(gameExitNoticeText(exit), EXIT_NOTICE_MS);
++		return 'notified';
++	}
++	return 'seen';
++}
++
++// 文案（纯函数）：退出码 + 运行时长，并把用户引到日志入口。
++function gameExitNoticeText(exit) {
++	const code = (exit.exitCode === null || exit.exitCode === undefined)
++		? t('launch.exitUnknownCode')
++		: String(exit.exitCode);
++	const seconds = Math.max(0, Math.round((Number(exit.durationMs) || 0) / 1000));
++	return t('launch.exitNotice', { code, seconds });
++}
++
++function stopGameExitWatch() {
++	clearTimeout(exitWatchTimer);
++	exitWatchTimer = null;
++}
++
++function scheduleGameExitTick(delayMs) {
++	clearTimeout(exitWatchTimer);
++	exitWatchTimer = setTimeout(gameExitTick, delayMs);
++	// node 测试夹具里不要让观察窗口的定时器吊住进程；浏览器里 setTimeout 返回数字，无 unref
++	if (exitWatchTimer && typeof exitWatchTimer.unref === 'function') exitWatchTimer.unref();
++}
++
++async function gameExitTick() {
++	try {
++		const result = handleGameExitStatus(await SG.api.getGameStatus());
++		if (result !== 'none') { stopGameExitWatch(); return; }
++	} catch (e) {
++		// 查询失败不打断观察窗口：下次轮询再试
++	}
++	scheduleGameExitTick(Date.now() < exitWatchFastUntil ? EXIT_WATCH_FAST_MS : EXIT_WATCH_SLOW_MS);
++}
++
++// 启动成功后调用：先静默采纳当前事件号为基线（本次启动之前的退出历史不再提示），
++// 再进入观察窗口；看见本次退出后窗口收摊，下次启动重新开窗。返回 Promise 供测试等待。
++function startGameExitWatch() {
++	if (!SG.api || typeof SG.api.getGameStatus !== 'function') return Promise.resolve();
++	return (async () => {
++		try {
++			const status = await SG.api.getGameStatus();
++			const exit = status && status.lastGameExit;
++			const eventId = exit ? Number(exit.eventId) || 0 : 0;
++			if (eventId > Number(exitWatchBaselineId || 0)) exitWatchBaselineId = eventId;
++		} catch (e) {}
++		exitWatchFastUntil = Date.now() + EXIT_WATCH_FAST_WINDOW_MS;
++		scheduleGameExitTick(EXIT_WATCH_FAST_MS);
++	})();
++}
++
+ /* ---------------- Play 页 ---------------- */
+ function bindHome(el) {
+ 	// Phase 3A：只有 linkOk=1 的官方链接才打开，否则跳转 News 页（实现在 js/news.js）
+@@ -2771,7 +2863,8 @@ async function init() {
+ 	if (startNav === 'content') {
+ 		try { await loadState(); } catch (e) { /* loadState 内部已降级 */ }
+ 	}
+-	await goTo(VIEWS[startNav] ? startNav : 'home');
++	if (startNav === 'downloads') void goTo(startNav);
++	else await goTo(VIEWS[startNav] ? startNav : 'home');
+ 	window.addEventListener('hashchange', () => {
+ 		const nav = (location.hash || '').replace('#', '');
+ 		if (VIEWS[nav] && nav !== currentView) goTo(nav);
+@@ -3096,6 +3189,14 @@ SG.__test__ = {
+ 	renderUpdateReady,
+ 	renderInstallations,
+ 	openInstanceMenu,
++	// N09-09 补充（游戏退出显式提示）：判定与文案是纯逻辑，直测防字错；
++	// 观察窗口生命周期供行为测试驱动。生产路径不引用 SG.__test__。
++	handleGameExitStatus,
++	gameExitNoticeText,
++	startGameExitWatch,
++	stopGameExitWatch,
++	getExitWatchBaseline() { return exitWatchBaselineId; },
++	setExitWatchBaseline(v) { exitWatchBaselineId = Number(v) || 0; },
+ };
+ 
+ /* ---------------- Gate R2 测试导出（仅在测试环境暴露） ----------------
+diff --git a/ui/js/settings.js b/ui/js/settings.js
+index 8c9f50d..67d3d55 100644
+--- a/ui/js/settings.js
++++ b/ui/js/settings.js
+@@ -88,7 +88,9 @@ function sourceLabel(key) {
+ 	const names = { official: t('set.sourceOfficial'), bmclapi: 'BMCLAPI' };
+ 	return names[key] || key || t('set.sourceOfficial');
+ }
++let sourceSaving = false;
+ async function openSourcePicker() {
++	if (sourceSaving) return;
+ 	const host = _openModal(`<div class="modal-title">${esc(t('set.sourceName'))}</div>
+ 		<div class="source-list"><div class="loading-state">${esc(t('common.loading'))}</div></div>
+ 		<div class="modal-actions"><button class="modal-btn" id="scClose">${esc(t('common.close'))}</button></div>`);
+@@ -107,11 +109,10 @@ async function openSourcePicker() {
+ 			return `<button class="source-option" data-source="${esc(s.key)}"><span class="source-name">${esc(sourceLabel(s.key))}</span>
+ 				<span class="source-lat">${esc(latency)}</span>${s.key === selected ? '<span class="source-check">✓</span>' : ''}</button>`;
+ 		}).join('');
+-		let saving = false;
+ 		const sourceEls = host.querySelectorAll('.source-option');
+ 		sourceEls.forEach(opt => opt.addEventListener('click', async () => {
+-			if (saving || !isCurrent()) return;
+-			saving = true;
++			if (sourceSaving || !isCurrent()) return;
++			sourceSaving = true;
+ 			sourceEls.forEach(button => { button.disabled = true; });
+ 			try {
+ 				const result = await SG.api.selectSource(opt.dataset.source);
+@@ -120,11 +121,11 @@ async function openSourcePicker() {
+ 				_getState().config.useMirror = result.useMirror;
+ 				_toast(t('set.sourceSwitched', { name: sourceLabel(result.selected) }));
+ 				if (isCurrent()) _closeModal();
+-				invalidate('settings');
++				_invalidate('settings');
+ 				const button = document.getElementById('btnSourceChange');
+ 				if (button) button.textContent = t('set.sourceCurrent', { name: sourceLabel(result.selected) });
+ 			} catch (error) { _toast(t('set.sourceSwitchFailed') + (error.message || t('common.unknownError'))); }
+-			finally { saving = false; sourceEls.forEach(button => { button.disabled = false; }); }
++			finally { sourceSaving = false; sourceEls.forEach(button => { button.disabled = false; }); }
+ 		}));
+ 	} catch (error) {
+ 		if (!isCurrent()) return;
+diff --git a/ui/tests/current-version-errors.test.cjs b/ui/tests/current-version-errors.test.cjs
+index a2a8de6..c7c0dff 100644
+--- a/ui/tests/current-version-errors.test.cjs
++++ b/ui/tests/current-version-errors.test.cjs
+@@ -102,6 +102,108 @@ function launchHarness(check) {
+ 	return { ctx, host, calls, document };
+ }
+ 
++test('N09-09: prelaunch API preserves structured remediation and rejects malformed success', async () => {
++	const ctx = {
++		SG: {}, location: { protocol: 'http:' }, document: { querySelector() { return null; } },
++		setTimeout, URL, URLSearchParams,
++	};
++	ctx.window = ctx;
++	let data = {
++		ok: false, errors: ['invalid Java'], warnings: [],
++		issues: [{ code: 'java.resolve-failed', severity: 'error', message: 'invalid Java', action: 'select-java' }],
++	};
++	ctx.fetch = async () => ({ ok: true, json: async () => data });
++	vm.createContext(ctx);
++	vm.runInContext(API_JS, ctx);
++	assert.equal((await ctx.SG.api.prelaunchCheck('test')).issues?.[0]?.action, 'select-java');
++	data = { ok: 'false' };
++	assert.equal((await ctx.SG.api.prelaunchCheck('test'))?.ok === true, false);
++});
++
++test('N09-09: the Play button shows busy during preflight and launches once', async () => {
++	const check = deferred();
++	const h = launchHarness(() => check.p);
++	const button = h.document.createElement('button');
++	button.id = 'btnPlay';
++	h.host.appendChild(button);
++	const pending = h.ctx.doLaunch('fixture');
++	const busyWhileChecking = button.getAttribute('aria-busy');
++	check.resolve({ ok: true });
++	await pending;
++	assert.equal(busyWhileChecking, 'true');
++	assert.equal(h.calls.launches, 1);
++});
++
++test('N09-10: a pending version list never hides the download shell or the returned queue', async () => {
++	const delayed = deferred();
++	const h = loadLauncher({
++		versions: () => delayed.p,
++		tasks: () => [{ name: 'pending-versions-visible-queue', status: 'downloading' }],
++	});
++	await h.T.goTo('home');
++	const opening = h.T.goTo('downloads');
++	await flush();
++	const shellVisible = !h.viewDownloads.hidden;
++	const queueVisible = h.viewDownloads.querySelector('#dlTasks')?.innerHTML.includes('pending-versions-visible-queue');
++	delayed.reject(new Error('controlled timeout'));
++	await opening;
++	assert.equal(shellVisible, true);
++	assert.equal(queueVisible, true);
++	assert.ok(h.viewDownloads.querySelector('[data-dl-retry]'));
++});
++
++test('N09-10: a pending queue cannot hide the returned version list', async () => {
++	const delayed = deferred();
++	const h = loadLauncher({
++		versions: () => [{ id: 'ready-version', type: 'release' }],
++		tasks: () => delayed.p,
++	});
++	const opening = h.T.goTo('downloads');
++	await flush();
++	const visible = !h.viewDownloads.hidden && !!h.viewDownloads.querySelector('[data-dlver="ready-version"]');
++	delayed.reject(new Error('controlled queue failure'));
++	await opening;
++	assert.equal(visible, true);
++	assert.ok(h.viewDownloads.querySelector('[data-dl-tasks-retry]'));
++});
++
++test('N09-10: leaving and reopening downloads discards the old pending response', async () => {
++	const old = deferred();
++	const h = loadLauncher({
++		versions: n => n === 1 ? old.p : [{ id: 'new-open', type: 'release' }],
++		tasks: () => [],
++	});
++	const first = h.T.goTo('downloads');
++	await flush();
++	await h.T.goTo('home');
++	await h.T.goTo('downloads');
++	old.resolve([{ id: 'old-open', type: 'release' }]);
++	await first;
++	assert.ok(h.viewDownloads.querySelector('[data-dlver="new-open"]'));
++	assert.equal(h.viewDownloads.querySelector('[data-dlver="old-open"]'), null);
++});
++
++test('N09-11: the download page can use remote installed flags without a redundant local list', async () => {
++	const calls = [];
++	const ctx = {
++		SG: {}, location: { protocol: 'http:' }, document: { querySelector() { return null; } },
++		setTimeout, URL, URLSearchParams,
++	};
++	ctx.window = ctx;
++	ctx.fetch = async url => {
++		calls.push(url);
++		const data = url.endsWith('/remote')
++			? { versions: [{ id: 'installed-version', type: 'release', installed: true }] }
++			: { local: ['installed-version'] };
++		return { ok: true, json: async () => data };
++	};
++	vm.createContext(ctx);
++	vm.runInContext(API_JS, ctx);
++	const versions = await ctx.SG.api.getRemoteVersions({ preferRemote: true, throwOnRemoteError: true });
++	assert.equal(versions[0].installed, true);
++	assert.deepEqual(calls, ['/api/versions/remote']);
++});
++
+ test('CV-08: thrown/null/malformed checks fail closed; failed retry never launches', async () => {
+ 	for (const result of [null, {}, { ok: 'true' }]) {
+ 		const h = launchHarness(() => result); await h.ctx.doLaunch('i1');
+@@ -469,24 +571,24 @@ test('CV-04: 失败 → 重试仍失败 → 重试成功（错误块消失，列
+ 		tasks: () => [],
+ 	});
+ 	await T.goTo('downloads');
+-	assert.match(viewDownloads.innerHTML, /data-error="1"/, '首次进入即为失败态');
+-	assert.match(viewDownloads.innerHTML, /第一次失败/, '首次失败的技术详情应落地');
++	assert.match(viewDownloads.querySelector('#versionList').innerHTML, /data-error="1"/, '首次进入即为失败态');
++	assert.match(viewDownloads.querySelector('#versionList').innerHTML, /第一次失败/, '首次失败的技术详情应落地');
+ 
+ 	// 第一次重试：仍然失败，必须还能再重试（失败后重试按钮仍可用）
+ 	let btn = viewDownloads.querySelector('[data-dl-retry]');
+ 	assert.ok(btn, '应有重试按钮');
+ 	btn.dispatchEvent('click', {});
+ 	await flush();
+-	assert.match(viewDownloads.innerHTML, /data-error="1"/, '重试仍失败时必须继续显示错误块');
+-	assert.match(viewDownloads.innerHTML, /第二次仍失败/, '更新后的技术详情应替换旧错误');
++	assert.match(viewDownloads.querySelector('#versionList').innerHTML, /data-error="1"/, '重试仍失败时必须继续显示错误块');
++	assert.match(viewDownloads.querySelector('#versionList').innerHTML, /第二次仍失败/, '更新后的技术详情应替换旧错误');
+ 	btn = viewDownloads.querySelector('[data-dl-retry]');
+ 	assert.ok(btn, '第二次失败后重试按钮仍必须存在');
+ 
+ 	// 第二次重试：成功 → 错误块消失，列表恢复
+ 	btn.dispatchEvent('click', {});
+ 	await flush();
+-	assert.doesNotMatch(viewDownloads.innerHTML, /data-error="1"/, '恢复后必须移除错误块');
+-	assert.match(viewDownloads.innerHTML, /1\.21\.4/, '恢复后应显示版本列表');
++	assert.doesNotMatch(viewDownloads.querySelector('#versionList').innerHTML, /data-error="1"/, '恢复后必须移除错误块');
++	assert.match(viewDownloads.querySelector('#versionList').innerHTML, /1\.21\.4/, '恢复后应显示版本列表');
+ 	assert.equal(T.getDownloadsState().versions.status, 'ready');
+ 	assert.equal(T.getDownloadsState().versions.error, null);
+ 	assert.equal(T.getDownloadsState().tasks.status, 'ready', '任务区独立：不应被版本源的失败/恢复影响');
+@@ -572,20 +674,20 @@ test('CV-04: 恢复后移除错误并保留版本筛选', async () => {
+ 		tasks: () => [],
+ 	});
+ 	await T.goTo('downloads');
+-	assert.match(viewDownloads.innerHTML, /1\.20\.1/, '默认 release 筛选应显示正式版');
++	assert.match(viewDownloads.querySelector('#versionList').innerHTML, /1\.20\.1/, '默认 release 筛选应显示正式版');
+ 
+ 	// 切到快照筛选（失败前设置的筛选状态必须在重试后保留）
+ 	viewDownloads.querySelector('[data-vfilter="snapshot"]').dispatchEvent('click', {});
+ 	await flush();
+-	assert.match(viewDownloads.innerHTML, /data-error="1"/, '该次请求失败应显示错误块');
+-	assert.match(viewDownloads.innerHTML, /class="filter active" data-vfilter="snapshot"/, '错误态下筛选仍应保持为快照');
++	assert.match(viewDownloads.querySelector('#versionList').innerHTML, /data-error="1"/, '该次请求失败应显示错误块');
++	assert.equal(viewDownloads.querySelector('[data-vfilter="snapshot"]').classList.contains('active'), true, '错误态下筛选仍应保持为快照');
+ 
+ 	viewDownloads.querySelector('[data-dl-retry]').dispatchEvent('click', {});
+ 	await flush();
+-	assert.doesNotMatch(viewDownloads.innerHTML, /data-error="1"/, '恢复后错误块必须移除');
+-	assert.match(viewDownloads.innerHTML, /24w20a/, '恢复后应显示快照版本');
+-	assert.doesNotMatch(viewDownloads.innerHTML, /1\.21\.4/, '恢复后仍应保留快照筛选（正式版被过滤）');
+-	assert.match(viewDownloads.innerHTML, /class="filter active" data-vfilter="snapshot"/, '恢复后筛选必须保留');
++	assert.doesNotMatch(viewDownloads.querySelector('#versionList').innerHTML, /data-error="1"/, '恢复后错误块必须移除');
++	assert.match(viewDownloads.querySelector('#versionList').innerHTML, /24w20a/, '恢复后应显示快照版本');
++	assert.doesNotMatch(viewDownloads.querySelector('#versionList').innerHTML, /1\.21\.4/, '恢复后仍应保留快照筛选（正式版被过滤）');
++	assert.equal(viewDownloads.querySelector('[data-vfilter="snapshot"]').classList.contains('active'), true, '恢复后筛选必须保留');
+ 	assert.equal(T.getDownloadsState().versions.status, 'ready');
+ });
+ 
+@@ -615,7 +717,7 @@ test('CV-04: 页面已切走时，旧请求结束不写 DOM', async () => {
+ 		tasks: () => [],
+ 	});
+ 	await T.goTo('downloads');
+-	const before = viewDownloads.innerHTML;
++	const before = viewDownloads.querySelector('#versionList').innerHTML;
+ 	assert.match(before, /data-error="1"/);
+ 
+ 	await T.goTo('home');
+@@ -623,7 +725,7 @@ test('CV-04: 页面已切走时，旧请求结束不写 DOM', async () => {
+ 	const btn = viewDownloads.querySelector('[data-dl-retry]');
+ 	btn.dispatchEvent('click', {});
+ 	await flush();
+-	assert.equal(viewDownloads.innerHTML, before, '页面已切走：旧请求结束后不得改写该页 DOM');
++	assert.equal(viewDownloads.querySelector('#versionList').innerHTML, before, '页面已切走：旧请求结束后不得改写该页 DOM');
+ });
+ 
+ /* ============================================================================
+diff --git a/ui/tests/feature-state-regression.test.cjs b/ui/tests/feature-state-regression.test.cjs
+index 6aebc7a..2c9990b 100644
+--- a/ui/tests/feature-state-regression.test.cjs
++++ b/ui/tests/feature-state-regression.test.cjs
+@@ -38,6 +38,18 @@ test('FA03_SourcePickerLoadsSelectsAndRetries', async () => {
+ 	assert.equal(h.document.querySelectorAll('.source-option').length, 2);
+ });
+ 
++test('N09-11: saving BMCLAPI updates the label and only reports success', async () => {
++	const h = liveLauncher({ config: { downloadSource: 'official', useMirror: false } });
++	await h.go('settings');
++	await h.click(h.get('btnSourceChange'));
++	await h.click(h.document.querySelector('[data-source="bmclapi"]'));
++	assert.equal(h.raw.config.downloadSource, 'bmclapi');
++	assert.equal(h.get('btnSourceChange').textContent, h.ctx.SG.t('set.sourceCurrent', { name: 'BMCLAPI' }));
++	assert.equal(h.get('toast').textContent, h.ctx.SG.t('set.sourceSwitched', { name: 'BMCLAPI' }));
++	await h.click(h.get('btnSourceChange'));
++	assert.ok(h.document.querySelector('[data-source="bmclapi"]').querySelector('.source-check'));
++});
++
+ test('FA04_AiToggleSynchronizesAndRollsBack', async () => {
+ 	const h = liveLauncher(); await h.go('settings');
+ 	let toggle = h.document.querySelector('[data-toggle="aiDiag"]');
+diff --git a/ui/tests/game-exit-notice.test.cjs b/ui/tests/game-exit-notice.test.cjs
+new file mode 100644
+index 0000000..e15d4be
+--- /dev/null
++++ b/ui/tests/game-exit-notice.test.cjs
+@@ -0,0 +1,71 @@
++'use strict';
++/*
++ * N09-09 补充：游戏退出显式提示（秒退 / 异常退出）行为测试
++ * --------------------------------------------------------------------------
++ * 用户反馈「启动不了游戏、点了没反应」：游戏秒退时退出码只写日志，界面无提示。
++ * 候选改为：启动后观察窗口轮询 GET /api/game-status，按事件号去重，
++ * 对「秒退（<15 秒）或退出码非 0」的退出给一条持久 toast；正常长会话结束静默。
++ *
++ * 用 helpers/live-launcher.cjs 全量装载生产脚本（含真实 api.js 与 i18n），
++ * 直测生产判定路径 handleGameExitStatus / gameExitNoticeText。
++ * 真实 WebView2 里 toast 的呈现与时长由独立复验的桌面级实测取证。
++ */
++
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const { liveLauncher } = require('./helpers/live-launcher.cjs');
++
++const exitStatus = exit => ({ lastGameExit: exit });
++
++test('N09-09：秒退/异常退出显式提示、按事件号去重、正常长会话静默', async () => {
++	let gameStatus = exitStatus(null);
++	const h = await liveLauncher({
++		respond: pathname => (pathname === '/api/game-status' ? gameStatus : undefined),
++	});
++	const toastEl = h.get('toast');
++	assert.ok(toastEl, '夹具应提供 #toast 容器');
++
++	// ① 契约映射：后端字段映射成前端判定所需形状（含秒退 34ms、ExitCode=1 的真实现场）
++	gameStatus = exitStatus({ eventId: 3, instanceId: 'i1', exitCode: 1, durationMs: 34, quickExit: true, needsNotice: true });
++	const mapped = await h.api.getGameStatus();
++	assert.equal(mapped.lastGameExit.eventId, 3);
++	assert.equal(mapped.lastGameExit.exitCode, 1);
++	assert.equal(mapped.lastGameExit.needsNotice, true);
++	assert.equal(mapped.lastGameExit.quickExit, true);
++
++	// ② 秒退 → 显式提示，事件号推进为已见
++	h.T.setExitWatchBaseline(0);
++	assert.equal(h.T.handleGameExitStatus(mapped), 'notified');
++	assert.ok(toastEl.classList.contains('show'), '秒退后提示应可见');
++	assert.match(toastEl.textContent, /ExitCode 1/);
++	assert.equal(h.T.getExitWatchBaseline(), 3);
++
++	// ③ 同一退出事件再次到达 → 不重复提示
++	toastEl.textContent = '';
++	assert.equal(h.T.handleGameExitStatus(mapped), 'none');
++	assert.equal(toastEl.textContent, '');
++
++	// ④ 正常长会话结束（退出码 0、运行一小时）→ 静默推进基线，不打扰用户
++	const normal = exitStatus({ eventId: 4, instanceId: 'i1', exitCode: 0, durationMs: 3600000, quickExit: false, needsNotice: false });
++	assert.equal(h.T.handleGameExitStatus(normal), 'seen');
++	assert.equal(toastEl.textContent, '');
++	assert.equal(h.T.getExitWatchBaseline(), 4);
++
++	// ⑤ 运行中崩溃（长会话但退出码非 0）→ 仍然提示
++	const crashed = exitStatus({ eventId: 5, instanceId: 'i1', exitCode: 1, durationMs: 600000, quickExit: false, needsNotice: true });
++	assert.equal(h.T.handleGameExitStatus(crashed), 'notified');
++	assert.match(toastEl.textContent, /ExitCode 1/);
++
++	// ⑥ 启动观察窗口先静默采纳历史基线：本次启动之前的退出不再提示
++	gameStatus = crashed;
++	h.T.setExitWatchBaseline(0);
++	await h.T.startGameExitWatch();
++	await h.flush();
++	assert.equal(h.T.getExitWatchBaseline(), 5);
++	h.T.stopGameExitWatch();
++
++	// ⑦ 文案包含退出码与运行时长（指向日志入口），未知退出码用「未知」占位
++	assert.match(h.T.gameExitNoticeText({ exitCode: 1, durationMs: 34 }), /ExitCode 1/);
++	assert.match(h.T.gameExitNoticeText({ exitCode: 1, durationMs: 34 }), /0/);
++	assert.match(h.T.gameExitNoticeText({ exitCode: null, durationMs: 1000 }), /未知|unknown/);
++});

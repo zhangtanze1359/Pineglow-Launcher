@@ -1,0 +1,76 @@
+cwd: D:\Projects\松光启动器
+time: 2026-11-30T09:00:20.924007+08:00
+command: ['git', 'branch', '-a', '-vv']
+exit: 0
+  arch/deepening                                       1430cf6 docs(handoff): record 8 architecture deepenings and independent verification
+  arch/step3a                                          274675f test(localapi): 退役源码字符串断言，改为行为/结构守卫（架构第 3 步）
++ backport/v1.0.4-to-main-20261117                     ce568c0 (D:/Projects/_worktrees/pineglow-backport-20261117) docs(ledger): B4 任务表状态回填 + 基线刷新未成的如实记录
+  backup/main-47e939c-20261106                         47e939c fix(verify): 按第四轮独立验收返工懒加载验收流程（R4-01/R4-02/R4-03）
+  cindy/curious-liskov                                 291c819 docs: 基线刷新到 main@dcdf056，OPEN-06 关闭并留两次判断修正的记录
+  codex/official-default-skins                         c026aa9 fix: 使用官方 Steve 和 Alex 贴图修复默认皮肤显示
++ codex/release-diagnose-20261103                      6a64a01 (D:/Projects/_worktrees/pineglow-release-snapshot-20261103) ci: 测量发布测试诊断延迟
++ codex/release-fix-20261103                           30f7b56 (D:/Projects/_worktrees/pineglow-release-fix-20261103) fix: avoid Linux Java probe apphost directory collision
++ codex/release-linux-baseline-20261103                37c3421 (D:/Projects/_worktrees/pineglow-linux-baseline-20261103) test: measure original Linux test failures without product changes
++ docs/remediation-20261106                            efb3b41 (D:/Projects/_worktrees/pineglow-docs-remediation) docs: GUI 测试取舍决策 + roadmap 生态缺口清单补三列（M2-3① / M2-4）
+  integration/main-v105-20261120                       5f1bf8b test(update): 下载用例按当前平台 RID 取资产名，Linux 上才测得到目标分支
++ integration/v1.1.0-20261107                          ef00cb5 (D:/Projects/_worktrees/pineglow-integration-20261107) [origin/integration/v1.1.0-20261107: ahead 49] 架构评审 ⑤：出站客户端有了主人（OutboundHttp）
+  loopforge/pilot                                      acc9498 [origin/loopforge/pilot] 架构评审 ⑦ 收尾：mock 世界搬出 api.js（1443 → 867 行）
+* main                                                 0fcb35d [origin/main: ahead 48] docs(baseline): refresh after P2-1 and P2-5
++ open05-worker-20261119                               291c819 (D:/Projects/_worktrees/pineglow-open05-worker-20261119) docs: 基线刷新到 main@dcdf056，OPEN-06 关闭并留两次判断修正的记录
++ release/v1.0.4                                       f02184d (D:/Projects/_worktrees/pineglow-release-v104) docs(evidence): v1.0.4 发布前检查证据包（S5）——四门槛 exit 0 + 真机迁移复验 + 未验证项
++ remediation/v1.1.0                                   27545a8 (D:/Projects/_worktrees/pineglow-v110-remediation) refactor(m1-3): 前端脚本加载清单收敛为单一来源 + 加漂移守卫（模块化第一步）
++ sop/pineglow-candidate-4                             5e5d97b (D:/Projects/_worktrees/lf-pilot) ④ ModContentService 拆角色 + 下载 URL 白名单（LoopForge SOP 首跑 + 人工复核修复）
++ t3/3640cdba                                          a5e9730 (C:/Users/Administrator/.t3/worktrees/松光启动器/t3-3640cdba-44c6bd9a8c050fee) docs(open05): 更正证据 README 三处数量明细（OPEN-05 r5）
++ t3/40880673                                          63dadf7 (C:/Users/Administrator/.t3/worktrees/松光启动器/t3-40880673-e6c2e08f6799cbd5) docs(open04): 补执行者自审记录（第 4 次复核因配额未执行时的空档）
++ t3/857f93cf                                          932115c (C:/Users/Administrator/.t3/worktrees/松光启动器/t3-857f93cf-c98b7232fe8581a3) fix(audit): 证据根规范为绝对前缀，路径写法不再改变审计结论（OPEN-05 r3）
++ t3/a7f4affd                                          0bbc63e (C:/Users/Administrator/.t3/worktrees/松光启动器/t3-a7f4affd-204d2a4797602429) docs(open04): 第7轮前精化 applied 口径——区分直记与可推定
++ t3/ee80bf66                                          63dadf7 (C:/Users/Administrator/.t3/worktrees/松光启动器/t3-ee80bf66-8bd811ecd78b5687) docs(open04): 补执行者自审记录（第 4 次复核因配额未执行时的空档）
++ t3/next-version-planning                             d716740 (C:/Users/Administrator/.t3/worktrees/松光启动器/t3-28b7c963-4364fbeef2007652) docs(open-items): 登记 OPEN-07（更新主源 Gitee update.json 持续 404）
++ t3/open02-second-round-acceptance                    274675f (C:/Users/Administrator/.t3/worktrees/松光启动器/t3-99a80d57-9b3ea9f13c390253) test(localapi): 退役源码字符串断言，改为行为/结构守卫（架构第 3 步）
++ t3/open04-closeout-review                            327f8ff (C:/Users/Administrator/.t3/worktrees/松光启动器/t3-273e3ece-7636d8970fd6e582) docs(open04): 第6轮前自查——改净残留的一致断言并重算目标用例执行次数
++ t3/open08-round2-review                              51bea1c (C:/Users/Administrator/.t3/worktrees/松光启动器/t3-fad32806-c6c25d46e2c2d50c) fix(open08): 修复复核指出的两条阻断与文档偏差
++ t3/open08-round3-review                              f585b14 (C:/Users/Administrator/.t3/worktrees/松光启动器/t3-8ac6a811-03104f6f8d74e172) docs(open08): 补齐验收项1——官方授权证明 + 真实 CurseForge 调用验证
++ t3/plan-v1-0-8-release                               01b422a (C:/Users/Administrator/.t3/worktrees/松光启动器/t3-67fccb24-6b8820a955ecf42e) docs(open09): 登记 OPEN-09 并记录编排方接受旧 Key 风险的决定
++ t3/review-open02-v3                                  274675f (C:/Users/Administrator/.t3/worktrees/松光启动器/t3-52116068-d623d76bc2634b4e) test(localapi): 退役源码字符串断言，改为行为/结构守卫（架构第 3 步）
++ t3/review-open02-v4                                  274675f (C:/Users/Administrator/.t3/worktrees/松光启动器/t3-024ad193-82324e07acc90184) test(localapi): 退役源码字符串断言，改为行为/结构守卫（架构第 3 步）
++ t3/review-open04-closure                             453f18f (C:/Users/Administrator/.t3/worktrees/松光启动器/t3-1dc5e363-3d50ed11564a4317) docs(open04): 清单状态更正为四处措辞项均已修正
++ t3/review-open04-evidence                            ca7a9dd (C:/Users/Administrator/.t3/worktrees/松光启动器/t3-399f2fe4-9138d141e7975b6e) docs(open04): 消除 README 内部矛盾并撤回不可追溯的遥测引用
++ t3/review-open04-fourth-pass                         63dadf7 (C:/Users/Administrator/.t3/worktrees/松光启动器/t3-245d9d92-1ad3683ed8bc7f83) docs(open04): 补执行者自审记录（第 4 次复核因配额未执行时的空档）
++ t3/review-open04-retirement                          320963f (C:/Users/Administrator/.t3/worktrees/松光启动器/t3-0fc59f52-4e70cb11eb60f08e) docs(open04): 更正恢复类调用点为 5（合计 11 个用例走超时路径）
++ t3/review-open04-round2                              2695987 (C:/Users/Administrator/.t3/worktrees/松光启动器/t3-b8e17a78-c244607ac2e04676) docs(open04): 按第 1 次独立复核更正计数、超时推演与 CI 覆盖表述
++ t3/review-open04-update-flake                        25c7e2b (C:/Users/Administrator/.t3/worktrees/松光启动器/t3-e7793f14-84e84c6d5686f841) docs(open04): 目标基线分层复跑未复现历史偶发失败
++ t3/review-open05-audit-patch                         ed2e92c (C:/Users/Administrator/.t3/worktrees/松光启动器/t3-01bed7a7-3338033de2098165) fix(audit): 接通审计脚本默认证据目录并区分显式空值（OPEN-05）
++ t3/review-open05-closeout                            8586e92 (C:/Users/Administrator/.t3/worktrees/松光启动器/t3-b52b197b-fdd5b8648d3cdf7b) docs(open05): 目标分支参数行为确认 26/26，补确认证据
++ t3/review-open05-r4                                  fe49b34 (C:/Users/Administrator/.t3/worktrees/松光启动器/t3-1fe68549-c9d64f5f6ec791ce) fix(audit): 卷根路径的 run 相对路径只跳一次分隔符（OPEN-05 r4）
++ t3/review-open08-curseforge-key                      f3899b3 (C:/Users/Administrator/.t3/worktrees/松光启动器/t3-958bee8f-2d7d5358975ac51e) evidence(open08): 补增量构建矩阵验证
++ t3/verify-open02-download-migration                  274675f (C:/Users/Administrator/.t3/worktrees/松光启动器/t3-d5c8bb85-36c12a80f74ee483) test(localapi): 退役源码字符串断言，改为行为/结构守卫（架构第 3 步）
++ v105-release-20261119                                e1b77f1 (D:/Projects/_worktrees/pineglow-v105-release-20261119) fix(update): 替换脚本摆脱 PATH 与进程名截断，替换改为原子认领 + 单一互斥（S1）
+  wave1/v1010                                          4299628 docs(baseline): refresh after v1.0.10 wave (C# 1536 / UI 525)
+  wave2/save-recovery                                  24a85bd docs(handoff): record two stability waves and independent verification
+  wave3/uiux-motion                                    c0ba8b9 docs(handoff): record uiux wave3 and verification
+  wave4/followups                                      02f972e docs(handoff): record wave4 followups and verification
+  wip/biome-theme-20261115                             f366329 wip(ui): 保全主仓库工作区中未提交的 biome 主题功能
+  zhangtanze1359/architecture-scan-20261125            49b371b ci(release): Gitee 附件上传超时 300s -> 900s
+  zhangtanze1359/auto-run-1-20261120T0100              30f7b56 fix: avoid Linux Java probe apphost directory collision
++ zhangtanze1359/pg-arch1                              49b371b (D:/Projects/_worktrees/松光启动器/pg-arch1) ci(release): Gitee 附件上传超时 300s -> 900s
++ zhangtanze1359/pg-archv                              49b371b (D:/Projects/_worktrees/松光启动器/pg-archv) ci(release): Gitee 附件上传超时 300s -> 900s
++ zhangtanze1359/pg-oc2                                49b371b (D:/Projects/_worktrees/松光启动器/pg-oc2) ci(release): Gitee 附件上传超时 300s -> 900s
++ zhangtanze1359/pineglow-n09-independent              49b371b (D:/Projects/_worktrees/松光启动器/pineglow-n09-independent) ci(release): Gitee 附件上传超时 300s -> 900s
++ zhangtanze1359/pineglow-team-inventory               2fe0039 (C:/Users/Administrator/orca/workspaces/松光启动器/pineglow-team-inventory) docs(release): v1.0.9 发版回执补齐双源与差异说明
++ zhangtanze1359/pineglow-team-review                  0fcb35d (C:/Users/Administrator/orca/workspaces/松光启动器/pineglow-team-review) docs(baseline): refresh after P2-1 and P2-5
+  zhangtanze1359/plan-v1-0-6                           30f7b56 fix: avoid Linux Java probe apphost directory collision
+  zhangtanze1359/theme-studio                          5f1bf8b test(update): 下载用例按当前平台 RID 取资产名，Linux 上才测得到目标分支
+  zhangtanze1359/v106-antigravity                      e1b77f1 fix(update): 替换脚本摆脱 PATH 与进程名截断，替换改为原子认领 + 单一互斥（S1）
+  zhangtanze1359/v106-claude                           e1b77f1 fix(update): 替换脚本摆脱 PATH 与进程名截断，替换改为原子认领 + 单一互斥（S1）
+  我的世界启动器                                       30f7b56 fix: avoid Linux Java probe apphost directory collision
+  remotes/origin/HEAD                                  -> origin/main
+  remotes/origin/backup/main-local-20261120            291c819 docs: 基线刷新到 main@dcdf056，OPEN-06 关闭并留两次判断修正的记录
+  remotes/origin/codex/release-diagnose-20261103       6a64a01 ci: 测量发布测试诊断延迟
+  remotes/origin/codex/release-fix-20261103            30f7b56 fix: avoid Linux Java probe apphost directory collision
+  remotes/origin/codex/release-linux-baseline-20261103 37c3421 test: measure original Linux test failures without product changes
+  remotes/origin/docs/remediation-20261106             efb3b41 docs: GUI 测试取舍决策 + roadmap 生态缺口清单补三列（M2-3① / M2-4）
+  remotes/origin/integration/v1.1.0-20261107           5e8ae56 docs(handoff): 记 CI 五轮结果与步骤级证据（windows/ubuntu 各跑 1379 例）
+  remotes/origin/loopforge/pilot                       acc9498 架构评审 ⑦ 收尾：mock 世界搬出 api.js（1443 → 867 行）
+  remotes/origin/main                                  2fe0039 docs(release): v1.0.9 发版回执补齐双源与差异说明
+  remotes/origin/release/v1.0.4                        f02184d docs(evidence): v1.0.4 发布前检查证据包（S5）——四门槛 exit 0 + 真机迁移复验 + 未验证项
+  remotes/origin/remediation/v1.1.0                    27545a8 refactor(m1-3): 前端脚本加载清单收敛为单一来源 + 加漂移守卫（模块化第一步）
