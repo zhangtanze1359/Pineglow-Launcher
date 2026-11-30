@@ -1,0 +1,64 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="80ae3ee7-99f6-43b5-a962-1143365bb8df" name="Administrator@PC-20260705RBJQ 2026-11-26 13:04:08" runUser="PC-20260705RBJQ\Administrator" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-11-26T13:04:08.5125042+08:00" queuing="2026-11-26T13:04:08.5125045+08:00" start="2026-11-26T13:04:07.7323710+08:00" finish="2026-11-26T13:04:08.5165849+08:00" />
+  <TestSettings name="default" id="f6fb3ec8-2c7c-405c-a6ba-1f14104e501d">
+    <Deployment runDeploymentRoot="Administrator_PC-20260705RBJQ_2026-11-26_13_04_08" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="e7551abe-5b4c-42db-b07a-ddc3612faad4" testId="6102aab3-310e-2d07-86c6-65ec7c88a5be" testName="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_MalformedManifestFallsBackToNextSource(mirrorJson: &quot;{\&quot;versions\&quot;:[{\&quot;id\&quot;:\&quot; \&quot;},{\&quot;id\&quot;:42},{\&quot;id\&quot;:&quot;···)" computerName="PC-20260705RBJQ" duration="00:00:00.0000752" startTime="2026-11-26T13:04:08.4237956+08:00" endTime="2026-11-26T13:04:08.4238137+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="e7551abe-5b4c-42db-b07a-ddc3612faad4" />
+    <UnitTestResult executionId="ce18790f-13d2-426b-9743-06c843d8bdae" testId="5cfae54f-7ef4-2e5a-f2ce-2f2f51602576" testName="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_ValidEmptyAndMixedManifestsPreserveBehavior(json: &quot;{\&quot;versions\&quot;:[{},{\&quot;id\&quot;:\&quot; \&quot;},{\&quot;id\&quot;:8},{\&quot;id\&quot;···, expectedCount: 1)" computerName="PC-20260705RBJQ" duration="00:00:00.0007092" startTime="2026-11-26T13:04:08.4235873+08:00" endTime="2026-11-26T13:04:08.4236138+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="ce18790f-13d2-426b-9743-06c843d8bdae" />
+    <UnitTestResult executionId="3455b990-5d72-48ef-9b35-4f6bb56a8330" testId="d23a7823-fbf1-45e2-ba80-ec31143ebf0e" testName="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_PerSourceTimeoutLeavesTimeForFallback" computerName="PC-20260705RBJQ" duration="00:00:00.0707774" startTime="2026-11-26T13:04:08.3368020+08:00" endTime="2026-11-26T13:04:08.4144591+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="3455b990-5d72-48ef-9b35-4f6bb56a8330" />
+    <UnitTestResult executionId="a20f56e5-bf0a-4516-9df9-aa539bbd66d2" testId="369a83b1-33d0-9208-4e54-bb92996dfab5" testName="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_MalformedManifestFallsBackToNextSource(mirrorJson: &quot;{\&quot;unexpected\&quot;:[]}&quot;)" computerName="PC-20260705RBJQ" duration="00:00:00.0002168" startTime="2026-11-26T13:04:08.4237426+08:00" endTime="2026-11-26T13:04:08.4237621+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="a20f56e5-bf0a-4516-9df9-aa539bbd66d2" />
+    <UnitTestResult executionId="11532b8d-ba90-4b59-bbb0-02db32c3eca1" testId="7b709f22-5cb7-cf9c-7f06-5c552ad70060" testName="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_ValidEmptyAndMixedManifestsPreserveBehavior(json: &quot;{\&quot;versions\&quot;:[]}&quot;, expectedCount: 0)" computerName="PC-20260705RBJQ" duration="00:00:00.0036378" startTime="2026-11-26T13:04:08.4231601+08:00" endTime="2026-11-26T13:04:08.4232136+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="11532b8d-ba90-4b59-bbb0-02db32c3eca1" />
+    <UnitTestResult executionId="593ac8b9-6018-4a33-975c-0d0f69839ccf" testId="44b0b53e-bcbc-2eab-48e1-fbf68b636a19" testName="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_MalformedManifestFallsBackToNextSource(mirrorJson: &quot;{\&quot;versions\&quot;:[{}]}&quot;)" computerName="PC-20260705RBJQ" duration="00:00:00.0008891" startTime="2026-11-26T13:04:08.4236876+08:00" endTime="2026-11-26T13:04:08.4237082+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="593ac8b9-6018-4a33-975c-0d0f69839ccf" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_MalformedManifestFallsBackToNextSource(mirrorJson: &quot;{\&quot;versions\&quot;:[{}]}&quot;)" storage="d:\projects\_worktrees\pineglow-n09-remediation\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="44b0b53e-bcbc-2eab-48e1-fbf68b636a19">
+      <Execution id="593ac8b9-6018-4a33-975c-0d0f69839ccf" />
+      <TestMethod codeBase="D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests" name="VersionList_MalformedManifestFallsBackToNextSource" />
+    </UnitTest>
+    <UnitTest name="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_ValidEmptyAndMixedManifestsPreserveBehavior(json: &quot;{\&quot;versions\&quot;:[{},{\&quot;id\&quot;:\&quot; \&quot;},{\&quot;id\&quot;:8},{\&quot;id\&quot;···, expectedCount: 1)" storage="d:\projects\_worktrees\pineglow-n09-remediation\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="5cfae54f-7ef4-2e5a-f2ce-2f2f51602576">
+      <Execution id="ce18790f-13d2-426b-9743-06c843d8bdae" />
+      <TestMethod codeBase="D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests" name="VersionList_ValidEmptyAndMixedManifestsPreserveBehavior" />
+    </UnitTest>
+    <UnitTest name="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_ValidEmptyAndMixedManifestsPreserveBehavior(json: &quot;{\&quot;versions\&quot;:[]}&quot;, expectedCount: 0)" storage="d:\projects\_worktrees\pineglow-n09-remediation\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="7b709f22-5cb7-cf9c-7f06-5c552ad70060">
+      <Execution id="11532b8d-ba90-4b59-bbb0-02db32c3eca1" />
+      <TestMethod codeBase="D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests" name="VersionList_ValidEmptyAndMixedManifestsPreserveBehavior" />
+    </UnitTest>
+    <UnitTest name="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_MalformedManifestFallsBackToNextSource(mirrorJson: &quot;{\&quot;unexpected\&quot;:[]}&quot;)" storage="d:\projects\_worktrees\pineglow-n09-remediation\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="369a83b1-33d0-9208-4e54-bb92996dfab5">
+      <Execution id="a20f56e5-bf0a-4516-9df9-aa539bbd66d2" />
+      <TestMethod codeBase="D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests" name="VersionList_MalformedManifestFallsBackToNextSource" />
+    </UnitTest>
+    <UnitTest name="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_PerSourceTimeoutLeavesTimeForFallback" storage="d:\projects\_worktrees\pineglow-n09-remediation\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="d23a7823-fbf1-45e2-ba80-ec31143ebf0e">
+      <Execution id="3455b990-5d72-48ef-9b35-4f6bb56a8330" />
+      <TestMethod codeBase="D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests" name="VersionList_PerSourceTimeoutLeavesTimeForFallback" />
+    </UnitTest>
+    <UnitTest name="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_MalformedManifestFallsBackToNextSource(mirrorJson: &quot;{\&quot;versions\&quot;:[{\&quot;id\&quot;:\&quot; \&quot;},{\&quot;id\&quot;:42},{\&quot;id\&quot;:&quot;···)" storage="d:\projects\_worktrees\pineglow-n09-remediation\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="6102aab3-310e-2d07-86c6-65ec7c88a5be">
+      <Execution id="e7551abe-5b4c-42db-b07a-ddc3612faad4" />
+      <TestMethod codeBase="D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests" name="VersionList_MalformedManifestFallsBackToNextSource" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="6102aab3-310e-2d07-86c6-65ec7c88a5be" executionId="e7551abe-5b4c-42db-b07a-ddc3612faad4" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="5cfae54f-7ef4-2e5a-f2ce-2f2f51602576" executionId="ce18790f-13d2-426b-9743-06c843d8bdae" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="d23a7823-fbf1-45e2-ba80-ec31143ebf0e" executionId="3455b990-5d72-48ef-9b35-4f6bb56a8330" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="369a83b1-33d0-9208-4e54-bb92996dfab5" executionId="a20f56e5-bf0a-4516-9df9-aa539bbd66d2" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="7b709f22-5cb7-cf9c-7f06-5c552ad70060" executionId="11532b8d-ba90-4b59-bbb0-02db32c3eca1" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="44b0b53e-bcbc-2eab-48e1-fbf68b636a19" executionId="593ac8b9-6018-4a33-975c-0d0f69839ccf" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="列表中未列出的结果" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="所有已加载的结果" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="6" executed="6" passed="6" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.1.4+50e68bbb8b (64-bit .NET 10.0.9)&#xD;
+[xUnit.net 00:00:00.09]   Discovering: Pineglow.Launcher.Tests&#xD;
+[xUnit.net 00:00:00.22]   Discovered:  Pineglow.Launcher.Tests&#xD;
+[xUnit.net 00:00:00.24]   Starting:    Pineglow.Launcher.Tests&#xD;
+[xUnit.net 00:00:00.35]   Finished:    Pineglow.Launcher.Tests&#xD;
+</StdOut>
+    </Output>
+  </ResultSummary>
+</TestRun>

@@ -1,0 +1,134 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="711fe928-9b99-4d81-a87d-fb6005200ddd" name="Administrator@PC-20260705RBJQ 2026-11-26 13:15:10" runUser="PC-20260705RBJQ\Administrator" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-11-26T13:15:10.4370044+08:00" queuing="2026-11-26T13:15:10.4370048+08:00" start="2026-11-26T13:15:09.5946005+08:00" finish="2026-11-26T13:15:10.4439606+08:00" />
+  <TestSettings name="default" id="9f28f5aa-97cb-483c-ae7b-053bf53e223b">
+    <Deployment runDeploymentRoot="Administrator_PC-20260705RBJQ_2026-11-26_13_15_10" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="177a3b9a-4390-4688-83d8-736f206adf9a" testId="369a83b1-33d0-9208-4e54-bb92996dfab5" testName="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_MalformedManifestFallsBackToNextSource(mirrorJson: &quot;{\&quot;unexpected\&quot;:[]}&quot;)" computerName="PC-20260705RBJQ" duration="00:00:00.0002020" startTime="2026-11-26T13:15:10.3396317+08:00" endTime="2026-11-26T13:15:10.3396514+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="177a3b9a-4390-4688-83d8-736f206adf9a" />
+    <UnitTestResult executionId="98c578b8-b56a-4ffa-ba3c-b226b7a1608a" testId="6121e8a2-276d-82f0-1112-782d42237216" testName="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_MalformedManifestFallsBackToNextSource(mirrorJson: &quot;{\&quot;versions\&quot;:[null,false,18,\&quot;bad record\&quot;,[]]}&quot;)" computerName="PC-20260705RBJQ" duration="00:00:00.0000343" startTime="2026-11-26T13:15:10.3397358+08:00" endTime="2026-11-26T13:15:10.3397553+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="98c578b8-b56a-4ffa-ba3c-b226b7a1608a" />
+    <UnitTestResult executionId="2211d817-af92-4cc3-a056-eece0ac2158b" testId="6fff9638-06b6-1de4-bd65-f3ff555cdc9e" testName="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_ValidEmptyAndMixedManifestsPreserveBehavior(json: &quot;{\&quot;versions\&quot;:[{},{\&quot;id\&quot;:\&quot; \&quot;},{\&quot;id\&quot;:8},{\&quot;id\&quot;···, expectedIds: &quot;1.21.1&quot;)" computerName="PC-20260705RBJQ" duration="00:00:00.0001771" startTime="2026-11-26T13:15:10.3388051+08:00" endTime="2026-11-26T13:15:10.3388360+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="2211d817-af92-4cc3-a056-eece0ac2158b" />
+    <UnitTestResult executionId="64909216-7e28-4a8c-b2bc-5abfc9797c06" testId="54594077-bb3c-0c21-de79-8966ebe2b666" testName="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_ValidEmptyAndMixedManifestsPreserveBehavior(json: &quot;{\&quot;versions\&quot;:[]}&quot;, expectedIds: &quot;&quot;)" computerName="PC-20260705RBJQ" duration="00:00:00.0011747" startTime="2026-11-26T13:15:10.3299533+08:00" endTime="2026-11-26T13:15:10.3300066+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="64909216-7e28-4a8c-b2bc-5abfc9797c06" />
+    <UnitTestResult executionId="ea18172a-f4b1-4e3e-b2f1-3744ba21c952" testId="0035550b-b5b4-a0d8-d4a9-7fd106a5e36a" testName="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_ValidEmptyAndMixedManifestsPreserveBehavior(json: &quot;{\&quot;versions\&quot;:[{\&quot;id\&quot;:\&quot;1.21.2\&quot;},\&quot;bad record\&quot;,&quot;···, expectedIds: &quot;1.21.2,1.21.1&quot;)" computerName="PC-20260705RBJQ" duration="00:00:00.0004893" startTime="2026-11-26T13:15:10.3304228+08:00" endTime="2026-11-26T13:15:10.3337461+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="ea18172a-f4b1-4e3e-b2f1-3744ba21c952">
+      <Output>
+        <ErrorInfo>
+          <Message>System.Net.Http.HttpRequestException : 无法连接 Minecraft 版本下载源。请检查网络、代理或下载源设置后重试。&#xD;
+---- System.Text.Json.JsonException : 版本清单中的版本记录格式错误。</Message>
+          <StackTrace>   at Pineglow.Launcher.Services.MinecraftDownloader.FetchOnlineVersionsAsync(CancellationToken ct, Nullable`1 perSourceTimeout) in D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher\Pineglow.Launcher.Services\MinecraftDownloader.cs:line 91&#xD;
+   at Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_ValidEmptyAndMixedManifestsPreserveBehavior(String json, String expectedIds) in D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher.Tests\DownloadSourceHttpMigrationTests.cs:line 64&#xD;
+--- End of stack trace from previous location ---&#xD;
+----- Inner Stack Trace -----&#xD;
+   at Pineglow.Launcher.Services.MinecraftDownloader.FetchOnlineVersionsAsync(CancellationToken ct, Nullable`1 perSourceTimeout) in D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher\Pineglow.Launcher.Services\MinecraftDownloader.cs:line 64&#xD;
+   at Pineglow.Launcher.Services.MinecraftDownloader.FetchOnlineVersionsAsync(CancellationToken ct, Nullable`1 perSourceTimeout) in D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher\Pineglow.Launcher.Services\MinecraftDownloader.cs:line 81</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="0e4d4ed0-951d-4e76-81c8-5e2bd36d223d" testId="6102aab3-310e-2d07-86c6-65ec7c88a5be" testName="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_MalformedManifestFallsBackToNextSource(mirrorJson: &quot;{\&quot;versions\&quot;:[{\&quot;id\&quot;:\&quot; \&quot;},{\&quot;id\&quot;:42},{\&quot;id\&quot;:&quot;···)" computerName="PC-20260705RBJQ" duration="00:00:00.0000476" startTime="2026-11-26T13:15:10.3396847+08:00" endTime="2026-11-26T13:15:10.3397032+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="0e4d4ed0-951d-4e76-81c8-5e2bd36d223d" />
+    <UnitTestResult executionId="a47a2c68-d522-48d6-9a01-551199329816" testId="44b0b53e-bcbc-2eab-48e1-fbf68b636a19" testName="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_MalformedManifestFallsBackToNextSource(mirrorJson: &quot;{\&quot;versions\&quot;:[{}]}&quot;)" computerName="PC-20260705RBJQ" duration="00:00:00.0007957" startTime="2026-11-26T13:15:10.3395597+08:00" endTime="2026-11-26T13:15:10.3395870+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="a47a2c68-d522-48d6-9a01-551199329816" />
+    <UnitTestResult executionId="eb6efac2-ac48-465b-9c51-4ac858bb339f" testId="c08b41d5-ec09-2de3-c146-29b37580e4fe" testName="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_ValidEmptyAndMixedManifestsPreserveBehavior(json: &quot;{\&quot;versions\&quot;:[null,{\&quot;id\&quot;:\&quot;1.21.1\&quot;}]}&quot;, expectedIds: &quot;1.21.1&quot;)" computerName="PC-20260705RBJQ" duration="00:00:00.0001121" startTime="2026-11-26T13:15:10.3388902+08:00" endTime="2026-11-26T13:15:10.3389407+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="eb6efac2-ac48-465b-9c51-4ac858bb339f">
+      <Output>
+        <ErrorInfo>
+          <Message>System.Net.Http.HttpRequestException : 无法连接 Minecraft 版本下载源。请检查网络、代理或下载源设置后重试。&#xD;
+---- System.Text.Json.JsonException : 版本清单中的版本记录格式错误。</Message>
+          <StackTrace>   at Pineglow.Launcher.Services.MinecraftDownloader.FetchOnlineVersionsAsync(CancellationToken ct, Nullable`1 perSourceTimeout) in D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher\Pineglow.Launcher.Services\MinecraftDownloader.cs:line 91&#xD;
+   at Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_ValidEmptyAndMixedManifestsPreserveBehavior(String json, String expectedIds) in D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher.Tests\DownloadSourceHttpMigrationTests.cs:line 64&#xD;
+--- End of stack trace from previous location ---&#xD;
+----- Inner Stack Trace -----&#xD;
+   at Pineglow.Launcher.Services.MinecraftDownloader.FetchOnlineVersionsAsync(CancellationToken ct, Nullable`1 perSourceTimeout) in D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher\Pineglow.Launcher.Services\MinecraftDownloader.cs:line 64&#xD;
+   at Pineglow.Launcher.Services.MinecraftDownloader.FetchOnlineVersionsAsync(CancellationToken ct, Nullable`1 perSourceTimeout) in D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher\Pineglow.Launcher.Services\MinecraftDownloader.cs:line 81</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="e3b08d6c-db57-4ff5-a272-08a9befa4b56" testId="d23a7823-fbf1-45e2-ba80-ec31143ebf0e" testName="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_PerSourceTimeoutLeavesTimeForFallback" computerName="PC-20260705RBJQ" duration="00:00:00.0717924" startTime="2026-11-26T13:15:10.2421255+08:00" endTime="2026-11-26T13:15:10.3218750+08:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="e3b08d6c-db57-4ff5-a272-08a9befa4b56" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_MalformedManifestFallsBackToNextSource(mirrorJson: &quot;{\&quot;versions\&quot;:[{}]}&quot;)" storage="d:\projects\_worktrees\pineglow-n09-remediation\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="44b0b53e-bcbc-2eab-48e1-fbf68b636a19">
+      <Execution id="a47a2c68-d522-48d6-9a01-551199329816" />
+      <TestMethod codeBase="D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests" name="VersionList_MalformedManifestFallsBackToNextSource" />
+    </UnitTest>
+    <UnitTest name="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_MalformedManifestFallsBackToNextSource(mirrorJson: &quot;{\&quot;versions\&quot;:[null,false,18,\&quot;bad record\&quot;,[]]}&quot;)" storage="d:\projects\_worktrees\pineglow-n09-remediation\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="6121e8a2-276d-82f0-1112-782d42237216">
+      <Execution id="98c578b8-b56a-4ffa-ba3c-b226b7a1608a" />
+      <TestMethod codeBase="D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests" name="VersionList_MalformedManifestFallsBackToNextSource" />
+    </UnitTest>
+    <UnitTest name="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_ValidEmptyAndMixedManifestsPreserveBehavior(json: &quot;{\&quot;versions\&quot;:[null,{\&quot;id\&quot;:\&quot;1.21.1\&quot;}]}&quot;, expectedIds: &quot;1.21.1&quot;)" storage="d:\projects\_worktrees\pineglow-n09-remediation\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="c08b41d5-ec09-2de3-c146-29b37580e4fe">
+      <Execution id="eb6efac2-ac48-465b-9c51-4ac858bb339f" />
+      <TestMethod codeBase="D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests" name="VersionList_ValidEmptyAndMixedManifestsPreserveBehavior" />
+    </UnitTest>
+    <UnitTest name="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_MalformedManifestFallsBackToNextSource(mirrorJson: &quot;{\&quot;unexpected\&quot;:[]}&quot;)" storage="d:\projects\_worktrees\pineglow-n09-remediation\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="369a83b1-33d0-9208-4e54-bb92996dfab5">
+      <Execution id="177a3b9a-4390-4688-83d8-736f206adf9a" />
+      <TestMethod codeBase="D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests" name="VersionList_MalformedManifestFallsBackToNextSource" />
+    </UnitTest>
+    <UnitTest name="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_ValidEmptyAndMixedManifestsPreserveBehavior(json: &quot;{\&quot;versions\&quot;:[{\&quot;id\&quot;:\&quot;1.21.2\&quot;},\&quot;bad record\&quot;,&quot;···, expectedIds: &quot;1.21.2,1.21.1&quot;)" storage="d:\projects\_worktrees\pineglow-n09-remediation\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="0035550b-b5b4-a0d8-d4a9-7fd106a5e36a">
+      <Execution id="ea18172a-f4b1-4e3e-b2f1-3744ba21c952" />
+      <TestMethod codeBase="D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests" name="VersionList_ValidEmptyAndMixedManifestsPreserveBehavior" />
+    </UnitTest>
+    <UnitTest name="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_PerSourceTimeoutLeavesTimeForFallback" storage="d:\projects\_worktrees\pineglow-n09-remediation\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="d23a7823-fbf1-45e2-ba80-ec31143ebf0e">
+      <Execution id="e3b08d6c-db57-4ff5-a272-08a9befa4b56" />
+      <TestMethod codeBase="D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests" name="VersionList_PerSourceTimeoutLeavesTimeForFallback" />
+    </UnitTest>
+    <UnitTest name="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_MalformedManifestFallsBackToNextSource(mirrorJson: &quot;{\&quot;versions\&quot;:[{\&quot;id\&quot;:\&quot; \&quot;},{\&quot;id\&quot;:42},{\&quot;id\&quot;:&quot;···)" storage="d:\projects\_worktrees\pineglow-n09-remediation\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="6102aab3-310e-2d07-86c6-65ec7c88a5be">
+      <Execution id="0e4d4ed0-951d-4e76-81c8-5e2bd36d223d" />
+      <TestMethod codeBase="D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests" name="VersionList_MalformedManifestFallsBackToNextSource" />
+    </UnitTest>
+    <UnitTest name="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_ValidEmptyAndMixedManifestsPreserveBehavior(json: &quot;{\&quot;versions\&quot;:[]}&quot;, expectedIds: &quot;&quot;)" storage="d:\projects\_worktrees\pineglow-n09-remediation\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="54594077-bb3c-0c21-de79-8966ebe2b666">
+      <Execution id="64909216-7e28-4a8c-b2bc-5abfc9797c06" />
+      <TestMethod codeBase="D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests" name="VersionList_ValidEmptyAndMixedManifestsPreserveBehavior" />
+    </UnitTest>
+    <UnitTest name="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_ValidEmptyAndMixedManifestsPreserveBehavior(json: &quot;{\&quot;versions\&quot;:[{},{\&quot;id\&quot;:\&quot; \&quot;},{\&quot;id\&quot;:8},{\&quot;id\&quot;···, expectedIds: &quot;1.21.1&quot;)" storage="d:\projects\_worktrees\pineglow-n09-remediation\dev\pineglowlauncher.tests\bin\release\net10.0\pineglow.launcher.tests.dll" id="6fff9638-06b6-1de4-bd65-f3ff555cdc9e">
+      <Execution id="2211d817-af92-4cc3-a056-eece0ac2158b" />
+      <TestMethod codeBase="D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests" name="VersionList_ValidEmptyAndMixedManifestsPreserveBehavior" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="369a83b1-33d0-9208-4e54-bb92996dfab5" executionId="177a3b9a-4390-4688-83d8-736f206adf9a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="6121e8a2-276d-82f0-1112-782d42237216" executionId="98c578b8-b56a-4ffa-ba3c-b226b7a1608a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="6fff9638-06b6-1de4-bd65-f3ff555cdc9e" executionId="2211d817-af92-4cc3-a056-eece0ac2158b" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="54594077-bb3c-0c21-de79-8966ebe2b666" executionId="64909216-7e28-4a8c-b2bc-5abfc9797c06" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="0035550b-b5b4-a0d8-d4a9-7fd106a5e36a" executionId="ea18172a-f4b1-4e3e-b2f1-3744ba21c952" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="6102aab3-310e-2d07-86c6-65ec7c88a5be" executionId="0e4d4ed0-951d-4e76-81c8-5e2bd36d223d" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="44b0b53e-bcbc-2eab-48e1-fbf68b636a19" executionId="a47a2c68-d522-48d6-9a01-551199329816" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="c08b41d5-ec09-2de3-c146-29b37580e4fe" executionId="eb6efac2-ac48-465b-9c51-4ac858bb339f" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="d23a7823-fbf1-45e2-ba80-ec31143ebf0e" executionId="e3b08d6c-db57-4ff5-a272-08a9befa4b56" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="列表中未列出的结果" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="所有已加载的结果" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="9" executed="9" passed="7" failed="2" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.1.4+50e68bbb8b (64-bit .NET 10.0.9)&#xD;
+[xUnit.net 00:00:00.10]   Discovering: Pineglow.Launcher.Tests&#xD;
+[xUnit.net 00:00:00.24]   Discovered:  Pineglow.Launcher.Tests&#xD;
+[xUnit.net 00:00:00.27]   Starting:    Pineglow.Launcher.Tests&#xD;
+[xUnit.net 00:00:00.38]       System.Net.Http.HttpRequestException : 无法连接 Minecraft 版本下载源。请检查网络、代理或下载源设置后重试。&#xD;
+[xUnit.net 00:00:00.38]       ---- System.Text.Json.JsonException : 版本清单中的版本记录格式错误。&#xD;
+[xUnit.net 00:00:00.38]       Stack Trace:&#xD;
+[xUnit.net 00:00:00.38]         D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher\Pineglow.Launcher.Services\MinecraftDownloader.cs(91,0): at Pineglow.Launcher.Services.MinecraftDownloader.FetchOnlineVersionsAsync(CancellationToken ct, Nullable`1 perSourceTimeout)&#xD;
+[xUnit.net 00:00:00.38]         D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher.Tests\DownloadSourceHttpMigrationTests.cs(64,0): at Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_ValidEmptyAndMixedManifestsPreserveBehavior(String json, String expectedIds)&#xD;
+[xUnit.net 00:00:00.38]         --- End of stack trace from previous location ---&#xD;
+[xUnit.net 00:00:00.38]         ----- Inner Stack Trace -----&#xD;
+[xUnit.net 00:00:00.38]         D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher\Pineglow.Launcher.Services\MinecraftDownloader.cs(64,0): at Pineglow.Launcher.Services.MinecraftDownloader.FetchOnlineVersionsAsync(CancellationToken ct, Nullable`1 perSourceTimeout)&#xD;
+[xUnit.net 00:00:00.38]         D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher\Pineglow.Launcher.Services\MinecraftDownloader.cs(81,0): at Pineglow.Launcher.Services.MinecraftDownloader.FetchOnlineVersionsAsync(CancellationToken ct, Nullable`1 perSourceTimeout)&#xD;
+[xUnit.net 00:00:00.38]       System.Net.Http.HttpRequestException : 无法连接 Minecraft 版本下载源。请检查网络、代理或下载源设置后重试。&#xD;
+[xUnit.net 00:00:00.38]       ---- System.Text.Json.JsonException : 版本清单中的版本记录格式错误。&#xD;
+[xUnit.net 00:00:00.38]       Stack Trace:&#xD;
+[xUnit.net 00:00:00.38]         D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher\Pineglow.Launcher.Services\MinecraftDownloader.cs(91,0): at Pineglow.Launcher.Services.MinecraftDownloader.FetchOnlineVersionsAsync(CancellationToken ct, Nullable`1 perSourceTimeout)&#xD;
+[xUnit.net 00:00:00.38]         D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher.Tests\DownloadSourceHttpMigrationTests.cs(64,0): at Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_ValidEmptyAndMixedManifestsPreserveBehavior(String json, String expectedIds)&#xD;
+[xUnit.net 00:00:00.38]         --- End of stack trace from previous location ---&#xD;
+[xUnit.net 00:00:00.38]         ----- Inner Stack Trace -----&#xD;
+[xUnit.net 00:00:00.38]         D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher\Pineglow.Launcher.Services\MinecraftDownloader.cs(64,0): at Pineglow.Launcher.Services.MinecraftDownloader.FetchOnlineVersionsAsync(CancellationToken ct, Nullable`1 perSourceTimeout)&#xD;
+[xUnit.net 00:00:00.38]         D:\Projects\_worktrees\pineglow-n09-remediation\dev\PineglowLauncher\Pineglow.Launcher.Services\MinecraftDownloader.cs(81,0): at Pineglow.Launcher.Services.MinecraftDownloader.FetchOnlineVersionsAsync(CancellationToken ct, Nullable`1 perSourceTimeout)&#xD;
+[xUnit.net 00:00:00.38]   Finished:    Pineglow.Launcher.Tests&#xD;
+</StdOut>
+    </Output>
+    <RunInfos>
+      <RunInfo computerName="PC-20260705RBJQ" outcome="Error" timestamp="2026-11-26T13:15:10.3361097+08:00">
+        <Text>[xUnit.net 00:00:00.38]     Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_ValidEmptyAndMixedManifestsPreserveBehavior(json: "{\"versions\":[{\"id\":\"1.21.2\"},\"bad record\","···, expectedIds: "1.21.2,1.21.1") [FAIL]</Text>
+      </RunInfo>
+      <RunInfo computerName="PC-20260705RBJQ" outcome="Error" timestamp="2026-11-26T13:15:10.3392929+08:00">
+        <Text>[xUnit.net 00:00:00.38]     Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_ValidEmptyAndMixedManifestsPreserveBehavior(json: "{\"versions\":[null,{\"id\":\"1.21.1\"}]}", expectedIds: "1.21.1") [FAIL]</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>

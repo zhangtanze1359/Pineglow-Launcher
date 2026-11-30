@@ -1,0 +1,5 @@
+stage=portable roots=D:\Projects\_worktrees\pineglow-n09-exe\portable\data\logs
+2026-11-25 23:12:46.429 [INFO] [versions] 版本清单来源 piston-meta.mojang.com：响应头 2155 ms，读取与解析 781 ms。
+2026-11-25 23:13:44.728 [INFO] [versions] 版本清单来源 piston-meta.mojang.com：响应头 337 ms，读取与解析 147 ms。
+stage=candidate roots=D:\Projects\_worktrees\pineglow-n09-exe\candidate\data\logs
+2026-11-25 23:17:08.969 [INFO] [versions] 版本清单来源 piston-meta.mojang.com：响应头 2104 ms，读取与解析 799 ms。

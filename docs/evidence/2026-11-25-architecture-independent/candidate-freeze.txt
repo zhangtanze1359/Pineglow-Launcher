@@ -1,0 +1,18 @@
+2026-11-25T18:46:06.0217148+08:00
+
+Path                                 
+----                                 
+D:\Projects\_worktrees\松光启动器\pg-archv
+
+
+
+D:/Projects/_worktrees/松光启动器/pg-archv
+49b371bb39806fdc6796abc42784e09ba2af8dce
+Initial git status: empty
+Executor patch: UTF-16LE, git apply --check returned 128. Materializing scoped exact bytes with Copy-Item and SHA256.
+Independent RED: baseline product code and exact candidate tests
+6a2e0353a23fa46d8331b58a397f88aa0ea9cb90
+6a2e0353a23fa46d8331b58a397f88aa0ea9cb90
+AB237580C2323632054C1B07EB187F3F128A3728C5B62F8AA929A7DDF61428F8 dev/PineglowLauncher.Tests/SaveRecoveryServiceTests.cs
+C947D9CA76C1E1FC1FD7C240351F6911888B607389378F1733C719E883BABF59 dev/PineglowLauncher/Pineglow.Launcher.Services/SaveRecoveryService.cs
+AB237580C2323632054C1B07EB187F3F128A3728C5B62F8AA929A7DDF61428F8 dev/PineglowLauncher.Tests/SaveRecoveryServiceTests.cs

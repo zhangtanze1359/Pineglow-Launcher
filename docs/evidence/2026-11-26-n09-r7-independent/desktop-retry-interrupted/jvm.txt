@@ -1,0 +1,2 @@
+2026-11-26T21:10:02.3011286+08:00 READY mode=retry ui=D:\Projects\_worktrees\pineglow-n09-r7-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\UI
+2026-11-26T21:13:21.8858705+08:00 eventId=1; exitCode=1; durationMs=23.42; quickExit=True; needsNotice=True; timestamp=2026-11-26T21:13:21.8786537+08:00; no JVM remains

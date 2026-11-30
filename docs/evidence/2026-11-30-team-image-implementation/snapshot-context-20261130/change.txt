@@ -1,0 +1,8 @@
+time: 2026-11-30T09:10:37.414630+08:00
+target: D:\Projects\松光启动器\docs\team-initialization\02-共享知识库.md
+exclusive Windows file handle opened with share mode 0; expected prior evidence SHA-256 matched while handle held
+before: 4d61751a9a5d5619183c31914e7cf38c78eb276330d76c32524b30d1b8e707c0
+after: 389d588633b42956ecbaace26024e0670622e393528e9035481750fde1bba6b4
+replacement count: 1
+readback identical: True
+unchanged outside replacement: True

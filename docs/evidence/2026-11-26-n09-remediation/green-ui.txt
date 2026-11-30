@@ -1,0 +1,59 @@
+time=2026-11-26T13:00:28.3106788+08:00 cwd=D:\Projects\_worktrees\pineglow-n09-remediation head=49b371bb39806fdc6796abc42784e09ba2af8dce
+node --test ui/tests/feature-state-regression.test.cjs ui/tests/current-version-errors.test.cjs
+✔ CV-04: actual API preserves legacy local fallback and strict error with installed versions (16.6847ms)
+✔ CV-04: downloads uses actual strict API and retains installed versions below failure card (9.8986ms)
+✔ N09-09: prelaunch API preserves structured remediation and rejects malformed success (3.3195ms)
+✔ N09-09: the Play button shows busy during preflight and launches once (1.7664ms)
+✔ N09-10: a pending version list never hides the download shell or the returned queue (33.0553ms)
+✔ N09-10: a pending queue cannot hide the returned version list (24.9821ms)
+✔ N09-10: leaving and reopening downloads discards the old pending response (29.3353ms)
+✔ N09-11: the download page can use remote installed flags without a redundant local list (3.1005ms)
+✔ CV-08: thrown/null/malformed checks fail closed; failed retry never launches (3.3167ms)
+✔ CV-08: successful retry launches once; repeated pending clicks do not duplicate checks (1.0781ms)
+✔ CV-08: explicit errors block; warnings require confirmation and confirm double-click launches once (1.8118ms)
+✔ CV-04: getRemoteVersions 抛错时显示双语错误块与真实重试，而不是"暂无可下载版本" (2.0179ms)
+✔ CV-04: 只有成功返回空数组才显示空态 (2.9028ms)
+✔ CV-04: 失败 → 重试仍失败 → 重试成功（错误块消失，列表恢复） (45.9206ms)
+✔ CV-04: 版本源失败时已有下载任务仍保留（任务来自独立数据源） (1.9171ms)
+✔ CV-04: 下载任务接口失败不假装"暂无下载任务" (1.5027ms)
+✔ CV-04: 重试进行中按钮禁用，重复点击不产生并发请求 (25.6319ms)
+✔ CV-04: 并发保护 —— 进行中的重复点击不产生第二次请求 (24.7847ms)
+✔ CV-04: 恢复后移除错误并保留版本筛选 (46.9923ms)
+✔ CV-04: 迟到的旧失败响应不得覆盖较新的成功状态 (1.6257ms)
+✔ CV-04: 页面已切走时，旧请求结束不写 DOM (22.9885ms)
+✔ CV-05: null / 空 / 无效 / 0001-01-01（含时区）一律"尚未验证"，且不出现 1-01-01 (12.8208ms)
+✔ CV-05: live 状态下零值验证时间同样不显示日期 (1.3691ms)
+✔ CV-05: 有效验证时间保持显示（live） (1.4567ms)
+✔ CV-05: cached 状态保留缓存验证时间 (1.3883ms)
+✔ CV-05: cached 状态但验证时间为零值时不显示日期 (1.5491ms)
+✔ CV-05: 失败 / 缓存 / 成功空态三种终态仍互相区分 (3.5602ms)
+✔ CV-05: 新闻条目的无效日期不把原串写进日期字段 (3.3003ms)
+✔ CV-06: 主说明通俗，技术错误进原生 details/pre，默认折叠且已转义 (2.3184ms)
+✔ CV-06: 失败 → 重试仍失败 → 成功，且重试保留来源/类别/查询/游戏版本筛选 (45.0307ms)
+✔ CV-06: 新增状态文案中英文齐全（真实词典，无 raw key） (2.1189ms)
+✔ CV-06: 状态组件样式存在（长文本换行、焦点可见、窄窗口不横向溢出） (0.227ms)
+✔ FA01_LiveStatePreservesSavedSelection (29.9768ms)
+✔ FA02_LiveStatePreservesSafeConfigAndFalsyValues (8.3434ms)
+✔ FA03_SourcePickerLoadsSelectsAndRetries (14.6395ms)
+✔ N09-11: saving BMCLAPI updates the label and only reports success (13.4591ms)
+✔ FA04_AiToggleSynchronizesAndRollsBack (21.745ms)
+✔ FA05_ListFailureRetriesWithoutEmptyState (20.2596ms)
+✔ FA05_LateRetryCannotNavigateBack (9.0955ms)
+✔ FA02_ProxySavePreservesConfiguredValuesWithoutExposingPassword (13.8224ms)
+✔ FA03_LateSourceResponseDoesNotReplaceBusinessDialog (14.0523ms)
+✔ FA03_DuplicateSourceSelectionOnlySavesOnce (16.5239ms)
+✔ FA03_SourceSaveFailurePreservesSelectionAndAllowsRetry (11.6751ms)
+✔ FA03_LateSourceSaveDoesNotRestartNavigationOrReplaceDialog (12.7444ms)
+✔ FA04_PendingSaveDeduplicatesAcrossLocaleRerender (17.9951ms)
+✔ FA05_RetryFailureRemainsRetryableAndTrueEmptyIsDistinct (31.1937ms)
+✔ FA05_ListErrorTextIsEscapedAndLocalized (15.445ms)
+ℹ tests 47
+ℹ suites 0
+ℹ pass 47
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3304.8816
+timeEnd=2026-11-26T13:00:31.7101400+08:00
+exit=0

@@ -1,0 +1,5 @@
+﻿cwd=D:\Projects\_worktrees\pineglow-n09-r9-independent
+command=node --test ui/tests/current-version-errors.test.cjs D:/Projects/松光启动器/docs/evidence/2026-11-26-n09-r3-independent/r2-ui-independent.cjs
+start=2026-11-27T09:01:33.3826168+08:00
+exit=0
+end=2026-11-27T09:01:36.8977291+08:00

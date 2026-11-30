@@ -1,0 +1,9 @@
+Start=2026-11-25T15:49:54.6938763+08:00
+Cwd=D:/Projects/_worktrees/pineglow-perf-plan-20261125
+HEAD=49b371bb39806fdc6796abc42784e09ba2af8dce
+Command=node D:\Projects\松光启动器\docs\evidence\2026-11-25-performance-plan\inspect-ui.cjs
+Node=v24.19.0
+ExpectedExit=0 (bounded reads), 2 (whole-file read confirmed), 1 (probe error)
+ActualExit=1
+js/api-mock.js:14 SG.mock = { ^ System.Management.Automation.RemoteException ReferenceError: SG is not defined     at js/api-mock.js:14:1     at Script.runInContext (node:vm:149:12)     at Object.runInContext (node:vm:301:6)     at inspectImport (D:\Projects\松光启动器\docs\evidence\2026-11-25-performance-plan\inspect-ui.cjs:47:8)     at main (D:\Projects\松光启动器\docs\evidence\2026-11-25-performance-plan\inspect-ui.cjs:85:30)     at Object.<anonymous> (D:\Projects\松光启动器\docs\evidence\2026-11-25-performance-plan\inspect-ui.cjs:99:1)     at Module._compile (node:internal/modules/cjs/loader:1872:14)     at Object..js (node:internal/modules/cjs/loader:2003:10)     at Module.load (node:internal/modules/cjs/loader:1594:32)     at Module._load (node:internal/modules/cjs/loader:1396:12)
+End=2026-11-25T15:49:54.8224901+08:00

@@ -1,0 +1,16 @@
+﻿powershell audit-evidence-tree default | PASS | D:/Projects/松光启动器/docs/evidence/2026-11-19-open05-lead/r2-audit-evidence-tree-default.log
+powershell audit-evidence-tree override | PASS | D:/Projects/松光启动器/docs/evidence/2026-11-19-open05-lead/r2-audit-evidence-tree-override.log
+powershell audit-evidence-tree missing-default | FAIL | D:/Projects/松光启动器/docs/evidence/2026-11-19-open05-lead/r2-audit-evidence-tree-missing-default.log
+powershell audit-evidence-tree missing | FAIL | D:/Projects/松光启动器/docs/evidence/2026-11-19-open05-lead/r2-audit-evidence-tree-missing.log
+powershell audit-evidence-tree file | FAIL | D:/Projects/松光启动器/docs/evidence/2026-11-19-open05-lead/r2-audit-evidence-tree-file.log
+powershell audit-evidence-tree blank | FAIL | D:/Projects/松光启动器/docs/evidence/2026-11-19-open05-lead/r2-audit-evidence-tree-blank.log
+powershell audit-evidence-tree empty | FAIL | D:/Projects/松光启动器/docs/evidence/2026-11-19-open05-lead/r2-audit-evidence-tree-empty.log
+powershell audit-evidence-tree real | PASS | D:/Projects/松光启动器/docs/evidence/2026-11-19-open05-lead/r2-audit-evidence-tree-real.log
+powershell audit-plan-ledger default | PASS | D:/Projects/松光启动器/docs/evidence/2026-11-19-open05-lead/r2-audit-plan-ledger-default.log
+powershell audit-plan-ledger override | PASS | D:/Projects/松光启动器/docs/evidence/2026-11-19-open05-lead/r2-audit-plan-ledger-override.log
+powershell audit-plan-ledger missing-default | FAIL | D:/Projects/松光启动器/docs/evidence/2026-11-19-open05-lead/r2-audit-plan-ledger-missing-default.log
+powershell audit-plan-ledger missing | FAIL | D:/Projects/松光启动器/docs/evidence/2026-11-19-open05-lead/r2-audit-plan-ledger-missing.log
+powershell audit-plan-ledger file | FAIL | D:/Projects/松光启动器/docs/evidence/2026-11-19-open05-lead/r2-audit-plan-ledger-file.log
+powershell audit-plan-ledger blank | FAIL | D:/Projects/松光启动器/docs/evidence/2026-11-19-open05-lead/r2-audit-plan-ledger-blank.log
+powershell audit-plan-ledger empty | FAIL | D:/Projects/松光启动器/docs/evidence/2026-11-19-open05-lead/r2-audit-plan-ledger-empty.log
+powershell audit-plan-ledger real | PASS | D:/Projects/松光启动器/docs/evidence/2026-11-19-open05-lead/r2-audit-plan-ledger-real.log

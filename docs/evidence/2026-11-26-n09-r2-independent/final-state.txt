@@ -1,0 +1,27 @@
+﻿2026-11-26T13:13:21.7401639+08:00
+
+Path                                              
+----                                              
+D:\Projects\_worktrees\pineglow-n09-r2-independent
+D:/Projects/_worktrees/pineglow-n09-r2-independent
+49b371bb39806fdc6796abc42784e09ba2af8dce
+reverse-apply=0 diff-check=0 source-tracked-diff=0 source-staged-diff=0
+ M dev/PineglowLauncher.Tests/DownloadSourceHttpMigrationTests.cs
+ M dev/PineglowLauncher.Tests/JavaLocatorProcessTests.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.Services/JavaRuntimeService.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Downloads.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Instances.Import.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Instances.Launch.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.Services/MinecraftDownloader.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.Services/PrelaunchCheck.cs
+ M ui/js/api.js
+ M ui/js/downloads.js
+ M ui/js/i18n.js
+ M ui/js/launcher.js
+ M ui/js/settings.js
+ M ui/tests/current-version-errors.test.cjs
+ M ui/tests/feature-state-regression.test.cjs
+?? .qa/
+Temporary test sources and portable test marker removed.
+
+

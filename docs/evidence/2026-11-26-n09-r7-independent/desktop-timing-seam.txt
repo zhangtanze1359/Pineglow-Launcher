@@ -1,0 +1,55 @@
+Request insertion:
+string? qaOutput = Environment.GetEnvironmentVariable("N09_R7_DESKTOP_OUTPUT");
+        string? qaMode = Environment.GetEnvironmentVariable("N09_R7_MODE");
+        int qaRequest = 0;
+        if (qaOutput is not null)
+        {
+            qaRequest = Interlocked.Increment(ref _qaDesktopLaunchRequests);
+            File.WriteAllText(Path.Combine(qaOutput, $"launch-request-{qaRequest:00}.txt"), DateTimeOffset.Now.ToString("o"));
+            if (qaMode == "retry" && qaRequest == 2)
+            {
+                await WriteJsonAsync(response, 409, new { ok = false, message = "QA fixture: second launch rejected before creating a JVM." });
+                return;
+            }
+        }
+Launch insertion:
+int qaReplyPid = process.Id;
+        if (qaMode is "controlled" or "init" or "retry" or "overwrite")
+        {
+            await Task.Delay(400);
+            var exitToLog = RunningInstanceRegistry.LastGameExit;
+            File.WriteAllText(Path.Combine(qaOutput!, $"launch-reply-{qaRequest:00}.txt"),
+                $"{DateTimeOffset.Now:o} releasing 200; exitEventBase={launchExitBase}; latest={exitToLog?.EventId}; exitAt={exitToLog?.ExitedAt:o}\n");
+        }
+The response uses PID captured before delay.
+Status insertion:
+string? qaOutput = Environment.GetEnvironmentVariable("N09_R7_DESKTOP_OUTPUT");
+        string? qaMode = Environment.GetEnvironmentVariable("N09_R7_MODE");
+        if (qaOutput != null && qaMode is ("controlled" or "init" or "retry" or "overwrite"))
+        {
+            int request = Interlocked.Increment(ref _qaDesktopStatusRequests);
+            DateTimeOffset requestAt = DateTimeOffset.Now;
+            string file = Path.Combine(qaOutput, $"status-{request:00}.txt");
+            bool beforeLaunch = !File.Exists(Path.Combine(qaOutput, "launch-request-01.txt"));
+            File.WriteAllText(file, $"{requestAt:o} status #{request} received; beforeLaunch={beforeLaunch}\n");
+            if (qaMode == "init" && beforeLaunch)
+            {
+                var deadline = requestAt.AddSeconds(60);
+                while (!File.Exists(Path.Combine(qaOutput, "launch-request-01.txt")) && DateTimeOffset.Now < deadline)
+                    await Task.Delay(20);
+            }
+            if (qaMode is "retry" or "overwrite")
+            {
+                if (request == 1)
+                {
+                    File.AppendAllText(file, $"{DateTimeOffset.Now:o} transient status failure HTTP 503\n");
+                    await WriteJsonAsync(response, 503, new { error = "QA fixture: transient game status failure." });
+                    return;
+                }
+                var deadline = requestAt.AddSeconds(100);
+                while (!File.Exists(Path.Combine(qaOutput, "release-observation.flag")) && DateTimeOffset.Now < deadline)
+                    await Task.Delay(20);
+            }
+            var snapshot = RunningInstanceRegistry.LastGameExit;
+            File.AppendAllText(file, $"{DateTimeOffset.Now:o} status #{request} returns latest eventId={snapshot?.EventId}; exitCode={snapshot?.ExitCode}\n");
+        }

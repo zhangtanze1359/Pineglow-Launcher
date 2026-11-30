@@ -1,0 +1,54 @@
+command=git diff --no-index -- D:/Projects/_worktrees/pineglow-n09-r2-independent/dev/PineglowLauncher/Pineglow.Launcher.Services/MinecraftDownloader.cs D:\Projects\_worktrees\pineglow-n09-r3-independent/dev/PineglowLauncher/Pineglow.Launcher.Services/MinecraftDownloader.cs
+diff --git a/D:/Projects/_worktrees/pineglow-n09-r2-independent/dev/PineglowLauncher/Pineglow.Launcher.Services/MinecraftDownloader.cs "b/D:\\Projects\\_worktrees\\pineglow-n09-r3-independent/dev/PineglowLauncher/Pineglow.Launcher.Services/MinecraftDownloader.cs"
+index 8ab5673..2e29910 100644
+--- a/D:/Projects/_worktrees/pineglow-n09-r2-independent/dev/PineglowLauncher/Pineglow.Launcher.Services/MinecraftDownloader.cs
++++ "b/D:\\Projects\\_worktrees\\pineglow-n09-r3-independent/dev/PineglowLauncher/Pineglow.Launcher.Services/MinecraftDownloader.cs"
+@@ -61,7 +61,7 @@ public sealed class MinecraftDownloader
+ 				var entries = new List<VersionEntry>();
+ 				foreach (JsonElement item in versions.EnumerateArray())
+ 				{
+-					if (item.ValueKind != JsonValueKind.Object) throw new JsonException("版本清单中的版本记录格式错误。");
++					if (item.ValueKind != JsonValueKind.Object) continue;
+ 					if (!item.TryGetProperty("id", out JsonElement idValue) || idValue.ValueKind != JsonValueKind.String) continue;
+ 					string? id = idValue.GetString();
+ 					if (string.IsNullOrWhiteSpace(id)) continue;
+exit=1 (1 means differences)
+command=git diff --no-index -- D:/Projects/_worktrees/pineglow-n09-r2-independent/dev/PineglowLauncher.Tests/DownloadSourceHttpMigrationTests.cs D:\Projects\_worktrees\pineglow-n09-r3-independent/dev/PineglowLauncher.Tests/DownloadSourceHttpMigrationTests.cs
+diff --git a/D:/Projects/_worktrees/pineglow-n09-r2-independent/dev/PineglowLauncher.Tests/DownloadSourceHttpMigrationTests.cs "b/D:\\Projects\\_worktrees\\pineglow-n09-r3-independent/dev/PineglowLauncher.Tests/DownloadSourceHttpMigrationTests.cs"
+index 433be59..6ec9b4b 100644
+--- a/D:/Projects/_worktrees/pineglow-n09-r2-independent/dev/PineglowLauncher.Tests/DownloadSourceHttpMigrationTests.cs
++++ "b/D:\\Projects\\_worktrees\\pineglow-n09-r3-independent/dev/PineglowLauncher.Tests/DownloadSourceHttpMigrationTests.cs"
+@@ -20,6 +20,7 @@ public sealed class DownloadSourceHttpMigrationTests
+ 	[Theory]
+ 	[InlineData("""{"unexpected":[]}""")]
+ 	[InlineData("""{"versions":[{}]}""")]
++	[InlineData("""{"versions":[null,false,18,"bad record",[]]}""")]
+ 	[InlineData("""{"versions":[{"id":" "},{"id":42},{"id":null}]}""")]
+ 	public async Task VersionList_MalformedManifestFallsBackToNextSource(string mirrorJson)
+ 	{
+@@ -45,9 +46,11 @@ public sealed class DownloadSourceHttpMigrationTests
+ 	}
+ 
+ 	[Theory]
+-	[InlineData("""{"versions":[]}""", 0)]
+-	[InlineData("""{"versions":[{},{"id":" "},{"id":8},{"id":"1.21.1"}]}""", 1)]
+-	public async Task VersionList_ValidEmptyAndMixedManifestsPreserveBehavior(string json, int expectedCount)
++	[InlineData("""{"versions":[]}""", "")]
++	[InlineData("""{"versions":[{},{"id":" "},{"id":8},{"id":"1.21.1"}]}""", "1.21.1")]
++	[InlineData("""{"versions":[null,{"id":"1.21.1"}]}""", "1.21.1")]
++	[InlineData("""{"versions":[{"id":"1.21.2"},"bad record",9,false,[],{"id":"1.21.1"}]}""", "1.21.2,1.21.1")]
++	public async Task VersionList_ValidEmptyAndMixedManifestsPreserveBehavior(string json, string expectedIds)
+ 	{
+ 		string previousSource = MirrorHelper.SelectedKey;
+ 		MirrorHelper.SelectedKey = "bmclapi";
+@@ -59,8 +62,7 @@ public sealed class DownloadSourceHttpMigrationTests
+ 			}));
+ 			using var http = new HttpClient(handler);
+ 			var versions = await new MinecraftDownloader(http, _ => { }).FetchOnlineVersionsAsync();
+-			Assert.Equal(expectedCount, versions.Count);
+-			Assert.All(versions, version => Assert.Equal("1.21.1", version.Id));
++			Assert.Equal(expectedIds, string.Join(",", versions.Select(version => version.Id)));
+ 			Assert.Equal("bmclapi2.bangbang93.com", Assert.Single(handler.Hosts));
+ 		}
+ 		finally
+exit=1 (1 means differences)

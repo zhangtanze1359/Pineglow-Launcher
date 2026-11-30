@@ -1,0 +1,13 @@
+2026-11-26T22:05:46.6295773+08:00 driver start
+2026-11-26T22:05:46.6592067+08:00 READY observed
+2026-11-26T22:05:46.7116597+08:00 token acquired len=64
+2026-11-26T22:05:47.2428342+08:00 launch-1 http=200 body={"ok":true,"pid":7764,"minimizeOnLaunch":false,"exitEventBase":0}
+2026-11-26T22:05:47.2478336+08:00 exit event 1 recorded
+2026-11-26T22:05:48.0298451+08:00 launch-2 http=200 body={"ok":true,"pid":28940,"minimizeOnLaunch":false,"exitEventBase":1}
+2026-11-26T22:05:48.0318456+08:00 exit event 2 recorded
+2026-11-26T22:05:48.3600236+08:00 status-1 http=503 body=
+2026-11-26T22:05:48.3629160+08:00 release-observation.flag written
+2026-11-26T22:07:29.3925827+08:00 status-2 http=200 body={"lastGameExit":{"eventId":2,"instanceId":"desktop-r7-qa","exitCode":1,"durationMs":21.6334,"quickExit":true,"needsNotice":true}}
+2026-11-26T22:09:10.4170840+08:00 status-3 http=200 body={"lastGameExit":{"eventId":2,"instanceId":"desktop-r7-qa","exitCode":1,"durationMs":21.6334,"quickExit":true,"needsNotice":true}}
+2026-11-26T22:09:10.4200844+08:00 desktop-overwrite.done written
+2026-11-26T22:09:10.4306066+08:00 driver end

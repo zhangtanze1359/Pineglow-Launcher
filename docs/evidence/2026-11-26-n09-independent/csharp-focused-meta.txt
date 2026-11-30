@@ -1,0 +1,7 @@
+﻿command=dotnet test dev/PineglowLauncher.Tests -c Release --filter FullyQualifiedName~N09IndependentProbe|FullyQualifiedName~JavaLocatorProcessTests.Prelaunch|FullyQualifiedName~DownloadSourceHttpMigrationTests.VersionList --logger console;verbosity=detailed --logger trx;LogFileName=n09-focused.trx --results-directory D:/Projects/松光启动器/docs/evidence/2026-11-26-n09-independent
+cwd=D:\Projects\_worktrees\松光启动器\pineglow-n09-independent
+start=2026-11-26T00:35:41.0166879+08:00
+temp=D:\Projects\_worktrees\松光启动器\pineglow-n09-independent/.qa/tmp
+end=2026-11-26T00:36:24.7982758+08:00
+elapsedSeconds=43.7815879
+exit=1

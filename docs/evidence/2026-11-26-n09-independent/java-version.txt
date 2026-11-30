@@ -1,0 +1,4 @@
+﻿openjdk version "21.0.13.1" 2026-11-17 LTS
+OpenJDK Runtime Environment Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS)
+OpenJDK 64-Bit Server VM Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS, mixed mode, sharing)
+command=D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\data\runtimes\java-21-windows-x64\jdk-21.0.13.1+2-jre\bin\java.exe -version; start=2026-11-26T12:53:56.4818810+08:00; elapsedSeconds=0.0574525; exit=0; SHA256=780196E053DBBCEDD94682AA755D6AF037A8FE844AE7E687F4EC10C109CBBCD0

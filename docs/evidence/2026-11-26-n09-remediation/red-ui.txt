@@ -1,0 +1,31 @@
+time=2026-11-26T12:59:27.6134355+08:00 cwd=D:\Projects\_worktrees\pineglow-n09-remediation head=49b371bb39806fdc6796abc42784e09ba2af8dce
+node --test --test-name-pattern=N09-11 ui/tests/feature-state-regression.test.cjs
+✖ N09-11: saving BMCLAPI updates the label and only reports success (46.4784ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 130.0744
+
+✖ failing tests:
+
+test at ui\tests\feature-state-regression.test.cjs:41:1
+✖ N09-11: saving BMCLAPI updates the label and only reports success (46.4784ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  '' !== '当前：BMCLAPI'
+  
+      at TestContext.<anonymous> (D:\Projects\_worktrees\pineglow-n09-remediation\ui\tests\feature-state-regression.test.cjs:47:9)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: '当前：BMCLAPI',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+exit=1

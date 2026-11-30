@@ -1,0 +1,57 @@
+Request insertion:
+string? qaRequestPath = Environment.GetEnvironmentVariable("N09_R6_DESKTOP_OUTPUT");
+        if (qaRequestPath is not null)
+        {
+            int request = Interlocked.Increment(ref _qaDesktopLaunchRequests);
+            File.WriteAllText(Path.Combine(qaRequestPath, $"launch-request-{request:00}.txt"), DateTimeOffset.Now.ToString("o"));
+            if (Environment.GetEnvironmentVariable("N09_R6_MODE") == "retry" && request == 2)
+            {
+                await WriteJsonAsync(response, 409, new { ok = false, message = "QA fixture: second launch rejected before spawning a JVM." });
+                return;
+            }
+        }
+Launch insertion:
+int qaReplyPid = process.Id;
+        string? qaLaunchMode = Environment.GetEnvironmentVariable("N09_R6_MODE");
+        if (qaLaunchMode is "controlled" or "overlap")
+        {
+            await Task.Delay(400);
+            var qaExit = RunningInstanceRegistry.LastGameExit;
+            string latePid;
+            try { latePid = process.Id.ToString(); }
+            catch (InvalidOperationException ex) { latePid = ex.GetType().Name + ": " + ex.Message; }
+            File.WriteAllText(Path.Combine(Environment.GetEnvironmentVariable("N09_R6_DESKTOP_OUTPUT")!, "launch-response.txt"),
+                $"{DateTimeOffset.Now:o} about to send preserved HTTP 200; lateProcessId={latePid}; eventId={qaExit?.EventId}; exitCode={qaExit?.ExitCode}; exitedAt={qaExit?.ExitedAt:o}\n");
+        }
+		
+Final response uses PID captured before delay.
+Status insertion:
+string? qaStatusMode = Environment.GetEnvironmentVariable("N09_R6_MODE");
+        if (qaStatusMode is "overlap" or "controlled" or "retry")
+        {
+            int request = Interlocked.Increment(ref _qaDesktopStatusRequests);
+            DateTimeOffset requestAt = DateTimeOffset.Now;
+            string file = Path.Combine(Environment.GetEnvironmentVariable("N09_R6_DESKTOP_OUTPUT")!, $"status-{request:00}.txt");
+            File.WriteAllText(file, $"{requestAt:o} status #{request} received\n");
+            if (qaStatusMode == "overlap" && request == 1)
+            {
+                DateTimeOffset deadline = requestAt.AddSeconds(100);
+                while (!File.Exists(Path.Combine(Environment.GetEnvironmentVariable("N09_R6_DESKTOP_OUTPUT")!, "release-baseline.flag")) && DateTimeOffset.Now < deadline) await Task.Delay(20);
+            }
+            if (qaStatusMode == "retry" && request == 1)
+            {
+                var deadline = requestAt.AddSeconds(120);
+                while (!File.Exists(Path.Combine(Environment.GetEnvironmentVariable("N09_R6_DESKTOP_OUTPUT")!, "release-baseline.flag")) && DateTimeOffset.Now < deadline) await Task.Delay(20);
+                File.AppendAllText(file, $"{DateTimeOffset.Now:o} initial baseline read returns 503\n");
+                await WriteJsonAsync(response, 503, new { error = "QA fixture: transient game status failure." });
+                return;
+            }
+            if (qaStatusMode == "retry" && request == 2)
+            {
+                var deadline = requestAt.AddSeconds(100);
+                while (!File.Exists(Path.Combine(Environment.GetEnvironmentVariable("N09_R6_DESKTOP_OUTPUT")!, "launch-request-02.txt")) && DateTimeOffset.Now < deadline) await Task.Delay(20);
+            }
+            var snapshot = RunningInstanceRegistry.LastGameExit;
+            File.AppendAllText(file, $"{DateTimeOffset.Now:o} status #{request} resumes; eventId={snapshot?.EventId}; exitCode={snapshot?.ExitCode}\n");
+        }
+		

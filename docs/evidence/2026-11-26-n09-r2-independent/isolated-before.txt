@@ -1,0 +1,15 @@
+﻿2026-11-26T13:07:18.3659161+08:00
+
+Path                                              
+----                                              
+D:\Projects\_worktrees\pineglow-n09-r2-independent
+D:/Projects/_worktrees/pineglow-n09-r2-independent
+49b371bb39806fdc6796abc42784e09ba2af8dce
+
+Algorithm : SHA256
+Hash      : 8F6272FAE9BAE9D707B26A03EB042DFCBC7DD4ED573FBC155AF6F99EFF24C606
+Path      : D:\Projects\松光启动器\docs\evidence\2026-11-26-n09-remediation\n09-start-download-r2.patch
+
+Initial wrapper stopped on native stderr; validated created tree before use.
+
+

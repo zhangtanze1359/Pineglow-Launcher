@@ -1,0 +1,10 @@
+﻿
+
+Path           : D:\Projects\_worktrees\松光启动器\pineglow-n09-independent/.qa/win/Pineglow.Launcher.exe
+Bytes          : 53421362
+ProductVersion : 1.0.8+49b371bb39806fdc6796abc42784e09ba2af8dce
+FileVersion    : 1.0.8.0
+SHA256         : 06724CD3C77AC17D10CC709AF12407550AB7BA229CAFD73437689CBD315F6914
+
+
+

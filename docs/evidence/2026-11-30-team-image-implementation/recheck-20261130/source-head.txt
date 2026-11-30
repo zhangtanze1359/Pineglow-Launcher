@@ -1,0 +1,5 @@
+time: 2026-11-30T09:06:54.604571+08:00
+cwd: D:\Projects\松光启动器
+command: ['git', 'rev-parse', 'HEAD']
+exit: 0
+0fcb35d01c5253c5404d16d8628089a6d9bd0c7a

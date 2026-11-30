@@ -1,0 +1,32 @@
+﻿apply-check=0 apply=0 reverse-check=0 diff-check=0
+ .../DownloadSourceHttpMigrationTests.cs            |  94 ++++++++
+ .../JavaLocatorProcessTests.cs                     |  38 ++++
+ .../JavaRuntimeService.cs                          |  20 +-
+ .../LocalApiService.Downloads.cs                   |   7 +-
+ .../LocalApiService.Instances.Import.cs            |  38 +++-
+ .../LocalApiService.Instances.Launch.cs            |  95 +++-----
+ .../MinecraftDownloader.cs                         |  86 ++++---
+ .../Pineglow.Launcher.Services/PrelaunchCheck.cs   |   4 +-
+ ui/js/api.js                                       |  20 +-
+ ui/js/downloads.js                                 | 251 ++++++++++++---------
+ ui/js/i18n.js                                      |   4 +
+ ui/js/launcher.js                                  |  34 ++-
+ ui/js/settings.js                                  |  11 +-
+ ui/tests/current-version-errors.test.cjs           | 132 +++++++++--
+ ui/tests/feature-state-regression.test.cjs         |  12 +
+ 15 files changed, 571 insertions(+), 275 deletions(-)
+ M dev/PineglowLauncher.Tests/DownloadSourceHttpMigrationTests.cs
+ M dev/PineglowLauncher.Tests/JavaLocatorProcessTests.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.Services/JavaRuntimeService.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Downloads.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Instances.Import.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Instances.Launch.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.Services/MinecraftDownloader.cs
+ M dev/PineglowLauncher/Pineglow.Launcher.Services/PrelaunchCheck.cs
+ M ui/js/api.js
+ M ui/js/downloads.js
+ M ui/js/i18n.js
+ M ui/js/launcher.js
+ M ui/js/settings.js
+ M ui/tests/current-version-errors.test.cjs
+ M ui/tests/feature-state-regression.test.cjs

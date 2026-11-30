@@ -1,0 +1,13 @@
+
+
+Algorithm : SHA256
+Hash      : BDBDAC1EBD2C51DDFD725734E4B1D2D1DFE0611BF68316E2A8CB7CD16D4D47DE
+Path      : D:\Projects\_worktrees\pineglow-n09-r7-independent\ui\js\settings.js
+
+Algorithm : SHA256
+Hash      : BDBDAC1EBD2C51DDFD725734E4B1D2D1DFE0611BF68316E2A8CB7CD16D4D47DE
+Path      : D:\Projects\_worktrees\pineglow-n09-r3-independent\ui\js\settings.js
+
+
+
+

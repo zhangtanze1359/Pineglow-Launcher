@@ -1,0 +1,215 @@
+﻿{
+    "time":  "2026-11-25T15:35:32.5174418+08:00",
+    "upstream":  "mattpocock/skills",
+    "upstreamCommit":  "d65391149dbb5fe76478e76fa8d5122b2aa5a70e",
+    "command":  "install-skill-from-github.py --repo mattpocock/skills --ref \u003cupstreamCommit\u003e --dest \u003cuser skills\u003e --method download --path \u003cmanifest skills\u003e",
+    "installExitCode":  0,
+    "verification":  "git hash-object --no-filters compared to upstream tree SHA for all files, and SKILL.md name checked",
+    "count":  27,
+    "userScope":  "C:/Users/Administrator/.codex/skills",
+    "skills":  [
+                   {
+                       "name":  "ask-matt",
+                       "upstreamPath":  "skills/engineering/ask-matt",
+                       "localPath":  "C:\\Users\\Administrator\\.codex\\skills\\ask-matt\\SKILL.md",
+                       "matchedFiles":  3,
+                       "skillSha256":  "1371F5CE005DE0992A44B137748BFB960A56948AA9871B405FE9D90B24332E3C"
+                   },
+                   {
+                       "name":  "diagnosing-bugs",
+                       "upstreamPath":  "skills/engineering/diagnosing-bugs",
+                       "localPath":  "C:\\Users\\Administrator\\.codex\\skills\\diagnosing-bugs\\SKILL.md",
+                       "matchedFiles":  3,
+                       "skillSha256":  "849198DF88CDB65FD0D97236604C1FCA7FF2F22D2F705F9724A800D0266B118D"
+                   },
+                   {
+                       "name":  "grill-with-docs",
+                       "upstreamPath":  "skills/engineering/grill-with-docs",
+                       "localPath":  "C:\\Users\\Administrator\\.codex\\skills\\grill-with-docs\\SKILL.md",
+                       "matchedFiles":  2,
+                       "skillSha256":  "7DE372C13488F1EE96CC11CD8907B56B6809CC93EEF776EEDDD37DE6B6CBE3FE"
+                   },
+                   {
+                       "name":  "triage",
+                       "upstreamPath":  "skills/engineering/triage",
+                       "localPath":  "C:\\Users\\Administrator\\.codex\\skills\\triage\\SKILL.md",
+                       "matchedFiles":  4,
+                       "skillSha256":  "917B0BAF74BE583E74F110857ED45DF2766617F75C00BAF61FD136D7AF515EDF"
+                   },
+                   {
+                       "name":  "improve-codebase-architecture",
+                       "upstreamPath":  "skills/engineering/improve-codebase-architecture",
+                       "localPath":  "C:\\Users\\Administrator\\.codex\\skills\\improve-codebase-architecture\\SKILL.md",
+                       "matchedFiles":  3,
+                       "skillSha256":  "35B03A3DB61E0F5AA333EA59B54963E45A3D2ACE6649B2EF4F9576603E2582A6"
+                   },
+                   {
+                       "name":  "setup-matt-pocock-skills",
+                       "upstreamPath":  "skills/engineering/setup-matt-pocock-skills",
+                       "localPath":  "C:\\Users\\Administrator\\.codex\\skills\\setup-matt-pocock-skills\\SKILL.md",
+                       "matchedFiles":  7,
+                       "skillSha256":  "B01E05BFE8C323171275C6CEEC78B12F1BD4C62DFD26C2CFE8BE806D3883F1ED"
+                   },
+                   {
+                       "name":  "tdd",
+                       "upstreamPath":  "skills/engineering/tdd",
+                       "localPath":  "C:\\Users\\Administrator\\.codex\\skills\\tdd\\SKILL.md",
+                       "matchedFiles":  4,
+                       "skillSha256":  "5505D25BBAA8FC14A79E4D20163936958992A2995B7F1DD1D6197EDC9ED722E0"
+                   },
+                   {
+                       "name":  "to-spec",
+                       "upstreamPath":  "skills/engineering/to-spec",
+                       "localPath":  "C:\\Users\\Administrator\\.codex\\skills\\to-spec\\SKILL.md",
+                       "matchedFiles":  2,
+                       "skillSha256":  "43AD9CF318E5E7D3D1FA360253A37021796DC87A0C2E595AD262661A10F85088"
+                   },
+                   {
+                       "name":  "to-tickets",
+                       "upstreamPath":  "skills/engineering/to-tickets",
+                       "localPath":  "C:\\Users\\Administrator\\.codex\\skills\\to-tickets\\SKILL.md",
+                       "matchedFiles":  2,
+                       "skillSha256":  "56EC23C5B2782785D4E65BFF9E315B6D3AEB4EF977C174A219E99489FADA1995"
+                   },
+                   {
+                       "name":  "wayfinder",
+                       "upstreamPath":  "skills/engineering/wayfinder",
+                       "localPath":  "C:\\Users\\Administrator\\.codex\\skills\\wayfinder\\SKILL.md",
+                       "matchedFiles":  2,
+                       "skillSha256":  "0C9FA96791AEBF3B7D654CF35C6AADDE97D81F57C17B07D13B27C14D9C46561F"
+                   },
+                   {
+                       "name":  "implement",
+                       "upstreamPath":  "skills/engineering/implement",
+                       "localPath":  "C:\\Users\\Administrator\\.codex\\skills\\implement\\SKILL.md",
+                       "matchedFiles":  2,
+                       "skillSha256":  "483BDC4CCF4AC31D86AC7BEEAA0D0DB80313E71E120BB8C59B3196AE5DECD53D"
+                   },
+                   {
+                       "name":  "implement-spec",
+                       "upstreamPath":  "skills/engineering/implement-spec",
+                       "localPath":  "C:\\Users\\Administrator\\.codex\\skills\\implement-spec\\SKILL.md",
+                       "matchedFiles":  2,
+                       "skillSha256":  "1993A473CEC40AC85D081C112CDFFDC63EC3267C2E412055AD09E013A2F623D1"
+                   },
+                   {
+                       "name":  "prototype",
+                       "upstreamPath":  "skills/engineering/prototype",
+                       "localPath":  "C:\\Users\\Administrator\\.codex\\skills\\prototype\\SKILL.md",
+                       "matchedFiles":  4,
+                       "skillSha256":  "714DE632D116BB73F65CDB5A882DB15B9369A6713B9A47C0FAD827848F0BFBE3"
+                   },
+                   {
+                       "name":  "research",
+                       "upstreamPath":  "skills/engineering/research",
+                       "localPath":  "C:\\Users\\Administrator\\.codex\\skills\\research\\SKILL.md",
+                       "matchedFiles":  2,
+                       "skillSha256":  "1F629E18AB899412683BC6A1C4EFB4339999E27C2FDAC328F26EE10A8C031D33"
+                   },
+                   {
+                       "name":  "domain-modeling",
+                       "upstreamPath":  "skills/engineering/domain-modeling",
+                       "localPath":  "C:\\Users\\Administrator\\.codex\\skills\\domain-modeling\\SKILL.md",
+                       "matchedFiles":  4,
+                       "skillSha256":  "7B925D7B1E341A2EEAE33AD68A8A8C0AB889A38DDD22A7598E4C240E5A7556A3"
+                   },
+                   {
+                       "name":  "codebase-design",
+                       "upstreamPath":  "skills/engineering/codebase-design",
+                       "localPath":  "C:\\Users\\Administrator\\.codex\\skills\\codebase-design\\SKILL.md",
+                       "matchedFiles":  4,
+                       "skillSha256":  "2C20617F87EC8AF6A434859F381B2F061A69B530444E74EB39E78BB016A6D1E2"
+                   },
+                   {
+                       "name":  "code-review",
+                       "upstreamPath":  "skills/engineering/code-review",
+                       "localPath":  "C:\\Users\\Administrator\\.codex\\skills\\code-review\\SKILL.md",
+                       "matchedFiles":  2,
+                       "skillSha256":  "9C921A8D88138A41401D8897CA1BB852088AB1B7B605CDD04EDC13E3E8AAB6DD"
+                   },
+                   {
+                       "name":  "pr",
+                       "upstreamPath":  "skills/engineering/pr",
+                       "localPath":  "C:\\Users\\Administrator\\.codex\\skills\\pr\\SKILL.md",
+                       "matchedFiles":  3,
+                       "skillSha256":  "AB63F1CF78647389EDCD386C9427C5DFCA27ED2836930C24773FFEE834C19BCD"
+                   },
+                   {
+                       "name":  "retro",
+                       "upstreamPath":  "skills/engineering/retro",
+                       "localPath":  "C:\\Users\\Administrator\\.codex\\skills\\retro\\SKILL.md",
+                       "matchedFiles":  2,
+                       "skillSha256":  "33FBC28568E3146F20FD908B12998BC0AB30AA4F4C87288199A40793EFA94696"
+                   },
+                   {
+                       "name":  "wizard",
+                       "upstreamPath":  "skills/engineering/wizard",
+                       "localPath":  "C:\\Users\\Administrator\\.codex\\skills\\wizard\\SKILL.md",
+                       "matchedFiles":  3,
+                       "skillSha256":  "BDF31D48211EA559878F95A4F344AEABF8D85897488BA564382BAB0B000DAAC1"
+                   },
+                   {
+                       "name":  "grill-me",
+                       "upstreamPath":  "skills/productivity/grill-me",
+                       "localPath":  "C:\\Users\\Administrator\\.codex\\skills\\grill-me\\SKILL.md",
+                       "matchedFiles":  2,
+                       "skillSha256":  "CAAF8B8DE1684F96E26B28F3C29189DB5C89CCE4B73E1C93D86164F66EF88637"
+                   },
+                   {
+                       "name":  "grilling",
+                       "upstreamPath":  "skills/productivity/grilling",
+                       "localPath":  "C:\\Users\\Administrator\\.codex\\skills\\grilling\\SKILL.md",
+                       "matchedFiles":  2,
+                       "skillSha256":  "A146842ED93CA43D833550FA9ADF02E58CB63C83FEA9D4B4522995B82242D4E2"
+                   },
+                   {
+                       "name":  "handoff",
+                       "upstreamPath":  "skills/productivity/handoff",
+                       "localPath":  "C:\\Users\\Administrator\\.codex\\skills\\handoff\\SKILL.md",
+                       "matchedFiles":  2,
+                       "skillSha256":  "4CBB043950DAD2FFD3662FF1A5A0B51AE676004B5CAE10E3787E8EE7A4EE69D3"
+                   },
+                   {
+                       "name":  "teach",
+                       "upstreamPath":  "skills/productivity/teach",
+                       "localPath":  "C:\\Users\\Administrator\\.codex\\skills\\teach\\SKILL.md",
+                       "matchedFiles":  6,
+                       "skillSha256":  "550482C2D674B085C9043B87BFDC14A8F2EC453C736119E7FCBB1E9332BFFEBA"
+                   },
+                   {
+                       "name":  "to-questionnaire",
+                       "upstreamPath":  "skills/productivity/to-questionnaire",
+                       "localPath":  "C:\\Users\\Administrator\\.codex\\skills\\to-questionnaire\\SKILL.md",
+                       "matchedFiles":  2,
+                       "skillSha256":  "B5EB929842EE0E93D867C5E906D183D350F2F2D149EAEAA86967D94D8EDA1D3B"
+                   },
+                   {
+                       "name":  "wait-what",
+                       "upstreamPath":  "skills/productivity/wait-what",
+                       "localPath":  "C:\\Users\\Administrator\\.codex\\skills\\wait-what\\SKILL.md",
+                       "matchedFiles":  2,
+                       "skillSha256":  "D961BB37DEFD975C539427EDB8F450CDBCCDCDD552E213C1ECE46676A7970905"
+                   },
+                   {
+                       "name":  "writing-for-agents",
+                       "upstreamPath":  "skills/productivity/writing-for-agents",
+                       "localPath":  "C:\\Users\\Administrator\\.codex\\skills\\writing-for-agents\\SKILL.md",
+                       "matchedFiles":  3,
+                       "skillSha256":  "551ADCA942227B44192EDBA88ACD4E8DB911F0121CE58AD16944CCF6A896A74A"
+                   }
+               ],
+    "unpublishedPaths":  [
+                             "skills/in-progress/chief-of-staff/SKILL.md",
+                             "skills/in-progress/claude-handoff/SKILL.md",
+                             "skills/in-progress/loop-me/SKILL.md",
+                             "skills/in-progress/setup-ts-deep-modules/SKILL.md",
+                             "skills/in-progress/software-factory/SKILL.md",
+                             "skills/in-progress/writing-beats/SKILL.md",
+                             "skills/in-progress/writing-fragments/SKILL.md",
+                             "skills/in-progress/writing-shape/SKILL.md",
+                             "skills/misc/git-guardrails-claude-code/SKILL.md",
+                             "skills/misc/migrate-to-shoehorn/SKILL.md",
+                             "skills/misc/scaffold-exercises/SKILL.md",
+                             "skills/misc/setup-pre-commit/SKILL.md"
+                         ]
+}

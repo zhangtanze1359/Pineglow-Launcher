@@ -1,0 +1,6 @@
+﻿command=dotnet test dev/PineglowLauncher.Tests -c Release --filter FullyQualifiedName~N09R2IndependentProbe|FullyQualifiedName~DownloadSourceHttpMigrationTests.VersionList --logger console;verbosity=normal --logger trx;LogFileName=prior-probe.trx --results-directory D:/Projects/松光启动器/docs/evidence/2026-11-26-n09-r3
+cwd=D:\Projects\_worktrees\pineglow-n09-remediation
+probe_sha256=E053FCEDF15865CFC36B93FCAF4EF2EF5B44D33A2A3D1636D4AAC3B03BDF6ECA
+start=2026-11-26T13:17:34.6307010+08:00
+exit=0
+end=2026-11-26T13:17:38.5277057+08:00

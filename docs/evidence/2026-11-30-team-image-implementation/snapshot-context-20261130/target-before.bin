@@ -1,0 +1,15 @@
+# 共享知识库：来源与使用边界
+
+快照：2026-11-30 02:59 +08，主目录 `D:/Projects/松光启动器`，HEAD `0fcb35d01c5253c5404d16d8628089a6d9bd0c7a`；本目录处于旧快照 `2fe00396e443811ae2359a930eb3c4b4dae14741`。每次派工重新冻结，不能以本文件替代当前源码。
+
+## 查找顺序
+
+1. 授权和项目根 `AGENTS.md`；再看 `docs/open-items.md`。唯一开放清单记载 OPEN-09 旧 Key 风险接受，但其末段“当前无开放事项”与前文不一致，须核对决定记录，不视为风险消失。勿复制密钥。
+2. `global.json` 和 `dev/PineglowLauncher/Pineglow.Launcher.csproj`：SDK 10.0.301、net10.0、x64、Avalonia 12、程序集版本 1.0.9；部署目标为 win-x64。`ui/` 为 Web 界面，C# `LocalApiService`/`LocalApiHost` 提供本地 HTTP 桥；`LocalApiService.cs` 含 Origin 和会话令牌验证。安全结论查源码，不依赖历史 API 文档的 CORS 描述。
+3. `docs/features.md`、`docs/roadmap.md` 为带日期的功能和历史规划，需以源码与新验证交叉核对。`LocalApiService.Routing.cs:76-116` 有实例、导入、存档备份/恢复等路由，`ui/js/launcher.js:2409` 有视图路由；路由存在不证明端到端行为。
+4. `docs/baseline.md` 记录 `ba5a791` 的 C# 1550 通过/0 skip、前端 537；不是当前 `0fcb35d` 的重跑结果。`scripts/gates.cjs` 为项目指定门槛，`scripts/test-inventory.txt` 用于测试数双向核对。
+5. `docs/handoff/` 与 `docs/evidence/` 是历史及当前证据，保留原件。主目录有大量未跟踪文件，快照不自动包含它们；建立实际执行输入时单独列名、哈希、授权及来源，不得覆盖。
+
+## 使用规范
+
+引用写文件路径、行或段、版本/日期与实际验证范围，区分源码存在、文档声称、历史测试和当前可用。关键取证记录命令、cwd、时间时区、输入指纹、退出码、测试计数及日志。项目只支持 win-x64；项目规则要求验收在 `D:/Projects/_worktrees/` 下隔离工作树，主目录测试故障仅为历史记载，本轮未复现。代码可能变化，任何决策前重核。

@@ -1,0 +1,13 @@
+﻿sha256=a8dd85f78f7cb175f197b373a4fccfb583004d4594606dced41c7a50afc786c4
+files=11
+dev/PineglowLauncher.Tests/UpdateApplyScriptPathTests.cs
+dev/PineglowLauncher.Tests/UpdateRecoveryTests.cs
+dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.cs
+dev/PineglowLauncher/Pineglow.Launcher.Services/UpdateService.cs
+dev/PineglowLauncher/Pineglow.Launcher.csproj
+ui/js/i18n.js
+ui/js/launcher.js
+ui/tests/update-recovery.test.cjs
+dev/PineglowLauncher.Tests/UpdateApplyGuardTests.cs
+dev/PineglowLauncher.Tests/UpdateConcurrencyTests.cs
+release-notes/v1.0.5.md

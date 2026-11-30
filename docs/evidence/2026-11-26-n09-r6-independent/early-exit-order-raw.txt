@@ -1,0 +1,12 @@
+﻿{"sequence":["GET game-status #1","status #1 reads event none","POST launch","JVM exits before launch response","GET game-status #2","status #2 reads event 11"],"notices":["游戏进程已退出：ExitCode 1，共运行 0 秒。若未能进入游戏，请在「设置 → 本地诊断」查看日志。"],"baseline":11}
+✔ r4 regression: fast exit before successful launch response is shown exactly once (4376.6983ms)
+{"sequence":["GET game-status #1","status #1 reads event none","POST launch","JVM exits before launch response","GET game-status #2","status #2 reads event 11"],"notices":["游戏进程已退出：ExitCode 1，共运行 0 秒。若未能进入游戏，请在「设置 → 本地诊断」查看日志。"],"baseline":11}
+✔ init read still pending during first launch must never adopt the new exit as history (4510.2043ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8965.2815

@@ -1,0 +1,40 @@
+﻿✔ CV-04: actual API preserves legacy local fallback and strict error with installed versions (30.1431ms)
+✔ CV-04: downloads uses actual strict API and retains installed versions below failure card (9.3657ms)
+✔ N09-09: prelaunch API preserves structured remediation and rejects malformed success (2.2967ms)
+✔ N09-09: the Play button shows busy during preflight and launches once (1.9477ms)
+✔ N09-10: a pending version list never hides the download shell or the returned queue (28.446ms)
+✔ N09-10: a pending queue cannot hide the returned version list (23.5527ms)
+✔ N09-10: leaving and reopening downloads discards the old pending response (29.5311ms)
+✔ N09-11: the download page can use remote installed flags without a redundant local list (2.5307ms)
+✔ CV-08: thrown/null/malformed checks fail closed; failed retry never launches (3.1282ms)
+✔ CV-08: successful retry launches once; repeated pending clicks do not duplicate checks (0.8827ms)
+✔ CV-08: explicit errors block; warnings require confirmation and confirm double-click launches once (1.176ms)
+✔ CV-04: getRemoteVersions 抛错时显示双语错误块与真实重试，而不是"暂无可下载版本" (1.4156ms)
+✔ CV-04: 只有成功返回空数组才显示空态 (2.3028ms)
+✔ CV-04: 失败 → 重试仍失败 → 重试成功（错误块消失，列表恢复） (43.8208ms)
+✔ CV-04: 版本源失败时已有下载任务仍保留（任务来自独立数据源） (2.0118ms)
+✔ CV-04: 下载任务接口失败不假装"暂无下载任务" (1.6186ms)
+✔ CV-04: 重试进行中按钮禁用，重复点击不产生并发请求 (23.2448ms)
+✔ CV-04: 并发保护 —— 进行中的重复点击不产生第二次请求 (26.3397ms)
+✔ CV-04: 恢复后移除错误并保留版本筛选 (49.7989ms)
+✔ CV-04: 迟到的旧失败响应不得覆盖较新的成功状态 (1.6291ms)
+✔ CV-04: 页面已切走时，旧请求结束不写 DOM (24.8267ms)
+✔ CV-05: null / 空 / 无效 / 0001-01-01（含时区）一律"尚未验证"，且不出现 1-01-01 (11.633ms)
+✔ CV-05: live 状态下零值验证时间同样不显示日期 (1.2988ms)
+✔ CV-05: 有效验证时间保持显示（live） (1.3499ms)
+✔ CV-05: cached 状态保留缓存验证时间 (1.2406ms)
+✔ CV-05: cached 状态但验证时间为零值时不显示日期 (1.137ms)
+✔ CV-05: 失败 / 缓存 / 成功空态三种终态仍互相区分 (3.3913ms)
+✔ CV-05: 新闻条目的无效日期不把原串写进日期字段 (2.9667ms)
+✔ CV-06: 主说明通俗，技术错误进原生 details/pre，默认折叠且已转义 (2.5141ms)
+✔ CV-06: 失败 → 重试仍失败 → 成功，且重试保留来源/类别/查询/游戏版本筛选 (47.8894ms)
+✔ CV-06: 新增状态文案中英文齐全（真实词典，无 raw key） (1.5563ms)
+✔ CV-06: 状态组件样式存在（长文本换行、焦点可见、窄窗口不横向溢出） (0.1906ms)
+ℹ tests 32
+ℹ suites 0
+ℹ pass 32
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3321.0465

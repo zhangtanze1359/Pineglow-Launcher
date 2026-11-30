@@ -1,0 +1,22 @@
+
+Name                       Captured                          Length
+----                       --------                          ------
+desktop-before.png         2026-11-26T18:48:07.8516439+08:00 496163
+desktop-click.png          2026-11-26T18:48:20.4394108+08:00 450752
+desktop-post-1.png         2026-11-26T18:48:26.3849084+08:00 510854
+desktop-post-2.png         2026-11-26T18:48:30.2804002+08:00 510854
+desktop-post-3.png         2026-11-26T18:48:34.6723353+08:00 495740
+desktop-restart.png        2026-11-26T18:49:45.8982569+08:00 495847
+desktop-delayed-before.png 2026-11-26T18:50:49.4443867+08:00 496163
+desktop-delayed-click.png  2026-11-26T18:50:56.8943466+08:00 454382
+desktop-delayed-post-1.png 2026-11-26T18:51:04.7074106+08:00 495740
+desktop-delayed-post-2.png 2026-11-26T18:51:08.3223403+08:00 495740
+desktop-delayed-post-3.png 2026-11-26T18:51:12.7337985+08:00 495740
+desktop-normal-before.png  2026-11-26T18:52:22.5729127+08:00 499687
+desktop-normal-menu.png    2026-11-26T18:52:57.3033830+08:00 339852
+desktop-normal-world.png   2026-11-26T18:54:03.5766626+08:00 680189
+desktop-normal-post-1.png  2026-11-26T18:54:35.6508486+08:00 499263
+desktop-normal-post-2.png  2026-11-26T18:54:42.7472769+08:00 499263
+
+
+

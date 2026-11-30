@@ -1,0 +1,35 @@
+2026-11-26T00:37:13.6079210+08:00 isolated API ready, UI=D:\Projects\_worktrees\松光启动器\pineglow-n09-independent/ui
+2026-11-26T00:37:13.8026265+08:00 prelaunch before obtaining Java, status=200, {"ok":true,"errors":[],"warnings":[],"issues":[],"javaInstallMajor":21,"maxMemoryMb":2048,"gameDir":"D:\\Projects\\_worktrees\\\u677E\u5149\u542F\u52A8\u5668\\pineglow-n09-independent/.qa/game\\minecraft"}
+2026-11-26T00:37:13.8028972+08:00 Installing official vanilla 1.21.1
+2026-11-26T00:37:13.8045394+08:00 开始安装版本 1.21.1
+2026-11-26T00:37:15.3958907+08:00 版本清单来源 piston-meta.mojang.com：响应头 1014 ms，读取与解析 575 ms。
+2026-11-26T00:37:15.3986000+08:00 下载：1.21.1.json
+2026-11-26T00:37:15.9742843+08:00 下载：1.21.1.jar
+2026-11-26T00:37:21.4881461+08:00 库 5/97: guava-32.1.2-jre.jar
+2026-11-26T00:37:21.4881462+08:00 库 3/97: gson-2.10.1.jar
+2026-11-26T00:37:21.4892030+08:00 库 9/97: brigadier-1.3.10.jar
+2026-11-26T00:37:21.4892122+08:00 库 11/97: logging-1.2.7.jar
+2026-11-26T00:37:21.4894998+08:00 下载：guava-32.1.2-jre.jar
+2026-11-26T00:37:21.4897885+08:00 下载：gson-2.10.1.jar
+2026-11-26T00:37:21.4898184+08:00 下载已暂停，可继续：guava-32.1.2-jre.jar
+2026-11-26T00:37:21.4900653+08:00 下载已暂停，可继续：gson-2.10.1.jar
+2026-11-26T00:37:21.4900853+08:00 下载：brigadier-1.3.10.jar
+2026-11-26T00:37:21.4901719+08:00 下载：logging-1.2.7.jar
+2026-11-26T00:37:21.4903468+08:00 下载已暂停，可继续：brigadier-1.3.10.jar
+2026-11-26T00:37:21.4903885+08:00 下载已暂停，可继续：logging-1.2.7.jar
+2026-11-26T00:37:21.4960267+08:00 System.IO.IOException: The process cannot access the file 'D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\.qa\game\journey.txt' because it is being used by another process.
+   at Microsoft.Win32.SafeHandles.SafeFileHandle.CreateFile(String fullPath, FileMode mode, FileAccess access, FileShare share, FileOptions options)
+   at Microsoft.Win32.SafeHandles.SafeFileHandle.Open(String fullPath, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+   at System.IO.File.OpenHandle(String path, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize)
+   at System.IO.File.WriteToFile(String path, FileMode mode, ReadOnlySpan`1 contents, Encoding encoding)
+   at System.IO.File.AppendAllText(String path, String contents, Encoding encoding)
+   at Pineglow.Launcher.Tests.N09IndependentGameProbe.<>c__DisplayClass0_0.<OfflineVanillaThenFabricFromProductionRoute>g__Record|0(String message) in D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\N09IndependentGameProbe.cs:line 16
+   at Pineglow.Launcher.Services.MinecraftDownloader.DownloadLibraryArtifactAsync(String gameDirectory, JsonElement artifact, CancellationToken ct, String label) in D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher\Pineglow.Launcher.Services\MinecraftDownloader.cs:line 205
+   at Pineglow.Launcher.Services.MinecraftDownloader.<>c__DisplayClass10_0.<<DownloadLibrariesAsync>b__0>d.MoveNext() in D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher\Pineglow.Launcher.Services\MinecraftDownloader.cs:line 182
+--- End of stack trace from previous location ---
+   at System.Threading.Tasks.Parallel.<>c__53`1.<<ForEachAsync>b__53_0>d.MoveNext()
+--- End of stack trace from previous location ---
+   at Pineglow.Launcher.Services.MinecraftDownloader.DownloadLibrariesAsync(String gameDirectory, MinecraftVersion version, CancellationToken ct) in D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher\Pineglow.Launcher.Services\MinecraftDownloader.cs:line 177
+   at Pineglow.Launcher.Services.MinecraftDownloader.InstallVersionAsync(String gameDirectory, String versionId, CancellationToken ct) in D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher\Pineglow.Launcher.Services\MinecraftDownloader.cs:line 110
+   at Pineglow.Launcher.Tests.N09IndependentGameProbe.OfflineVanillaThenFabricFromProductionRoute() in D:\Projects\_worktrees\松光启动器\pineglow-n09-independent\dev\PineglowLauncher.Tests\N09IndependentGameProbe.cs:line 39
+2026-11-26T00:37:21.4962202+08:00 productionCredentialCalls=0

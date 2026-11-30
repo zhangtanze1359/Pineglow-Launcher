@@ -1,0 +1,9 @@
+﻿cwd=D:\Projects\_worktrees\pineglow-n09-r10-independent
+fixture-copy=after four gates, focused tests, candidate rebuild and digest verification
+fixture=2026-11-26-n09-r2-independent/N09R2IndependentProbe.cs sha256=E053FCEDF15865CFC36B93FCAF4EF2EF5B44D33A2A3D1636D4AAC3B03BDF6ECA
+fixture=2026-11-26-n09-r3-independent/N09R3ArrayPositionProbe.cs sha256=DBD3935D9F9B0986094CD7BF1AD6EC4AFB2536E5A574D0FA9453EDE24DED43FA
+fixture=2026-11-26-n09-r4-independent/N09R4ExitBoundaryProbe.cs sha256=1EB1715C4AA272DB5FD2FC4D0628FB36046F3871426C55E51F24A857B3E85F4B
+command=dotnet test dev/PineglowLauncher.Tests -c Release --no-restore --filter "FullyQualifiedName~N09R2IndependentProbe|FullyQualifiedName~N09R3ArrayPositionProbe|FullyQualifiedName~DownloadSourceHttpMigrationTests.VersionList|FullyQualifiedName~N09R4ExitBoundaryProbe" --logger "trx;LogFileName=boundaries.trx" --results-directory "D:\Projects\松光启动器\docs\evidence\2026-11-27-n09-r10-independent"
+start=2026-11-27T10:21:34.1883106+08:00
+exit=0
+end=2026-11-27T10:21:40.2272432+08:00

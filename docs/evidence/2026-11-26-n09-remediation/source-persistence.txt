@@ -1,0 +1,6 @@
+time=2026-11-26T13:03:55.1797369+08:00 cwd=D:\Projects\松光启动器
+sourceConfig=D:\Projects\_worktrees\pineglow-n09-r2-package\portable\data\config.json
+Get-Content (read back and check downloadSource and useMirror)
+downloadSource=bmclapi
+useMirror=true
+exit=0

@@ -1,0 +1,8 @@
+command=dotnet build dev/PineglowLauncher.Tests -c Release --no-restore -t:Rebuild
+cwd=D:\Projects\_worktrees\pineglow-n09-r6-independent
+start=2026-11-26T19:45:52.2353144+08:00
+candidateSha256=00F9BAFD407E707F640EA43F8C13A927BB4016A3FC9AB5F52D7E2F16F7E3CDB3
+instrumentation=True
+end=2026-11-26T19:45:56.9171921+08:00
+exit=0
+sourceMatchesCandidate=True

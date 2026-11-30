@@ -1,0 +1,37 @@
+time=2026-11-25T23:05:44.8854340+08:00 cwd=D:\Projects\_worktrees\pineglow-n09-start-download input=49b371bb39806fdc6796abc42784e09ba2af8dce
+dotnet test dev/PineglowLauncher.Tests -c Release --no-build --no-restore --filter 'FullyQualifiedName~Prelaunch_ValidatesPinnedJavaBeforeReportingSuccess|FullyQualifiedName~VersionList_MalformedManifestFallsBackToNextSource' --logger trx --results-directory 'D:\Projects\松光启动器\docs\evidence\2026-11-25-n09-start-download\red-csharp'
+D:\Projects\_worktrees\pineglow-n09-start-download\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll (.NETCoreApp,Version=v10.0)的测试运行
+总共 1 个测试文件与指定模式相匹配。
+[xUnit.net 00:00:00.37]     Pineglow.Launcher.Tests.JavaLocatorProcessTests.Prelaunch_ValidatesPinnedJavaBeforeReportingSuccess(mode: "invalid", version: "1.21.1", expected: False) [FAIL]
+[xUnit.net 00:00:00.39]     Pineglow.Launcher.Tests.JavaLocatorProcessTests.Prelaunch_ValidatesPinnedJavaBeforeReportingSuccess(mode: "normal", version: "1.20.4", expected: False) [FAIL]
+[xUnit.net 00:00:00.40]     Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_MalformedManifestFallsBackToNextSource [FAIL]
+  失败 Pineglow.Launcher.Tests.JavaLocatorProcessTests.Prelaunch_ValidatesPinnedJavaBeforeReportingSuccess(mode: "invalid", version: "1.21.1", expected: False) [100 ms]
+  错误消息:
+   Assert.Equal() Failure: Values differ
+Expected: False
+Actual:   True
+  堆栈跟踪:
+     at Pineglow.Launcher.Tests.JavaLocatorProcessTests.Prelaunch_ValidatesPinnedJavaBeforeReportingSuccess(String mode, String version, Boolean expected) in D:\Projects\_worktrees\pineglow-n09-start-download\dev\PineglowLauncher.Tests\JavaLocatorProcessTests.cs:line 41
+   at Pineglow.Launcher.Tests.JavaLocatorProcessTests.Prelaunch_ValidatesPinnedJavaBeforeReportingSuccess(String mode, String version, Boolean expected) in D:\Projects\_worktrees\pineglow-n09-start-download\dev\PineglowLauncher.Tests\JavaLocatorProcessTests.cs:line 45
+--- End of stack trace from previous location ---
+  失败 Pineglow.Launcher.Tests.JavaLocatorProcessTests.Prelaunch_ValidatesPinnedJavaBeforeReportingSuccess(mode: "normal", version: "1.20.4", expected: False) [13 ms]
+  错误消息:
+   Assert.Equal() Failure: Values differ
+Expected: False
+Actual:   True
+  堆栈跟踪:
+     at Pineglow.Launcher.Tests.JavaLocatorProcessTests.Prelaunch_ValidatesPinnedJavaBeforeReportingSuccess(String mode, String version, Boolean expected) in D:\Projects\_worktrees\pineglow-n09-start-download\dev\PineglowLauncher.Tests\JavaLocatorProcessTests.cs:line 41
+   at Pineglow.Launcher.Tests.JavaLocatorProcessTests.Prelaunch_ValidatesPinnedJavaBeforeReportingSuccess(String mode, String version, Boolean expected) in D:\Projects\_worktrees\pineglow-n09-start-download\dev\PineglowLauncher.Tests\JavaLocatorProcessTests.cs:line 45
+--- End of stack trace from previous location ---
+  失败 Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_MalformedManifestFallsBackToNextSource [3 ms]
+  错误消息:
+   System.Collections.Generic.KeyNotFoundException : The given key was not present in the dictionary.
+  堆栈跟踪:
+     at System.Text.Json.JsonElement.GetProperty(String propertyName)
+   at Pineglow.Launcher.Services.MinecraftDownloader.FetchOnlineVersionsAsync(CancellationToken ct) in D:\Projects\_worktrees\pineglow-n09-start-download\dev\PineglowLauncher\Pineglow.Launcher.Services\MinecraftDownloader.cs:line 66
+   at Pineglow.Launcher.Tests.DownloadSourceHttpMigrationTests.VersionList_MalformedManifestFallsBackToNextSource() in D:\Projects\_worktrees\pineglow-n09-start-download\dev\PineglowLauncher.Tests\DownloadSourceHttpMigrationTests.cs:line 33
+--- End of stack trace from previous location ---
+结果文件: D:\Projects\松光启动器\docs\evidence\2026-11-25-n09-start-download\red-csharp\Administrator_PC-20260705RBJQ_2026-11-25_23_05_46_net10.0.trx
+
+失败!  - 失败:     3，通过:     1，已跳过:     0，总计:     4，持续时间: 141 ms - Pineglow.Launcher.Tests.dll (net10.0)
+exit=1

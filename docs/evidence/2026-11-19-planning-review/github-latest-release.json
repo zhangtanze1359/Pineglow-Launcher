@@ -1,0 +1,25 @@
+﻿{
+  "source": "GitHub get_latest_release",
+  "html_url": "https://github.com/zhangtanze1359/Pineglow-Launcher/releases/tag/v1.0.4",
+  "tag_name": "v1.0.4",
+  "published_at": "2026-11-16T12:58:43Z",
+  "draft": false,
+  "prerelease": false,
+  "assets": [
+    {
+      "name": "LICENSE",
+      "size": 35823,
+      "digest": "sha256:230184f60bae2feaf244f10a8bac053c8ff33a183bcc365b4d8b876d2b7f4809"
+    },
+    {
+      "name": "manifest.json",
+      "size": 1423,
+      "digest": "sha256:f13113d97ae6810ca52dafd4d13794a92af8453b13a66a698c9db42684c30bbe"
+    },
+    {
+      "name": "Pineglow-Launcher-win-x64-single-file.exe",
+      "size": 51680737,
+      "digest": "sha256:2ce0bfaef2aba64047f8f7e5ee19065d6a90f198e9c7990cbb4efb2ff1322b2b"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+Launch insertion:
+int qaReplyPid = process.Id;
+        string? qaLaunchMode = Environment.GetEnvironmentVariable("N09_R5_MODE");
+        if (qaLaunchMode is "controlled" or "overlap")
+        {
+            await Task.Delay(400);
+            var qaExit = RunningInstanceRegistry.LastGameExit;
+            string latePid;
+            try { latePid = process.Id.ToString(); }
+            catch (InvalidOperationException ex) { latePid = ex.GetType().Name + ": " + ex.Message; }
+            File.WriteAllText(Path.Combine(Environment.GetEnvironmentVariable("N09_R5_DESKTOP_OUTPUT")!, "launch-response.txt"),
+                $"{DateTimeOffset.Now:o} about to send preserved HTTP 200; lateProcessId={latePid}; eventId={qaExit?.EventId}; exitCode={qaExit?.ExitCode}; exitedAt={qaExit?.ExitedAt:o}\n");
+        }
+        
+Final response uses captured PID: qaReplyPid
+Status insertion:
+string? qaStatusMode = Environment.GetEnvironmentVariable("N09_R5_MODE");
+        if (qaStatusMode is "overlap" or "controlled")
+        {
+            int request = Interlocked.Increment(ref _qaDesktopStatusRequests);
+            DateTimeOffset requestAt = DateTimeOffset.Now;
+            string file = Path.Combine(Environment.GetEnvironmentVariable("N09_R5_DESKTOP_OUTPUT")!, $"status-{request:00}.txt");
+            File.WriteAllText(file, $"{requestAt:o} status #{request} received\n");
+            if (qaStatusMode == "overlap" && request == 1)
+            {
+                DateTimeOffset deadline = requestAt.AddSeconds(100);
+                while (RunningInstanceRegistry.LastGameExit == null && DateTimeOffset.Now < deadline) await Task.Delay(20);
+            }
+            var snapshot = RunningInstanceRegistry.LastGameExit;
+            File.AppendAllText(file, $"{DateTimeOffset.Now:o} status #{request} resumes; eventId={snapshot?.EventId}; exitCode={snapshot?.ExitCode}\n");
+        }
+        

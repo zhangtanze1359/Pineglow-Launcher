@@ -1,0 +1,39 @@
+﻿{"timeline":["POST launch 1 with event base 0","JVM exits: event 1, code 1","success response 1","GET status #1 sees event 1","GET status #2 sees event 1"],"notices":[1]}
+{"timeline":["POST launch 1 with event base 0","JVM exits: event 1, code 1","success response 1","GET status #1 sees event 1","GET status #2 sees event 1"],"notices":[1]}
+{"timeline":["POST launch 1 with event base 0","JVM exits: event 1, code 1","success response 1","GET status #1 sees event 1","POST launch 2 with event base 1","GET status #2 sees event 1","GET status #3 sees event 1"],"notices":[1]}
+{"timeline":["POST launch 1 with event base 0","JVM exits: event 1, code 1","success response 1","GET status #1 sees event 1","POST launch 2 with event base 1","JVM exits: event 2, code 7","success response 2","GET status #2 sees event 2","GET status #3 sees event 2"],"events":[1,2],"notices":[7]}
+✔ Delayed launch response: current fast exit is shown exactly once (24.7253ms)
+✔ Production play does not read history before the first launch (6.6752ms)
+✔ Failed first observation and another click cannot adopt an unreported exit as history (7.3765ms)
+✖ Two quick exits before the next observation each require one notice (7.3047ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 3
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 107.7755
+
+✖ failing tests:
+
+test at ..\..\松光启动器\docs\evidence\2026-11-26-n09-r7-independent\exit-order-independent.test.cjs:101:1
+✖ Two quick exits before the next observation each require one notice (7.3047ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  -   1,
+      7
+    ]
+  
+      at TestContext.<anonymous> (D:\Projects\松光启动器\docs\evidence\2026-11-26-n09-r7-independent\exit-order-independent.test.cjs:111:16)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 7 ],
+    expected: [ 1, 7 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

@@ -1,0 +1,9 @@
+﻿
+
+Path    : D:\Projects\_worktrees\pineglow-n09-r2-independent\.qa\win\Pineglow.Launcher.exe
+Bytes   : 53421362
+Version : 1.0.8+49b371bb39806fdc6796abc42784e09ba2af8dce
+SHA256  : B63CD7D559CC793F3B0186531257628395B4017A876415DB35EE1EF2F3EE4AEE
+
+
+
