@@ -223,6 +223,102 @@ public static partial class LocalApiService
 	}
 
 	/// <summary>
+	/// 结束该实例正在运行的游戏进程（2026-11-30 实机验证 D3：此前完全没有停止入口）。
+	///
+	/// 策略：先 <see cref="Process.CloseMainWindow"/>——等价于用户点窗口关闭，游戏会走正常退出流程
+	/// （保存世界、刷盘、写退出事件），最多等 10 秒；仍未退出才 <see cref="Process.Kill(bool)"/> 强杀。
+	/// 强杀是**兜底**而不是首选：它会让游戏来不及存档，所以只有"点了关闭但没反应"时才用。
+	///
+	/// 进程退出后由既有的退出监听（HandleLaunchAsync 里的 WaitForExitAsync）累加游玩时长、
+	/// 写退出事件，本方法不重复记账；这里的 MarkExited 只是让运行态立刻解除占用。
+	/// </summary>
+	private static async Task HandleStopInstanceAsync(HttpListenerResponse response, string instanceId)
+	{
+		AppConfig config = LoadConfig();
+		RequireInstance(config, instanceId);
+
+		if (!RunningInstanceRegistry.TryGetRunningProcess(instanceId, out int pid, out Process? process))
+		{
+			throw new InvalidOperationException("该实例当前未在运行。");
+		}
+
+		// 预约中（已占位但进程还没起来）：此时没有可关闭的窗口，也不该去杀一个不存在的 PID
+		if (pid <= 0)
+		{
+			throw new InvalidOperationException("该实例正在启动中，请稍候再试。");
+		}
+
+		string method = "kill";
+		if (process != null)
+		{
+			bool requested = false;
+			try
+			{
+				requested = process.CloseMainWindow();
+			}
+			catch
+			{
+				requested = false;
+			}
+
+			if (requested)
+			{
+				method = "close-window";
+				// 给游戏正常退出的时间：保存世界 + 刷盘，10 秒上限
+				for (int i = 0; i < 20 && !SafeHasExited(process); i++)
+				{
+					await Task.Delay(500);
+				}
+			}
+
+			if (!SafeHasExited(process))
+			{
+				try
+				{
+					process.Kill(entireProcessTree: true);
+					method = "kill";
+				}
+				catch
+				{
+					// 杀不掉就让下面的按 PID 兜底
+				}
+				for (int i = 0; i < 20 && !SafeHasExited(process); i++)
+				{
+					await Task.Delay(100);
+				}
+			}
+		}
+		else
+		{
+			try
+			{
+				using Process probe = Process.GetProcessById(pid);
+				probe.Kill(entireProcessTree: true);
+			}
+			catch
+			{
+				// 进程可能刚好自己退了
+			}
+		}
+
+		RunningInstanceRegistry.MarkExited(instanceId);
+		await WriteJsonAsync(response, 200, new { ok = true, pid, method });
+	}
+
+	/// <summary>进程是否已退出；查询本身失败时按「未退出」处理，交给上层继续走强杀路径。</summary>
+	private static bool SafeHasExited(Process process)
+	{
+		try
+		{
+			return process.HasExited;
+		}
+		catch
+		{
+			return false;
+		}
+	}
+
+	/// <summary>
 	/// N09-09 补充（游戏退出显式提示）：轻量游戏状态查询。
 	/// 只读运行注册表——不加载配置、不扫描 Java / 存档 / Mod，
 	/// 供前端在启动后的观察窗口里轮询「最近一次退出」，不给首屏性能添负担。

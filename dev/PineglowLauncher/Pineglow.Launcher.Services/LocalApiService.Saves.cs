@@ -25,9 +25,11 @@ public static partial class LocalApiService
 {
 	private static async Task HandleListSavesAsync(HttpListenerResponse response, string instanceId)
 	{
-		// 写请求要的三样东西（配置 / 实例 / 游戏目录）与两条写策略（并发启动守卫、二分定位禁区）
-		// 现在都由 RequestScope 构造（架构评审 ②，2026-11-17）。
-		RequestScope scope = BeginWriteScope(instanceId);
+		// 2026-11-30 实机验证 D2：这是**只读列举**，原先误用了 BeginWriteScope，
+		// 导致游戏运行时点「存档」得到 400「该实例已在运行（进程 xxxx），请勿重复启动」——
+		// 用户只是想看列表，却被告知"别重复启动"，语义完全错位。
+		// 读请求不该受「并发启动守卫」管辖（同 M1-1 那次"只读列表被误加守卫"的同类问题），改用只读作用域。
+		RequestScope scope = BeginReadScope(instanceId);
 		AppConfig config = scope.Config;
 		GameInstance instance = scope.Instance!;
 		string gameDir = scope.GameDirectory;
@@ -69,9 +71,8 @@ public static partial class LocalApiService
 
 	private static async Task HandleListSaveBackupsAsync(HttpListenerResponse response, string instanceId, string folderName)
 	{
-		// 写请求要的三样东西（配置 / 实例 / 游戏目录）与两条写策略（并发启动守卫、二分定位禁区）
-		// 现在都由 RequestScope 构造（架构评审 ②，2026-11-17）。
-		RequestScope scope = BeginWriteScope(instanceId);
+		// 2026-11-30 实机验证 D2：同为只读列举，改只读作用域（理由见 HandleListSavesAsync）。
+		RequestScope scope = BeginReadScope(instanceId);
 		AppConfig config = scope.Config;
 		GameInstance instance = scope.Instance!;
 		string gameDir = scope.GameDirectory;

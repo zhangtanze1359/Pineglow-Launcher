@@ -121,6 +121,43 @@ public static class RunningInstanceRegistry
 	}
 
 		/// <summary>
+	/// 取运行中实例的进程对象，供「结束游戏」使用（2026-11-30 实机验证发现 D3：原本没有任何停止入口）。
+	///
+	/// 与 <see cref="IsRunning"/> 的差别只在返回值用途：这里把进程对象一并交出去，方便调用方
+	/// 先 <c>CloseMainWindow</c>（等同用户点窗口关闭，游戏会正常存档退出），失败再降级强杀。
+	/// 进程已退出时 <see cref="IsRunning"/> 会顺手自愈并返回 false，因此本方法不会交出陈旧进程。
+	/// <paramref name="process"/> 可能为 null（预约中尚无进程对象，或按 PID 登记且已无权访问），
+	/// 调用方此时应退回按 <paramref name="pid"/> 处理。
+	/// </summary>
+	public static bool TryGetRunningProcess(string instanceId, out int pid, out Process? process)
+	{
+		process = null;
+		if (!IsRunning(instanceId, out pid))
+		{
+			return false;
+		}
+
+		if (Running.TryGetValue(instanceId, out Entry? entry))
+		{
+			process = entry.Process;
+			if (process == null && entry.Pid > 0)
+			{
+				try
+				{
+					process = Process.GetProcessById(entry.Pid);
+				}
+				catch
+				{
+					// 拿不到进程对象不算"没在运行"：仍按 PID 让调用方决策
+					process = null;
+				}
+			}
+		}
+
+		return true;
+	}
+
+	/// <summary>
 	/// 原子预约：把「检查该实例是否在运行」与「登记一个启动中占位」合并成一次原子操作。
 	/// 原先 HandleLaunchAsync 是「先 IsRunning 再 MarkRunning」，两次并发请求之间存在窗口，
 	/// 可能都通过检查 → 同一实例起两个游戏进程同时写同一份存档。现在只有一个请求能 TryAdd 成功。

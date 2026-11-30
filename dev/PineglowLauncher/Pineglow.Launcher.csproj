@@ -17,7 +17,10 @@
          详见 release-notes/v1.0.8.md。 -->
     <!-- 2026-11-26：v1.0.9 维护版。启动失败/下载页打不开/下载页慢三项 P0 + 游戏秒退显式提示。
          详见 release-notes/v1.0.9.md。 -->
-    <Version>1.0.9</Version>
+    <!-- 2026-11-30：v1.0.10。六条用户反馈（下载后启动不了 / 主页队列不显示 / 进度不动 / 进度条没动效 /
+         术语不友好 / 新建实例不智能）+ 稳定性与性能波次 + 「结束游戏」与运行中可看存档。
+         详见 release-notes/v1.0.10.md。 -->
+    <Version>1.0.10</Version>
     <!-- 保留现有可空注解并消除 CS8632；逐模块启用流分析。 -->
     <Nullable>annotations</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>

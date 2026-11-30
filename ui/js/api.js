@@ -855,6 +855,17 @@ SG.api = (() => {
 				exitEventBase: (res.exitEventBase === null || res.exitEventBase === undefined) ? null : Number(res.exitEventBase),
 			};
 		},
+		// 2026-11-30（实机验证 D3）：结束运行中的游戏。服务端先请求关窗（游戏正常存档退出），
+		// 10 秒内没退才强杀；method 回显用了哪条路径，界面据此提示。
+		async stopInstance(instanceId) {
+			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/stop', {});
+			return {
+				ok: !!res.ok,
+				pid: res.pid || 0,
+				method: res.method || '',
+				message: res.error || '',
+			};
+		},
 		async diagnoseInstance(instanceId, options) {
 			const opts = options || {};
 			const reqOpts = {};
