@@ -454,6 +454,7 @@ function pillEls() {
 	if (!wrap) return null;
 	return {
 		wrap,
+		pill: wrap.querySelector('.dl-pill'),
 		title: document.getElementById('dlPillTitle'),
 		meta: document.getElementById('dlPillMeta'),
 		bar: document.getElementById('dlPillBar'),
@@ -470,15 +471,15 @@ function ensurePill() {
 	const wrap = document.createElement('div');
 	wrap.className = 'dl-pill-wrap';
 	wrap.id = 'dlPillWrap';
-	wrap.hidden = true;
-	wrap.innerHTML = `<div class="dl-pill" role="status" aria-live="polite">
-		<b id="dlPillTitle"></b>
+	wrap.hidden = false;
+	wrap.innerHTML = `<div class="dl-pill is-idle" role="status" aria-live="polite">
+		<b id="dlPillTitle">${esc(t('dl.pillIdle'))}</b>
 		<div class="bar" aria-hidden="true"><i id="dlPillBar"></i></div>
-		<small id="dlPillMeta"></small>
+		<small id="dlPillMeta">${esc(t('dl.pillIdleMeta'))}</small>
 		<button type="button" id="dlPillToggle" aria-expanded="false" aria-controls="dlPillDetail">${esc(t('dl.pillExpand'))}</button>
 	</div>
 	<div class="dl-pill-detail" id="dlPillDetail" hidden>
-		<div id="dlPillRows"></div>
+		<div id="dlPillRows"><div class="dl-pill-empty">${esc(t('dl.pillIdleDetail'))}</div></div>
 		<button type="button" class="dl-pill-open" id="dlPillOpen">${esc(t('dl.pillOpen'))}</button>
 	</div>`;
 	root.document.body.appendChild(wrap);
@@ -511,22 +512,46 @@ function hidePill() {
 	}
 }
 
+function showIdlePill(els) {
+	els.wrap.hidden = false;
+	els.pill?.classList.add('is-idle');
+	els.title.textContent = t('dl.pillIdle');
+	els.meta.textContent = t('dl.pillIdleMeta');
+	els.bar.style.width = '0%';
+	els.rows.innerHTML = `<div class="dl-pill-empty">${esc(t('dl.pillIdleDetail'))}</div>`;
+	if (els.detail) els.detail.hidden = true;
+	if (els.toggle) {
+		els.toggle.textContent = t('dl.pillExpand');
+		els.toggle.setAttribute('aria-expanded', 'false');
+	}
+}
+
+/* 语言切换后立即刷新常驻状态岛的文案，不用等下一轮轮询。 */
+SG.refreshDownloadPill = function () {
+	const els = pillEls();
+	if (!els || els.wrap.hidden) return;
+	if (els.pill?.classList.contains('is-idle')) showIdlePill(els);
+	else pillTick();
+};
+
 function renderPill(tasks) {
 	const els = ensurePill();
 	if (!els) return;
 	const active = activePillTasks(tasks);
 	const running = active.filter(x => x.status === 'queued' || x.status === 'downloading');
 	if (!active.length) {
+		// 状态岛是常驻组件：空闲时也显示，不能把底部留给一条黑边。
 		if (dlPillWasActive) {
 			els.wrap.hidden = false;
+			els.pill?.classList.add('is-idle');
 			els.title.textContent = t('dl.pillDone');
 			els.meta.textContent = '';
 			els.bar.style.width = '100%';
 			els.rows.innerHTML = '';
 			if (dlPillHideTimer) clearTimeout(dlPillHideTimer);
-			dlPillHideTimer = setTimeout(hidePill, 3500);
+			dlPillHideTimer = setTimeout(() => showIdlePill(els), 3500);
 		} else {
-			hidePill();
+			showIdlePill(els);
 		}
 		dlPillWasActive = false;
 		return 0;
@@ -534,6 +559,7 @@ function renderPill(tasks) {
 	if (dlPillHideTimer) { clearTimeout(dlPillHideTimer); dlPillHideTimer = null; }
 	dlPillWasActive = true;
 	els.wrap.hidden = false;
+	els.pill?.classList.remove('is-idle');
 	els.title.textContent = t('dl.pillActive', { n: active.length });
 	const progress = Math.round(active.reduce((n, x) => n + (Number(x.progress) || 0), 0) / active.length);
 	els.bar.style.width = progress + '%';
@@ -577,6 +603,7 @@ async function pillTick() {
 function startPillPoller() {
 	if (!root.document || dlPillStarted) return;
 	dlPillStarted = true;
+	ensurePill();
 	schedulePill(1500);
 }
 

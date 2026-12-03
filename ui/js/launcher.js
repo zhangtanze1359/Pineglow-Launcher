@@ -4066,6 +4066,7 @@ SG.onLocaleChange = () => {
 	if (SG.applyStaticI18n) SG.applyStaticI18n(document);
 	refreshSidebarAccount();
 	if (latestUpdateInfo) renderUpdateNotice(latestUpdateInfo);
+	if (SG.refreshDownloadPill) SG.refreshDownloadPill();
 	Object.keys(VIEWS).forEach(invalidate);
 	if (currentView) {
 		const nav = currentView;
