@@ -331,6 +331,10 @@ function paintTasksIncremental(view) {
 	const list = view.querySelector('#dlTasks');
 	if (!list || dlTasks.status !== 'ready') return false;
 	const tasks = dlTasks.items || [];
+	// 空列表必须走整块重绘：首次加载时 DOM 里是 .loading-state（不是 .dl-task），
+	// 0 个节点与 0 个任务会被下面的长度相等判定误认为「结构没变」，
+	// 结果 loading 占位永远留着，空态「暂无下载任务」永远不出现。
+	if (tasks.length === 0) return false;
 	const nodes = list.querySelectorAll(':scope > .dl-task[data-task-id]');
 	if (nodes.length !== tasks.length) return false;
 	const byId = new Map();
