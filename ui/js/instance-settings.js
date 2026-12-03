@@ -105,7 +105,7 @@ function renderForm(instance, focus) {
 			<input class="modal-input" id="isetGameDir" value="${esc(instance.gameDir || '')}" placeholder="${esc(globalDir || t('iset.gameDirPlaceholder'))}"></label>
 		<div class="iset-inline-actions">
 			<button class="modal-btn ghost" id="isetUseGlobalDir" type="button">${esc(t('iset.followGlobalDir'))}</button>
-			<button class="modal-btn ghost" id="isetOpenDir" type="button">${esc(D.uiIcon('folder'))}${esc(t('iset.openDir'))}</button>
+			<button class="modal-btn ghost" id="isetOpenDir" type="button">${D.uiIcon('folder')}${esc(t('iset.openDir'))}</button>
 		</div>
 		<p class="iset-hint">${esc(t('iset.gameDirHint'))}</p>`;
 	const backup = `
@@ -123,7 +123,7 @@ function renderForm(instance, focus) {
 		<div class="iset-head">
 			<div><div class="modal-title">${esc(t('iset.title', { name: instance.name }))}</div>
 			<div class="page-sub">${esc(t('iset.subtitle'))}</div></div>
-			<button class="ui-button drawer-close" id="isetClose" type="button" aria-label="${esc(t('common.close'))}">${esc(D.uiIcon('close'))}</button>
+			<button class="ui-button drawer-close" id="isetClose" type="button" aria-label="${esc(t('common.close'))}">${D.uiIcon('close')}</button>
 		</div>
 		<div class="iset-body">
 			${sectionHtml('basic', 'iset.sectionBasic', basic, focus)}
