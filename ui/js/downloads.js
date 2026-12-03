@@ -526,12 +526,12 @@ function showIdlePill(els) {
 	}
 }
 
-/* 语言切换后立即刷新常驻状态岛的文案，不用等下一轮轮询。 */
+/* 语言切换后立即刷新常驻状态岛的文案，并重新核对一次任务状态。 */
 SG.refreshDownloadPill = function () {
 	const els = pillEls();
 	if (!els || els.wrap.hidden) return;
 	if (els.pill?.classList.contains('is-idle')) showIdlePill(els);
-	else pillTick();
+	pillTick();
 };
 
 function renderPill(tasks) {
