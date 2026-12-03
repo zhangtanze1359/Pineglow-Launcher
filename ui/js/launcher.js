@@ -980,7 +980,7 @@ function openInstanceMenu(inst) {
 	document.getElementById('mMods').onclick = () => openModManager(inst);
 	document.getElementById('mDiagnose').onclick = () => { closeModal(); openAiDiagnose(inst); };
 	document.getElementById('mBisect').onclick = () => { closeModal(); openModBisect(inst); };
-	document.getElementById('mRecovery').onclick = () => { closeModal(); openRecoveryPanel(inst); };
+	document.getElementById('mRecovery').onclick = () => { closeModal(); openRecoveryPanel(inst, true); };
 	const delBtn = document.getElementById('mDel');
 	document.getElementById('mDel').onclick = async () => {
 		// G2/INSTANCE-04（有效 RED）：请求在飞行中时重复点击不得产生第二次移除请求。
@@ -1281,13 +1281,20 @@ async function openRecoveryPanel(inst, drawer, context) {
 		return (b / 1048576).toFixed(1) + ' MB';
 	};
  const panelHtml=`
-		<div class="modal-title" ${embedded?'hidden':''}>${esc(t('recovery.title', { name: inst.name }))}</div>
+		<div class="drawer-head" ${embedded?'hidden':''}>
+			<div>
+				<div class="modal-title">${esc(t('recovery.title', { name: inst.name }))}</div>
+				<div class="page-sub">${esc(uiText('删除不会清空文件，恢复后原样回到实例。', 'Delete does not erase files; restore puts the instance back.'))}</div>
+			</div>
+			<button class="ui-button drawer-close" id="rX" type="button" aria-label="${esc(t('common.close'))}">${uiIcon('close')}</button>
+		</div>
 		<div style="font-size:12px;color:var(--muted,#8b91a1);margin-top:6px" id="recoveryIntro"></div>
 		<div id="recoveryContent" style="margin-top:10px"><div class="loading-state">${esc(t('common.loading'))}</div></div>
 		<div class="modal-actions" ${embedded?'hidden':''}><button class="modal-btn primary" id="rClose">${esc(t('common.done'))}</button></div>`;
  if(embedded)document.getElementById('modRecoveryBody').innerHTML=panelHtml;else openModal(panelHtml);
 	if (drawer) document.getElementById('modalHost').dataset.drawer = 'true';
 	document.getElementById('rClose').onclick = closeModal;
+	document.getElementById('rX')?.addEventListener('click', closeModal);
 	const content = document.getElementById('recoveryContent');
 	if (!content) return;
 	let data;
