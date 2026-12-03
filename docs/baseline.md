@@ -2,8 +2,8 @@
 
 <!-- 由 node scripts/gates.cjs --baseline 生成；手改会在下次生成时被覆盖。 -->
 
-- 分支：`HEAD` @ `11535cd`
-- 生成时间：2026-12-03T07:05:17.889Z
+- 分支：`HEAD` @ `34a910f`
+- 生成时间：2026-12-03T08:50:06.770Z
 - 命令：`node scripts/gates.cjs --baseline`
 
 | 门槛 | 结果 |
