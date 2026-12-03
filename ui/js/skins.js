@@ -68,6 +68,7 @@ async function renderSkins() {
 		: `<div style="padding:24px;color:var(--muted,#8b91a1);font-size:13px">${esc(t('skin.emptyList'))}</div>`;
 
 	return `
+	<div class="page-head"><div><h1 class="page-title">${uiText('皮肤工作室', 'Skin studio')}</h1><p class="page-sub">${uiText('预览、上传并应用你的 Minecraft 皮肤。', 'Preview, upload and apply your Minecraft skin.')}</p></div></div>
 	<div class="skins-view">
 		<div class="skin-preview-panel">
 			<div class="skin-preview-title"><div>${esc(t('skin.previewTitle'))}<p class="ui-muted">${esc(active?active.userName:uiText('未登录 · 可选择本地皮肤预览','Not signed in · preview a local skin'))}</p></div><span class="ui-chip" id="skinHeaderModel">${esc((activeSkin&&activeSkin.model)==='slim'?t('skin.slimModel'):t('skin.classicModel'))}</span></div>

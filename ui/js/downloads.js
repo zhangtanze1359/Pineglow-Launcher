@@ -44,6 +44,8 @@ function wire(deps) {
 	if (typeof deps.refreshState === 'function') _refreshState = deps.refreshState;
 	// N10-01：当前选中实例 id（下载完成后服务端自动关联该实例）
 	if (typeof deps.getSelectedInstanceId === 'function') _getSelectedInstanceId = deps.getSelectedInstanceId;
+	if (typeof deps.goTo === 'function') _goTo = deps.goTo;
+	startPillPoller();
 }
 
 /* CV-04（本次修复）：下载中心的「版本源」与「下载任务」是**两个互相独立的状态**。
@@ -190,6 +192,7 @@ async function renderDownloads() {
 
 function mountDownloads(view) {
 	leaveDownloads();
+	hidePill();
 	dlVersions = emptySection();
 	dlTasks = emptySection();
 	view.innerHTML = downloadsPageHtml();
@@ -431,6 +434,150 @@ function bindTaskList(view, list) {
 			button.disabled = false;
 		}
 	}));
+}
+
+/* ---------------- 全局下载胶囊（原型 Status Island） ----------------
+ * 原型把进行中的下载挂在页面底部胶囊里，切页不用来回跳。胶囊只在存在
+ * 后台任务时出现，数据来自同一个 /api/downloads；页面隐藏时不轮询，
+ * 已停留在下载页时让位给页面自身的进度轮询。*/
+const DL_PILL_ACTIVE_MS = 3000;
+const DL_PILL_IDLE_MS = 20000;
+let _goTo = () => {};
+let dlPillTimer = null;
+let dlPillStarted = false;
+let dlPillBusy = false;
+let dlPillHideTimer = null;
+let dlPillWasActive = false;
+
+function pillEls() {
+	const wrap = document.getElementById('dlPillWrap');
+	if (!wrap) return null;
+	return {
+		wrap,
+		title: document.getElementById('dlPillTitle'),
+		meta: document.getElementById('dlPillMeta'),
+		bar: document.getElementById('dlPillBar'),
+		toggle: document.getElementById('dlPillToggle'),
+		detail: document.getElementById('dlPillDetail'),
+		rows: document.getElementById('dlPillRows'),
+	};
+}
+
+function ensurePill() {
+	if (!root.document || !root.document.body) return null;
+	const existing = pillEls();
+	if (existing) return existing;
+	const wrap = document.createElement('div');
+	wrap.className = 'dl-pill-wrap';
+	wrap.id = 'dlPillWrap';
+	wrap.hidden = true;
+	wrap.innerHTML = `<div class="dl-pill" role="status" aria-live="polite">
+		<b id="dlPillTitle"></b>
+		<div class="bar" aria-hidden="true"><i id="dlPillBar"></i></div>
+		<small id="dlPillMeta"></small>
+		<button type="button" id="dlPillToggle" aria-expanded="false" aria-controls="dlPillDetail">${esc(t('dl.pillExpand'))}</button>
+	</div>
+	<div class="dl-pill-detail" id="dlPillDetail" hidden>
+		<div id="dlPillRows"></div>
+		<button type="button" class="dl-pill-open" id="dlPillOpen">${esc(t('dl.pillOpen'))}</button>
+	</div>`;
+	root.document.body.appendChild(wrap);
+	const els = pillEls();
+	els.toggle.addEventListener('click', () => {
+		const open = els.detail.hidden;
+		els.detail.hidden = !open;
+		els.toggle.textContent = open ? t('dl.pillCollapse') : t('dl.pillExpand');
+		els.toggle.setAttribute('aria-expanded', String(open));
+	});
+	document.getElementById('dlPillOpen').addEventListener('click', () => {
+		hidePill();
+		_goTo('downloads');
+	});
+	return els;
+}
+
+function activePillTasks(tasks) {
+	return (tasks || []).filter(x => x.status === 'queued' || x.status === 'downloading' || x.status === 'paused');
+}
+
+function hidePill() {
+	const els = pillEls();
+	if (!els) return;
+	els.wrap.hidden = true;
+	els.detail.hidden = true;
+	if (els.toggle) {
+		els.toggle.textContent = t('dl.pillExpand');
+		els.toggle.setAttribute('aria-expanded', 'false');
+	}
+}
+
+function renderPill(tasks) {
+	const els = ensurePill();
+	if (!els) return;
+	const active = activePillTasks(tasks);
+	const running = active.filter(x => x.status === 'queued' || x.status === 'downloading');
+	if (!active.length) {
+		if (dlPillWasActive) {
+			els.wrap.hidden = false;
+			els.title.textContent = t('dl.pillDone');
+			els.meta.textContent = '';
+			els.bar.style.width = '100%';
+			els.rows.innerHTML = '';
+			if (dlPillHideTimer) clearTimeout(dlPillHideTimer);
+			dlPillHideTimer = setTimeout(hidePill, 3500);
+		} else {
+			hidePill();
+		}
+		dlPillWasActive = false;
+		return 0;
+	}
+	if (dlPillHideTimer) { clearTimeout(dlPillHideTimer); dlPillHideTimer = null; }
+	dlPillWasActive = true;
+	els.wrap.hidden = false;
+	els.title.textContent = t('dl.pillActive', { n: active.length });
+	const progress = Math.round(active.reduce((n, x) => n + (Number(x.progress) || 0), 0) / active.length);
+	els.bar.style.width = progress + '%';
+	const first = active[0];
+	els.meta.textContent = [first.name, first.progress ? first.progress + '%' : first.statusLabel].filter(Boolean).join(' · ');
+	els.rows.innerHTML = active.slice(0, 3).map(x => `<div class="dl-pill-row"><span>${esc(x.name)}</span><small>${esc(x.statusLabel || '')}${x.progress ? ' ' + x.progress + '%' : ''}</small></div>`).join('')
+		+ (active.length > 3 ? `<div class="dl-pill-more">${esc(t('dl.pillMore', { n: active.length - 3 }))}</div>` : '');
+	if (_navigationCounts) {
+		_navigationCounts.downloads = running.length;
+		document.querySelectorAll('[data-nav-count="downloads"]').forEach(e => {
+			e.hidden = running.length === 0;
+			e.textContent = String(running.length);
+		});
+	}
+	return active.length;
+}
+
+/* 自适应轮询：有任务时 3 秒，空闲时 20 秒；下载页自身在轮询时让位。 */
+function schedulePill(delay) {
+	if (!root.document) return;
+	if (dlPillTimer) clearTimeout(dlPillTimer);
+	dlPillTimer = setTimeout(pillTick, delay);
+	if (dlPillTimer && typeof dlPillTimer.unref === 'function') dlPillTimer.unref();
+}
+
+async function pillTick() {
+	dlPillTimer = null;
+	if (!root.document) return;
+	if (dlPillBusy || document.hidden) { schedulePill(DL_PILL_ACTIVE_MS); return; }
+	if (_currentView() === 'downloads') { hidePill(); schedulePill(DL_PILL_ACTIVE_MS); return; }
+	dlPillBusy = true;
+	let active = 0;
+	try {
+		const tasks = await SG.api.getDownloads();
+		active = renderPill(tasks);
+	} catch (e) { /* 静默：胶囊不是唯一的下载状态出口 */ }
+	finally { dlPillBusy = false; }
+	schedulePill(active ? DL_PILL_ACTIVE_MS : DL_PILL_IDLE_MS);
+}
+
+function startPillPoller() {
+	if (!root.document || dlPillStarted) return;
+	dlPillStarted = true;
+	schedulePill(1500);
 }
 
 /* ---------------- 对外表面（launcher.js / 测试经 SG.downloads 调用） ---------------- */

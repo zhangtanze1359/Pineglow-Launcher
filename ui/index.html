@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN" data-pineglow-product="true">
 <head>
 <meta charset="UTF-8">
@@ -10,8 +10,7 @@
 <link rel="stylesheet" href="css/redesign.css">
 </head>
 <body>
-<!-- MR17：键盘用户可跳过标题栏直达主内容（WCAG 2.4.1）；平时隐藏，获得焦点时出现。
-     文案走 data-i18n（applyStaticI18n 会在 init 与语言切换时填充），静态文字仅作 JS 之前的兜底。 -->
+<!-- MR17：键盘用户可跳过标题栏直达主内容（WCAG 2.4.1）；平时隐藏，获得焦点时出现。 -->
 <a class="skip-link" href="#contentPanel" data-i18n="a11y.skipToContent">跳到主内容</a>
 <div class="win">
 	<!-- ============ 标题栏 ============ -->
@@ -30,90 +29,89 @@
 	</header>
 
 	<!-- ============ 主区 ============ -->
-	<div class="main-row">
+	<div class="main-row app" id="appShell">
 		<!-- 侧边栏 -->
-		<aside class="sidebar">
-			<button class="profile" id="btnProfile" type="button" aria-label="账户 / Accounts">
-				<div class="profile-mascot-wrap" aria-hidden="true">
-					<img class="profile-mascot" src="assets/mascot-sticker.png" alt="">
-					<span class="profile-spark">★</span>
-				</div>
-				<div class="avatar" id="profileAvatar"></div>
-				<div class="profile-info">
-					<span class="profile-name" id="profileName" data-i18n="shell.notSignedIn">未登录</span>
-					<span class="profile-status"><span class="status-dot"></span><span id="profileStatus" data-i18n="sidebar.offlineMode">离线模式</span></span>
-				</div>
-			</button>
+		<aside class="sidebar pg-side" id="sidebar">
+			<div class="pg-brand">
+				<div class="pg-mark" aria-hidden="true">松</div>
+				<div><b>Pineglow Launcher</b><span id="brandVersion">v1.0.10 · Avalonia + WebView2</span></div>
+			</div>
+			<div class="pg-flow-hint">合理顺序：<b>1 选实例 → 2 看总览 → 3 装内容 → 4 按启动</b>，下载挂在底部胶囊，不用来回跳页。</div>
+			<button class="quick-open pg-cmdk" id="btnQuickOpen" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><span data-i18n="shell.quick">快速操作</span><kbd>Ctrl</kbd><kbd>K</kbd></button>
+
+			<div class="pg-sec-label">实例<span class="n" id="sidebarInstCount">0</span></div>
+			<label class="search pg-side-search"><span aria-hidden="true">⌕</span><input id="sidebarInstSearch" type="search" placeholder="搜索实例名" aria-label="搜索实例"></label>
+			<div class="seg pg-side-seg" id="sidebarInstSeg" role="group" aria-label="加载器筛选">
+				<button type="button" aria-pressed="true" data-inst-loader="all">全部</button>
+				<button type="button" aria-pressed="false" data-inst-loader="fabric">Fabric</button>
+				<button type="button" aria-pressed="false" data-inst-loader="forge">Forge</button>
+				<button type="button" aria-pressed="false" data-inst-loader="neoforge">NeoForge</button>
+				<button type="button" aria-pressed="false" data-inst-loader="quilt">Quilt</button>
+				<button type="button" aria-pressed="false" data-inst-loader="vanilla">原版</button>
+			</div>
+			<div class="pg-instances" id="sidebarInstList" role="listbox" aria-label="实例列表"></div>
+			<button class="btn sm ghost pg-add-inst" id="btnSidebarAdd" type="button">+ <span>添加实例</span></button>
 
 			<nav class="navigation" id="navigation">
-				<span class="nav-group-label" data-i18n="nav.group.game">GAME</span>
-				<button class="nav-item active" data-nav="home">
-					<span class="nav-ico nav-ico-play"><svg viewBox="0 0 24 24"><path d="M7.6 5.4v13.2c0 .9 1 1.4 1.7 1l10.3-6.6c.6-.4.6-1.3 0-1.7L9.3 4.4c-.7-.4-1.7.1-1.7 1Z"/></svg></span>
-					<span class="nav-text" data-i18n="nav.home">Play</span>
+				<button class="nav-item active" data-nav="installations">
+					<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span>
+					<span class="nav-text" data-i18n="nav.installations">实例工作台</span>
+					<span class="nav-count" data-nav-count="installations" hidden></span>
 				</button>
-				<button class="nav-item" data-nav="installations">
-					<span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.4a2 2 0 0 1 1.5.68l1.2 1.3a2 2 0 0 0 1.5.66h4.9A2.5 2.5 0 0 1 21 10v6.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5v-9Z"/></svg></span>
-					<span class="nav-text" data-i18n="nav.installations">Installations</span>
-				<span class="nav-count" data-nav-count="installations" hidden></span></button>
-				<button class="nav-item" data-nav="worlds">
-					<span class="nav-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3.8 9h16.4M3.8 15h16.4M12 3c-2.6 2.7-3.8 5.7-3.8 9s1.2 6.3 3.8 9c2.6-2.7 3.8-5.7 3.8-9S14.6 5.7 12 3Z"/></svg></span>
-					<span class="nav-text" data-i18n="nav.worlds">Worlds</span>
-				<span class="nav-count" data-nav-count="worlds" hidden></span></button>
-				<button class="nav-item" data-nav="servers">
-					<span class="nav-ico"><svg viewBox="0 0 24 24"><rect x="3" y="3.5" width="18" height="7.5" rx="3.75"/><rect x="3" y="13" width="18" height="7.5" rx="3.75"/><path d="M7 7.25h.01M7 16.75h.01"/></svg></span>
-					<span class="nav-text" data-i18n="nav.servers">Servers</span>
-				<span class="nav-count" data-nav-count="servers" hidden></span></button>
-
-				<button class="nav-item" data-nav="playtime" data-nav-secondary="1">
-					<span class="nav-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></svg></span>
+				<button class="nav-item" data-nav="content">
+					<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg></span>
+					<span class="nav-text" data-i18n="nav.content">发现 Mod</span>
+				</button>
+				<button class="nav-item" data-nav="playtime">
+					<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
 					<span class="nav-text" data-i18n="nav.playtime">游戏时长</span>
 				</button>
-				<span class="nav-group-label" data-i18n="nav.group.library">LIBRARY</span>
-				<button class="nav-item" data-nav="content">
-					<span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M12 3.5l8.5 4.6-8.5 4.6-8.5-4.6L12 3.5Z"/><path d="M3.5 12.4l8.5 4.6 8.5-4.6M3.5 16.9l8.5 4.6 8.5-4.6"/></svg></span>
-					<span class="nav-text" data-i18n="nav.content">Content</span>
+				<button class="nav-item" data-nav="skins">
+					<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span>
+					<span class="nav-text" data-i18n="nav.skins">皮肤 3D</span>
 				</button>
-				<button class="nav-item" data-nav="skins" data-nav-secondary="1">
-					<span class="nav-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c0-3.6 3.4-6.5 7.5-6.5s7.5 2.9 7.5 6.5"/></svg></span>
-					<span class="nav-text" data-i18n="nav.skins">Skins</span>
+				<button class="nav-item" data-nav="news">
+					<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-3h4"/></svg></span>
+					<span class="nav-text" data-i18n="nav.news">新闻</span>
 				</button>
 				<button class="nav-item" data-nav="downloads">
-					<span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M12 3.5v11.5M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/></svg></span>
-					<span class="nav-text" data-i18n="nav.downloads">Downloads</span>
-				<span class="nav-count" data-nav-count="downloads" hidden></span></button>
-				<button class="nav-item" data-nav="news" data-nav-secondary="1">
-					<span class="nav-ico"><svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="4"/><path d="M8 9h8M8 13h8M8 17h4.5"/></svg></span>
-					<span class="nav-text" data-i18n="nav.news">News</span>
+					<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17V3"/><polyline points="6 11 12 17 18 11"/><line x1="4" y1="21" x2="20" y2="21"/></svg></span>
+					<span class="nav-text" data-i18n="nav.downloads">下载队列</span>
+					<span class="nav-count" data-nav-count="downloads" hidden></span>
 				</button>
-				<button class="nav-more-toggle" id="btnNavMore" type="button" aria-expanded="true">
-					<span class="nav-more-ico" aria-hidden="true">＋</span>
-					<span class="nav-text" data-i18n="nav.more">更多</span>
-				</button>
-				<span class="nav-group-label" data-i18n="nav.group.system">系统</span>
 				<button class="nav-item" data-nav="settings">
-					<span class="nav-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3.4L19.45 7.7V16.3L12 20.6L4.55 16.3V7.7Z"/></svg></span>
-					<span class="nav-text" data-i18n="nav.settings">Settings</span>
+					<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" y1="4" x2="14" y2="4"/><line x1="10" y1="4" x2="3" y2="4"/><line x1="21" y1="12" x2="12" y2="12"/><line x1="8" y1="12" x2="3" y2="12"/><line x1="21" y1="20" x2="16" y2="20"/><line x1="12" y1="20" x2="3" y2="20"/><line x1="14" y1="2" x2="14" y2="6"/><line x1="8" y1="10" x2="8" y2="14"/><line x1="16" y1="18" x2="16" y2="22"/></svg></span>
+					<span class="nav-text" data-i18n="nav.settings">全局设置</span>
 				</button>
 			</nav>
 
 			<div class="sidebar-footer">
+				<button class="pg-side-foot" id="btnProfile" type="button" aria-label="账户 / Accounts">
+					<div class="avatar-sm" id="profileAvatar"></div>
+					<div class="pg-side-foot-info">
+						<b id="profileName" data-i18n="shell.notSignedIn">未登录</b>
+						<span id="profileStatus" data-i18n="sidebar.offlineMode">离线模式</span>
+					</div>
+				</button>
 				<div class="lang-switch" role="group" aria-label="Language"><button id="btnLangZh" type="button" aria-pressed="true">中文</button><button id="btnLangEn" type="button" aria-pressed="false">EN</button></div>
 				<div class="build-note"><span id="shellVersion">PINEGLOW</span><span data-i18n="shell.newUi">新版界面</span></div>
 			</div>
 		</aside>
+		<div class="splitter" id="sidebarSplitter" role="separator" aria-orientation="vertical" aria-label="调整侧栏宽度 / Resize sidebar" tabindex="0"></div>
 
 		<!-- 内容面板 -->
-		<main class="workspace-main">
-			<header class="workspace-topbar">
-				<div class="topbar-title-group">
-					<div class="topbar-headline">
-						<h1 id="workspaceTitle" data-i18n="nav.home">开始游戏</h1>
-						<span class="topbar-slash" aria-hidden="true">//</span>
-						<span class="topbar-edition" aria-hidden="true">STARLIGHT ZINE</span>
-					</div>
-					<p id="workspaceSubtitle"></p>
+		<main class="workspace-main pg-main">
+			<header class="workspace-topbar pg-topbar">
+				<button class="btn sm ghost pg-menu-btn" id="btnMenu" type="button" aria-label="折叠侧边栏" aria-expanded="true">☰</button>
+				<div class="pg-crumbs"><span>工作台</span> / <b id="crumbInst">实例工作台</b></div>
+				<span class="env pg-env" id="crumbEnv">Pineglow</span>
+				<div class="workspace-actions pg-top-actions">
+					<button class="btn sm ghost" id="btnSound" type="button" aria-pressed="false">音效：关</button>
+					<button class="btn sm ghost" id="btnRecoverArea" type="button" data-i18n="recovery.menu">恢复区</button>
+					<button class="btn sm ghost" id="btnOpenFolder" type="button">打开目录</button>
 				</div>
-				<div class="workspace-actions"><button class="quick-open" id="btnQuickOpen" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><span data-i18n="shell.quick">快速操作</span><kbd>Ctrl</kbd><kbd>K</kbd></button><button class="ui-button refresh-view" id="btnRefreshView" type="button" aria-label="刷新 / Refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 7a7 7 0 0 1 12 0M18 17a7 7 0 0 1-12 0"/></svg></button></div>
+				<h1 id="workspaceTitle" class="visually-hidden" data-i18n="nav.home">开始游戏</h1>
+				<p id="workspaceSubtitle" class="visually-hidden"></p>
 			</header>
 		<section class="content-panel" id="contentPanel" tabindex="-1" aria-labelledby="workspaceTitle">
 			<!-- Play -->
@@ -140,8 +138,7 @@
 	</div>
 </div>
 
-<!-- MR17：异步状态必须能被屏幕阅读器感知（WCAG 4.1.3）。
-     toast 是"完成/失败/已取消"等异步结果的唯一出口，加上 live region 后无需移动焦点即可被宣读。 -->
+<!-- MR17：异步状态必须能被屏幕阅读器感知（WCAG 4.1.3）。 -->
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <div class="modal-host" id="modalHost" hidden></div>
 
@@ -162,6 +159,8 @@
 <script src="js/content.js"></script>
 <script src="js/instance-settings.js"></script>
 <script src="js/settings.js"></script>
-<script src="js/launcher.js"></script>
+	<script src="js/sidebar-resize.js"></script>
+	<script src="js/sidebar-instances.js"></script>
+	<script src="js/launcher.js"></script>
 </body>
 </html>

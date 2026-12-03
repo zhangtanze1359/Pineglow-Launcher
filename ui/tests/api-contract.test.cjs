@@ -299,7 +299,7 @@ test('i18n.js 加载后 SG.t 返回中文/英文', () => {
 	assert.equal(sg.t('nav.home'), 'Play');
 	// 切换到中文
 	sg.setLocale('zh');
-	assert.equal(sg.t('nav.home'), '开始游戏');
+	assert.equal(sg.t('nav.home'), '实例工作台');
 	// 切换回英文
 	sg.setLocale('en');
 	assert.equal(sg.t('nav.home'), 'Play');

@@ -81,7 +81,27 @@ function buildSessionTree(parts) {
   return {id:g.id,name:g.name,seconds:summary.seconds,count:summary.count,days:[...g.dates].sort(([a],[b])=>b.localeCompare(a)).map(([day,sessions])=>({day,...summarizeParts(sessions),sessions:sessions.slice().sort((a,b)=>+new Date(a.startedAt)-+new Date(b.startedAt))}))};
  }).sort((a,b)=>b.seconds-a.seconds||String(a.id).localeCompare(String(b.id)));
 }
-const core={dayKey,parseDay,rangeFor,splitSessions,squarify,summarizeParts,buildSessionTree};
+// Daily series across an explicit calendar range (zero-filled, no invented data).
+function dailySeries(parts,start,end) {
+ const totals=new Map();
+ for(const p of parts) totals.set(p.day,(totals.get(p.day)||0)+p.seconds);
+ const out=[],d=new Date(start.getFullYear(),start.getMonth(),start.getDate());
+ while(d<end){const key=dayKey(d);out.push({day:key,seconds:totals.get(key)||0});d.setDate(d.getDate()+1);}
+ return out;
+}
+// Weekday x hour intensity from real session timestamps (Mon-first row order).
+function hourBuckets(parts) {
+ const buckets=Array.from({length:7},()=>new Array(24).fill(0));
+ for(const p of parts){
+  const day=parseDay(p.day);if(!day) continue;
+  const dayEnd=new Date(day);dayEnd.setDate(dayEnd.getDate()+1);
+  let s=Math.max(+day,+new Date(p.startedAt)),e=Math.min(+dayEnd,+new Date(p.endedAt));
+  if(!Number.isFinite(s)||!Number.isFinite(e)||e<=s) continue;
+  while(s<e){const slot=new Date(s),row=(slot.getDay()+6)%7,col=slot.getHours();const next=+new Date(slot.getFullYear(),slot.getMonth(),slot.getDate(),slot.getHours()+1);const segEnd=Math.min(e,next);buckets[row][col]+=(segEnd-s)/1000;s=segEnd;}
+ }
+ return buckets;
+}
+const core={dayKey,parseDay,rangeFor,splitSessions,squarify,summarizeParts,buildSessionTree,dailySeries,hourBuckets};
 if(typeof module==='object'&&module.exports)module.exports=core;
 if(!root || !root.SG)return;
 const SG=root.SG, esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -112,10 +132,29 @@ function treeHtml(groups,colorIds) {
   }).join('')}</ul></details></li>`;
  }).join('')}</ul>`;
 }
+function trendHtml(series) {
+ const total=series.reduce((n,x)=>n+x.seconds,0);
+ if(!total) return `<div class="pt-empty">${tr('trendEmpty')}</div>`;
+ const max=Math.max(1,...series.map(x=>x.seconds));
+ return `<div class="pt-trend-bars" style="grid-template-columns:repeat(${series.length},minmax(24px,1fr))">${series.map(x=>{
+  const v=Math.round(x.seconds/max*100),label=x.day.slice(5);
+  return `<div class="pt-bar-col" title="${esc(x.day+' · '+duration(x.seconds,true))}"><span class="pt-bar" style="height:${v}%"></span><small>${esc(label)}</small></div>`;
+ }).join('')}</div>`;
+}
+function heatHtml(buckets) {
+ const max=Math.max(1,...buckets.flat());
+ const days=tr('weekdays').split(',');
+ const head=Array.from({length:24},(_,h)=>`<span class="pt-heat-hour">${h%3===0?h:''}</span>`).join('');
+ const rows=days.map((name,r)=>`<span class="pt-heat-day">${esc(name)}</span>`+buckets[r].map((s,h)=>{
+  const v=(s/max).toFixed(2);
+  return `<i class="pt-heat-cell" style="--heat:${v}" title="${esc(name+' '+String(h).padStart(2,'0')+':00 · '+duration(s,true))}"></i>`;
+ }).join('')).join('');
+ return `<div class="pt-heat-grid" role="img" aria-label="${esc(tr('heatHint'))}"><span></span>${head}${rows}</div>`;
+}
 async function render() {
  try {state.stats=await SG.api.getStats();}
  catch(e){return `<div class="ui-card"><div class="content-error" role="alert"><div class="state-icon state-icon--danger" aria-hidden="true">!</div><div class="state-main"><div class="state-title">${tr('loadFailed')}</div><p class="state-desc">${esc(e.message)}</p><div class="state-actions"><button class="ui-button" data-pt-retry>${SG.t('content.retry')}</button></div></div></div></div>`;}
- return `<div class="playtime-view"><section class="ui-card pt-summary" id="ptSummary"></section><div class="pt-grid"><section class="ui-card" id="ptChartCard"><div class="ui-card-head"><div><h2>${tr('chart')}</h2><p class="ui-muted">${tr('hint')}</p></div><div class="pt-tree-actions"><button type="button" data-pt-expand="true">${tr('treeExpand')}</button><button type="button" data-pt-expand="false">${tr('treeCollapse')}</button></div></div><div class="pt-controls" role="group" aria-label="${tr('range')}">${['week','month','7','30','custom'].map(k=>`<button data-pt-range="${k}" aria-pressed="${state.range===k}">${tr('range.'+k)}</button>`).join('')}<div class="pt-custom" ${state.range==='custom'?'':'hidden'}><label>${tr('from')} <input type="date" id="ptFrom" value="${esc(state.from)}"></label><label>${tr('to')} <input type="date" id="ptTo" value="${esc(state.to)}"></label><button data-pt-apply>${tr('apply')}</button></div><button data-pt-clear ${state.day?'':'hidden'}>${tr('clear')}</button></div><p id="ptError" role="alert" class="ui-muted"></p><p class="pt-range-label" id="ptRangeLabel"></p><div class="play-tree" id="ptTreemap" role="group" aria-label="${tr('chart')}"></div><p class="pt-readout" id="ptReadout" role="status">${tr('hint')}</p></section><section class="ui-card pt-calendar"><div class="ui-card-head"><div><h2>${tr('calendar')}</h2><p class="ui-muted">${tr('calendarNote')}</p></div></div><div class="cal-head"><button class="ui-button" data-pt-month="-1" aria-label="${tr('previous')}">‹</button><span id="ptMonth"></span><button class="ui-button" data-pt-month="1" aria-label="${tr('next')}">›</button></div><div class="cal-grid" id="ptCalendar"></div><div class="cal-summary" id="ptMonthSummary"></div></section></div><details class="pt-history ui-muted"><summary>${tr('recordingInfo')}</summary><p>${tr('historyNote')}</p><p>${tr('total')}: ${duration(state.stats.totalPlaySeconds,true)}</p></details></div>`;
+ return `<div class="playtime-view"><div class="page-head"><div><h1 class="page-title">${esc(SG.t('nav.playtime'))}</h1><p class="page-sub">${SG.locale === 'en' ? 'Playtime by day, instance and session.' : '按天、实例与时段查看游玩记录。'}</p></div></div><section class="ui-card pt-summary" id="ptSummary"></section><div class="pt-viz"><section class="ui-card pt-trend-card"><div class="ui-card-head"><div><h2>${tr('trendTitle')}</h2><p class="ui-muted">${tr('trendHint')}</p></div></div><div id="ptTrend"></div></section><section class="ui-card pt-heat-card"><div class="ui-card-head"><div><h2>${tr('heatTitle')}</h2><p class="ui-muted">${tr('heatHint')}</p></div></div><div id="ptHeat"></div><div class="pt-heat-legend"><span>${tr('heatLow')}</span><i class="pt-heat-scale"></i><span>${tr('heatHigh')}</span></div></section></div><div class="pt-grid"><section class="ui-card" id="ptChartCard"><div class="ui-card-head"><div><h2>${tr('chart')}</h2><p class="ui-muted">${tr('hint')}</p></div><div class="pt-tree-actions"><button type="button" data-pt-expand="true">${tr('treeExpand')}</button><button type="button" data-pt-expand="false">${tr('treeCollapse')}</button></div></div><div class="pt-controls" role="group" aria-label="${tr('range')}">${['week','month','7','30','custom'].map(k=>`<button data-pt-range="${k}" aria-pressed="${state.range===k}">${tr('range.'+k)}</button>`).join('')}<div class="pt-custom" ${state.range==='custom'?'':'hidden'}><label>${tr('from')} <input type="date" id="ptFrom" value="${esc(state.from)}"></label><label>${tr('to')} <input type="date" id="ptTo" value="${esc(state.to)}"></label><button data-pt-apply>${tr('apply')}</button></div><button data-pt-clear ${state.day?'':'hidden'}>${tr('clear')}</button></div><p id="ptError" role="alert" class="ui-muted"></p><p class="pt-range-label" id="ptRangeLabel"></p><div class="play-tree" id="ptTreemap" role="group" aria-label="${tr('chart')}"></div><p class="pt-readout" id="ptReadout" role="status">${tr('hint')}</p></section><section class="ui-card pt-calendar"><div class="ui-card-head"><div><h2>${tr('calendar')}</h2><p class="ui-muted">${tr('calendarNote')}</p></div></div><div class="cal-head"><button class="ui-button" data-pt-month="-1" aria-label="${tr('previous')}">‹</button><span id="ptMonth"></span><button class="ui-button" data-pt-month="1" aria-label="${tr('next')}">›</button></div><div class="cal-grid" id="ptCalendar"></div><div class="cal-summary" id="ptMonthSummary"></div></section></div><details class="pt-history ui-muted"><summary>${tr('recordingInfo')}</summary><p>${tr('historyNote')}</p><p>${tr('total')}: ${duration(state.stats.totalPlaySeconds,true)}</p></details></div>`;
 }
 function bind(el) {
  el.querySelector('[data-pt-retry]')?.addEventListener('click',async()=>{el.innerHTML=await render();bind(el);});
@@ -127,12 +166,16 @@ function bind(el) {
   const selected=parts.filter(p=>{const d=parseDay(p.day);return d>=range.start&&d<range.end&&(!state.day||p.day===state.day);});
   el.querySelector('#ptSummary').innerHTML=statsHtml(summarizeParts(selected),state.day||tr('range.'+state.range));
   const chart=el.querySelector('#ptTreemap');
-  try {
-   if(!selected.length){chart.innerHTML=`<div class="pt-empty">${tr('empty')}</div>`;return;}
-   const colorIds=[...new Set(parts.map(p=>p.instanceId||p.instanceName||'unknown'))];
-   chart.innerHTML=treeHtml(buildSessionTree(selected),colorIds);
-  }catch(e){chart.innerHTML=`<div class="pt-empty" role="alert">${tr('drawFailed')} ${esc(e.message)}</div>`;}
-
+  if(!selected.length){chart.innerHTML=`<div class="pt-empty">${tr('empty')}</div>`;}
+  else {
+   try {
+    const colorIds=[...new Set(parts.map(p=>p.instanceId||p.instanceName||'unknown'))];
+    chart.innerHTML=treeHtml(buildSessionTree(selected),colorIds);
+   }catch(e){chart.innerHTML=`<div class="pt-empty" role="alert">${tr('drawFailed')} ${esc(e.message)}</div>`;}
+  }
+  const trend=el.querySelector('#ptTrend'),heat=el.querySelector('#ptHeat');
+  if(trend) trend.innerHTML=trendHtml(dailySeries(selected,range.start,range.end));
+  if(heat) heat.innerHTML=heatHtml(hourBuckets(selected));
  };
  const calendar=()=>{
   const m=state.month,year=m.getFullYear(),month=m.getMonth();

@@ -58,6 +58,10 @@ async function loadState(force) {
 	if (STATE && !force) return STATE;
 	try {
 		STATE = await SG.api.getState();
+		const brandVersion = document.getElementById('brandVersion');
+		if (brandVersion && STATE.config && STATE.config.appVersion) {
+			brandVersion.textContent = 'v' + STATE.config.appVersion + ' · Avalonia + WebView2';
+		}
 		STATE.__loadFailed = false;
 		stateLoadFailedLast = null;
 	} catch (e) {
@@ -322,7 +326,7 @@ async function openTakeoverDialog() {
 			invalidate('home');
 			invalidate('installations');
 			const home = document.getElementById('view-home');
-			if (home) { home.innerHTML = await renderHome(); bindHome(home); }
+			if (home) { home.innerHTML = await renderHomeView(); bindHome(home); }
 			closeModal();
 			toast(uiText('已接管现有目录；缺版本或运行文件时，启动前检查和下载页会提示补齐。', 'Folder registered. If version or runtime files are missing, the preflight check will ask you to complete them.'));
 		} catch (e) {
@@ -371,7 +375,7 @@ async function startOnboardingInstall() {
 		selectedInstanceId = (created && created.id) || selectedInstanceId;
 		invalidate('installations');
 		const host = document.getElementById('view-home');
-		if (host) { host.innerHTML = await renderHome(); bindHome(host); }
+		if (host) { host.innerHTML = await renderHomeView(); bindHome(host); }
 		toast(t('onboarding.created'));
 		await doLaunch(selectedInstanceId, (created && created.name) || latest.version);
 	} catch (e) {
@@ -435,16 +439,38 @@ function bindListSearch(el,id,selector) {
 }
 
 function redesignedHome(insts, sel, options, totalPlaySeconds, totalPlayCount) {
- const chips=sel?`<span class="ui-chip ui-chip-mint">${uiIcon('cube')}${esc(sel.version||'—')}</span><span class="ui-chip ui-chip-gold">${esc(loaderDisplayName(sel.loader))}</span><span class="ui-chip">${uiIcon('layers')}${sel.modsCount||0} Mod</span>`:'';
- const lastServer = sel && sel.serverAddress
-   ? `${sel.serverAddress}${sel.serverPort && sel.serverPort !== 25565 ? ':' + sel.serverPort : ''}`
-   : '';
- const continueBtn = sel && sel.lastPlayedTs
-   ? `<button class="ui-button home-continue" id="btnContinueLast" type="button">${uiText('继续上次', 'Continue')}${lastServer ? ' · ' + esc(lastServer) : ''}</button>`
-   : '';
- return `<div class="new-home"><section class="home-hero"><div class="home-hero-art" aria-hidden="true"></div><div class="home-hero-speedlines" aria-hidden="true"></div><span class="home-hero-badge" aria-hidden="true">${uiText('松光 · Java 版','PINEGLOW · JAVA EDITION')}</span><div class="home-hero-content"><div class="home-launch-row"><div class="home-instance-info"><span class="home-kicker">★ ${uiText('当前配置','Current profile')}</span><h2 class="home-game-title">${esc(sel?sel.name:t('home.noInstances'))}</h2><div class="home-chips">${chips}</div></div><div class="home-launch-controls"><button class="play-btn" id="btnPlay"${sel?'':' disabled'}>${uiIcon('play')}<span>${esc(t('home.play'))}</span></button>${continueBtn}<button class="ui-button" id="btnHomeInstances">${esc(t('shell.selectInstance'))}</button></div></div><div class="home-stats"><div class="home-stat">${esc(t('home.statsPlayTime'))}<b>${uiPlayTime(totalPlaySeconds)}</b></div><div class="home-stat">${esc(t('home.statsPlayCount'))}<b>${totalPlayCount}</b></div><div class="home-stat">${esc(t('home.statsInstances'))}<b>${insts.length}</b></div><div class="home-stat">${esc(t('shell.memory'))}<b>${((STATE.config&&STATE.config.maxMemoryMb)||4096)/1024} <small>GB</small></b></div></div></div></section><div class="home-bottom"><section class="ui-card"><div class="ui-card-head"><h2>${esc(t('shell.queue'))}<span class="sticker-mini sticker-mini-pink" aria-hidden="true">${uiText('下载中','LIVE')}</span></h2><button class="news-more" id="homeAllDownloads">${esc(t('shell.allTasks'))}</button></div><div id="homeDownloadQueue" class="ui-muted">${esc(t('common.loading'))}</div></section><section class="ui-card news-section"><div class="ui-card-head"><h2>${esc(t('home.recentNews'))}<span class="sticker-mini" aria-hidden="true">${uiText('资讯','NEWS')}</span></h2><button class="news-more" id="newsMore">${esc(t('home.newsMore'))}</button></div><div class="news-grid" id="homeNewsSection">${SG.news.homeNewsInnerHtml()}</div></section></div></div>`;
+ const name = esc(sel ? sel.name : t('home.noInstances'));
+ const version = sel ? esc(sel.version || '—') : '—';
+ const loader = sel ? esc(loaderDisplayName(sel.loader)) : '—';
+ const mods = sel ? (sel.modsCount || 0) : 0;
+ const lastPlayed = sel && sel.lastPlayed ? esc(sel.lastPlayed) : uiText('从未游玩', 'Never played');
+ const mem = ((STATE.config && STATE.config.maxMemoryMb) || 4096) / 1024;
+ const continueTitle = sel ? (uiText('继续上次：', 'Continue: ') + esc(sel.name)) : uiText('还没有实例', 'No instance yet');
+ const continueSub = sel
+   ? uiText('上次游玩 ', 'Last played ') + lastPlayed + uiText(' · 点一下就进，不用再找', ' · One click to jump back in')
+   : uiText('先在左侧选一个实例，或添加一个新的开始', 'Select an instance on the left, or add a new one');
+ return `<div class="new-home pg-workspace">
+  <div class="pg-continue panel"><div class="grow"><b id="continueTitle">${continueTitle}</b><div class="sub" id="continueSub">${continueSub}</div></div><button class="btn sm primary" id="btnContinueLast" type="button"${sel ? '' : ' disabled'}>${uiText('继续玩', 'Continue')}</button><button class="btn sm ghost" id="btnPickAnother" type="button">${uiText('换一个', 'Switch')}</button></div>
+  <section class="home-hero pg-hero">
+   <div class="pg-cover"><div class="pg-hero-grid"><span class="chip">${uiText('整合包', 'Modpack')} · ${mods} Mods</span><span class="chip" id="heroPlay">${uiText('上次游玩 ', 'Last played ')}${lastPlayed}</span></div><div class="pg-hero-steps" aria-hidden="true"><span class="done">1 ${uiText('已选实例', 'Selected')}</span><span id="step2">2 ${uiText('待启动', 'Ready')}</span><span id="step3">3 ${uiText('后台空闲', 'Idle')}</span></div></div>
+   <div class="pg-hero-body">
+    <div class="pg-hero-info"><h1 class="home-game-title" id="homeTitle">${name}</h1><div class="pg-hero-meta"><span><b>${version}</b> · <span>${loader}</span></span><span>${insts.length} ${uiText('个实例', 'instances')}</span><button class="btn sm ghost pg-more" id="btnHomeInstances" type="button">${uiText('⋯ 更多', '⋯ More')}</button></div></div>
+    <div class="pg-launch-box">
+     <div class="pg-launch-row"><button class="btn primary play-btn" id="btnPlay"${sel ? '' : ' disabled'}><span class="hold-fill" aria-hidden="true"></span>${uiIcon('play')}<span>${esc(t('home.holdToPlay'))}</span></button><button class="btn pg-launch-more" id="launchMore" type="button" aria-label="更多启动选项">▾</button></div>
+     <div class="progress pg-progress" aria-hidden="true"><i id="launchBar"></i></div>
+     <div class="pg-launch-hint"><span id="launchState">${uiText('就绪 · 空闲', 'Ready · Idle')}</span><code>${mem}G · Java</code></div>
+     <div class="pg-launch-hint"><span>${uiText('按住 0.8 秒启动，防误触；运行中点一下即停止', 'Hold 0.8s to launch; click once while running to stop')}</span></div>
+    </div>
+   </div>
+  </section>
+  <div id="homeTabsSlot"></div>
+  <div class="home-bottom pg-overview">
+   <div class="cards home-stats"><div class="card"><div class="stat-num"><b>${uiPlayTime(totalPlaySeconds)}</b></div><div class="stat-cap">${esc(t('home.statsPlayTime'))}</div></div><div class="card"><div class="stat-num"><b>${totalPlayCount}</b></div><div class="stat-cap">${esc(t('home.statsPlayCount'))}</div></div><div class="card"><div class="stat-num">${insts.length}</div><div class="stat-cap">${esc(t('home.statsInstances'))}</div></div></div>
+   <section class="panel"><div class="panel-head"><h3>${esc(t('shell.queue'))}</h3><button class="news-more" id="homeAllDownloads" type="button">${esc(t('shell.allTasks'))}</button></div><div id="homeDownloadQueue" class="ui-muted">${esc(t('common.loading'))}</div></section>
+   <section class="panel news-section"><div class="panel-head"><h3>${esc(t('home.recentNews'))}</h3><button class="news-more" id="newsMore" type="button">${esc(t('home.newsMore'))}</button></div><div class="news-grid" id="homeNewsSection">${SG.news.homeNewsInnerHtml()}</div></section>
+  </div>
+ </div>`;
 }
-
 async function renderInstallations() {
 	await loadState();
 	const insts = STATE.instances || [];
@@ -485,6 +511,7 @@ async function renderInstallations() {
 	<div class="installations-view ui-card">
 		<div class="page-head">
 			<div><h1 class="page-title">${esc(t('inst.title'))}</h1><p class="page-sub">${esc(t('inst.subtitle'))}</p></div>
+			<span class="inst-count-badge" data-inst-count-badge>${esc(t('inst.countLabel'))} ${insts.length}</span>
 		</div>
 		<div class="top-control"><div class="list-heading"><h2>${uiText('你的游戏实例','Your game instances')}</h2><p>${insts.length} ${uiText('个实例可用 · 版本与加载器互相独立','instances · separate versions and loaders')}</p></div>${uiSearch('instanceSearch',uiText('搜索实例…','Search instances…'))}
 			<div class="filters">
@@ -503,6 +530,17 @@ async function renderInstallations() {
 				<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
 				<span>${esc(t('inst.new'))}</span>
 			</button>
+		</div>
+		<div class="import-panel" id="importPanel">
+			<div class="import-panel-text">
+				<div class="import-panel-title">${esc(t('import.panelTitle'))}</div>
+				<div class="import-panel-hint">${esc(t('import.panelHint'))}</div>
+			</div>
+			<div class="import-panel-action">
+				<input type="file" id="importFileInput" accept=".jar,.zip,.mrpack,.mcm" hidden>
+				<button class="ui-button" id="importPickBtn" type="button">${esc(t('import.chooseFile'))}</button>
+				<span class="import-panel-status" id="importFileStatus">${esc(t('import.noFile'))}</span>
+			</div>
 		</div>
 		<div class="inst-list" id="instList">${cards}${empty}</div>
 	</div>`;
@@ -930,7 +968,7 @@ function openInstanceMenu(inst) {
 			await loadState(true);
 			invalidate('home');
 			const v = document.getElementById('view-installations');
-			if (v) { v.innerHTML = await renderInstallations(); bindInstallations(v); }
+			if (v) { v.innerHTML = await renderInstallationsView(); bindInstallations(v); }
 			closeModal();
 			toast(t('inst.duplicated', { name: (res.instance && res.instance.name) || inst.name }));
 		} catch (err) {
@@ -964,7 +1002,7 @@ function openInstanceMenu(inst) {
 			await loadState(true);
 			invalidate('home');
 			const v = document.getElementById('view-installations');
-			v.innerHTML = await renderInstallations(); bindInstallations(v);
+			v.innerHTML = await renderInstallationsView(); bindInstallations(v);
 			toast(t('inst.deleted'));
 		} catch (err) {
 			toast(t('inst.deleteFailed') + (err.message || t('common.unknownError')));
@@ -1018,7 +1056,7 @@ async function openInstallLoaderDialog(inst) {
 			await loadState(true);
 			invalidate('home');
 			const v = document.getElementById('view-installations');
-			if (v) { v.innerHTML = await renderInstallations(); bindInstallations(v); }
+			if (v) { v.innerHTML = await renderInstallationsView(); bindInstallations(v); }
 			closeModal();
 			toast(t('inst.loaderInstalled', { loader: typeEl.value }));
 		} catch (e) {
@@ -2151,7 +2189,7 @@ function bindWorlds(el) {
 	// M2-1①：已删除存档的恢复 / 永久清理
 	el.querySelector('[data-recovery-retry]')?.addEventListener('click', async () => {
 		const v = document.getElementById('view-worlds');
-		if (v) { v.innerHTML = await renderWorlds(); bindWorlds(v); }
+		if (v) { v.innerHTML = await renderWorldsView(); bindWorlds(v); }
 	});
 	el.querySelectorAll('.recovery-row').forEach(row => {
 		const operationId = row.dataset.op;
@@ -2167,7 +2205,7 @@ function bindWorlds(el) {
 					? t('restoredFromRecovery') + ' → ' + res.restoredPath
 					: t('restoredFromRecovery'));
 				const v = document.getElementById('view-worlds');
-				if (v) { v.innerHTML = await renderWorlds(); bindWorlds(v); }
+				if (v) { v.innerHTML = await renderWorldsView(); bindWorlds(v); }
 			} catch (err) {
 				toast(t('recoveryFailed') + (err.message || t('common.unknownError')));
 				btn.disabled = false;
@@ -2182,7 +2220,7 @@ function bindWorlds(el) {
 				await SG.api.purgeSaveRecovery(instanceId, operationId);
 				toast(t('purged'));
 				const v = document.getElementById('view-worlds');
-				if (v) { v.innerHTML = await renderWorlds(); bindWorlds(v); }
+				if (v) { v.innerHTML = await renderWorldsView(); bindWorlds(v); }
 			} catch (err) {
 				toast(t('recoveryFailed') + (err.message || t('common.unknownError')));
 				btn.disabled = false;
@@ -2237,7 +2275,7 @@ async function openWorldActions(instanceId, folderName, name) {
 			toast(t('worlds.deleted'));
 			closeModal();
 			const v = document.getElementById('view-worlds');
-			v.innerHTML = await renderWorlds(); bindWorlds(v);
+			v.innerHTML = await renderWorldsView(); bindWorlds(v);
 		} catch (err) { toast(t('worlds.deleteFailed') + (err.message || t('common.unknownError'))); }
 	};
 	const listEl = document.getElementById('wbList');
@@ -2341,7 +2379,7 @@ function bindServers(el) {
 			try {
 				await SG.api.addServer({ name, host, port });
 				const v = document.getElementById('view-servers');
-				v.innerHTML = await renderServers(); bindServers(v);
+				v.innerHTML = await renderServersView(); bindServers(v);
 				toast(t('servers.added'));
 			} catch (e) { toast(t('servers.addFailed') + (e.message || t('common.unknownError'))); }
 		};
@@ -2353,7 +2391,7 @@ function bindServers(el) {
 		try {
 			await SG.api.deleteServer(id);
 			const v = document.getElementById('view-servers');
-			v.innerHTML = await renderServers(); bindServers(v);
+			v.innerHTML = await renderServersView(); bindServers(v);
 			toast(t('servers.deleted'));
 		} catch (err) { toast(t('servers.deleteFailed') + (err.message || t('common.unknownError'))); }
 	}));
@@ -2387,7 +2425,7 @@ function bindServers(el) {
 		try {
 			await SG.api.pingServer(id);
 			const v = document.getElementById('view-servers');
-			v.innerHTML = await renderServers(); bindServers(v);
+			v.innerHTML = await renderServersView(); bindServers(v);
 		} catch (err) { toast(t('servers.pingFailed')); }
 	}));
 }
@@ -2406,11 +2444,17 @@ function bindDownloads(el) { return SG.downloads.bind(el); }
 /* ================================================================
    路由 + 交互
    ================================================================ */
+/* 带实例工作台子页签的渲染包装：概览 / 实例 / 存档 / 服务器 共用同一外壳。
+   局部刷新也必须走这些包装，否则 innerHTML 会丢掉子页签。 */
+async function renderHomeView() { return await renderHome() + instSubTabsHtml('home'); }
+async function renderInstallationsView() { return instSubTabsHtml('installations') + await renderInstallations(); }
+async function renderWorldsView() { return instSubTabsHtml('worlds') + await renderWorlds(); }
+async function renderServersView() { return instSubTabsHtml('servers') + await renderServers(); }
 const VIEWS = {
-	home:          { titleKey: 'view.home',          render: renderHome,          bind: bindHome },
-	installations: { titleKey: 'view.installations', render: renderInstallations, bind: bindInstallations },
-	worlds:        { titleKey: 'view.worlds',        render: renderWorlds,        bind: bindWorlds },
-	servers:       { titleKey: 'view.servers',       render: renderServers,       bind: bindServers },
+	home:          { titleKey: 'view.home',          render: renderHomeView,          bind: el => { bindInstSubTabs(el); bindHome(el); } },
+	installations: { titleKey: 'view.installations', render: renderInstallationsView, bind: el => { bindInstSubTabs(el); bindInstallations(el); } },
+	worlds:        { titleKey: 'view.worlds',        render: renderWorldsView,        bind: el => { bindInstSubTabs(el); bindWorlds(el); } },
+	servers:       { titleKey: 'view.servers',       render: renderServersView,       bind: el => { bindInstSubTabs(el); bindServers(el); } },
 	content:       { titleKey: 'view.content',       render: renderContent,       bind: bindContent },
 	skins:         { titleKey: 'view.skins',         render: renderSkins,         bind: bindSkins },
 	downloads:     { titleKey: 'view.downloads',     render: renderDownloads,     bind: bindDownloads },
@@ -2420,6 +2464,38 @@ const VIEWS = {
 };
 let currentView = null;
 let navSeq = 0;
+
+/* 侧栏 7 项结构：概览 / 存档 / 服务器 作为「实例工作台」的子页签，侧栏高亮归属实例工作台。 */
+const NAV_PARENT = { home: 'installations', worlds: 'installations', servers: 'installations' };
+function navParentOf(nav) { return NAV_PARENT[nav] || nav; }
+function instSubTabsHtml(active) {
+	const tabs = [
+		['home', uiText('总览', 'Overview')],
+		['worlds', uiText('存档', 'Worlds')],
+		['servers', uiText('服务器', 'Servers')],
+		['content', uiText('内容', 'Content')],
+		['files', uiText('文件', 'Files')],
+		['isettings', uiText('实例设置', 'Instance settings')],
+	];
+	return `<div class="filters inst-subtabs" role="tablist">${tabs.map(([k, label]) =>
+		`<button class="filter ${k === active ? 'active' : ''}" role="tab" aria-selected="${k === active}" data-subtab="${k}">${esc(label)}</button>`).join('')}</div>`;
+}
+function bindInstSubTabs(el) {
+	el.querySelectorAll('.inst-subtabs [data-subtab]').forEach(btn => {
+		btn.addEventListener('click', () => {
+			const k = btn.dataset.subtab;
+			const inst = (STATE && STATE.instances || []).find(i => i.id === selectedInstanceId);
+			if (k === 'content') { if (inst) openModManager(inst); return; }
+			if (k === 'files') {
+				if (!inst) return;
+				SG.api.openInstanceDirectory(inst.id).catch(() => toast(t('inst.openFolderFailed')));
+				return;
+			}
+			if (k === 'isettings') { if (inst && SG.instanceSettings) SG.instanceSettings.open(inst); return; }
+			if (k && k !== currentView) goTo(k);
+		});
+	});
+}
 
 async function goTo(nav) {
 	const def = VIEWS[nav];
@@ -2512,7 +2588,7 @@ async function goTo(nav) {
 	// 再次断言：只有目标视图可见（消除 async 竞态导致的页面串叠）
 	document.querySelectorAll('.view').forEach(v => { v.hidden = (v !== el); });
 	document.getElementById('contentPanel').scrollTop = 0;
-	document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.nav === nav));
+	document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.nav === navParentOf(nav)));
 	updateShell(nav);
 	currentView = nav;
 	// 返回已缓存的首页时 renderHome 不会再跑，统计在这里补刷新（同样不阻塞导航）。
@@ -2521,6 +2597,19 @@ async function goTo(nav) {
 	if (mountDownloads) await SG.downloads.refresh(el);
 }
 SG.goTo = goTo;
+SG.getSelectedInstanceId = () => selectedInstanceId;
+SG.selectInstance = async function (id) {
+	if (!id) return;
+	selectedInstanceId = id;
+	invalidate('home');
+	invalidate('installations');
+	await goTo('home');
+	if (SG.sidebarInstances && typeof SG.sidebarInstances.render === 'function') SG.sidebarInstances.render();
+};
+SG.openNewInstance = async function () {
+	await goTo('installations');
+	document.getElementById('btnNewInstall')?.click();
+};
 
 function invalidate(nav) {
 	if (nav === 'skins') SG.skins.dispose();
@@ -2858,12 +2947,12 @@ let gameRunningPid = 0;
 function refreshPlayButton() {
 	const btn = document.getElementById('btnPlay');
 	if (!btn) return;
-	const label = btn.querySelector('span');
+	const label = btn.querySelector('span:not(.hold-fill)');
 	const running = gameRunningPid > 0;
 	btn.classList.toggle('is-running', running);
-	btn.setAttribute('aria-label', running ? t('home.stop') : t('home.play'));
+	btn.setAttribute('aria-label', running ? t('home.stop') : t('home.holdToPlay'));
 	if (label && !btn.classList.contains('is-launching')) {
-		label.textContent = running ? t('home.stop') : t('home.play');
+		label.textContent = running ? t('home.stop') : t('home.holdToPlay');
 	}
 }
 
@@ -3021,7 +3110,10 @@ function startGameExitWatch() {
 
 /* ---------------- Play 页 ---------------- */
 function bindHome(el) {
-	// Phase 3A：只有 linkOk=1 的官方链接才打开，否则跳转 News 页（实现在 js/news.js）
+	const tabsSlot = el.querySelector('#homeTabsSlot');
+	const tabsBar = el.querySelector('.inst-subtabs');
+	if (tabsSlot && tabsBar) tabsSlot.appendChild(tabsBar);
+	// Phase 3A：只有 linkOk=1 的官方链接才打开，否则跳转到 News 页（实现见 js/news.js）
 	SG.news.bindHomeNewsCards(el);
 	SG.news.bindArt(el);
 	SG.news.bindRetry(el);
@@ -3042,6 +3134,8 @@ function bindHome(el) {
 	const selEl = el.querySelector('#pfVersionSelect');
 	if (selEl) selEl.addEventListener('change', async () => { selectedInstanceId = selEl.value; invalidate('installations'); invalidate('home'); await goTo('home'); });
 	el.querySelector('#btnHomeInstances')?.addEventListener('click', () => goTo('installations'));
+	el.querySelector('#btnPickAnother')?.addEventListener('click', () => goTo('installations'));
+	el.querySelector('#launchMore')?.addEventListener('click', () => document.getElementById('btnQuickOpen')?.click());
 	el.querySelector('#homeAllDownloads')?.addEventListener('click', () => goTo('downloads'));
 	el.querySelector('#btnContinueLast')?.addEventListener('click', () => {
 		const inst = (STATE.instances || []).find(i => i.id === selectedInstanceId);
@@ -3050,12 +3144,60 @@ function bindHome(el) {
 	});
 	refreshHomeQueue(el);
 	const playBtn = el.querySelector('#btnPlay');
-	if (playBtn) playBtn.addEventListener('click', () => {
-		// D3：游戏运行中同一个按钮执行「结束游戏」
-		if (gameRunningPid > 0) { void doStopGame(selectedInstanceId); return; }
-		const inst = (STATE.instances || []).find(i => i.id === selectedInstanceId);
-		doLaunch(selectedInstanceId, inst ? inst.name : t('launch.game'));
-	});
+	if (playBtn) {
+		const runPlayAction = () => {
+			if (playBtn.classList.contains('is-launching')) return;
+			// D3：游戏运行中同一个按钮执行「结束游戏」
+			if (gameRunningPid > 0) { void doStopGame(selectedInstanceId); return; }
+			const inst = (STATE.instances || []).find(i => i.id === selectedInstanceId);
+			doLaunch(selectedInstanceId, inst ? inst.name : t('launch.game'));
+		};
+		// 设计系统：启动按钮按住 0.8 秒确认；键盘/程序化 click 仍可直接触发。
+		const HOLD_MS = 800;
+		let holdTimer = null, holdRaf = 0, holdStart = 0, holdDone = false;
+		const resetHold = () => {
+			if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+			if (holdRaf) { cancelAnimationFrame(holdRaf); holdRaf = 0; }
+			playBtn.classList.remove('is-holding');
+			playBtn.style.setProperty('--hold', '0');
+		};
+		const tickHold = () => {
+			const p = Math.min(1, (performance.now() - holdStart) / HOLD_MS);
+			playBtn.style.setProperty('--hold', String(p));
+			if (p < 1) holdRaf = requestAnimationFrame(tickHold);
+		};
+		const cancelHold = () => {
+			if (!holdTimer && !playBtn.classList.contains('is-holding')) return;
+			const finished = holdDone;
+			resetHold();
+			holdDone = false;
+			if (!finished) {
+				playBtn.dataset.holdSuppress = '1';
+				toast(uiText('按住 0.8 秒启动，防误触；运行中点一下即停止', 'Hold 0.8s to launch; click once while running to stop.'));
+			}
+		};
+		playBtn.addEventListener('pointerdown', e => {
+			if (e.button !== 0 || playBtn.disabled || playBtn.classList.contains('is-launching') || gameRunningPid > 0) return;
+			holdDone = false;
+			holdStart = performance.now();
+			playBtn.classList.add('is-holding');
+			delete playBtn.dataset.holdSuppress;
+			tickHold();
+			holdTimer = setTimeout(() => {
+				holdDone = true;
+				playBtn.dataset.holdSuppress = '1';
+				resetHold();
+				runPlayAction();
+			}, HOLD_MS);
+		});
+		playBtn.addEventListener('pointerup', cancelHold);
+		playBtn.addEventListener('pointercancel', cancelHold);
+		playBtn.addEventListener('pointerleave', cancelHold);
+		playBtn.addEventListener('click', () => {
+			if (playBtn.dataset.holdSuppress === '1') { delete playBtn.dataset.holdSuppress; return; }
+			runPlayAction();
+		});
+	}
 	// 视图重渲染后拿到的是新 DOM（例如从设置页返回首页），把运行态外观补回来
 	refreshPlayButton();
 }
@@ -3066,6 +3208,8 @@ async function refreshHomeQueue(el) {
 	try {
 		const tasks = (await SG.api.getDownloads()).filter(task=>task.status==='queued'||task.status==='downloading');
 		if (!host.isConnected) return;
+		const step3 = el.querySelector('#step3');
+		if (step3) step3.textContent = tasks.length ? `${uiText('后台', 'Background')} ${tasks.length}` : uiText('后台空闲', 'Idle');
 		host.innerHTML = tasks.length ? tasks.slice(0, 4).map(task => {
 			const pct = Math.min(100, Math.max(0, Number(task.progress) || 0));
 			return `<div class="home-task"><div class="home-task-line"><span>${esc(task.name || task.id)}</span><span class="home-task-state">${esc(t('shell.task.' + (task.status || 'queued')))} · ${Math.round(pct)}%</span></div><div class="home-task-track"><span class="is-active" style="width:${pct}%"></span></div></div>`;
@@ -3085,6 +3229,11 @@ function updateShell(nav) {
 	const title = document.getElementById('workspaceTitle'), sub = document.getElementById('workspaceSubtitle');
 	if (title) title.textContent = t(keys[0]);
 	if (sub) sub.textContent = t(keys[1]);
+	const crumb = document.getElementById('crumbInst'), env = document.getElementById('crumbEnv');
+	const inst = STATE && STATE.instances && STATE.instances.find(i => i.id === selectedInstanceId);
+	const instancePage = nav === 'home' || nav === 'installations' || nav === 'worlds' || nav === 'servers';
+	if (crumb) crumb.textContent = instancePage && inst ? inst.name : t(keys[0]);
+	if (env) env.textContent = instancePage && inst ? `${loaderDisplayName(inst.loader)} · ${inst.version || '—'}` : 'Pineglow';
  if(STATE&&STATE.instances)navigationCounts.installations=STATE.instances.length;
 	document.querySelectorAll('[data-nav-count]').forEach(e=>{const n=navigationCounts[e.dataset.navCount];e.hidden=n==null;if(n!=null)e.textContent=String(n);});
 	document.querySelectorAll('.nav-item').forEach(b => {
@@ -3095,14 +3244,15 @@ function updateShell(nav) {
 	if (en) en.setAttribute('aria-pressed', String(SG.locale === 'en'));
 	const version = document.getElementById('shellVersion');
 	if (version && STATE && STATE.config && STATE.config.appVersion) version.textContent = 'v' + STATE.config.appVersion;
-	applyNavMore();
+	const brandVersion = document.getElementById('brandVersion');
+	if (brandVersion && STATE && STATE.config && STATE.config.appVersion) brandVersion.textContent = 'v' + STATE.config.appVersion + ' · Avalonia + WebView2';
 }
 
 function openCommandPalette() {
 	const host = document.getElementById('modalHost');
 	// Do not replace an in-flight business dialog (diagnosis, import or confirmation).
 	if (host && !host.hidden && host.classList.contains('show')) return;
-	const entries = Object.keys(SHELL_PAGES).map(nav => ({name:t('shell.open') + ' · ' + t(SHELL_PAGES[nav][0]), run:()=>goTo(nav)}));
+	const entries = Object.keys(SHELL_PAGES).filter(nav => nav !== 'home').map(nav => ({name:t('shell.open') + ' · ' + t(SHELL_PAGES[nav][0]), run:()=>goTo(nav)}));
 	entries.push({name:t('home.play'),run:()=>{const i=(STATE&&STATE.instances||[]).find(x=>x.id===selectedInstanceId);if(i)doLaunch(i.id,i.name);else goTo('installations');}});
 	entries.push({name:t('set.openLogs'),run:()=>SG.api.openLogDirectory()});
 	entries.push({name:t('set.checkUpdate'),run:async()=>{await goTo('settings');document.getElementById('btnCheckUpdate')?.click();}});
@@ -3174,7 +3324,19 @@ async function refreshInstanceModBadges(el) {
 }
 
 function bindInstallations(el) {
- bindListSearch(el,'instanceSearch','.inst-card');
+  bindListSearch(el,'instanceSearch','.inst-card');
+	const importInput = el.querySelector('#importFileInput');
+	const importBtn = el.querySelector('#importPickBtn');
+	const importStatus = el.querySelector('#importFileStatus');
+	if (importInput && importBtn) {
+		importBtn.addEventListener('click', () => importInput.click());
+		importInput.addEventListener('change', () => {
+			const f = importInput.files && importInput.files[0];
+			if (importStatus) importStatus.textContent = f ? f.name : t('import.noFile');
+			if (f) handleImportFiles(importInput.files);
+			importInput.value = '';
+		});
+	}
 	el.querySelectorAll('.filter').forEach(f => {
 		f.addEventListener('click', () => {
 			el.querySelectorAll('.filter').forEach(x => x.classList.remove('active'));
@@ -3211,7 +3373,7 @@ function bindInstallations(el) {
 				await loadState(true);
 				invalidate('home');
 				const v = document.getElementById('view-installations');
-				v.innerHTML = await renderInstallations(); bindInstallations(v);
+				v.innerHTML = await renderInstallationsView(); bindInstallations(v);
 				toast(t('inst.addExistingAdded'));
 			} catch (err) { toast(t('inst.addExistingFailed') + (err.message || t('common.unknownError'))); }
 		};
@@ -3351,7 +3513,7 @@ function bindInstallations(el) {
 				await loadState(true);
 				invalidate('home');
 				const v = document.getElementById('view-installations');
-				v.innerHTML = await renderInstallations(); bindInstallations(v);
+				v.innerHTML = await renderInstallationsView(); bindInstallations(v);
 				toast(t('inst.created') + ' ' + t('inst.createdHint'));
 			} catch (e) { toast(t('inst.createFailed') + (e.message || t('common.unknownError'))); }
 		};
@@ -3669,38 +3831,6 @@ function refreshSidebarAccount() {
 /* ================================================================
    初始化
    ================================================================ */
-/* 侧栏「更多」：皮肤 / 游戏时长 / 新闻默认收进折叠组。
- * 首次运行（还没有配置）默认收起，把首屏入口从 10 个降到 7 个；用户展开后记住选择。 */
-function navMoreCollapsed() {
-	try {
-		const stored = localStorage.getItem('sg.nav.moreCollapsed');
-		if (stored === '1') return true;
-		if (stored === '0') return false;
-	} catch (e) { /* localStorage 不可用时按首次运行处理 */ }
-	return !(STATE && STATE.instances && STATE.instances.length);
-}
-
-function applyNavMore() {
-	const collapsed = navMoreCollapsed();
-	document.querySelectorAll('[data-nav-secondary]').forEach(el => { el.hidden = collapsed; });
-	const btn = document.getElementById('btnNavMore');
-	if (btn) {
-		btn.setAttribute('aria-expanded', String(!collapsed));
-		btn.classList.toggle('is-collapsed', collapsed);
-		const icon = btn.querySelector('.nav-more-ico');
-		if (icon) icon.textContent = collapsed ? '＋' : '−';
-	}
-}
-
-function wireNavMore() {
-	document.getElementById('btnNavMore')?.addEventListener('click', () => {
-		const collapsed = navMoreCollapsed();
-		try { localStorage.setItem('sg.nav.moreCollapsed', collapsed ? '0' : '1'); } catch (e) { /* ignore */ }
-		applyNavMore();
-	});
-	applyNavMore();
-}
-
 function wireNav() {
 	document.getElementById('navigation')?.addEventListener('click', e => {
 		const item = e.target.closest('.nav-item');
@@ -3733,7 +3863,6 @@ async function init() {
 	wireWindowControls();
 	wireRedesignedShell();
 	wireNav();
-	wireNavMore();
 	wireLangToggle();
 	startUpdateMonitor();
 	document.documentElement.setAttribute('lang', SG.locale === 'zh' ? 'zh-CN' : 'en');
@@ -3865,7 +3994,7 @@ async function handleImportFiles(files) {
 		invalidate('home');
 		invalidate('installations');
 		const v = document.getElementById('view-home');
-		if (v) { v.innerHTML = await renderHome(); bindHome(v); }
+		if (v) { v.innerHTML = await renderHomeView(); bindHome(v); }
 	} catch (err) {
 		// LQ-01：只有服务端明确确认取消（取消接口回了 cancelled，或导入错误自身带 cancelled 信号）
 		// 才允许显示"已取消/未生成实例"。
@@ -3916,6 +4045,7 @@ SG.news.__wire({
 SG.downloads.__wire({
 	toast,
 	currentView: () => currentView,
+	goTo,
 	navigationCounts,
 	// N10-01：下载完成后让 launcher 重新拉全局状态（实例版本已自动关联）。
 	refreshState: () => loadState(true),
@@ -4063,7 +4193,6 @@ SG.__test__ = {
 	loadLatestRelease,
 	startOnboardingInstall,
 	autoSelectDownloadSource,
-	navMoreCollapsed,
 	isUsablePlayerName,
 	loaderDisplayName,
 	getOnboardingLatest() { return { ...onboardingLatest }; },
