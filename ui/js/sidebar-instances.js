@@ -126,7 +126,8 @@ function wire() {
 	});
 
 	document.getElementById('btnRecoverArea')?.addEventListener('click', () => {
-		if (SG.goTo) SG.goTo('installations');
+		if (typeof SG.openRecoveryForSelected === 'function') SG.openRecoveryForSelected();
+		else if (SG.goTo) SG.goTo('installations');
 	});
 	document.getElementById('btnOpenFolder')?.addEventListener('click', async () => {
 		const id = selectedId();

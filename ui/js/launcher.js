@@ -1087,6 +1087,7 @@ async function openModManager(inst, options) {
    setCount('[data-mod-count]',mods.length);
    const instance=((STATE&&STATE.instances)||[]).find(i=>i.id===inst.id);if(instance)instance.modsCount=mods.length;
    document.querySelectorAll('[data-instance-mod-count]').forEach(e=>{if(e.dataset.instanceModCount===inst.id)e.textContent=mods.length+' Mod';});
+   syncInstTabCounts();
    invalidate('home');
    for(const key of ['all','enabled','disabled'])setCount(`[data-mod-filter-count="${key}"]`,mods.filter(m=>key==='all'||!!m.enabled===(key==='enabled')).length);
    const visible=mods.filter(m=>(filter==='all'||!!m.enabled===(filter==='enabled'))&&String(m.displayName||m.fileName).toLowerCase().includes(query.toLowerCase()));
@@ -1266,6 +1267,14 @@ async function openModManager(inst, options) {
  if (options && options.autoCheck && alive()) upd.check.click();
  SG.api.listRecoveries(inst.id).then(data=>{if(alive())context.onCount((data.recoveries||[]).length);}).catch(()=>{});
 }
+
+/* 顶栏「恢复区」：优先打开当前选中实例的恢复区；没有选中实例时给明确提示。 */
+function openRecoveryForSelected() {
+	const inst = (STATE && STATE.instances || []).find(i => i.id === selectedInstanceId);
+	if (!inst) { toast(uiText('先选择一个实例', 'Select an instance first')); return; }
+	openRecoveryPanel(inst, true);
+}
+SG.openRecoveryForSelected = openRecoveryForSelected;
 
 /* MR04：恢复区面板 —— 列出可还原的移除操作，并逐项恢复 */
 async function openRecoveryPanel(inst, drawer, context) {
@@ -2139,13 +2148,11 @@ async function renderWorlds() {
 	const recoveryHtml = renderSaveRecoveryList(recoveries, recoveryError);
 	return `
 	<div class="content-view">
-		<div class="page-head">
-			<div>
-				<div class="page-title">${esc(t('worlds.title'))}</div>
-				<div class="page-sub">${esc(t('worlds.subtitle'))}</div>
-			</div>
+		<div class="list-panel-head">
+			<div class="list-heading"><h2>${esc(t('worlds.title'))}</h2><p>${esc(t('worlds.subtitle'))}</p></div>
+			${uiSearch('worldSearch',uiText('搜索存档…','Search worlds…'))}
 		</div>
-		<div class="list-panel-head"><div class="list-heading"><h2>${uiText('单人存档','Singleplayer worlds')}</h2></div>${uiSearch('worldSearch',uiText('搜索存档…','Search worlds…'))}</div><div class="list-grid">${cards}</div>
+		<div class="list-grid">${cards}</div>
 		${recoveryHtml}
 	</div>`;
 }
@@ -2350,17 +2357,17 @@ async function renderServers() {
 		: `<div class="empty-state"><div class="es-icon">🖥️</div>${esc(t('servers.empty'))}</div>`;
 	return `
 	<div class="content-view">
-		<div class="page-head">
-			<div>
-				<div class="page-title">${esc(t('servers.title'))}</div>
-				<div class="page-sub">${esc(t('servers.subtitle'))}</div>
+		<div class="list-panel-head">
+			<div class="list-heading"><h2>${esc(t('servers.title'))}</h2><p>${esc(t('servers.subtitle'))}</p></div>
+			<div class="list-panel-actions">
+				${uiSearch('serverSearch',uiText('搜索服务器…','Search servers…'))}
+				<button class="btn-new" id="btnAddServer">
+					<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+					<span>${esc(t('servers.add'))}</span>
+				</button>
 			</div>
-			<button class="btn-new" id="btnAddServer">
-				<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
-				<span>${esc(t('servers.add'))}</span>
-			</button>
 		</div>
-		<div class="list-panel-head"><div class="list-heading"><h2>${uiText('收藏的服务器','Saved servers')}</h2></div>${uiSearch('serverSearch',uiText('搜索服务器…','Search servers…'))}</div><div class="list-grid" id="serverList">${cards}</div>
+		<div class="list-grid" id="serverList">${cards}</div>
 	</div>`;
 }
 function bindServers(el) {
@@ -2475,6 +2482,41 @@ let navSeq = 0;
 /* 侧栏 7 项结构：概览 / 存档 / 服务器 作为「实例工作台」的子页签，侧栏高亮归属实例工作台。 */
 const NAV_PARENT = { home: 'installations', worlds: 'installations', servers: 'installations' };
 function navParentOf(nav) { return NAV_PARENT[nav] || nav; }
+let instTabCountsPromise = null;
+
+function syncInstTabCounts() {
+	const inst = (STATE && STATE.instances || []).find(i => i.id === selectedInstanceId);
+	const values = {
+		worlds: navigationCounts.worlds,
+		servers: navigationCounts.servers,
+		content: inst ? inst.modsCount : undefined,
+	};
+	document.querySelectorAll('[data-subtab-count]').forEach(el => {
+		const n = values[el.dataset.subtabCount];
+		el.hidden = n == null;
+		el.textContent = n == null ? '' : String(n);
+	});
+}
+
+async function refreshInstTabCounts() {
+	syncInstTabCounts();
+	if (navigationCounts.worlds != null && navigationCounts.servers != null) return;
+	if (instTabCountsPromise) return instTabCountsPromise;
+	const canWorlds = SG.api && typeof SG.api.getWorlds === 'function';
+	const canServers = SG.api && typeof SG.api.getServers === 'function';
+	if (!canWorlds && !canServers) return;
+	instTabCountsPromise = (async () => {
+		const [worlds, servers] = await Promise.allSettled([
+			canWorlds ? SG.api.getWorlds() : Promise.resolve(null),
+			canServers ? SG.api.getServers() : Promise.resolve(null),
+		]);
+		if (worlds.status === 'fulfilled' && Array.isArray(worlds.value)) navigationCounts.worlds = worlds.value.length;
+		if (servers.status === 'fulfilled' && Array.isArray(servers.value)) navigationCounts.servers = servers.value.length;
+		syncInstTabCounts();
+	})().finally(() => { instTabCountsPromise = null; });
+	return instTabCountsPromise;
+}
+
 function instSubTabsHtml(active) {
 	const tabs = [
 		['home', uiText('总览', 'Overview')],
@@ -2485,7 +2527,7 @@ function instSubTabsHtml(active) {
 		['isettings', uiText('实例设置', 'Instance settings')],
 	];
 	return `<div class="filters inst-subtabs" role="tablist">${tabs.map(([k, label]) =>
-		`<button class="filter ${k === active ? 'active' : ''}" role="tab" aria-selected="${k === active}" data-subtab="${k}">${esc(label)}</button>`).join('')}</div>`;
+		`<button class="filter ${k === active ? 'active' : ''}" role="tab" aria-selected="${k === active}" data-subtab="${k}"${k === 'files' ? ` title="${esc(uiText('打开实例目录（文件树后续提供）', 'Open the instance folder (file tree later)'))}"` : ''}>${esc(label)}<span class="tab-count" data-subtab-count="${k}" hidden></span></button>`).join('')}</div>`;
 }
 function bindInstSubTabs(el) {
 	el.querySelectorAll('.inst-subtabs [data-subtab]').forEach(btn => {
@@ -2495,13 +2537,16 @@ function bindInstSubTabs(el) {
 			if (k === 'content') { if (inst) openModManager(inst); return; }
 			if (k === 'files') {
 				if (!inst) return;
-				SG.api.openInstanceDirectory(inst.id).catch(() => toast(t('inst.openFolderFailed')));
+				SG.api.openInstanceDirectory(inst.id)
+					.then(() => toast(uiText('已在资源管理器中打开实例目录', 'Opened the instance folder')))
+					.catch(() => toast(t('inst.openFolderFailed')));
 				return;
 			}
 			if (k === 'isettings') { if (inst && SG.instanceSettings) SG.instanceSettings.open(inst); return; }
 			if (k && k !== currentView) goTo(k);
 		});
 	});
+	void refreshInstTabCounts();
 }
 
 async function goTo(nav) {
