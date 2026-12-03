@@ -2700,7 +2700,8 @@ function bindInstSubTabs(el) {
 			if (k && k !== currentView) goTo(k);
 		});
 	});
-	if (currentView === 'home') void refreshInstTabCounts();
+	const activeTab = el.querySelector('.inst-subtabs .filter.active')?.dataset.subtab;
+	if (activeTab === 'home') void refreshInstTabCounts();
 	else syncInstTabCounts();
 }
 

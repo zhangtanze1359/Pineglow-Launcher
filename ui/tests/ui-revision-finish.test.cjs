@@ -42,7 +42,7 @@ test('页签计数：三个来源都接到 tab-count，且不在 worlds/servers 
 	}
 
 	const bind = blockOf(LAUNCHER, 'function bindInstSubTabs(', 'async function goTo(');
-	assert.match(bind, /currentView === 'home'/, '只有首页需要补拉计数，避免列表页重复请求');
+	assert.match(bind, /activeTab === 'home'/, '只有首页需要补拉计数，避免列表页重复请求');
 	assert.match(bind, /syncInstTabCounts\(\)/, '非首页直接同步已有计数');
 
 	const worlds = blockOf(LAUNCHER, 'async function renderWorlds(', 'function renderSaveRecoveryList(');
