@@ -1,3 +1,0 @@
-﻿cwd=D:\Projects\_worktrees\pineglow-n09-independent command=node D:/Projects/松光启动器/docs/evidence/2026-11-26-n09-independent/download-delay-probe.cjs baseline|candidate start=2026-11-26T00:33:00.6009308+08:00; baseline uses archived HEAD JS; five concurrent DOM fixtures per batch
-baseline exit=0 elapsedSeconds=80.4613999
-candidate exit=0 elapsedSeconds=80.5735101

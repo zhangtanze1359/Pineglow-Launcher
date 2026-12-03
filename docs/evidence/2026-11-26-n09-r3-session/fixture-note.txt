@@ -1,5 +1,0 @@
-﻿Fixture note (not a candidate defect)
-- First attempt used a hand-written config.json. Top-level AppConfig.ServerPort is a string in the product; the fixture wrote it as the number 25565. The product's config load rejected the file and fell into its default-config path, so each API request produced a fresh default instance with a new GUID.
-- Fix: let the product generate config.json itself, then inject the two QA instances with the product's own schema. Both instances were then read back and launched normally.
-- Not counted against the r3 candidate, not reported as a product issue. The failed-state screenshot (fixture-broken-step1-after-click.png) is kept only as UI evidence that an incomplete prelaunch check shows an explicit "启动前检查未完成" dialog with a retry button instead of failing silently.
-- Side observation, pre-existing baseline behavior, not introduced by r3: when config.json cannot be parsed, the fallback default instance is generated per request and not persisted, so /api/instances and /api/state can return different instance ids. Suggest logging as an open item (config-corruption diagnostics), not a release blocker for this fix.

@@ -1,8 +1,0 @@
-﻿source=D:\Projects\_worktrees\pineglow-n09-r4-independent\dev\PineglowLauncher\Pineglow.Launcher.Services\LocalApiService.Instances.Launch.cs
-candidate_sha256=00F9BAFD407E707F640EA43F8C13A927BB4016A3FC9AB5F52D7E2F16F7E3CDB3
-insertion immediately before: await WriteJsonAsync(response, 200, new { ok = true, pid = process.Id, minimizeOnLaunch });
-await Task.Delay(400);
-        var qaExit = RunningInstanceRegistry.LastGameExit;
-        File.AppendAllText(Path.Combine(Environment.GetEnvironmentVariable("N09_QA_GAME_ROOT")!, "desktop-early-exit.txt"),
-            $"{DateTimeOffset.Now:o} releasing launch HTTP 200: registeredExitEventId={qaExit?.EventId}; exitCode={qaExit?.ExitCode}\n");
-        

@@ -1,5 +1,0 @@
-﻿cwd=D:\Projects\_worktrees\pineglow-n09-r9-independent
-command=node --test --test-name-pattern '5[.] A stale idle response' D:\Projects\松光启动器\docs\evidence\2026-11-27-n09-r9-independent\independent-exit-watch.test.cjs
-start=2026-11-27T09:02:14.9978686+08:00
-exit=1
-end=2026-11-27T09:02:15.2522155+08:00

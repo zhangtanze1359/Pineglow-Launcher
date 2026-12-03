@@ -1,4 +1,0 @@
-84c84
-<   "newsFakeIpCompat": false
----
->   "newsFakeIpCompat": true

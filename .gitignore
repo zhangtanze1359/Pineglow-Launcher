@@ -93,3 +93,43 @@ docs/ui-fix-2026-10-15/native-final/
 /.qa/
 # skips 是本地运行时探测留下的单行状态文件（wait 标记），不属证据。
 /skips
+
+# ===== 验收证据与构建残留（不进仓库，2026-12-03 瘦身） =====
+# 产品文档（docs/README.md、architecture、engineering、baseline、handoff、
+# deepseek-/minimax- 提示词等）不在这些规则里，仍应被跟踪。
+# 测试结果、调试符号、运行时备份。
+*.trx
+*.pdb
+*.exe.bak*
+
+# docs 下误提交的构建输出与运行时目录。
+docs/**/bin/
+docs/**/obj/
+docs/**/temp/
+
+# docs 下的二进制与压缩包（界面资源在 ui/assets，不在 docs）。
+docs/**/*.dll
+docs/**/*.exe
+docs/**/*.zip
+
+# 按日期堆放的验收证据：截图、日志、trx、源码副本（.fixed/.before/.patch）。
+docs/evidence/
+docs/market-execution/
+docs/market-acceptance/
+docs/ui-fix-*/
+docs/ui-integration-*/
+docs/ui-recheck-*/
+docs/release-audit-*/
+docs/release-closure-evidence-*/
+docs/current-version-audit-*/
+docs/harness-*/
+docs/release-readiness-evidence-*/
+docs/release-remediation-evidence-*/
+docs/release-preparation-*/
+docs/release-prep-verify-*/
+docs/playtime-tree-*/
+docs/avatar-fit-*/
+docs/feature-audit-*/
+docs/auto-update-*/
+docs/commit-all-*/
+docs/opendesign-ui-artifact-*/

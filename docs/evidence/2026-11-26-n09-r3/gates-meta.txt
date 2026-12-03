@@ -1,5 +1,0 @@
-﻿command=node scripts/gates.cjs
-cwd=D:\Projects\_worktrees\pineglow-n09-remediation
-start=2026-11-26T13:15:37.1804554+08:00
-exit=0
-end=2026-11-26T13:17:20.4955654+08:00

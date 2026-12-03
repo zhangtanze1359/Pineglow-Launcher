@@ -1,5 +1,0 @@
-2026-11-26T18:50:31.6395346+08:00 READY: port=48123; ui=D:\Projects\_worktrees\pineglow-n09-r4-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\UI; Java=D:\Projects\_worktrees\pineglow-n09-r4-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\data\runtimes\java-21-windows-x64\jdk-21.0.13.1+2-jre\bin\java.exe
-2026-11-26T18:50:57.0927615+08:00 registered launch count=1; no live JVM remains
-2026-11-26T18:50:57.0939693+08:00 eventId=1; exitCode=1; durationMs=22.10; quickExit=True; needsNotice=True; sourceExitTime=2026-11-26T18:50:57.0549306+08:00
-2026-11-26T18:50:57.4333586+08:00 releasing launch HTTP 200: registeredExitEventId=1; exitCode=1
-2026-11-26T18:51:19.2482620+08:00 done; simulated config only, production credential calls=0

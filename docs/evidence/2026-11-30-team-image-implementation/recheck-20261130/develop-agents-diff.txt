@@ -1,6 +1,0 @@
-time: 2026-11-30T09:06:54.774734+08:00
-cwd: D:\Projects\松光启动器
-command: ['git', 'diff', '--name-only', 'develop', '--', 'AGENTS.md']
-exit: 0
-warning: in the working copy of 'AGENTS.md', LF will be replaced by CRLF the next time Git touches it
-AGENTS.md

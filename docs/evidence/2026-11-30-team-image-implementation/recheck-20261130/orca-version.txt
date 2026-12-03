@@ -1,5 +1,0 @@
-time: 2026-11-30T09:06:55.595646+08:00
-cwd: D:\Projects\松光启动器
-command: ['orca', '--version']
-exit: 0
-1.4.282

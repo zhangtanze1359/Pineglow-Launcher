@@ -1,5 +1,0 @@
-time: 2026-11-30T09:06:55.367978+08:00
-cwd: D:\Projects\松光启动器
-command: ['where.exe', 'playwright']
-exit: 0
-C:\Users\Administrator\AppData\Local\Programs\Python\Python312\Scripts\playwright.exe

@@ -1,5 +1,0 @@
-﻿command=dotnet test dev/PineglowLauncher.Tests -c Release --filter FullyQualifiedName~DownloadSourceHttpMigrationTests.VersionList --logger console;verbosity=normal --logger trx;LogFileName=green.trx --results-directory D:/Projects/松光启动器/docs/evidence/2026-11-26-n09-r3
-cwd=D:\Projects\_worktrees\pineglow-n09-remediation
-start=2026-11-26T13:15:19.9776895+08:00
-exit=0
-end=2026-11-26T13:15:25.6263702+08:00
