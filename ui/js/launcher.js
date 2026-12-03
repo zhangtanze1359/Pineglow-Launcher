@@ -454,9 +454,9 @@ function redesignedHome(insts, sel, options, totalPlaySeconds, totalPlayCount) {
   <section class="home-hero pg-hero">
    <div class="pg-cover"><div class="pg-hero-grid"><span class="chip">${uiText('整合包', 'Modpack')} · ${mods} Mods</span><span class="chip" id="heroPlay">${uiText('上次游玩 ', 'Last played ')}${lastPlayed}</span></div><div class="pg-hero-steps" aria-hidden="true"><span class="done">1 ${uiText('已选实例', 'Selected')}</span><span id="step2">2 ${uiText('待启动', 'Ready')}</span><span id="step3">3 ${uiText('后台空闲', 'Idle')}</span></div></div>
    <div class="pg-hero-body">
-    <div class="pg-hero-info"><h1 class="home-game-title" id="homeTitle">${name}</h1><div class="pg-hero-meta"><span><b>${version}</b> · <span>${loader}</span></span><span>${insts.length} ${uiText('个实例', 'instances')}</span><button class="btn sm ghost pg-more" id="btnHomeInstances" type="button">${uiText('⋯ 更多', '⋯ More')}</button></div></div>
+    <div class="pg-hero-info"><h1 class="home-game-title" id="homeTitle">${name}</h1><div class="pg-hero-meta"><span><b>${version}</b> · <span>${loader}</span></span><span>${insts.length} ${uiText('个实例', 'instances')}</span><button class="btn sm ghost pg-more" id="btnHomeInstances" type="button" aria-haspopup="menu" aria-expanded="false">${uiText('⋯ 更多', '⋯ More')}</button></div></div>
     <div class="pg-launch-box">
-     <div class="pg-launch-row"><button class="btn primary play-btn" id="btnPlay"${sel ? '' : ' disabled'}><span class="hold-fill" aria-hidden="true"></span>${uiIcon('play')}<span>${esc(t('home.holdToPlay'))}</span></button><button class="btn pg-launch-more" id="launchMore" type="button" aria-label="更多启动选项">▾</button></div>
+     <div class="pg-launch-row"><button class="btn primary play-btn" id="btnPlay"${sel ? '' : ' disabled'}><span class="hold-fill" aria-hidden="true"></span>${uiIcon('play')}<span>${esc(t('home.holdToPlay'))}</span></button><button class="btn pg-launch-more" id="launchMore" type="button" aria-label="更多启动选项" aria-haspopup="menu" aria-expanded="false">▾</button></div>
      <div class="progress pg-progress" aria-hidden="true"><i id="launchBar"></i></div>
      <div class="pg-launch-hint"><span id="launchState">${uiText('就绪 · 空闲', 'Ready · Idle')}</span><code>${mem}G · Java</code></div>
      <div class="pg-launch-hint"><span>${uiText('按住 0.8 秒启动，防误触；运行中点一下即停止', 'Hold 0.8s to launch; click once while running to stop')}</span></div>
@@ -500,7 +500,7 @@ async function renderInstallations() {
 				<button class="ui-button inst-mods" data-mods="${esc(i.id)}">${uiText('Mod','Mod')}</button>
 				<button class="ui-button inst-folder" data-folder="${esc(i.id)}">${uiText('目录','Folder')}</button>
 				<button class="inst-play ${isSel ? 'primary' : 'ghost'}" data-play="${esc(i.id)}">${esc(t('inst.play'))}</button>
-				<button class="inst-more" data-more="${esc(i.id)}" aria-label="${esc(t('shell.more', { name: i.name }))}"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+				<button class="inst-more" data-more="${esc(i.id)}" aria-label="${esc(t('shell.more', { name: i.name }))}" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
 			</div>
 		</div>`;
 	}).join('');
@@ -636,6 +636,7 @@ document.addEventListener('keydown', e => {
 });
 
 function openModal(html) {
+	if (typeof closeMenuPanel === 'function') closeMenuPanel();
 	const host = document.getElementById('modalHost');
 	if (!host) return null;
 	if (modalCleanupTimer) { clearTimeout(modalCleanupTimer); modalCleanupTimer = null; }
@@ -920,97 +921,250 @@ async function saveAiProviders(extra) {
 
 function addRowRefresh() { openAiManage(); }
 
-/* 实例操作菜单（Mod 管理 + 删除） */
-function openInstanceMenu(inst) {
-	openModal(`
-		<div class="modal-title">${esc(inst.name)}</div>
-		<div class="page-sub">Minecraft ${esc(inst.version || '—')} · ${esc(inst.loader || 'Vanilla')}</div>
-		<div class="modal-actions" style="justify-content:space-between;margin-top:8px">
-			<div style="display:flex;gap:10px;flex-wrap:wrap">
-				<button class="modal-btn primary" id="mSettings">${esc(t('iset.open'))}</button>
-				<button class="modal-btn ghost" id="mDuplicate">${esc(t('inst.duplicate'))}</button>
-				<button class="modal-btn ghost" id="mLoader">${esc(t('inst.installLoader'))}</button>
-				<button class="modal-btn ghost" id="mRepair">${esc(t('inst.repair'))}</button>
-				<button class="modal-btn ghost" id="mMods">${esc(t('inst.manageMods'))}</button>
-				<button class="modal-btn ghost" id="mDiagnose">${esc(t('diag.button'))}</button>
-				<button class="modal-btn ghost" id="mBisect">${esc(t('bisec.button'))}</button>
-				<button class="modal-btn ghost" id="mRecovery">${esc(t('recovery.menu'))}</button>
-			</div>
-			<div style="display:flex;gap:10px">
-				<button class="modal-btn ghost" id="mCancel">${esc(t('common.close'))}</button>
-				<button class="modal-btn" id="mDel" style="background:#e0463c;color:#fff">${esc(t('inst.delete'))}</button>
-			</div>
-		</div>`);
-	document.getElementById('mCancel').onclick = closeModal;
-	document.getElementById('mSettings').onclick = () => { closeModal(); openInstanceSettings(inst.id); };
-	document.getElementById('mLoader').onclick = () => { closeModal(); openInstallLoaderDialog(inst); };
-	const repairBtn = document.getElementById('mRepair');
-	repairBtn.onclick = async () => {
-		if (repairBtn.disabled) return;
-		repairBtn.disabled = true;
-		repairBtn.textContent = t('inst.repairing');
-		try {
-			await SG.api.repairInstance(inst.id);
-			toast(t('inst.repairDone'));
-		} catch (err) {
-			toast(t('inst.repairFailed') + (err.message || t('common.unknownError')));
-		} finally {
-			if (repairBtn.isConnected) { repairBtn.disabled = false; repairBtn.textContent = t('inst.repair'); }
-		}
+/* 通用锚定菜单层：实例「⋯」与首页「更多启动选项」共用。 */
+let menuAnchor = null;
+let menuKeyHandler = null;
+let menuResizeHandler = null;
+
+function ensureMenuLayer() {
+	let layer = document.getElementById('instMenuLayer');
+	if (!layer) {
+		layer = document.createElement('div');
+		layer.id = 'instMenuLayer';
+		layer.className = 'inst-menu-layer';
+		layer.hidden = true;
+		document.body.appendChild(layer);
+	}
+	return layer;
+}
+
+function closeMenuPanel() {
+	const layer = document.getElementById('instMenuLayer');
+	if (!layer || layer.hidden) return false;
+	layer.hidden = true;
+	layer.innerHTML = '';
+	if (menuKeyHandler) { document.removeEventListener('keydown', menuKeyHandler, true); menuKeyHandler = null; }
+	if (menuResizeHandler && typeof window.removeEventListener === 'function') { window.removeEventListener('resize', menuResizeHandler); }
+	menuResizeHandler = null;
+	const back = menuAnchor;
+	menuAnchor = null;
+	if (back && back.setAttribute) back.setAttribute('aria-expanded', 'false');
+	if (back && typeof document.contains === 'function' && document.contains(back) && typeof back.focus === 'function') {
+		try { back.focus(); } catch { }
+	}
+	return true;
+}
+
+function positionMenuPanel(panel, anchor) {
+	if (!anchor) {
+		panel.classList.add('centered');
+		return;
+	}
+	const rect = anchor && typeof anchor.getBoundingClientRect === 'function' ? anchor.getBoundingClientRect() : null;
+	if (!rect || !Number.isFinite(window.innerWidth) || !Number.isFinite(window.innerHeight)) {
+		panel.classList.add('centered');
+		return;
+	}
+	panel.classList.remove('centered');
+	const pw = panel.offsetWidth || 248;
+	const ph = panel.offsetHeight || 320;
+	const gap = 6;
+	const left = Math.min(window.innerWidth - pw - 10, Math.max(10, rect.right - pw));
+	let top = rect.bottom + gap;
+	if (top + ph > window.innerHeight - 10) top = Math.max(10, rect.top - ph - gap);
+	panel.style.left = left + 'px';
+	panel.style.top = top + 'px';
+}
+
+function openMenuPanel(anchor, html, bind) {
+	closeMenuPanel();
+	const layer = ensureMenuLayer();
+	layer.hidden = false;
+	layer.innerHTML = `<div class="inst-menu-panel" role="menu">${html}</div>`;
+	const panel = layer.firstElementChild || (layer.children && layer.children[0]);
+	menuAnchor = anchor || null;
+	if (anchor && anchor.setAttribute) anchor.setAttribute('aria-expanded', 'true');
+	bind(panel);
+	positionMenuPanel(panel, anchor);
+	layer.onclick = e => { if (e.target === layer) closeMenuPanel(); };
+	menuKeyHandler = e => {
+		if (e.key === 'Escape') { e.preventDefault(); closeMenuPanel(); return; }
+		if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+		const items = [...panel.querySelectorAll('[role="menuitem"]:not([disabled])')];
+		if (!items.length) return;
+		e.preventDefault();
+		const at = items.indexOf(document.activeElement);
+		const next = e.key === 'ArrowDown' ? (at + 1) % items.length : (at - 1 + items.length) % items.length;
+		items[next].focus();
 	};
-	const dupBtn = document.getElementById('mDuplicate');
-	dupBtn.onclick = async () => {
-		if (dupBtn.disabled) return;
-		if (!confirm(t('inst.duplicateConfirm', { name: inst.name, dir: inst.gameDir || t('inst.defaultLabel') }))) return;
-		dupBtn.disabled = true;
-		try {
-			const res = await SG.api.duplicateInstance(inst.id);
-			await loadState(true);
-			invalidate('home');
-			const v = document.getElementById('view-installations');
-			if (v) { v.innerHTML = await renderInstallationsView(); bindInstallations(v); }
-			closeModal();
-			toast(t('inst.duplicated', { name: (res.instance && res.instance.name) || inst.name }));
-		} catch (err) {
-			toast(t('inst.duplicateFailed') + (err.message || t('common.unknownError')));
-		} finally {
-			if (dupBtn.isConnected) dupBtn.disabled = false;
-		}
-	};
-	document.getElementById('mMods').onclick = () => openModManager(inst);
-	document.getElementById('mDiagnose').onclick = () => { closeModal(); openAiDiagnose(inst); };
-	document.getElementById('mBisect').onclick = () => { closeModal(); openModBisect(inst); };
-	document.getElementById('mRecovery').onclick = () => { closeModal(); openRecoveryPanel(inst, true); };
-	const delBtn = document.getElementById('mDel');
-	document.getElementById('mDel').onclick = async () => {
-		// G2/INSTANCE-04（有效 RED）：请求在飞行中时重复点击不得产生第二次移除请求。
-		// 原来的处理函数没有任何忙态判断，"同一 tick 双击 / 关闭动画期间再点"会发两次删除。
-		if (delBtn.disabled) return;
-		delBtn.disabled = true;
-		try {
-			// MR03：这里的语义是"从列表移除"，不是删除文件。确认框必须说明这一点，
-			// 并给出将被保留的游戏目录与存档数量，避免用户以为存档被删。
-			const dir = inst.gameDirectory || t('inst.defaultLabel');
-			const saves = (typeof inst.savesCount === 'number') ? inst.savesCount : 0;
-			let msg = t('inst.deleteConfirm', { name: inst.name, dir: dir, saves: String(saves) });
-			if (inst.sharedGameDirectory) msg += t('inst.deleteSharedWarn');
-			if (!confirm(msg)) return; // 取消：不发请求、不改配置
-			// 防呆双保险：关联存档时再确认一次，避免"只移除列表"的说明被一眼略过后误操作。
-			if (saves > 0 && !confirm(t('inst.deleteSavesStrongWarn', { saves: String(saves) }))) return;
-			closeModal();
-			await SG.api.deleteInstance(inst.id);
-			await loadState(true);
-			invalidate('home');
-			const v = document.getElementById('view-installations');
-			v.innerHTML = await renderInstallationsView(); bindInstallations(v);
-			toast(t('inst.deleted'));
-		} catch (err) {
-			toast(t('inst.deleteFailed') + (err.message || t('common.unknownError')));
-		} finally {
-			// 取消或失败后按钮必须重新可用（成功时列表已重建，忙态随节点一起丢弃）。
-			if (delBtn.isConnected) delBtn.disabled = false;
-		}
-	};
+	document.addEventListener('keydown', menuKeyHandler, true);
+	menuResizeHandler = () => closeMenuPanel();
+	if (typeof window.addEventListener === 'function') window.addEventListener('resize', menuResizeHandler);
+	const first = panel.querySelector('[role="menuitem"]');
+	if (first && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { try { first.focus(); } catch { } });
+	return panel;
+}
+
+function menuHeadHtml(inst) {
+	return `<div class="menu-head"><div class="menu-title">${esc(inst.name)}</div><div class="menu-sub">Minecraft ${esc(inst.version || '—')} · ${esc(inst.loader || 'Vanilla')}</div></div>`;
+}
+
+/* 实例操作菜单（锚定「⋯」，无锚点时居中兜底） */
+function openInstanceMenu(inst, anchor) {
+	openMenuPanel(anchor, `
+		${menuHeadHtml(inst)}
+		<div class="menu-list">
+			<button class="menu-item" role="menuitem" id="mSettings">${esc(t('iset.open'))}</button>
+			<button class="menu-item" role="menuitem" id="mDuplicate">${esc(t('inst.duplicate'))}</button>
+			<button class="menu-item" role="menuitem" id="mLoader">${esc(t('inst.installLoader'))}</button>
+			<button class="menu-item" role="menuitem" id="mRepair">${esc(t('inst.repair'))}</button>
+			<button class="menu-item" role="menuitem" id="mMods">${esc(t('inst.manageMods'))}</button>
+			<button class="menu-item" role="menuitem" id="mDiagnose">${esc(t('diag.button'))}</button>
+			<button class="menu-item" role="menuitem" id="mBisect">${esc(t('bisec.button'))}</button>
+			<button class="menu-item" role="menuitem" id="mRecovery">${esc(t('recovery.menu'))}</button>
+		</div>
+		<div class="menu-sep"></div>
+		<div class="menu-list">
+			<button class="menu-item" role="menuitem" id="mCancel">${esc(t('common.close'))}</button>
+			<button class="menu-item danger" role="menuitem" id="mDel">${esc(t('inst.delete'))}</button>
+		</div>`, () => {
+		document.getElementById('mCancel').onclick = closeMenuPanel;
+		document.getElementById('mSettings').onclick = () => { closeMenuPanel(); openInstanceSettings(inst.id); };
+		document.getElementById('mLoader').onclick = () => { closeMenuPanel(); openInstallLoaderDialog(inst); };
+		const repairBtn = document.getElementById('mRepair');
+		repairBtn.onclick = async () => {
+			if (repairBtn.disabled) return;
+			repairBtn.disabled = true;
+			repairBtn.textContent = t('inst.repairing');
+			try {
+				await SG.api.repairInstance(inst.id);
+				closeMenuPanel();
+				toast(t('inst.repairDone'));
+			} catch (err) {
+				toast(t('inst.repairFailed') + (err.message || t('common.unknownError')));
+			} finally {
+				if (repairBtn.isConnected) { repairBtn.disabled = false; repairBtn.textContent = t('inst.repair'); }
+			}
+		};
+		const dupBtn = document.getElementById('mDuplicate');
+		dupBtn.onclick = async () => {
+			if (dupBtn.disabled) return;
+			if (!confirm(t('inst.duplicateConfirm', { name: inst.name, dir: inst.gameDir || t('inst.defaultLabel') }))) return;
+			dupBtn.disabled = true;
+			try {
+				const res = await SG.api.duplicateInstance(inst.id);
+				await loadState(true);
+				invalidate('home');
+				const v = document.getElementById('view-installations');
+				if (v) { v.innerHTML = await renderInstallationsView(); bindInstallations(v); }
+				closeMenuPanel();
+				toast(t('inst.duplicated', { name: (res.instance && res.instance.name) || inst.name }));
+			} catch (err) {
+				toast(t('inst.duplicateFailed') + (err.message || t('common.unknownError')));
+			} finally {
+				if (dupBtn.isConnected) dupBtn.disabled = false;
+			}
+		};
+		document.getElementById('mMods').onclick = () => { closeMenuPanel(); openModManager(inst); };
+		document.getElementById('mDiagnose').onclick = () => { closeMenuPanel(); openAiDiagnose(inst); };
+		document.getElementById('mBisect').onclick = () => { closeMenuPanel(); openModBisect(inst); };
+		document.getElementById('mRecovery').onclick = () => { closeMenuPanel(); openRecoveryPanel(inst, true); };
+		const delBtn = document.getElementById('mDel');
+		document.getElementById('mDel').onclick = async () => {
+			// G2/INSTANCE-04（有效 RED）：请求在飞行中时重复点击不得产生第二次移除请求。
+			// 原来的处理函数没有任何忙态判断，"同一 tick 双击 / 关闭动画期间再点"会发两次删除。
+			if (delBtn.disabled) return;
+			delBtn.disabled = true;
+			try {
+				// MR03：这里的语义是"从列表移除"，不是删除文件。确认框必须说明这一点，
+				// 并给出将被保留的游戏目录与存档数量，避免用户以为存档被删。
+				const dir = inst.gameDirectory || t('inst.defaultLabel');
+				const saves = (typeof inst.savesCount === 'number') ? inst.savesCount : 0;
+				let msg = t('inst.deleteConfirm', { name: inst.name, dir: dir, saves: String(saves) });
+				if (inst.sharedGameDirectory) msg += t('inst.deleteSharedWarn');
+				if (!confirm(msg)) return; // 取消：不发请求、不改配置
+				// 防呆双保险：关联存档时再确认一次，避免"只移除列表"的说明被一眼略过后误操作。
+				if (saves > 0 && !confirm(t('inst.deleteSavesStrongWarn', { saves: String(saves) }))) return;
+				closeMenuPanel();
+				await SG.api.deleteInstance(inst.id);
+				await loadState(true);
+				invalidate('home');
+				const v = document.getElementById('view-installations');
+				v.innerHTML = await renderInstallationsView(); bindInstallations(v);
+				toast(t('inst.deleted'));
+			} catch (err) {
+				toast(t('inst.deleteFailed') + (err.message || t('common.unknownError')));
+			} finally {
+				// 取消或失败后按钮必须重新可用（成功时列表已重建，忙态随节点一起丢弃）。
+				if (delBtn.isConnected) delBtn.disabled = false;
+			}
+		};
+	});
+}
+
+/* 首页「更多启动选项」：只列真实存在的动作，不伪造离线启动/模拟崩溃。 */
+function openLaunchMenu(inst, anchor) {
+	if (!inst) { toast(uiText('先选择一个实例', 'Select an instance first')); return; }
+	openMenuPanel(anchor, `
+		${menuHeadHtml(inst)}
+		<div class="menu-list">
+			<button class="menu-item" role="menuitem" id="lmCheck">${esc(uiText('启动前检查', 'Pre-launch check'))}</button>
+			<button class="menu-item" role="menuitem" id="lmSettings">${esc(t('iset.open'))}</button>
+			<button class="menu-item" role="menuitem" id="lmLogs">${esc(t('set.openLogs'))}</button>
+			<button class="menu-item" role="menuitem" id="lmFolder">${esc(uiText('打开游戏目录', 'Open game folder'))}</button>
+		</div>`, () => {
+		document.getElementById('lmCheck').onclick = () => { closeMenuPanel(); void runPrelaunchCheckOnly(inst); };
+		document.getElementById('lmSettings').onclick = () => { closeMenuPanel(); openInstanceSettings(inst.id); };
+		document.getElementById('lmLogs').onclick = async () => {
+			try { await SG.api.openLogDirectory(); closeMenuPanel(); }
+			catch (err) { toast(t('inst.openFolderFailed') + (err.message || '')); }
+		};
+		document.getElementById('lmFolder').onclick = async () => {
+			try {
+				const res = await SG.api.openInstanceDirectory(inst.id);
+				if (!res || res.ok) closeMenuPanel();
+				else toast(res.message || t('inst.openFolderFailed'));
+			} catch (err) { toast(t('inst.openFolderFailed') + (err.message || '')); }
+		};
+	});
+}
+
+/* 只跑启动前检查并展示结果，不启动游戏。 */
+async function runPrelaunchCheckOnly(inst) {
+	toast(t('launch.checking'));
+	let check = null;
+	try { check = await SG.api.prelaunchCheck(inst.id); } catch { check = null; }
+	if (!check || typeof check.ok !== 'boolean') {
+		openModal(`<div class="modal-title">${esc(t('launch.checkIncompleteTitle'))}</div>
+			<p>${esc(t('launch.checkIncompleteDesc'))}</p>
+			<div class="modal-actions">
+				<button class="modal-btn" id="pcClose">${esc(t('common.close'))}</button>
+				<button class="modal-btn primary" id="pcRetry">${esc(t('dl.retry'))}</button>
+			</div>`);
+		document.getElementById('pcClose').onclick = closeModal;
+		document.getElementById('pcRetry').onclick = () => { closeModal(); void runPrelaunchCheckOnly(inst); };
+		return;
+	}
+	const issues = normPrelaunchIssues(check);
+	if (!check.ok) {
+		const errs = issues.filter(x => x.severity === 'error')
+			.map(x => `<div class="check-line err">⚠ ${esc(x.message)}</div>`).join('');
+		openModal(`<div class="modal-title">${esc(t('launch.checkTitle'))}</div>
+			<div class="prelaunch-issues">${errs}</div>
+			<div class="modal-actions"><button class="modal-btn" id="pcClose">${esc(t('common.close'))}</button></div>`);
+		document.getElementById('pcClose').onclick = closeModal;
+		toast(t('launch.checkFailed'));
+		return;
+	}
+	const warns = issues.filter(x => x.severity === 'warning');
+	if (warns.length) {
+		openModal(`<div class="modal-title">${esc(t('launch.checkWarnTitle'))}</div>
+			<div class="prelaunch-issues">${warns.map(x => `<div class="check-line warn">⚠ ${esc(x.message)}</div>`).join('')}</div>
+			<div class="modal-actions"><button class="modal-btn primary" id="pcClose">${esc(t('common.close'))}</button></div>`);
+		document.getElementById('pcClose').onclick = closeModal;
+		return;
+	}
+	toast(uiText('启动前检查通过', 'Pre-launch check passed'));
 }
 
 /* 安装/更换加载器：创建时失败、或旧配置想从 Vanilla 升到 Fabric/Forge 时用。 */
@@ -3185,9 +3339,16 @@ function bindHome(el) {
 	if (newsMore) newsMore.addEventListener('click', () => goTo('news'));
 	const selEl = el.querySelector('#pfVersionSelect');
 	if (selEl) selEl.addEventListener('change', async () => { selectedInstanceId = selEl.value; invalidate('installations'); invalidate('home'); await goTo('home'); });
-	el.querySelector('#btnHomeInstances')?.addEventListener('click', () => goTo('installations'));
+	el.querySelector('#btnHomeInstances')?.addEventListener('click', e => {
+		const inst = (STATE.instances || []).find(i => i.id === selectedInstanceId);
+		if (inst) openInstanceMenu(inst, e.currentTarget);
+		else goTo('installations');
+	});
 	el.querySelector('#btnPickAnother')?.addEventListener('click', () => goTo('installations'));
-	el.querySelector('#launchMore')?.addEventListener('click', () => document.getElementById('btnQuickOpen')?.click());
+	el.querySelector('#launchMore')?.addEventListener('click', e => {
+		const inst = (STATE.instances || []).find(i => i.id === selectedInstanceId);
+		openLaunchMenu(inst, e.currentTarget);
+	});
 	el.querySelector('#homeAllDownloads')?.addEventListener('click', () => goTo('downloads'));
 	el.querySelector('#btnContinueLast')?.addEventListener('click', () => {
 		const inst = (STATE.instances || []).find(i => i.id === selectedInstanceId);
@@ -3583,7 +3744,7 @@ function bindInstallations(el) {
 			const id = b.dataset.more;
 			const inst = (STATE.instances || []).find(i => i.id === id);
 			if (!inst) return;
-			openInstanceMenu(inst);
+			openInstanceMenu(inst, b);
 		});
 	});
 	el.querySelectorAll('[data-mods]').forEach(b => b.addEventListener('click', e => {
