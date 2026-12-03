@@ -1,3 +1,0 @@
-2026-11-26T19:43:31.6610366+08:00 READY mode=normal ui=D:\Projects\_worktrees\pineglow-n09-r6-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\UI
-2026-11-26T19:45:19.9334731+08:00 eventId=1; exitCode=0; durationMs=78116.92; quickExit=False; needsNotice=False; timestamp=2026-11-26T19:45:19.9179507+08:00; no JVM remains
-2026-11-26T19:45:39.5304107+08:00 done; production credential backend calls=0

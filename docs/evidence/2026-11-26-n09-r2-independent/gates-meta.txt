@@ -1,6 +1,0 @@
-﻿command=node scripts/gates.cjs
-cwd=D:\Projects\_worktrees\pineglow-n09-r2-independent
-start=2026-11-26T13:07:19.8780499+08:00
-node=v24.19.0
-dotnet=10.0.301
-exit=0 elapsedSeconds=111.1545873 end=2026-11-26T13:09:11.0361504+08:00

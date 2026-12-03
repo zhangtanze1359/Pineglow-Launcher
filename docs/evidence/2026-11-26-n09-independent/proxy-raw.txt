@@ -1,7 +1,0 @@
-﻿2026-11-25T16:40:32.806Z ready 127.0.0.1:48124
-2026-11-25T16:41:36.110Z slow piston-meta.mojang.com
-2026-11-25T16:41:37.081Z slow bmclapi2.bangbang93.com
-2026-11-25T16:42:17.067Z slow bmclapi2.bangbang93.com
-2026-11-25T16:42:29.068Z slow piston-meta.mojang.com
-2026-11-25T16:43:12.197Z offline bmclapi2.bangbang93.com
-2026-11-25T16:43:12.200Z offline piston-meta.mojang.com

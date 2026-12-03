@@ -1,9 +1,0 @@
-﻿captured=2026-11-26T17:25:39.0150480+08:00
-os=Windows 10 Pro for Workstations build=26200 arch=x64-based PC
-webview2=158.0.4370.33
-isolatedUser=PineglowQAsess (local interactive logon in the existing console desktop; own HKCU/DPAPI/credential store)
-isolatedUserGroups=Users
-consoleSessions= 会话名               用户名                 ID  状态   类型        设备  |  services                                            0  断开                         | >console                   Administrator             1  运行中                      
-package=954EF8CC98592D1818382511DE7CC0A4F932F6F6C4787891098210C329D35D67 D:\Projects\_worktrees\pineglow-n09-r3-package\portable\Pineglow.Launcher.exe
-uiBundleKey=1.0.8-af0baadd7b07
-portableFlag=True

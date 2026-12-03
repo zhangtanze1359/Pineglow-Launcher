@@ -1,2 +1,0 @@
-start=2026-11-26T13:27:48.7063510+08:00 cwd=D:\Projects\_worktrees\pineglow-n09-r3-independent command=node "D:/Projects/松光启动器/docs/evidence/2026-11-26-n09-r3-independent/webview-server.cjs" "D:\Projects\_worktrees\pineglow-n09-r3-independent/ui" "D:/Projects/松光启动器/docs/evidence/2026-11-26-n09-r3-independent" r3
-pid=8556

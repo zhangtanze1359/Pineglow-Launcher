@@ -1,1 +1,0 @@
-2026-11-26T20:30:42.9152554+08:00 READY mode=controlled ui=D:\Projects\_worktrees\pineglow-n09-r7-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\UI

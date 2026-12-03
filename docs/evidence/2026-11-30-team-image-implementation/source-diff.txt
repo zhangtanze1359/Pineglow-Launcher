@@ -1,4 +1,0 @@
-cwd: D:\Projects\松光启动器
-time: 2026-11-30T09:00:20.752260+08:00
-command: ['git', 'diff']
-exit: 0
