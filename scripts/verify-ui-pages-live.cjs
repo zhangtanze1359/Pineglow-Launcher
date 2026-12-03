@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * verify-ui-pages-live.cjs —— 真实窗口 + 九页界面的**运行时**验收（R06）。
+ * verify-ui-pages-live.cjs —— 真实窗口 + 十个视图的**运行时**验收（R06）。
  *
  * 为什么需要它：
  *   现有门槛只证明"HTTP 能把界面资源以正确 MIME 发出去"（verify-single-file-standalone.ps1）
@@ -10,7 +10,9 @@
  *
  * 做法：把真实发布产物放进全新目录启动，用产品自带的 WebView2 远程调试端口
  * （PINEGLOW_WEBVIEW_DEBUG，见 WebShellWindow.OnEnvironmentRequested）连 CDP，
- *   1. 逐页点击导航（真实用户动作，走 .nav-item[data-nav] 的 click）；
+ *   1. 逐页切换（真实用户动作）：7 个一级导航走 .nav-item[data-nav] 的 click；
+ *      home / worlds / servers 是「实例工作台」的子页签，先点一级导航，
+ *      再点当前视图内的 [data-subtab]；
  *   2. 断言每页容器存在、激活态正确、渲染出非平凡文本；
  *   3. 逐页截图存证；
  *   4. 收集未捕获异常 / console.error / **本机资源的网络失败**（外部服务失败另计，不冒充产品缺陷）。
@@ -45,7 +47,11 @@ const net = require('net');
 const path = require('path');
 const { spawn } = require('child_process');
 
-const VIEWS = ['home', 'installations', 'worlds', 'servers', 'playtime', 'content', 'skins', 'downloads', 'news', 'settings'];
+/* 2026-12-02 改版后的导航契约：侧栏 7 个一级项；home / worlds / servers 是
+ * 「实例工作台」的子页签。VIEWS 仍按「十个视图」计数，避免验收范围缩水。 */
+const TOP_VIEWS = ['installations', 'content', 'playtime', 'skins', 'news', 'downloads', 'settings'];
+const SUB_VIEWS = ['home', 'worlds', 'servers'];
+const VIEWS = [...TOP_VIEWS, ...SUB_VIEWS];
 
 /* ------------------------------------------------------------------ *
  * HA-01：界面图片统计口径与懒加载滚动（模块作用域，便于行为验证直接执行同一份源码）
@@ -618,7 +624,7 @@ async function main() {
   const exe = path.resolve(args.app);
   if (!fs.existsSync(exe)) { console.error(`找不到发布产物: ${exe}`); process.exit(2); }
 
-  const workRoot = fs.mkdtempSync(path.join(os.tmpdir(), '松光 界面九页 '));
+  const workRoot = fs.mkdtempSync(path.join(os.tmpdir(), '松光 界面十页 '));
   const shotsDir = args.out ? path.resolve(args.out) : path.join(workRoot, 'shots');
   fs.mkdirSync(shotsDir, { recursive: true });
 
@@ -720,18 +726,31 @@ async function main() {
       return r && r.result ? r.result.value : undefined;
     };
 
-    // 等界面脚本完成首屏（存在 nav 且 home 已激活）
+    // 等界面脚本完成首屏（存在一级导航，实例工作台可进入）
     await waitFor(async () => {
-      const ready = await evaluate(`!!document.querySelector('.nav-item[data-nav="home"]')`);
+      const ready = await evaluate(`!!document.querySelector('.nav-item[data-nav="installations"]')`);
       return ready === true;
     }, 30000, 500);
 
+    /* 一级视图点侧栏；home / worlds / servers 先进入实例工作台，再点该视图内的子页签。
+     * 子页签条在每个实例视图里各渲染一份，必须限定在当前可见的 #view-installations 内，
+     * 否则会点到其它缓存视图里的同名按钮。 */
+    const openView = async (view) => {
+      if (!SUB_VIEWS.includes(view)) {
+        return await evaluate(`(() => { const b = document.querySelector('.nav-item[data-nav="${view}"]'); if (!b) return false; b.click(); return true; })()`);
+      }
+      const navOk = await evaluate(`(() => { const b = document.querySelector('.nav-item[data-nav="installations"]'); if (!b) return false; b.click(); return true; })()`);
+      if (navOk !== true) return false;
+      await sleep(400);
+      return await evaluate(`(() => { const b = document.querySelector('#view-installations [data-subtab="${view}"]'); if (!b) return false; b.click(); return true; })()`);
+    };
+
     for (const view of VIEWS) {
       const startedAt = Date.now();
-      const clicked = await evaluate(`(() => { const b = document.querySelector('.nav-item[data-nav="${view}"]'); if (!b) return false; b.click(); return true; })()`);
+      const clicked = await openView(view);
       if (clicked !== true) {
-        report.views[view] = { ok: false, reason: '找不到导航按钮' };
-        report.problems.push(`视图 ${view}: 找不到导航按钮`);
+        report.views[view] = { ok: false, reason: '找不到导航按钮或子页签' };
+        report.problems.push(`视图 ${view}: 找不到导航按钮或子页签`);
         continue;
       }
 
@@ -755,7 +774,18 @@ async function main() {
           hasAction: has(${JSON.stringify(ACTION_MARKERS)})
         };
       })()`;
-      const activeExpr = `(document.querySelector('.nav-item.active') && document.querySelector('.nav-item.active').dataset) ? document.querySelector('.nav-item.active').dataset.nav : null`;
+      /* 激活态必须按视图形态判定：
+       *   - 一级视图：侧栏 .nav-item.active 的 data-nav 等于视图名；
+       *   - 子页签视图：侧栏高亮父级「实例工作台」，且当前视图内的同名子页签为 active。
+       * 只有两者同时成立才返回视图名，否则返回父级名/侧栏值，循环继续等落地。 */
+      const activeExpr = SUB_VIEWS.includes(view)
+        ? `(() => {
+            const nav = document.querySelector('.nav-item.active');
+            const parent = nav && nav.dataset ? nav.dataset.nav : null;
+            const sub = document.querySelector('#view-${view} [data-subtab="${view}"]');
+            return (parent === 'installations' && sub && sub.classList.contains('active')) ? '${view}' : parent;
+          })()`
+        : `(document.querySelector('.nav-item.active') && document.querySelector('.nav-item.active').dataset) ? document.querySelector('.nav-item.active').dataset.nav : null`;
 
       let active = null;
       let probe = null;
