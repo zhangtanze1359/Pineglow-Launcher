@@ -1,4 +1,0 @@
-﻿command=dotnet test dev/PineglowLauncher.Tests -c Release --filter FullyQualifiedName~N09R3LaunchProbe --logger console;verbosity=detailed --logger trx;LogFileName=launch.trx --results-directory D:/Projects/松光启动器/docs/evidence/2026-11-26-n09-r3-independent
-cwd=D:\Projects\_worktrees\pineglow-n09-r3-independent
-start=2026-11-26T13:27:01.6103189+08:00
-exit=1 elapsedSeconds=4.4320636 end=2026-11-26T13:27:06.0458900+08:00

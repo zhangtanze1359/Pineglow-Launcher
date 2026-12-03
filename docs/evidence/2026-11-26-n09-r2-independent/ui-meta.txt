@@ -1,4 +1,0 @@
-﻿command=node --test D:/Projects/松光启动器/docs/evidence/2026-11-26-n09-r2-independent/r2-ui-independent.cjs ui/tests/feature-state-regression.test.cjs
-cwd=D:\Projects\_worktrees\pineglow-n09-r2-independent
-start=2026-11-26T13:08:38.7590812+08:00
-exit=0 elapsedSeconds=0.3386088 end=2026-11-26T13:08:39.1018918+08:00

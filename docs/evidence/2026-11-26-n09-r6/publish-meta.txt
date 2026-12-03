@@ -1,8 +1,0 @@
-﻿command=dotnet publish dev/PineglowLauncher/Pineglow.Launcher.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false -p:Version=1.0.8 -o D:/Projects/_worktrees/pineglow-n09-r4-package/portable
-cwd=D:/Projects/_worktrees/pineglow-n09-r4-package
-start=2026-11-26T19:33:35.2639454+08:00
-end=2026-11-26T19:33:44.2402630+08:00
-path=D:/Projects/_worktrees/pineglow-n09-r4-package/portable/Pineglow.Launcher.exe
-sha256=F694DE2E10D489539991AD70C868699D66F40C9516270CD73C43ABD2AB393112
-size=53429554
-note=packages.lock.json is a dotnet restore side effect, restored to baseline content for patch freezing and excluded from the patch

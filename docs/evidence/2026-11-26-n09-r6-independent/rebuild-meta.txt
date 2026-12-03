@@ -1,9 +1,0 @@
-command=dotnet publish dev/PineglowLauncher/Pineglow.Launcher.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false -p:Version=1.0.8 -o D:\Projects\_worktrees\pineglow-n09-r6-independent/.qa/rebuilt
-cwd=D:\Projects\_worktrees\pineglow-n09-r6-independent
-start=2026-11-26T19:39:07.3523186+08:00
-end=2026-11-26T19:39:15.6918817+08:00
-exit=0
-bytes=53429554
-productVersion=1.0.8+49b371bb39806fdc6796abc42784e09ba2af8dce
-sha256=F694DE2E10D489539991AD70C868699D66F40C9516270CD73C43ABD2AB393112
-matches=True

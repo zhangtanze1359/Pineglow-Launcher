@@ -1,9 +1,0 @@
-﻿鉁?N09-09锛氱閫€/寮傚父閫€鍑烘樉寮忔彁绀恒€佹寜浜嬩欢鍙峰幓閲嶃€佹甯搁暱浼氳瘽闈欓粯 (22.1493ms)
-鈩?tests 1
-鈩?suites 0
-鈩?pass 1
-鈩?fail 0
-鈩?cancelled 0
-鈩?skipped 0
-鈩?todo 0
-鈩?duration_ms 78.4008

@@ -1,4 +1,0 @@
-﻿目标: LegacyGeneric:target=MCMiniLauncher/AccountToken_9b18e2a4bb294efb8c61859b217ab7c4
-目标: LegacyGeneric:target=MCMiniLauncher/AiKey_80715a7b62044261b5d4480c34f8470e
-目标: LegacyGeneric:target=MCMiniLauncher/ProxyPassword_a5f71dfb86964be2ab1714e4503eee86
-目标: LegacyGeneric:target=MCMiniLauncher/AccountToken_d080f34ed3c44bc2b9713487c89a734a

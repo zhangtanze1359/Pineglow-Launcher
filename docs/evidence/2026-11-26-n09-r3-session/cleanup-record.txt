@@ -1,6 +1,0 @@
-﻿Cleanup record (session teardown)
-- Temporary local user PineglowQAsess: removed. Profile C:\Users\PineglowQAsess: removed (one SFAP cache file needed takeown first).
-- Temporary staging copy .qa/session (app + game data for this run): removed.
-- Temporary credential file (.qa-cred.txt) holding the throwaway password: removed.
-- Administrator credential vault (cmdkey MCMiniLauncher/...): unchanged (before/after identical, see admin-vault-*.txt).
-- No product source, evidence from earlier rounds, or real user config was modified. Main tree tracked changes: 0.

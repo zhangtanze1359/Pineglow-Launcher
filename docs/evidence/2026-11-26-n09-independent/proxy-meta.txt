@@ -1,2 +1,0 @@
-﻿command=node D:/Projects/松光启动器/docs/evidence/2026-11-26-n09-independent/localhost-fault-proxy.cjs .qa/proxy-mode.txt; cwd=D:\Projects\_worktrees\松光启动器\pineglow-n09-independent; start=2026-11-26T00:40:32.7503971+08:00; simulated outages only on loopback
-exit=0; end=2026-11-26T00:44:02.8111611+08:00

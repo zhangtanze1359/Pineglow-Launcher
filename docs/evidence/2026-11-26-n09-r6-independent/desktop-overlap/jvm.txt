@@ -1,3 +1,0 @@
-2026-11-26T19:40:04.9224640+08:00 READY mode=overlap ui=D:\Projects\_worktrees\pineglow-n09-r6-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\UI
-2026-11-26T19:40:56.7189344+08:00 eventId=1; exitCode=1; durationMs=30.61; quickExit=True; needsNotice=True; timestamp=2026-11-26T19:40:56.6995593+08:00; no JVM remains
-2026-11-26T19:41:35.3091707+08:00 done; production credential backend calls=0

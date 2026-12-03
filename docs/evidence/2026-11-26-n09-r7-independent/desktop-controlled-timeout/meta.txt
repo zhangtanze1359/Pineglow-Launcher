@@ -1,3 +1,0 @@
-command=dotnet test dev/PineglowLauncher.Tests -c Release --no-build --no-restore --filter FullyQualifiedName~N09R7DesktopHost --logger console;verbosity=detailed --logger trx;LogFileName=desktop.trx --results-directory D:\Projects\ËÉ¹âÆô¶¯Æ÷\docs\evidence\2026-11-26-n09-r7-independent\desktop-controlled
-cwd=D:\Projects\_worktrees\pineglow-n09-r7-independent
-start=2026-11-26T20:30:41.4378939+08:00

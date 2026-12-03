@@ -1,7 +1,0 @@
-time=2026-11-25T22:36:45.1913801+08:00
-cwd=D:\Projects\松光启动器
-git ls-remote origin refs/heads/main 'refs/tags/v1.0.8*'
-49b371bb39806fdc6796abc42784e09ba2af8dce	refs/heads/main
-010e4c078a704cf19c78792be65e7cc3dcbb6f41	refs/tags/v1.0.8
-1713c9e4153ea16ef5a0e3d7c2a929ba48417e0f	refs/tags/v1.0.8^{}
-exit=0

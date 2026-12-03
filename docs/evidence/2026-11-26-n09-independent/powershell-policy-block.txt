@@ -1,9 +1,0 @@
-﻿Attempt time (script created): 2026-11-26T00:44:44.8943353+08:00
-Operation: & "D:/Projects/松光启动器/docs/evidence/2026-11-26-n09-independent/game-resume.ps1" -Evidence "D:/Projects/松光启动器/docs/evidence/2026-11-26-n09-independent"
-Tool: PowerShell via exec_command
-Exit code: 1
-CategoryInfo: SecurityError
-FullyQualifiedErrorId: UnauthorizedAccess
-Exception: PSSecurityException
-未对文件 D:\Projects\松光启动器\docs\evidence\2026-11-26-n09-independent\game-resume.ps1 进行数字签名。无法在当前系统上运行该脚本。
-No execution policy change. The later probe invokes the previously compiled fixture with dotnet test --no-build --no-restore.

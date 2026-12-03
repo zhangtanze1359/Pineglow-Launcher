@@ -1,7 +1,0 @@
-﻿command=dotnet test dev/PineglowLauncher.Tests -c Release --no-build --no-restore --filter FullyQualifiedName~N09IndependentGameProbe --logger trx;LogFileName=n09-game-resume.trx --results-directory D:/Projects/松光启动器/docs/evidence/2026-11-26-n09-independent
-cwd=D:\Projects\_worktrees\松光启动器\pineglow-n09-independent
-start=2026-11-26T00:45:09.8069790+08:00
-resume cached assets from retry
-end=2026-11-26T00:47:45.8710896+08:00
-elapsedSeconds=156.0661177
-exit=0
