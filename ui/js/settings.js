@@ -352,6 +352,8 @@ async function renderSettings() {
 
 	return `
 	<div class="settings-view">
+		<div class="page-head"><div><h1 class="page-title">${esc(t('nav.settings'))}</h1><p class="page-sub">${uiText('Java、下载、账户、更新与存储。', 'Java, downloads, accounts, updates and storage.')}</p></div></div>
+		<div class="settings-search"><input type="search" id="settingsSearch" placeholder="${esc(t('set.searchPlaceholder'))}" aria-label="${esc(t('set.searchPlaceholder'))}"></div>
 		<div class="settings-subnav" role="navigation" aria-label="${esc(t('set.navLabel'))}">
 			<button type="button" data-settings-jump="set-java">${esc(t('set.javaSection'))}</button>
 			<button type="button" data-settings-jump="set-download">${esc(t('set.downloadSection'))}</button>
@@ -506,6 +508,31 @@ async function renderSettings() {
 
 // GENSETTINGS-BIND-BEGIN
 function bindSettings(el) {
+	// 设置页实时搜索：按设置项名称过滤行，清空后恢复全部。
+	const searchInput = el.querySelector('#settingsSearch');
+	if (searchInput) {
+		let emptyTip = el.querySelector('.settings-search-empty');
+		if (!emptyTip) {
+			emptyTip = document.createElement('div');
+			emptyTip.className = 'settings-search-empty';
+			emptyTip.hidden = true;
+			emptyTip.textContent = t('set.searchEmpty');
+			const host = searchInput.parentElement;
+			if (host && host.parentNode) host.parentNode.insertBefore(emptyTip, host.nextSibling);
+			else el.appendChild(emptyTip);
+		}
+		searchInput.addEventListener('input', () => {
+			const q = searchInput.value.trim().toLowerCase();
+			let matched = 0;
+			el.querySelectorAll('.setting-row').forEach(row => {
+				const name = (row.querySelector('.setting-name') || row).textContent.toLowerCase();
+				const hide = !!q && !name.includes(q);
+				row.hidden = hide;
+				if (!hide) matched++;
+			});
+			emptyTip.hidden = !q || matched > 0;
+		});
+	}
 	// 设置分组导航：跳转并高亮目标分区，避免在长页里反复滚动找下载线路/日志。
 	el.querySelectorAll('[data-settings-jump]').forEach(btn => {
 		btn.addEventListener('click', () => {

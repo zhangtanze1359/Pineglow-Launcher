@@ -29,11 +29,12 @@ test('首次清单/配置设置/下载任务的 i18n 键在中英两侧都存在
 	}
 });
 
-test('首页清单与侧栏更多：HTML 接线与脚本顺序', () => {
+test('首页清单与侧栏七项导航：HTML 接线与脚本顺序', () => {
 	const html = read('ui/index.html');
-	assert.match(html, /id="btnNavMore"/, '侧栏必须有「更多」折叠按钮');
-	assert.equal((html.match(/data-nav-secondary="1"/g) || []).length, 3,
-		'皮肤 / 游戏时长 / 新闻必须标记为次要入口');
+	assert.ok(!/id="btnNavMore"/.test(html), '侧栏已改为七项结构，不应再有「更多」折叠按钮');
+	assert.equal((html.match(/data-nav-secondary="1"/g) || []).length, 0,
+		'七项结构下不再有次要入口标记');
+	assert.equal((html.match(/data-nav="/g) || []).length, 7, '侧栏必须恰好 7 个导航项');
 	const scripts = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]);
 	assert.ok(scripts.indexOf('js/instance-settings.js') > scripts.indexOf('js/content.js'), '配置设置模块应在内容库之后');
 	assert.ok(scripts.indexOf('js/instance-settings.js') < scripts.indexOf('js/launcher.js'), '配置设置模块应在主壳之前');

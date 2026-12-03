@@ -90,22 +90,19 @@ function staticFocusables(html) {
 	return out;
 }
 
-test('A13-②：新版十页导航的 Tab 顺序', () => {
+test('A13-②：侧栏七项导航的 Tab 顺序', () => {
 	const html = fs.readFileSync(htmlPath, 'utf8');
 	const navOrder = staticFocusables(html)
 		.filter(e => e.nav)
 		.map(e => e.nav);
 
 	assert.deepStrictEqual(navOrder, [
-		'home',
 		'installations',
-		'worlds',
-		'servers',
-		'playtime',
 		'content',
+		'playtime',
 		'skins',
-		'downloads',
 		'news',
+		'downloads',
 		'settings',
 	], '侧栏导航的 Tab 顺序变了 —— 请同步更新本清单与可访问性说明');
 });
@@ -126,13 +123,14 @@ test('A13-②：静态 chrome 的可聚焦元素顺序（跳转链接 → 窗口
 	// 语言切换必须存在且在侧栏之后
 	const langIdx = seq.indexOf('btnLangZh');
 	assert.ok(langIdx > 0, '应存在独立中文按钮');
-	assert.ok(langIdx > seq.indexOf('nav:home'), '语言切换应排在侧栏之后（与 index.html 的文档顺序一致）');
+	assert.ok(langIdx > seq.indexOf('nav:installations'), '语言切换应排在侧栏之后（与 index.html 的文档顺序一致）');
 	assert.ok(seq.indexOf('btnLangEn') > langIdx, '英文按钮紧随中文按钮');
-	assert.ok(seq.indexOf('btnProfile') < seq.indexOf('nav:home'), '账户入口排在导航前');
-	assert.ok(seq.indexOf('btnQuickOpen') > seq.indexOf('btnLangEn'), '主区快速操作排在侧栏后');
+	assert.ok(seq.indexOf('btnProfile') > seq.indexOf('nav:installations'), '账户入口在导航之后（侧栏页脚）');
+	assert.ok(seq.indexOf('btnQuickOpen') < seq.indexOf('nav:installations'), '快速操作在实例列表之后、导航之前');
+	assert.ok(seq.indexOf('sidebarSplitter') > seq.indexOf('btnLangEn'), '侧栏拖拽手柄排在侧栏之后');
 
-	// 完整性：静态可聚焦元素共 21 个（含侧栏「更多」折叠按钮与 view 容器上的 tabindex）
-	assert.strictEqual(staticFocusables(html).length, 21,
-		'新版静态可聚焦元素数量变了（记录值 21）：' + JSON.stringify(seq));
-	assert.ok(seq.includes('btnNavMore'), '侧栏「更多」折叠按钮必须可键盘聚焦');
+	// 完整性：静态可聚焦元素共 29 个（含侧栏实例搜索/筛选/添加与顶栏折叠菜单、内容面板容器）
+	assert.strictEqual(staticFocusables(html).length, 29,
+		'新版静态可聚焦元素数量变了（记录值 29）：' + JSON.stringify(seq));
+	assert.ok(!seq.includes('btnNavMore'), '侧栏已改为七项结构，不应再有「更多」折叠按钮');
 });

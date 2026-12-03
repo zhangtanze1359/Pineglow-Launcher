@@ -58,6 +58,8 @@ const SCRIPT_ORDER = [
 	'js/content.js',
 	'js/instance-settings.js',
 	'js/settings.js',
+	'js/sidebar-resize.js',
+	'js/sidebar-instances.js',
 	'js/launcher.js',
 ];
 

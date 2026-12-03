@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {rangeFor,splitSessions,squarify,parseDay,summarizeParts,buildSessionTree}=require('../js/playtime.js');
+const {rangeFor,splitSessions,squarify,parseDay,summarizeParts,buildSessionTree,dailySeries,hourBuckets}=require('../js/playtime.js');
 test('playtime: hierarchy separates instance identities and groups actual sessions by descending date',()=>{
  const p=(id,day,n)=>({instanceId:id,instanceName:'Same name',day,seconds:n,sessionKey:id+day,startedAt:day+'T10:00:00'});
  const tree=buildSessionTree([p('a','2026-10-14',60),p('b','2026-10-15',300),p('a','2026-10-15',120)]);
@@ -43,7 +43,22 @@ test('playtime: midnight sessions split actual seconds across dates without inve
  assert.deepEqual(p.map(x=>[x.day,x.seconds]),[['2026-10-14',900],['2026-10-15',900]]);
  assert.deepEqual(splitSessions([{startedAt:null,endedAt},{startedAt,endedAt:startedAt},{startedAt:'invalid',endedAt}]),[]);
 });
-test('playtime: treemap conserves area, contains rectangles and has no overlaps',()=>{
+test('playtime: daily series zero-fills the calendar range and conserves totals',()=>{
+ const parts=splitSessions([{startedAt:new Date(2026,9,14,23,30).toISOString(),endedAt:new Date(2026,9,15,1).toISOString()}]);
+ assert.deepEqual(dailySeries(parts,new Date(2026,9,14),new Date(2026,9,16)),[
+  {day:'2026-10-14',seconds:1800},{day:'2026-10-15',seconds:3600}
+ ]);
+ assert.deepEqual(dailySeries(parts,new Date(2026,9,16),new Date(2026,9,17)),[{day:'2026-10-16',seconds:0}]);
+});
+test('playtime: hour buckets place real session seconds on the matching weekday and hour',()=>{
+ const parts=splitSessions([{startedAt:new Date(2026,9,14,23,30).toISOString(),endedAt:new Date(2026,9,15,1).toISOString()}]);
+ const row14=(new Date(2026,9,14).getDay()+6)%7,row15=(new Date(2026,9,15).getDay()+6)%7;
+ const buckets=hourBuckets(parts);
+ assert.equal(buckets[row14][23],1800);assert.equal(buckets[row15][0],3600);
+ assert.equal(buckets.reduce((n,r)=>n+r.reduce((a,b)=>a+b,0),0),5400);
+ assert.deepEqual(hourBuckets([]),Array.from({length:7},()=>new Array(24).fill(0)));
+});
+ test('playtime: treemap conserves area, contains rectangles and has no overlaps',()=>{
  for(const [w,h] of [[640,340],[90,500],[1200,1]]){
   const rect=squarify([{id:'a',value:30},{id:'b',value:20},{id:'c',value:10},{id:'z',value:0}],w,h);
   assert.equal(rect.length,3);assert.ok(Math.abs(rect.reduce((n,r)=>n+r.w*r.h,0)-w*h)<.001);
