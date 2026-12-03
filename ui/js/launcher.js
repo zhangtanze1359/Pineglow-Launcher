@@ -1426,12 +1426,12 @@ async function openModManager(inst, options) {
 function openRecoveryForSelected() {
 	const inst = (STATE && STATE.instances || []).find(i => i.id === selectedInstanceId);
 	if (!inst) { toast(uiText('先选择一个实例', 'Select an instance first')); return; }
-	openRecoveryPanel(inst, true);
+	openRecoveryPanel(inst);
 }
 SG.openRecoveryForSelected = openRecoveryForSelected;
 
 /* MR04：恢复区面板 —— 列出可还原的移除操作，并逐项恢复 */
-async function openRecoveryPanel(inst, drawer, context) {
+async function openRecoveryPanel(inst, drawer = true, context) {
  const embedded=!!(drawer&&context);
  const requestGeneration=embedded?(context.recoverySeq=(context.recoverySeq||0)+1):0;
  const stillHere=()=>!embedded||context.alive()&&context.recoverySeq===requestGeneration&&document.getElementById('modRecoveryBody')&&!document.getElementById('modRecoveryBody').hidden;
@@ -2281,7 +2281,7 @@ function bindCollectionRetry(el, nav) {
 async function renderWorlds() {
 	let worlds = [];
 	let error = null;
-	try { worlds = await SG.api.getWorlds(); navigationCounts.worlds = worlds.length; } catch (e) { error = e; }
+	try { worlds = await SG.api.getWorlds(); navigationCounts.worlds = worlds.length; syncInstTabCounts(); } catch (e) { error = e; }
 	// M2-1①：「已删除的存档」与存档列表**同页**展示。分开一页会让用户以为删掉就是没了，
 	// 而这一版的核心承诺恰恰是"删了还能找回"——入口必须就在删除发生的那个页面。
 	let recoveries = [];
@@ -2506,7 +2506,7 @@ function serverCardHtml(s) {
 async function renderServers() {
 	let servers = [];
 	let error = null;
-	try { servers = await SG.api.getServers(); navigationCounts.servers = servers.length; } catch (e) { error = e; }
+	try { servers = await SG.api.getServers(); navigationCounts.servers = servers.length; syncInstTabCounts(); } catch (e) { error = e; }
 	const cards = error ? collectionErrorHtml('servers', error) : servers.length ? servers.map(serverCardHtml).join('')
 		: `<div class="empty-state"><div class="es-icon">🖥️</div>${esc(t('servers.empty'))}</div>`;
 	return `
@@ -2700,7 +2700,8 @@ function bindInstSubTabs(el) {
 			if (k && k !== currentView) goTo(k);
 		});
 	});
-	void refreshInstTabCounts();
+	if (currentView === 'home') void refreshInstTabCounts();
+	else syncInstTabCounts();
 }
 
 async function goTo(nav) {
