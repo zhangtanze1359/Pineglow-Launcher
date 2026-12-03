@@ -42,13 +42,11 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <IncludeAllContentForSelfExtract>false</IncludeAllContentForSelfExtract>
     <!-- 发布目录只应有可执行文件：原生符号（libSkiaSharp.pdb 等）体积很大且不是运行依赖。
-         **2026-10-06 实测更正**：即使 PublishSingleFile=true 且设了下面这个开关，
-         发布目录里**仍然**会出现 libSkiaSharp.pdb(84MB) / libHarfBuzzSharp.pdb(20MB)。
-         真正让发行物干净的是 release.yml「Assert artifact is a self-contained single EXE」
-         里的 `Get-ChildItem dist -Filter *.pdb -File | Remove-Item`。
-         所以：**手工 dotnet publish 会带出这 ~104MB 的 PDB**，别以为这个开关就够了。
-         （本次实测同时确认这不是 DebugSymbols/DebugType 造成的：带与不带 /p:Version 的两次发布
-          都带 PDB；而带不带 PDB 与 EXE 体积差异无关。） -->
+         **2026-10-06 实测**：即使 PublishSingleFile=true 且设了 CopyOutputSymbolsToPublishDirectory=false，
+         发布目录里**仍然**会出现 libSkiaSharp.pdb(84MB) / libHarfBuzzSharp.pdb(20MB)——
+         该开关只管托管符号，管不住 SkiaSharp / HarfBuzzSharp 包带来的原生 PDB。
+         现在由下方 RemoveNativePdbsFromPublish 在 Publish 之后统一清理；
+         release.yml 里的同类清理保留为第二道保险。 -->
     <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
   </PropertyGroup>
   <ItemGroup>
@@ -80,6 +78,16 @@
   <Target Name="VerifyEmbeddedUiResources" AfterTargets="Build" Condition="'$(PublishSingleFile)' == 'true'">
     <Error Condition="'@(EmbeddedResource)' == ''" Text="单文件发行要求把 UI 嵌入程序集，但 EmbeddedResource 为空。" />
     <Message Importance="high" Text="R01: 单文件发行已嵌入 @(EmbeddedResource->Count()) 项 UI 资源（由 UiBundle 解包）。" />
+  </Target>
+  <!-- 原生库 PDB 不是运行依赖：SkiaSharp / HarfBuzzSharp 的 *.pdb 会绕过
+       CopyOutputSymbolsToPublishDirectory 被复制到 publish 目录。这里在 Publish 之后
+       统一删除，保证手工 dotnet publish 与 CI 产物一致（release.yml 的清理保留为第二道保险）。 -->
+  <Target Name="RemoveNativePdbsFromPublish" AfterTargets="Publish" Condition="'$(PublishSingleFile)' == 'true'">
+    <ItemGroup>
+      <_PublishPdb Include="$(PublishDir)**\*.pdb" />
+    </ItemGroup>
+    <Delete Files="@(_PublishPdb)" />
+    <Message Importance="high" Text="R01: 发布目录已清理 PDB @(_PublishPdb->Count()) 个。" />
   </Target>
 
   <!-- CurseForge API Key：构建期注入（OPEN-08，2026-11-24）
