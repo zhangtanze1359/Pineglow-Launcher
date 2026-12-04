@@ -1,0 +1,126 @@
+{
+  "app": "D:\\Projects\\_worktrees\\pineglow-stability-20261203\\docs\\evidence\\2026-12-03-stability\\publish\\Pineglow.Launcher.exe",
+  "apiPort": 55359,
+  "debugPort": 55360,
+  "views": {
+    "installations": {
+      "ok": true,
+      "active": "installations",
+      "exists": true,
+      "hidden": false,
+      "textLen": 196,
+      "sample": "你的游戏实例 每个世界，都有自己的版本与模组。 实例 1 全部版本 Fabric Forge NeoForge Quilt 测试版（快照） 从已有目录添加 新建游戏配置 导入 Mod / 整合包到这里 支持 jar / zip / mrpack · 导入结果进入后台队列，不阻塞页面 选择文件 未选择任何文件 V 默认游",
+      "htmlLen": 4167
+    },
+    "content": {
+      "ok": true,
+      "active": "content",
+      "exists": true,
+      "hidden": false,
+      "textLen": 3874,
+      "sample": "内容库 搜索框留空时显示当前版本热门内容 模组 整合包 光影 资源包 默认游戏 · Modrinth CurseForge 📦 Fabric API 作者：modmuss50 安装 Lightweight and modular API providing common hooks and intercompatib",
+      "htmlLen": 34436
+    },
+    "playtime": {
+      "ok": true,
+      "active": "playtime",
+      "exists": true,
+      "hidden": false,
+      "textLen": 451,
+      "sample": "游玩时长 按天、实例与时段查看游玩记录。 本月 · 总时长 0 秒 游玩次数 0 活跃天数 0 单次最长 0 秒 每日游玩趋势 按选中区间的真实会话统计，柱高为该日时长。 该区间暂无游玩记录 游玩热力图 星期 × 小时的真实会话分布，越亮表示时长越集中。 0 3 6 9 12 15 18 21 一 二 三 四 五 六 ",
+      "htmlLen": 20710
+    },
+    "skins": {
+      "ok": true,
+      "active": "skins",
+      "exists": true,
+      "hidden": false,
+      "textLen": 247,
+      "sample": "皮肤工作室 预览、上传并应用你的 Minecraft 皮肤。 皮肤预览 Player 经典模型 无法获取皮肤贴图，请选择本地 PNG 预览。 拖拽旋转 · 滚轮缩放 重置视角 暂停旋转 Player 的皮肤 经典模型 模型 经典模型 Slim / Alex 选择本地皮肤 64×64 或 64×32 PNG，不超过 1 ",
+      "htmlLen": 2842
+    },
+    "news": {
+      "ok": true,
+      "active": "news",
+      "exists": true,
+      "hidden": false,
+      "textLen": 1840,
+      "sample": "官方动态 已同步官方最新 · 最后验证 2026-12-03 · 今天 MINECRAFT FOR WINDOWS 2024-01-16 Discover Planet Earth III DLC Step into a wondrous world inspired by the new landmark serie",
+      "htmlLen": 8984
+    },
+    "downloads": {
+      "ok": true,
+      "active": "downloads",
+      "exists": true,
+      "hidden": false,
+      "textLen": 58,
+      "sample": "下载 下载 Minecraft 版本并查看进度 可用版本 正式版 测试版（快照） 全部 加载中… 下载任务 加载中…",
+      "htmlLen": 813
+    },
+    "settings": {
+      "ok": true,
+      "active": "settings",
+      "exists": true,
+      "hidden": false,
+      "textLen": 797,
+      "sample": "全局设置 Java、下载、账户、更新与存储。 Java / 系统分配 下载与网络 账户 AI 诊断 更新 存储与清理 运行日志 JAVA / 系统分配 内存分配 调整分配给 Minecraft 进程的内存上限，推荐默认 4GB。 4.0 GB 自动内存分配 让启动器根据你的系统自动选择合适的内存大小。 游戏运行环境（J",
+      "htmlLen": 7732
+    },
+    "home": {
+      "ok": true,
+      "via": "installations > subtab",
+      "active": true,
+      "exists": true,
+      "hidden": false,
+      "textLen": 509,
+      "sample": "继续上次：默认游戏 上次游玩 从未游玩 · 点一下就进，不用再找 继续玩 换一个 整合包 · 0 Mods 上次游玩 从未游玩 1 已选实例 2 待启动 3 后台空闲 默认游戏 — · 原版 1 个实例 ⋯ 更多 按住启动 ▾ 就绪 · 空闲 4G · Java 按住 0.8 秒启动，防误触；运行中点一下即停止 总览 ",
+      "htmlLen": 5666
+    },
+    "worlds": {
+      "ok": true,
+      "via": "installations > subtab",
+      "active": true,
+      "exists": true,
+      "hidden": false,
+      "textLen": 80,
+      "sample": "总览 存档 0 服务器 0 内容 0 文件 实例设置 世界 你所有实例中的单人存档 🗺️ 还没有存档，进入游戏创建一个世界吧。 已删除的存档 没有可恢复的存档",
+      "htmlLen": 1607
+    },
+    "servers": {
+      "ok": true,
+      "via": "installations > subtab",
+      "active": true,
+      "exists": true,
+      "hidden": false,
+      "textLen": 68,
+      "sample": "总览 存档 0 服务器 0 内容 0 文件 实例设置 服务器 你收藏的多人服务器 添加服务器 🖥️ 还没有添加服务器，点击右上角添加。",
+      "htmlLen": 1720
+    }
+  },
+  "problems": [],
+  "consoleErrors": [],
+  "exceptions": [],
+  "screenshots": [
+    "D:\\Projects\\_worktrees\\pineglow-stability-20261203\\docs\\evidence\\2026-12-03-stability\\ui-probe-shots\\top-installations.png",
+    "D:\\Projects\\_worktrees\\pineglow-stability-20261203\\docs\\evidence\\2026-12-03-stability\\ui-probe-shots\\top-content.png",
+    "D:\\Projects\\_worktrees\\pineglow-stability-20261203\\docs\\evidence\\2026-12-03-stability\\ui-probe-shots\\top-playtime.png",
+    "D:\\Projects\\_worktrees\\pineglow-stability-20261203\\docs\\evidence\\2026-12-03-stability\\ui-probe-shots\\top-skins.png",
+    "D:\\Projects\\_worktrees\\pineglow-stability-20261203\\docs\\evidence\\2026-12-03-stability\\ui-probe-shots\\top-news.png",
+    "D:\\Projects\\_worktrees\\pineglow-stability-20261203\\docs\\evidence\\2026-12-03-stability\\ui-probe-shots\\top-downloads.png",
+    "D:\\Projects\\_worktrees\\pineglow-stability-20261203\\docs\\evidence\\2026-12-03-stability\\ui-probe-shots\\top-settings.png",
+    "D:\\Projects\\_worktrees\\pineglow-stability-20261203\\docs\\evidence\\2026-12-03-stability\\ui-probe-shots\\sub-home.png",
+    "D:\\Projects\\_worktrees\\pineglow-stability-20261203\\docs\\evidence\\2026-12-03-stability\\ui-probe-shots\\sub-worlds.png",
+    "D:\\Projects\\_worktrees\\pineglow-stability-20261203\\docs\\evidence\\2026-12-03-stability\\ui-probe-shots\\sub-servers.png"
+  ],
+  "sessionTokenPresent": true,
+  "cdpTargetUrl": "http://127.0.0.1:55359/?v=20261203161431",
+  "navReady": true,
+  "pageErrors": [],
+  "healthAfter": true,
+  "summary": {
+    "checked": 10,
+    "ok": 10,
+    "failed": []
+  },
+  "verdict": "PASS"
+}

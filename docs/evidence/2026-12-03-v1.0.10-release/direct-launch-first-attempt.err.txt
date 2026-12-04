@@ -1,0 +1,4 @@
+Failed to create default extraction directory [C:\Users\Administrator\AppData\Local\Temp\.net]. No error, error code: 5
+Failure processing application bundle.
+Failed to determine location for extracting embedded files.
+DOTNET_BUNDLE_EXTRACT_BASE_DIR is not set, and a read-write cache directory couldn't be created.

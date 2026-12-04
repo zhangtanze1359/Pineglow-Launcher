@@ -1,0 +1,5 @@
+Direct launch retry: 2026-12-03
+- First attempt from docs/evidence assets failed before UI: Failed to create default extraction directory [C:\Users\Administrator\AppData\Local\Temp\.net], error code 5.
+- Manual check: %TEMP%\.net could be created.
+- Re-downloaded the same release EXE to %TEMP%\pg-release-test and started again: process stayed alive for 4s, then stopped by test.
+- Conclusion: transient/current-machine extraction-dir issue, not reproduced on retry; CI standalone cold start and API/UI tests on the same asset passed.

@@ -1,0 +1,38 @@
+{
+  "id": 1403121,
+  "tag_name": "v1.0.10",
+  "target_commitish": "edf5f45d0c205acf48d48754139d14b9bb32ba32",
+  "prerelease": false,
+  "name": "v1.0.10",
+  "body": "Pineglow Launcher 1.0.10",
+  "author": {
+    "id": 17061117,
+    "login": "ztz1359",
+    "name": "ztz1359",
+    "avatar_url": "https://foruda.gitee.com/avatar/1778738900264363222/17061117_ztz1359_1778738900.png",
+    "url": "https://gitee.com/api/v5/users/ztz1359",
+    "html_url": "https://gitee.com/ztz1359",
+    "remark": "",
+    "followers_url": "https://gitee.com/api/v5/users/ztz1359/followers",
+    "following_url": "https://gitee.com/api/v5/users/ztz1359/following_url{/other_user}",
+    "gists_url": "https://gitee.com/api/v5/users/ztz1359/gists{/gist_id}",
+    "starred_url": "https://gitee.com/api/v5/users/ztz1359/starred{/owner}{/repo}",
+    "subscriptions_url": "https://gitee.com/api/v5/users/ztz1359/subscriptions",
+    "organizations_url": "https://gitee.com/api/v5/users/ztz1359/orgs",
+    "repos_url": "https://gitee.com/api/v5/users/ztz1359/repos",
+    "events_url": "https://gitee.com/api/v5/users/ztz1359/events{/privacy}",
+    "received_events_url": "https://gitee.com/api/v5/users/ztz1359/received_events",
+    "type": "User"
+  },
+  "created_at": "2026-12-03T21:59:10+08:00",
+  "assets": [
+    {
+      "browser_download_url": "https://gitee.com/ztz1359/pineglow-launcher/archive/refs/tags/v1.0.10.zip",
+      "name": "v1.0.10.zip"
+    },
+    {
+      "browser_download_url": "https://gitee.com/ztz1359/pineglow-launcher/archive/refs/tags/v1.0.10.tar.gz",
+      "name": "v1.0.10.tar.gz"
+    }
+  ]
+}
