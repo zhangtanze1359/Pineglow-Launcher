@@ -1,0 +1,11 @@
+{
+  "tokenPresent": true,
+  "releaseId": null,
+  "attachmentUploaded": false,
+  "giteeUrl": "",
+  "updateJsonUpdated": false,
+  "updateJsonUrl": "",
+  "manifestUrlSource": "github",
+  "note": "Gitee 附件上传失败：未改写 manifest、未更新固定 update.json。manifest 保持 GitHub 直链。"
+}
+

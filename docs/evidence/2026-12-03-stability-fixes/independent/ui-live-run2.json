@@ -1,0 +1,395 @@
+{
+  "generatedAt": "2026-12-03T08:59:41.698Z",
+  "app": "D:\\Projects\\_worktrees\\pg-verify1203\\dist-verify\\Pineglow.Launcher.exe",
+  "workDir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\松光 界面十页 J6qZCI",
+  "apiPort": 49286,
+  "debugPort": 49287,
+  "views": {
+    "installations": {
+      "ok": true,
+      "outcome": "ok",
+      "state": "content",
+      "hasRetryAction": false,
+      "settleMs": 807,
+      "imagesMs": 2,
+      "imagesTotal": 0,
+      "imagesLoaded": 0,
+      "imagesBroken": 0,
+      "imagesDeferred": 0,
+      "imageSlots": 0,
+      "pendingSlots": 0,
+      "activeNav": "installations",
+      "exists": true,
+      "textLen": 196,
+      "sample": "你的游戏实例 每个世界，都有自己的版本与模组。 实例 1 全部版本 Fabric Forge NeoForge Quilt 测试版（快照） 从已有目录添加 新建游戏配置 导入 Mod / 整合包到这里 支持 jar / zip / mrpa",
+      "screenshot": "D:\\Projects\\_worktrees\\pg-verify1203\\docs\\evidence\\2026-12-03-stability-fixes\\independent\\ui-live-run2\\installations.png",
+      "screenshotBytes": 237815
+    },
+    "content": {
+      "ok": true,
+      "outcome": "ok",
+      "state": "content",
+      "hasRetryAction": false,
+      "settleMs": 1613,
+      "imagesMs": 25539,
+      "imagesTotal": 24,
+      "imagesLoaded": 24,
+      "imagesBroken": 0,
+      "imagesDeferred": 0,
+      "imageSlots": 0,
+      "pendingSlots": 0,
+      "activeNav": "content",
+      "exists": true,
+      "textLen": 3874,
+      "sample": "内容库 搜索框留空时显示当前版本热门内容 模组 整合包 光影 资源包 默认游戏 · Modrinth CurseForge 📦 Fabric API 作者：modmuss50 安装 Lightweight and modular API ",
+      "screenshot": "D:\\Projects\\_worktrees\\pg-verify1203\\docs\\evidence\\2026-12-03-stability-fixes\\independent\\ui-live-run2\\content.png",
+      "screenshotBytes": 377005
+    },
+    "playtime": {
+      "ok": true,
+      "outcome": "ok",
+      "state": "content",
+      "hasRetryAction": false,
+      "settleMs": 429,
+      "imagesMs": 1,
+      "imagesTotal": 0,
+      "imagesLoaded": 0,
+      "imagesBroken": 0,
+      "imagesDeferred": 0,
+      "imageSlots": 0,
+      "pendingSlots": 0,
+      "activeNav": "playtime",
+      "exists": true,
+      "textLen": 451,
+      "sample": "游玩时长 按天、实例与时段查看游玩记录。 本月 · 总时长 0 秒 游玩次数 0 活跃天数 0 单次最长 0 秒 每日游玩趋势 按选中区间的真实会话统计，柱高为该日时长。 该区间暂无游玩记录 游玩热力图 星期 × 小时的真实会话分布，越亮表",
+      "screenshot": "D:\\Projects\\_worktrees\\pg-verify1203\\docs\\evidence\\2026-12-03-stability-fixes\\independent\\ui-live-run2\\playtime.png",
+      "screenshotBytes": 278416
+    },
+    "skins": {
+      "ok": true,
+      "outcome": "ok",
+      "state": "content",
+      "hasRetryAction": false,
+      "settleMs": 114,
+      "imagesMs": 1,
+      "imagesTotal": 0,
+      "imagesLoaded": 0,
+      "imagesBroken": 0,
+      "imagesDeferred": 0,
+      "imageSlots": 0,
+      "pendingSlots": 0,
+      "activeNav": "skins",
+      "exists": true,
+      "textLen": 247,
+      "sample": "皮肤工作室 预览、上传并应用你的 Minecraft 皮肤。 皮肤预览 Player 经典模型 无法获取皮肤贴图，请选择本地 PNG 预览。 拖拽旋转 · 滚轮缩放 重置视角 暂停旋转 Player 的皮肤 经典模型 模型 经典模型 Sli",
+      "screenshot": "D:\\Projects\\_worktrees\\pg-verify1203\\docs\\evidence\\2026-12-03-stability-fixes\\independent\\ui-live-run2\\skins.png",
+      "screenshotBytes": 286917
+    },
+    "news": {
+      "ok": true,
+      "outcome": "ok",
+      "state": "content",
+      "hasRetryAction": false,
+      "settleMs": 23,
+      "imagesMs": 1,
+      "imagesTotal": 0,
+      "imagesLoaded": 0,
+      "imagesBroken": 0,
+      "imagesDeferred": 0,
+      "imageSlots": 12,
+      "pendingSlots": 0,
+      "activeNav": "news",
+      "exists": true,
+      "textLen": 1840,
+      "sample": "官方动态 已同步官方最新 · 最后验证 2026-12-03 · 今天 MINECRAFT FOR WINDOWS 2024-01-16 Discover Planet Earth III DLC Step into a wondrous ",
+      "screenshot": "D:\\Projects\\_worktrees\\pg-verify1203\\docs\\evidence\\2026-12-03-stability-fixes\\independent\\ui-live-run2\\news.png",
+      "screenshotBytes": 265548
+    },
+    "downloads": {
+      "ok": true,
+      "outcome": "empty",
+      "state": "empty",
+      "hasRetryAction": false,
+      "settleMs": 1625,
+      "imagesMs": 1,
+      "imagesTotal": 0,
+      "imagesLoaded": 0,
+      "imagesBroken": 0,
+      "imagesDeferred": 0,
+      "imageSlots": 0,
+      "pendingSlots": 0,
+      "activeNav": "downloads",
+      "exists": true,
+      "textLen": 1530,
+      "sample": "下载 下载 Minecraft 版本并查看进度 可用版本 正式版 测试版（快照） 全部 26.3 正式版 2026-09-15 下载 26.2 正式版 2026-06-16 下载 26.1.2 正式版 2026-04-09 下载 26.1.",
+      "screenshot": "D:\\Projects\\_worktrees\\pg-verify1203\\docs\\evidence\\2026-12-03-stability-fixes\\independent\\ui-live-run2\\downloads.png",
+      "screenshotBytes": 232003
+    },
+    "settings": {
+      "ok": true,
+      "outcome": "ok",
+      "state": "content",
+      "hasRetryAction": false,
+      "settleMs": 408,
+      "imagesMs": 1,
+      "imagesTotal": 0,
+      "imagesLoaded": 0,
+      "imagesBroken": 0,
+      "imagesDeferred": 0,
+      "imageSlots": 0,
+      "pendingSlots": 0,
+      "activeNav": "settings",
+      "exists": true,
+      "textLen": 797,
+      "sample": "全局设置 Java、下载、账户、更新与存储。 Java / 系统分配 下载与网络 账户 AI 诊断 更新 存储与清理 运行日志 JAVA / 系统分配 内存分配 调整分配给 Minecraft 进程的内存上限，推荐默认 4GB。 4.0 G",
+      "screenshot": "D:\\Projects\\_worktrees\\pg-verify1203\\docs\\evidence\\2026-12-03-stability-fixes\\independent\\ui-live-run2\\settings.png",
+      "screenshotBytes": 289132
+    },
+    "home": {
+      "ok": true,
+      "outcome": "ok",
+      "state": "content",
+      "hasRetryAction": false,
+      "settleMs": 442,
+      "imagesMs": 2,
+      "imagesTotal": 0,
+      "imagesLoaded": 0,
+      "imagesBroken": 0,
+      "imagesDeferred": 0,
+      "imageSlots": 4,
+      "pendingSlots": 0,
+      "activeNav": "home",
+      "exists": true,
+      "textLen": 505,
+      "sample": "继续上次：默认游戏 上次游玩 从未游玩 · 点一下就进，不用再找 继续玩 换一个 整合包 · 0 Mods 上次游玩 从未游玩 1 已选实例 2 待启动 后台空闲 默认游戏 — · 原版 1 个实例 ⋯ 更多 按住启动 ▾ 就绪 · 空闲 ",
+      "screenshot": "D:\\Projects\\_worktrees\\pg-verify1203\\docs\\evidence\\2026-12-03-stability-fixes\\independent\\ui-live-run2\\home.png",
+      "screenshotBytes": 372535
+    },
+    "worlds": {
+      "ok": true,
+      "outcome": "empty",
+      "state": "empty",
+      "hasRetryAction": false,
+      "settleMs": 811,
+      "imagesMs": 1,
+      "imagesTotal": 0,
+      "imagesLoaded": 0,
+      "imagesBroken": 0,
+      "imagesDeferred": 0,
+      "imageSlots": 0,
+      "pendingSlots": 0,
+      "activeNav": "worlds",
+      "exists": true,
+      "textLen": 80,
+      "sample": "总览 存档 0 服务器 0 内容 0 文件 实例设置 世界 你所有实例中的单人存档 🗺️ 还没有存档，进入游戏创建一个世界吧。 已删除的存档 没有可恢复的存档",
+      "screenshot": "D:\\Projects\\_worktrees\\pg-verify1203\\docs\\evidence\\2026-12-03-stability-fixes\\independent\\ui-live-run2\\worlds.png",
+      "screenshotBytes": 149032
+    },
+    "servers": {
+      "ok": true,
+      "outcome": "empty",
+      "state": "empty",
+      "hasRetryAction": false,
+      "settleMs": 809,
+      "imagesMs": 1,
+      "imagesTotal": 0,
+      "imagesLoaded": 0,
+      "imagesBroken": 0,
+      "imagesDeferred": 0,
+      "imageSlots": 0,
+      "pendingSlots": 0,
+      "activeNav": "servers",
+      "exists": true,
+      "textLen": 68,
+      "sample": "总览 存档 0 服务器 0 内容 0 文件 实例设置 服务器 你收藏的多人服务器 添加服务器 🖥️ 还没有添加服务器，点击右上角添加。",
+      "screenshot": "D:\\Projects\\_worktrees\\pg-verify1203\\docs\\evidence\\2026-12-03-stability-fixes\\independent\\ui-live-run2\\servers.png",
+      "screenshotBytes": 156485
+    }
+  },
+  "exceptions": [],
+  "consoleErrors": [],
+  "externalPending": [],
+  "landedErrorStates": [],
+  "landedEmptyStates": [
+    {
+      "view": "downloads",
+      "settleMs": 1625,
+      "sample": "下载 下载 Minecraft 版本并查看进度 可用版本 正式版 测试版（快照） 全部 26.3 正式版 2026-09-15 下载 26.2 正式版 2026-06-16 下载 26.1.2 正式版 2026-04-09 下载 26.1."
+    },
+    {
+      "view": "worlds",
+      "settleMs": 811,
+      "sample": "总览 存档 0 服务器 0 内容 0 文件 实例设置 世界 你所有实例中的单人存档 🗺️ 还没有存档，进入游戏创建一个世界吧。 已删除的存档 没有可恢复的存档"
+    },
+    {
+      "view": "servers",
+      "settleMs": 809,
+      "sample": "总览 存档 0 服务器 0 内容 0 文件 实例设置 服务器 你收藏的多人服务器 添加服务器 🖥️ 还没有添加服务器，点击右上角添加。"
+    }
+  ],
+  "imagesPending": [],
+  "productLocalFailures": [],
+  "uiAssetFailures": [],
+  "newsImageProxyFailures": [
+    {
+      "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+      "url": "http://127.0.0.1:49286/api/news-image?id=6531923c0a0ecfe78378e0a87c1965f357b49ee90184ce41b7590760cbf2169d"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+      "url": "http://127.0.0.1:49286/api/news-image?id=8ffa144805a69023371ee1802ce81d6917b0fdcb64b5672dd9f033592fcfa4ab"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+      "url": "http://127.0.0.1:49286/api/news-image?id=a7c3fdba537e8abbd85c7c5c46ffeebdcd2fdd464bf0c2a861fb86961e7e14ef"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+      "url": "http://127.0.0.1:49286/api/news-image?id=d61c7fd23f138f4d8fe9d9ca077a32f1e7e5ad3cf2e4f14d0b055ee9ea75e49a"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+      "url": "http://127.0.0.1:49286/api/news-image?id=6f7f8e67fe0e93dcc39aef310fe76f8e78a28f12853265aaff5709c7a6eb7b4d"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+      "url": "http://127.0.0.1:49286/api/news-image?id=ef99915f739318bf9e628c54140dbeeadd7acecfa62c2127ae51da18fee7975a"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+      "url": "http://127.0.0.1:49286/api/news-image?id=2a43e476ad908c5c61650b73a93bd4f08ade9c4041f48aa319e12e866db9f236"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+      "url": "http://127.0.0.1:49286/api/news-image?id=c9d34179034d0d1364810e764d2ca94718ec5b6d6de10456e4f6aa347ccc85fc"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+      "url": "http://127.0.0.1:49286/api/news-image?id=a8175b8f712374be10b24a2a45f284a5a619d02954213a5731c412d0590237e8"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+      "url": "http://127.0.0.1:49286/api/news-image?id=7944cc61c2da5060a00bb2ac451f89b6665275f63e0f9d7c3110d7e668e91fe7"
+    }
+  ],
+  "contentIconFailures": [],
+  "skinImageFailures": [],
+  "cosmeticFailures": [],
+  "upstreamNetworkFailures": [
+    {
+      "url": "http://127.0.0.1:49286/api/news-image?id=a8175b8f712374be10b24a2a45f284a5a619d02954213a5731c412d0590237e8",
+      "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+      "evidence": "response-body"
+    },
+    {
+      "url": "http://127.0.0.1:49286/api/news-image?id=2a43e476ad908c5c61650b73a93bd4f08ade9c4041f48aa319e12e866db9f236",
+      "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+      "evidence": "response-body"
+    },
+    {
+      "url": "http://127.0.0.1:49286/api/news-image?id=c9d34179034d0d1364810e764d2ca94718ec5b6d6de10456e4f6aa347ccc85fc",
+      "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+      "evidence": "response-body"
+    },
+    {
+      "url": "http://127.0.0.1:49286/api/news-image?id=db1b235ad96ddf2f09392672ae608c48a82df53e13febe5c8f742de0dd8fa5fd",
+      "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+      "evidence": "response-body"
+    },
+    {
+      "url": "http://127.0.0.1:49286/api/news-image?id=51719dd57bd27f2c4187fad69dd8845cea600654c38a1acd27a9f64944a7a2dd",
+      "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+      "evidence": "response-body"
+    },
+    {
+      "url": "http://127.0.0.1:49286/api/news-image?id=7944cc61c2da5060a00bb2ac451f89b6665275f63e0f9d7c3110d7e668e91fe7",
+      "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+      "evidence": "response-body"
+    }
+  ],
+  "externalNetworkFailures": [],
+  "apiFailureBodies": [
+    {
+      "url": "http://127.0.0.1:49286/api/news-image?id=a8175b8f712374be10b24a2a45f284a5a619d02954213a5731c412d0590237e8",
+      "status": 400,
+      "decision": "upstreamNetwork",
+      "bodyLength": 23,
+      "body": "{\"error\":\"dns_private\"}"
+    },
+    {
+      "url": "http://127.0.0.1:49286/api/news-image?id=2a43e476ad908c5c61650b73a93bd4f08ade9c4041f48aa319e12e866db9f236",
+      "status": 400,
+      "decision": "upstreamNetwork",
+      "bodyLength": 23,
+      "body": "{\"error\":\"dns_private\"}"
+    },
+    {
+      "url": "http://127.0.0.1:49286/api/news-image?id=c9d34179034d0d1364810e764d2ca94718ec5b6d6de10456e4f6aa347ccc85fc",
+      "status": 400,
+      "decision": "upstreamNetwork",
+      "bodyLength": 23,
+      "body": "{\"error\":\"dns_private\"}"
+    },
+    {
+      "url": "http://127.0.0.1:49286/api/news-image?id=db1b235ad96ddf2f09392672ae608c48a82df53e13febe5c8f742de0dd8fa5fd",
+      "status": 400,
+      "decision": "upstreamNetwork",
+      "bodyLength": 23,
+      "body": "{\"error\":\"dns_private\"}"
+    },
+    {
+      "url": "http://127.0.0.1:49286/api/news-image?id=51719dd57bd27f2c4187fad69dd8845cea600654c38a1acd27a9f64944a7a2dd",
+      "status": 400,
+      "decision": "upstreamNetwork",
+      "bodyLength": 23,
+      "body": "{\"error\":\"dns_private\"}"
+    },
+    {
+      "url": "http://127.0.0.1:49286/api/news-image?id=7944cc61c2da5060a00bb2ac451f89b6665275f63e0f9d7c3110d7e668e91fe7",
+      "status": 400,
+      "decision": "upstreamNetwork",
+      "bodyLength": 23,
+      "body": "{\"error\":\"dns_private\"}"
+    }
+  ],
+  "problems": [],
+  "verdict": "PASS",
+  "options": {
+    "fakeIpCompat": false,
+    "settleSec": 75
+  },
+  "sessionTokenPresent": true,
+  "cdpTargetUrl": "about:blank",
+  "lazyScroll": [
+    {
+      "view": "content",
+      "targets": 18,
+      "scrolledInView": 18,
+      "scrolledContainers": 1,
+      "restoredContainers": 1,
+      "probeError": null
+    }
+  ],
+  "remoteVersionsProbe": {
+    "status": 200,
+    "ms": 1536
+  },
+  "summary": {
+    "views": 10,
+    "okViews": 10,
+    "externalPending": 0,
+    "landedEmptyStates": 3,
+    "landedErrorStates": 0,
+    "exceptions": 0,
+    "consoleErrors": 0,
+    "uiAssetFailures": 0,
+    "productLocalFailures": 0,
+    "newsImageProxyFailures": 10,
+    "contentIconFailures": 0,
+    "skinImageFailures": 0,
+    "upstreamNetworkFailures": 6,
+    "cosmeticFailures": 0,
+    "externalNetworkFailures": 0
+  },
+  "viewsSeen": 10
+}

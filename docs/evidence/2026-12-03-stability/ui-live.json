@@ -1,0 +1,51 @@
+{
+  "generatedAt": "2026-12-03T08:11:31.239Z",
+  "app": "D:\\Projects\\_worktrees\\pineglow-stability-20261203\\docs\\evidence\\2026-12-03-stability\\publish\\Pineglow.Launcher.exe",
+  "workDir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\松光 界面九页 49MsDK",
+  "apiPort": 50194,
+  "debugPort": 50195,
+  "views": {},
+  "exceptions": [],
+  "consoleErrors": [],
+  "externalPending": [],
+  "landedErrorStates": [],
+  "landedEmptyStates": [],
+  "imagesPending": [],
+  "productLocalFailures": [],
+  "uiAssetFailures": [],
+  "newsImageProxyFailures": [],
+  "contentIconFailures": [],
+  "skinImageFailures": [],
+  "cosmeticFailures": [],
+  "upstreamNetworkFailures": [],
+  "externalNetworkFailures": [],
+  "apiFailureBodies": [],
+  "problems": [
+    "执行失败: 等待超时（30000ms）"
+  ],
+  "verdict": "FAIL",
+  "options": {
+    "fakeIpCompat": false,
+    "settleSec": 75
+  },
+  "sessionTokenPresent": true,
+  "cdpTargetUrl": "http://127.0.0.1:50194/?v=20261203161132",
+  "summary": {
+    "views": 10,
+    "okViews": 0,
+    "externalPending": 0,
+    "landedEmptyStates": 0,
+    "landedErrorStates": 0,
+    "exceptions": 0,
+    "consoleErrors": 0,
+    "uiAssetFailures": 0,
+    "productLocalFailures": 0,
+    "newsImageProxyFailures": 0,
+    "contentIconFailures": 0,
+    "skinImageFailures": 0,
+    "upstreamNetworkFailures": 0,
+    "cosmeticFailures": 0,
+    "externalNetworkFailures": 0
+  },
+  "viewsSeen": 0
+}

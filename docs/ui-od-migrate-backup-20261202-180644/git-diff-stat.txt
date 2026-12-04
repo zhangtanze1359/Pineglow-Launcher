@@ -1,0 +1,7 @@
+﻿ ui/css/redesign.css            | 49 ++++++++++++++++++++++++++++++++++++++++++
+ ui/index.html                  |  2 ++
+ ui/js/i18n.js                  | 22 ++++++++++++++-----
+ ui/js/launcher.js              | 26 +++++++++++++++++++++-
+ ui/js/settings.js              | 26 ++++++++++++++++++++++
+ ui/tests/api-contract.test.cjs |  2 +-
+ 6 files changed, 120 insertions(+), 7 deletions(-)

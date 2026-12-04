@@ -1,0 +1,3 @@
+EXE=dist-verify\Pineglow.Launcher.exe
+BYTES=53511476
+SHA256=793696fb7e721cd5418f0ddf0931f97450a49b5edc2cf919a2b84d97e8b9cda5

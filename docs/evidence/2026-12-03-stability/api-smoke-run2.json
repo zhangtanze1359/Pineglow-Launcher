@@ -1,0 +1,165 @@
+{
+  "generatedAt": "2026-12-03T08:14:58.358Z",
+  "app": "D:\\Projects\\_worktrees\\pineglow-stability-20261203\\docs\\evidence\\2026-12-03-stability\\publish\\Pineglow.Launcher.exe",
+  "total": 31,
+  "passed": 31,
+  "failed": 0,
+  "verdict": "PASS",
+  "results": [
+    {
+      "name": "启动：/api/health 就绪",
+      "ok": true,
+      "detail": "pid=26476 port=59698"
+    },
+    {
+      "name": "安全：index.html 注入了会话令牌",
+      "ok": true,
+      "detail": "长度=64"
+    },
+    {
+      "name": "安全：无令牌访问 /api/state 返回 401",
+      "ok": true,
+      "detail": "status=401"
+    },
+    {
+      "name": "安全：错误令牌返回 401",
+      "ok": true,
+      "detail": "status=401"
+    },
+    {
+      "name": "安全：非白名单 Origin 被拒（403）",
+      "ok": true,
+      "detail": "status=403"
+    },
+    {
+      "name": "安全：CORS 不写 * （只回显校验通过的 Origin）",
+      "ok": true,
+      "detail": "ACAO=undefined"
+    },
+    {
+      "name": "系统：GET /api/state",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "实例：GET /api/instances",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "账号：GET /api/accounts",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "版本(本地)：GET /api/versions",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "更新配置/检查：GET /api/update/check",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "更新状态：GET /api/update",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "配置回读：GET /api/state",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "Java 列表：GET /api/java",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "统计：GET /api/stats",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "下载来源：GET /api/sources",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "服务器列表：GET /api/servers",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "新闻：GET /api/news",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "下载任务：GET /api/downloads",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "内容任务：GET /api/content/tasks",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "世界列表：GET /api/worlds",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "错误语义：启动不存在的实例给业务错误（含实例不存在），不是路由兜底 404",
+      "ok": true,
+      "detail": "status=400 msg=实例不存在：__no_such_instance__"
+    },
+    {
+      "name": "错误语义：错误信息不是「未找到接口」（路由兜底标记）",
+      "ok": true,
+      "detail": "msg=实例不存在：__no_such_instance__"
+    },
+    {
+      "name": "实例：创建实例返回 id",
+      "ok": true,
+      "detail": "status=200 id=2cbc3e5de95e4a2ab5fbe47549b1d0b0 body={\"ok\":true,\"instance\":{\"id\":\"2cbc3e5de95e4a2ab5fbe47549b1d0b0\",\"name\":\"api-smoke-1796285698323\",\"min"
+    },
+    {
+      "name": "实例：读取新建实例详情",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "实例：删除新建实例成功",
+      "ok": true,
+      "detail": "status=200 body={\"ok\":true,\"removedId\":\"2cbc3e5de95e4a2ab5fbe47549b1d0b0\",\"removedName\":\"api-smo"
+    },
+    {
+      "name": "启动前自检：返回检查项结构",
+      "ok": true,
+      "detail": "status=200 body={\"ok\":false,\"errors\":[\"\\u5B9E\\u4F8B\\u672A\\u5173\\u8054\\u6E38\\u620F\\u7248\\u672C\\uFF0C\\u8BF7\\u5148\\u5728\\u8BBE\\u7F6E\\u4E2D\\"
+    },
+    {
+      "name": "静态：CSS 以 text/css 提供",
+      "ok": true,
+      "detail": "status=200 type=text/css; charset=utf-8"
+    },
+    {
+      "name": "静态：未知路径返回 404 而不是误投文件",
+      "ok": true,
+      "detail": "status=404"
+    },
+    {
+      "name": "安全：路径穿越被拦（不返回 manifest 内容）",
+      "ok": true,
+      "detail": "status=403"
+    },
+    {
+      "name": "稳定性：全部请求后进程仍健康",
+      "ok": true,
+      "detail": "status=200"
+    }
+  ]
+}
