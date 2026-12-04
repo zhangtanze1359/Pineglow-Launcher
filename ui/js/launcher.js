@@ -452,7 +452,7 @@ function redesignedHome(insts, sel, options, totalPlaySeconds, totalPlayCount) {
  return `<div class="new-home pg-workspace">
   <div class="pg-continue panel"><div class="grow"><b id="continueTitle">${continueTitle}</b><div class="sub" id="continueSub">${continueSub}</div></div><button class="btn sm primary" id="btnContinueLast" type="button"${sel ? '' : ' disabled'}>${uiText('继续玩', 'Continue')}</button><button class="btn sm ghost" id="btnPickAnother" type="button">${uiText('换一个', 'Switch')}</button></div>
   <section class="home-hero pg-hero">
-   <div class="pg-cover"><div class="pg-hero-grid"><span class="chip">${uiText('整合包', 'Modpack')} · ${mods} Mods</span><span class="chip" id="heroPlay">${uiText('上次游玩 ', 'Last played ')}${lastPlayed}</span></div><div class="pg-hero-steps" aria-hidden="true"><span class="done">1 ${uiText('已选实例', 'Selected')}</span><span id="step2">2 ${uiText('待启动', 'Ready')}</span><span id="step3">3 ${uiText('后台空闲', 'Idle')}</span></div></div>
+   <div class="pg-cover"><div class="pg-hero-grid"><span class="chip">${uiText('整合包', 'Modpack')} · ${mods} Mods</span><span class="chip" id="heroPlay">${uiText('上次游玩 ', 'Last played ')}${lastPlayed}</span></div><div class="pg-hero-steps" aria-hidden="true"><span${sel ? ' class="done"' : ''}>1 ${sel ? uiText('已选实例', 'Selected') : uiText('未选实例', 'No instance')}</span><span id="step2">2 ${sel ? uiText('待启动', 'Ready') : uiText('先添加实例', 'Add one')}</span><span id="step3">3 ${uiText('后台空闲', 'Idle')}</span></div></div>
    <div class="pg-hero-body">
     <div class="pg-hero-info"><h1 class="home-game-title" id="homeTitle">${name}</h1><div class="pg-hero-meta"><span><b>${version}</b> · <span>${loader}</span></span><span>${insts.length} ${uiText('个实例', 'instances')}</span><button class="btn sm ghost pg-more" id="btnHomeInstances" type="button" aria-haspopup="menu" aria-expanded="false">${uiText('⋯ 更多', '⋯ More')}</button></div></div>
     <div class="pg-launch-box">
@@ -3424,7 +3424,7 @@ async function refreshHomeQueue(el) {
 		const tasks = (await SG.api.getDownloads()).filter(task=>task.status==='queued'||task.status==='downloading');
 		if (!host.isConnected) return;
 		const step3 = el.querySelector('#step3');
-		if (step3) step3.textContent = tasks.length ? `${uiText('后台', 'Background')} ${tasks.length}` : uiText('后台空闲', 'Idle');
+		if (step3) step3.textContent = tasks.length ? `3 ${uiText('后台', 'Background')} ${tasks.length}` : `3 ${uiText('后台空闲', 'Idle')}`;
 		host.innerHTML = tasks.length ? tasks.slice(0, 4).map(task => {
 			const pct = Math.min(100, Math.max(0, Number(task.progress) || 0));
 			return `<div class="home-task"><div class="home-task-line"><span>${esc(task.name || task.id)}</span><span class="home-task-state">${esc(t('shell.task.' + (task.status || 'queued')))} · ${Math.round(pct)}%</span></div><div class="home-task-track"><span class="is-active" style="width:${pct}%"></span></div></div>`;
