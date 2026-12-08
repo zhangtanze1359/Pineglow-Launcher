@@ -1,16 +1,20 @@
 #!/usr/bin/env node
 /**
- * 只读自检：Gitee 更新源是否与最新 GitHub Release 一致。
+ * 只读自检：更新源（Gitee 清单 + 附件）是否与最新 GitHub Release 一致。
  *
  * 用法：
- *   node scripts/check-gitee-mirror.mjs            # 以 GitHub latest release 为基准
+ *   node scripts/check-gitee-mirror.mjs                     # 以 GitHub latest release 为基准
  *   node scripts/check-gitee-mirror.mjs --tag v1.0.11
+ *   node scripts/check-gitee-mirror.mjs --cdn-base https://cdn.example.com   # 按 CDN 校验（OPEN-10 预研）
+ *   node scripts/check-gitee-mirror.mjs --full              # 额外下载全文并复算 SHA-256（默认只探 1 字节）
  *   node scripts/check-gitee-mirror.mjs --json
  *
- * 它检查三件事，全部只读、不需要 token、不写任何文件：
- *   1. Gitee 仓库根 update.json 的 version == GitHub Release tag
+ * 它检查这些事，全部只读、不需要 token、不写任何文件：
+ *   1. update.json 的 version == GitHub Release tag
  *   2. update.json 的 size / sha256 == GitHub Release 资产（exe 的 digest；缺失时回退 manifest.json）
- *   3. Gitee 上对应 tag 的 exe 链接可下载（发起 1 字节 Range 请求，不落盘）
+ *   3. update.json 的下载地址归属正确（给了 --cdn-base 时要求 url 以它开头）
+ *   4. 下载地址可达（HEAD，必要时 1 字节 Range，不落盘），大小与清单一致
+ *   5. --full 时下载全文复算 SHA-256
  *
  * 退出码：
  *   0 = 一致
@@ -19,7 +23,10 @@
  *
  * 由来：v1.0.10 / v1.0.11 发版后 CI 的 Gitee 镜像静默失败，而 run 仍显示 success，
  * 导致 update.json 停在 1.0.9、用户收不到更新提示。发版后跑一次本脚本即可发现。
+ * OPEN-10 预研：附件换成对象存储/CDN 后，用 --cdn-base 把第 3~5 项切到 CDN 地址校验。
  */
+
+import { createHash } from 'node:crypto';
 
 const GH_API = 'https://api.github.com/repos/zhangtanze1359/Pineglow-Launcher';
 const GITEE_REPO = 'https://gitee.com/ztz1359/pineglow-launcher';
@@ -28,8 +35,11 @@ const EXE_NAME = 'Pineglow-Launcher-win-x64-single-file.exe';
 
 const args = process.argv.slice(2);
 const wantJson = args.includes('--json');
+const fullDownload = args.includes('--full');
 const tagArgIndex = args.indexOf('--tag');
 const explicitTag = tagArgIndex >= 0 ? args[tagArgIndex + 1] : null;
+const cdnArgIndex = args.indexOf('--cdn-base');
+const cdnBase = cdnArgIndex >= 0 ? (args[cdnArgIndex + 1] || '').replace(/\/+$/, '') : '';
 
 const checks = [];
 function record(name, ok, detail) {
@@ -79,22 +89,36 @@ async function readExpected(release) {
   return { tag, version: tag.replace(/^v/, ''), size: Number(size), sha256 };
 }
 
-/** Gitee 上的 exe 是否可下载：1 字节 Range，不落盘。 */
-async function probeGiteeExe(tag) {
-  const url = `${GITEE_REPO}/releases/download/${tag}/${EXE_NAME}`;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30000);
+function sizeFromContentRange(value) {
+  const match = /bytes\s+\d+-\d+\/(\d+)/i.exec(value || '');
+  return match ? Number(match[1]) : null;
+}
+
+/** 下载地址是否可达：先 HEAD，失败再试 1 字节 Range。不落盘。 */
+async function probeAsset(url) {
+  const common = { headers: { 'User-Agent': 'pineglow-mirror-check' }, redirect: 'follow' };
   try {
-    const res = await fetch(url, {
-      headers: { 'User-Agent': 'pineglow-mirror-check', Range: 'bytes=0-0' },
-      signal: controller.signal,
-      redirect: 'follow',
-    });
-    return { ok: res.status === 200 || res.status === 206, status: res.status, url };
+    const head = await fetch(url, { ...common, method: 'HEAD' });
+    if (head.ok) {
+      const size = Number(head.headers.get('content-length'));
+      return { ok: true, status: head.status, size: Number.isFinite(size) ? size : null, url };
+    }
+    const ranged = await fetch(url, { ...common, headers: { ...common.headers, Range: 'bytes=0-0' } });
+    const size = sizeFromContentRange(ranged.headers.get('content-range'));
+    return { ok: ranged.status === 200 || ranged.status === 206, status: ranged.status, size, url };
   } catch (error) {
-    return { ok: false, status: `请求失败：${error.message}`, url };
-  } finally {
-    clearTimeout(timer);
+    return { ok: false, status: `请求失败：${error.message}`, size: null, url };
+  }
+}
+
+async function downloadAndHash(url) {
+  try {
+    const res = await fetch(url, { headers: { 'User-Agent': 'pineglow-mirror-check' }, redirect: 'follow' });
+    if (!res.ok) return { ok: false, detail: `HTTP ${res.status}` };
+    const buffer = Buffer.from(await res.arrayBuffer());
+    return { ok: true, size: buffer.length, sha256: createHash('sha256').update(buffer).digest('hex') };
+  } catch (error) {
+    return { ok: false, detail: `请求失败：${error.message}` };
   }
 }
 
@@ -107,31 +131,52 @@ async function main() {
     process.exit(2);
   }
 
-  let gitee;
+  let manifest;
   try {
-    gitee = await fetchJson(`${GITEE_UPDATE}?t=${Date.now()}`, { headers: { Accept: 'application/json' } });
+    manifest = await fetchJson(`${GITEE_UPDATE}?t=${Date.now()}`, { headers: { Accept: 'application/json' } });
   } catch (error) {
     console.error(`无法读取 Gitee update.json：${error.message}`);
     process.exit(2);
   }
 
-  record('版本', String(gitee.version) === expected.version,
-    `Gitee=${gitee.version ?? '(缺失)'} · GitHub=${expected.version}`);
-  record('大小', Number(gitee.size) === expected.size,
-    `Gitee=${gitee.size ?? '(缺失)'} · GitHub=${expected.size}`);
-  record('SHA256', String(gitee.sha256 || '').toLowerCase() === expected.sha256,
-    `Gitee=${gitee.sha256 ?? '(缺失)'} · GitHub=${expected.sha256}`);
+  record('版本', String(manifest.version) === expected.version,
+    `清单=${manifest.version ?? '(缺失)'} · GitHub=${expected.version}`);
+  record('大小', Number(manifest.size) === expected.size,
+    `清单=${manifest.size ?? '(缺失)'} · GitHub=${expected.size}`);
+  record('SHA256', String(manifest.sha256 || '').toLowerCase() === expected.sha256,
+    `清单=${manifest.sha256 ?? '(缺失)'} · GitHub=${expected.sha256}`);
 
-  const probe = await probeGiteeExe(expected.tag);
-  record('Gitee exe 可下载', probe.ok, `HTTP ${probe.status} · ${probe.url}`);
+  const manifestUrl = String(manifest.url || '');
+  let assetUrl = manifestUrl || `${GITEE_REPO}/releases/download/${expected.tag}/${EXE_NAME}`;
+  if (cdnBase) {
+    record('下载地址走 CDN', manifestUrl.startsWith(cdnBase + '/'),
+      `清单 url=${manifestUrl || '(缺失)'} · 期望前缀=${cdnBase}/`);
+    assetUrl = `${cdnBase}/${EXE_NAME}`;
+  }
+
+  const probe = await probeAsset(assetUrl);
+  record('附件可下载', probe.ok, `HTTP ${probe.status} · ${assetUrl}`);
+  if (probe.size != null) {
+    record('附件大小', probe.size === expected.size, `实际=${probe.size} · GitHub=${expected.size}`);
+  }
+
+  if (fullDownload && probe.ok) {
+    const full = await downloadAndHash(assetUrl);
+    if (!full.ok) {
+      record('全文 SHA256', false, full.detail);
+    } else {
+      record('全文 SHA256', full.sha256 === expected.sha256 && full.size === expected.size,
+        `${full.size} bytes · sha256=${full.sha256.slice(0, 16)}…`);
+    }
+  }
 
   const allOk = checks.every((c) => c.ok);
   if (wantJson) {
-    console.log(JSON.stringify({ tag: expected.tag, ok: allOk, checks }, null, 2));
+    console.log(JSON.stringify({ tag: expected.tag, ok: allOk, assetUrl, checks }, null, 2));
   } else {
     console.log(allOk
-      ? `\nOK：Gitee 更新源与 GitHub ${expected.tag} 一致。`
-      : '\nFAIL：Gitee 更新源与 GitHub Release 不一致；用 `node scripts/mirror-gitee.mjs ' + expected.tag + '` 补传。');
+      ? `\nOK：更新源与 GitHub ${expected.tag} 一致。`
+      : '\nFAIL：更新源与 GitHub Release 不一致；Gitee 清单可用 `node scripts/mirror-gitee.mjs ' + expected.tag + '` 补传，CDN 用 `node scripts/publish-cdn.mjs` 重传。');
   }
   process.exit(allOk ? 0 : 1);
 }

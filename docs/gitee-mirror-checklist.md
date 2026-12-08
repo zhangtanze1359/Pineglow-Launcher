@@ -13,7 +13,7 @@ node scripts/mirror-gitee.mjs vX.Y.Z
 node scripts/check-gitee-mirror.mjs
 ```
 
-自检四项：版本 / 大小 / SHA256 / exe 可下载。任一项 ✘ 时脚本会直接打印对应的补传命令。
+自检覆盖：版本 / 大小 / SHA256 / 下载地址归属（CDN 模式）/ 附件可达与字节数；加 `--full` 会下载全文复算 SHA256。任一项 ✘ 时脚本会直接打印对应的处置命令。
 
 ## 2. 手动核对（自检脚本不可用时）
 
@@ -49,3 +49,31 @@ curl -sL https://gitee.com/ztz1359/pineglow-launcher/raw/master/update.json
 1. 本机执行 `mirror-gitee.mjs vX.Y.Z` 补传，再跑 `check-gitee-mirror.mjs`
 2. 补传成功后在发版记录里写一条，注明 CI 镜像失败原因
 3. 连续失败时回到 issue #3，不要通过放宽 workflow 超时或加 `continue-on-error` 绕过
+
+## 6. CDN 方案（OPEN-10 预研，2026-12-09）
+
+目标：exe 走对象存储 / CDN，Gitee 仓库根只保留轻量 `update.json`，绕开 runner → Gitee 的大文件跨国上传。
+
+**上传与校验（本地先跑通，发版轮次再进 workflow）**
+
+```bash
+# 需要 S3 兼容凭证：CDN_S3_ENDPOINT / CDN_S3_REGION / CDN_S3_BUCKET /
+# CDN_S3_ACCESS_KEY / CDN_S3_SECRET_KEY / CDN_PUBLIC_BASE
+node scripts/publish-cdn.mjs --file <exe> --key releases/vX.Y.Z/Pineglow-Launcher-win-x64-single-file.exe
+
+# 只验证已有地址（不上传）
+node scripts/publish-cdn.mjs --verify-only --url <公共读 URL> --expect-sha256 <hex>
+```
+
+脚本上传后会匿名下载全文并比对大小与 SHA-256；`--dry-run` 只打印签名后的 URL。
+
+**清单与自检口径**
+
+- `update.json` 的 `url` 指向 CDN，`fallbackUrl` 保持 GitHub Release；`update.json` 仍写 Gitee 仓库根。
+- 自检加 CDN 前缀：`node scripts/check-gitee-mirror.mjs --cdn-base https://cdn.example.com [--full]`
+  会额外校验「清单 url 以 CDN 开头」「CDN 附件可达」「字节数一致」，`--full` 再复算全文 SHA256。
+
+**边界**
+
+- 非发版轮次不改 `.github/workflows/*`；CI 接入与 Secrets 配置留到下一个发版轮次。
+- 选型未定（OSS / COS / R2 / S3）；`publish-cdn.mjs` 实现的是 S3 兼容签名，OSS/COS 需确认其 S3 兼容网关或另写适配。

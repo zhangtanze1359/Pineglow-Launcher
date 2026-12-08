@@ -79,6 +79,14 @@
 3. **发版轮次**（需授权）：配置 GitHub Secrets（AccessKey / SecretKey / bucket / 基础 URL）；新增 CDN 上传步骤；manifest 两处 `url` 改为 CDN、`fallbackUrl` 保持 GitHub；`update.json` 仍写 Gitee；`check-gitee-mirror.mjs` 改为按 CDN 校验；上传失败回退 GitHub 并明确降级。
 4. **收尾**：更新 `docs/gitee-mirror-checklist.md` 为 CDN 版；一次真实发版走通后销项。
 
+### 预研进度（2026-12-09，分支 `feat/v1.0.12-stage1`）
+
+- 已写 `scripts/publish-cdn.mjs`：S3 兼容 SigV4 上传（AWS S3 / R2 / MinIO），支持 `--dry-run`、`--verify-only`，上传后匿名下载全文复算 SHA-256。
+- 已升级 `scripts/check-gitee-mirror.mjs`：新增 `--cdn-base`（校验清单 `url` 前缀 + CDN 附件可达 + 字节数）与 `--full`（全文 SHA-256）。
+- 已更新 `docs/gitee-mirror-checklist.md` 第 6 节：CDN 上传/自检命令与边界。
+- **未做**：provider 选型、bucket 与凭证、真实上传、CI 接入（非发版轮次不动 workflow）。
+- **状态**：结构预研完成，`OPEN-10` 仍为「已复现待修」，随下一个发版轮次落地后销项。
+
 ### 验收条件
 
 - `node scripts/check-gitee-mirror.mjs` 四项全绿：版本 / 大小 / SHA256 / 附件可下载（下载 URL 为 CDN）。
