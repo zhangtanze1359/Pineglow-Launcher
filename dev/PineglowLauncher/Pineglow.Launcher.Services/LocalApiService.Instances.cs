@@ -342,6 +342,10 @@ public static partial class LocalApiService
 		string rawDir = JsonUtil.GetString(body.RootElement, "gameDirectory")?.Trim() ?? string.Empty;
 		string name = JsonUtil.GetString(body.RootElement, "name")?.Trim() ?? string.Empty;
 		string version = JsonUtil.GetString(body.RootElement, "minecraftVersion")?.Trim() ?? string.Empty;
+		// S1-02：从他家启动器接管时，把识别出的加载器一起带进实例配置，
+		// 否则用户接管了 Fabric/Forge 实例却显示「原版」，启动前检查也会按原版判断。
+		string loaderType = JsonUtil.GetString(body.RootElement, "loaderType")?.Trim() ?? string.Empty;
+		string loaderVersion = JsonUtil.GetString(body.RootElement, "loaderVersion")?.Trim() ?? string.Empty;
 
 		if (string.IsNullOrWhiteSpace(rawDir))
 		{
@@ -377,6 +381,24 @@ public static partial class LocalApiService
 		if (!string.IsNullOrWhiteSpace(name))
 		{
 			instance.Name = name;
+		}
+		if (!string.IsNullOrWhiteSpace(loaderType))
+		{
+			string loader = loaderType.Trim();
+			if (loader.Equals("Vanilla", StringComparison.OrdinalIgnoreCase) || loader.Equals("原版", StringComparison.OrdinalIgnoreCase))
+			{
+				instance.LoaderType = "Vanilla";
+				instance.LoaderVersion = string.Empty;
+			}
+			else if (ModLoaderInfo.TryParse(loader, out ModLoaderKind loaderKind))
+			{
+				instance.LoaderType = ModLoaderInfo.DisplayName(loaderKind);
+				instance.LoaderVersion = loaderVersion;
+			}
+			else
+			{
+				throw new InvalidOperationException("不认识的加载器类型：" + loaderType);
+			}
 		}
 
 		// 只改配置：此处不存在任何 File/Directory 写操作。
