@@ -93,6 +93,28 @@
 - 已入库：`scripts/check-gitee-mirror.mjs`（`66eebec`）、`release.yml` 上传超时 900s → 120s（`c637253`）、`docs/gitee-mirror-checklist.md`（`3cb55b0`）。
 - 相关 run：`48112489599`（v1.0.11）、`47120562623`（v1.0.10）。
 
+### 本轮收尾（2026-12-09）
+
+- **交付**
+  - GitHub issue #3：登记、三条更正/止血/实验评论、方案 2 执行清单；正文改为当前结论并补「核对注意事项」
+  - `scripts/check-gitee-mirror.mjs` 只读自检（提交 `66eebec`）
+  - `release.yml` 上传超时 900s → 120s（提交 `c637253`）
+  - `docs/gitee-mirror-checklist.md` 发版核对清单（提交 `3cb55b0`）
+  - 本项 OPEN-10 登记（提交 `17f0ec0`）
+  - 基线刷新至 `e145171`，本页基线引用同步（提交 `699407f`）
+- **验证**
+  - `node scripts/check-gitee-mirror.mjs` → exit 0（v1.0.11 四项全绿）
+  - 工作树四道门全绿：C# 1553 / 前端 545 / CSS 133 / 资源闭包通过
+  - `node scripts/check-release-consistency.cjs` → exit 0
+- **异常记录**
+  - 工作树首次全量跑时 C# 出现一次偶发失败（66 秒结束）；紧接的 C# 单跑与完整四道门均 1553 通过 / 0 失败，未复现。基线按全绿那次写入。
+- **结论**
+  - `release-notes` 不补记基线刷新：非用户可见、数字未变，记录已在提交、`docs/baseline.md` 与本页。
+- **未做 / 边界**
+  - CDN 结构性修复未开始；`update.json` 目前依赖本机补传维护；非发版轮次不改 workflow。
+- **下一步**
+  - 随下一个发版轮次按上文「落地步骤」执行；发版后照 `docs/gitee-mirror-checklist.md` 核对。
+
 ## 三、统一更新、验证与销项规则
 
 ### 状态与证据时效
