@@ -154,7 +154,7 @@
 | 端点 | 方法 | 用途 |
 |---|---|---|
 | `/api/sources` | GET | 下载源列表 + 测速 |
-| `/api/sources/auto-select` | POST | 兼容保留：只测速并返回建议，不再改配置（v1.0.10 起停用自动换源） |
+| `/api/sources/auto-select` | POST | 兼容保留：只测速并返回建议，不再改配置（v1.0.11 起停用自动换源） |
 | `/api/sources/select` | POST | 切换下载源 |
 
 ### 服务器（`/api/servers`）

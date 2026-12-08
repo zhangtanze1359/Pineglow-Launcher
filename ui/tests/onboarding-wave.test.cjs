@@ -120,7 +120,7 @@ test('新端点：扫描接管 / 复制配置 / 下载暂停续传', () => {
 	assert.match(api, /\/api\/downloads\/\$\{encodeURIComponent\(taskId\)\}\/resume/);
 	const routing = read('dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs');
 	assert.match(routing, /"onboarding"\), \(2, "scan"\)/);
-	// auto-select 路由保留只为兼容旧前端，v1.0.10 起不再应用到配置。
+	// auto-select 路由保留只为兼容旧前端，v1.0.11 起不再应用到配置。
 	assert.match(routing, /"auto-select"/);
 	assert.match(routing, /"duplicate"/);
 	assert.match(routing, /"pause"/);
