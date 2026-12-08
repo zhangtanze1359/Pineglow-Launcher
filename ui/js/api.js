@@ -960,8 +960,15 @@ SG.api = (() => {
 			return { ok: true };
 		},
 		// MR03：把已存在的游戏目录挂回实例列表；只写配置，不触碰文件。
-		async registerInstance(gameDirectory, name) {
-			const res = await _post('/api/instances/register', { gameDirectory: gameDirectory || '', name: name || '' });
+		// S1-02：可带上他家启动器识别出的版本 / 加载器，接管后实例配置与之一致。
+		async registerInstance(gameDirectory, name, meta) {
+			const payload = { gameDirectory: gameDirectory || '', name: name || '' };
+			if (meta && meta.minecraftVersion) payload.minecraftVersion = meta.minecraftVersion;
+			if (meta && meta.loaderType) {
+				payload.loaderType = meta.loaderType;
+				payload.loaderVersion = meta.loaderVersion || '';
+			}
+			const res = await _post('/api/instances/register', payload);
 			if (!res || !res.ok) throw new Error((res && res.message) || (res && res.error) || '添加失败');
 			return { ok: true, instance: res.instance || null };
 		},

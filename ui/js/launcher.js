@@ -266,6 +266,7 @@ function takeoverKindLabel(kind) {
 		hmcl: 'HMCL',
 		pcl2: 'PCL2',
 		prism: 'Prism',
+		multimc: 'MultiMC',
 		modrinth: 'Modrinth',
 		curseforge: 'CurseForge',
 		minecraft: uiText('原版 .minecraft', 'Vanilla .minecraft'),
@@ -300,29 +301,46 @@ async function openTakeoverDialog() {
 		try {
 			const res = await SG.api.getOnboardingCandidates();
 			const rows = (res.candidates || []).map(c => {
-				const status = c.complete
-					? uiText(`${c.versionCount} 个版本`, `${c.versionCount} versions`)
-					: uiText('文件不完整，接管后可能需要补齐', 'Incomplete; may need repair after takeover');
+				const detected = [c.minecraftVersion, c.loaderType && (c.loaderType + (c.loaderVersion ? ' ' + c.loaderVersion : ''))]
+					.filter(Boolean).join(' · ');
+				let status;
+				if (c.complete) {
+					status = uiText(`${c.versionCount} 个版本`, `${c.versionCount} versions`);
+				} else if (detected) {
+					status = c.needsRuntimeFiles
+						? uiText(`识别到 ${detected}；接管后需补齐运行文件`, `Detected ${detected}; runtime files need repair after takeover`)
+						: uiText(`识别到 ${detected}`, `Detected ${detected}`);
+				} else {
+					status = uiText('文件不完整，接管后可能需要补齐', 'Incomplete; may need repair after takeover');
+				}
+				const dataVersion = c.minecraftVersion ? ` data-takeover-version="${esc(c.minecraftVersion)}"` : '';
+				const dataLoader = c.loaderType
+					? ` data-takeover-loader="${esc(c.loaderType)}" data-takeover-loader-version="${esc(c.loaderVersion || '')}"`
+					: '';
 				return `<div class="takeover-row">
 					<div class="takeover-main"><b>${esc(takeoverKindLabel(c.kind))}</b><span>${esc(c.path)}</span>
 						<small class="${c.complete ? 'is-ok' : 'is-warn'}">${esc(status)}${c.isDefault ? uiText(' · 默认目录', ' · default') : ''}</small></div>
-					<button class="modal-btn primary" type="button" data-takeover-path="${esc(c.path)}" data-takeover-name="${esc(takeoverNameFromPath(c.path))}">${uiText('接管', 'Use')}</button>
+					<button class="modal-btn primary" type="button" data-takeover-path="${esc(c.path)}" data-takeover-name="${esc(takeoverNameFromPath(c.path))}"${dataVersion}${dataLoader}>${uiText('接管', 'Use')}</button>
 				</div>`;
 			}).join('');
 			list.innerHTML = rows || `<div class="empty-state">${uiText('没有扫描到已有游戏目录。可以手动填写路径。', 'No existing game folders found. Enter a path manually.')}</div>`;
 			list.querySelectorAll('[data-takeover-path]').forEach(btn => {
-				btn.addEventListener('click', () => doTakeover(btn.dataset.takeoverPath, btn.dataset.takeoverName));
+				btn.addEventListener('click', () => doTakeover(btn.dataset.takeoverPath, btn.dataset.takeoverName, {
+					minecraftVersion: btn.dataset.takeoverVersion || '',
+					loaderType: btn.dataset.takeoverLoader || '',
+					loaderVersion: btn.dataset.takeoverLoaderVersion || '',
+				}));
 			});
 		} catch (e) {
 			list.innerHTML = `<div class="empty-state">${uiText('扫描失败：', 'Scan failed: ')}${esc((e && e.message) || String(e))}</div>`;
 		}
 	};
-	const doTakeover = async (path, name) => {
+	const doTakeover = async (path, name, meta) => {
 		if (!path) return;
 		try {
-			const res = await SG.api.registerInstance(path, name || '');
+			const res = await SG.api.registerInstance(path, name || '', meta || null);
 			await loadState(true);
-			selectedInstanceId = (res && res.id) || selectedInstanceId;
+			selectedInstanceId = (res && res.instance && res.instance.id) || selectedInstanceId;
 			invalidate('home');
 			invalidate('installations');
 			const home = document.getElementById('view-home');

@@ -591,13 +591,14 @@ SG.createMockApi = function (delay) {
 			return this._mock({ ok: true });
 		},
 		// MR03：mock 侧同样只新增列表记录，不产生任何文件操作。
-		async registerInstance(gameDirectory, name) {
+		async registerInstance(gameDirectory, name, meta) {
+			const loader = (meta && meta.loaderType) || '';
 			const inst = {
 				id: 'reg-' + Date.now(),
 				name: (name || '').trim() || '已存在的实例',
 				gameDirectory: gameDirectory || '',
-				type: 'vanilla',
-				version: '',
+				type: loader ? loader.toLowerCase() : 'vanilla',
+				version: (meta && meta.minecraftVersion) || '',
 				savesCount: 0,
 				modsCount: 0,
 			};
