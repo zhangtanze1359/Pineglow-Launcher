@@ -218,7 +218,7 @@ seg = path.Trim('/').Split('/')   // ["api", "instances", "{id}", "launch", ...]
 - **顺序即优先级**：`ResolveRoute` 取第一个命中项，与原手工 `if` 链语义一致。
   典型约束：`instances/{id}/diagnose/cancel`（5 段）必须早于通用 `diagnose`（4 段）；
   `accounts/microsoft/device|poll` 必须早于 `accounts/microsoft` 的任意长度兜底。
-- 路由项 **88 条**（2026-11-28 实测 `node scripts/gen-api-inventory.cjs`；旧文记的 72 条是 2026-11-06 的值）。
+- 路由项 **101 条**（2026-12-09 实测 `node scripts/gen-api-inventory.cjs`；旧文记的 88 条是 2026-11-28 的值）。
 - 异常：`InvalidOperationException` → 400（业务错误）；其他 → 500。
 
 > **为什么改表**：2026-10-03 出过一次真实事故——要求段长 5/6/8 的 4 组守卫被嵌进

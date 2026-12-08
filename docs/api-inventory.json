@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-28T21:55:36.164Z",
+  "generated": "2026-12-08T19:46:10.552Z",
   "source": "dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs",
   "routes": [
     {
@@ -277,6 +277,12 @@
       "method": "POST",
       "segments": "4",
       "label": "启动游戏"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "4",
+      "label": "结束游戏"
     },
     {
       "kind": "Exact",
@@ -576,7 +582,7 @@
       "kind": "Exact",
       "method": "POST",
       "segments": "3",
-      "label": "首次自动选择下载源"
+      "label": "自动选源（已停用，仅返回测速建议）"
     },
     {
       "kind": "Exact",

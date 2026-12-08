@@ -1,4 +1,4 @@
-﻿# 松光启动器 · 项目知识库
+# 松光启动器 · 项目知识库
 
 > **最后核对日：2026-11-06**（视图数、服务数、端点表、安全机制均按该日源码实测重算）。
 > 本文档是项目知识库的**入口与目录**。涉及开发 / 设计 / 发布 / 排障任务时，先读本文档定位子文档，再以子文档正文为事实依据。
@@ -48,7 +48,7 @@
 | Linux x64 | 仅构建验证 | CI 编译 + 跑前端测试，但不保证能运行。桌面宿主依赖 Win32 P/Invoke（窗口控制、进程管理）与 WebView2，Linux 上缺失这些能力且无边界替代。 |
 | macOS x64 | 仅构建验证 | 同上，且 CI 的 `Run tests` 刻意跳过 macOS（Avalonia WinExe 主项目在 testhost 下无法加载 `Pineglow.Launcher.dll`，属测试宿主依赖解析问题）。 |
 - **前端视图**：**10 个**（home / installations / worlds / servers / content / skins / downloads / news / settings / playtime）。
-- **API**：端点表 59 条（路径口径）；源码为 **72 条 `ApiRoute` 路由项**（`LocalApiService.Routes.Count`，2026-11-06 实测，M1-1 起由手工 if 链改为可枚举表）。覆盖 health / state / instances / accounts / versions / downloads / update / config / worlds / content / java / stats / sources / servers（含 `instances/{id}/diagnose` AI 诊断）。
+- **API**：端点表 59 条（路径口径）；源码为 **101 条 `ApiRoute` 路由项**（2026-12-09 实测，M1-1 起由手工 if 链改为可枚举表）。覆盖 health / state / instances / accounts / versions / downloads / update / config / worlds / content / java / stats / sources / servers（含 `instances/{id}/diagnose` AI 诊断）。
 - **后端文件布局**：`LocalApiService` 已于 2026-11-06（M1-2）按域拆为 **18 个 partial 文件**，单文件 ≤ 600 行（拆分前 5,487 行）；文件清单见 [engineering.md](engineering.md) 第二节。**静态字段全部留在宿主文件**，因字段初始化顺序按声明文本顺序决定。
 - **API 安全边界**：每请求 `X-Pineglow-Token`（进程内 32 字节随机令牌，`FixedTimeEquals` 比较）+ Origin 回环同端口白名单 + AI 出站固定 allowlist + `PathSafetyGuard` 路径越界校验。**不是** CORS `*` 全放开。详见 [api-reference.md](api-reference.md) 1.1。
 - **崩溃分析**：`CrashAnalyzerService` 为纯规则引擎，已通过 `instances/{id}/diagnose` 暴露 + AI 增强（见 ai-diagnosis-plan.md）。
