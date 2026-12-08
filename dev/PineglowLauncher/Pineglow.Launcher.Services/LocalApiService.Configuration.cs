@@ -97,7 +97,7 @@ public static partial class LocalApiService
 			// 误删与下载源迁移无关的凭据（2026-11-22 独立复验阻断项）。
 			string normalizedSource = MirrorHelper.Normalize(config.DownloadSource);
 			// 旧 config.json 没有"手动选过"标记：非 official 的值只能是用户自己选的，
-			// 不能被首次自动测速覆盖。official 则允许自动测速再决定。
+			// 需要固化为手动选择（v1.0.10 起已无自动换源，不会再有程序代选的来源）。
 			bool legacyManualSource = !config.DownloadSourceUserSelected
 				&& !config.DownloadSourceAutoSelected
 				&& !normalizedSource.Equals("official", StringComparison.OrdinalIgnoreCase);

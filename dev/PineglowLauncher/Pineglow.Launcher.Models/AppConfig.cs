@@ -92,13 +92,13 @@ public sealed class AppConfig
 	public string DownloadSource { get; set; } = "official";
 
 	/// <summary>
-	/// 用户是否在设置里手动选过下载源。true 后首次自动测速不再覆盖用户选择。
-	/// 老配置没有该字段时为 false；首次自动测速成功后由 <c>/api/sources/auto-select</c> 置位。
+	/// 用户是否在设置里手动选过下载源。人工选择后置位，保证配置读入时不被迁移逻辑改写。
 	/// </summary>
 	public bool DownloadSourceUserSelected { get; set; }
 
 	/// <summary>
-	/// 首次自动测速是否已完成。用于避免每次启动都重新测速；若双源都不可达则不置位，下次再试。
+	/// 历史字段：旧版「首次自动测速」完成标记。v1.0.10 起自动换源已停用，不再置位；
+	/// 保留仅为兼容旧配置（含该字段的 config.json 仍可正常读入）。
 	/// </summary>
 	public bool DownloadSourceAutoSelected { get; set; }
 

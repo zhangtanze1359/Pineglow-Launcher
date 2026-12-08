@@ -667,20 +667,6 @@ SG.api = (() => {
 			const res = await _post('/api/sources/select', { key });
 			return { ok: !!res.ok, selected: res.selected || '', useMirror: !!res.useMirror };
 		},
-		/** 首次启动后台测速；已手动选过或已自动选过时后端会直接返回 applied=false。 */
-		async autoSelectSource() {
-			const res = await _post('/api/sources/auto-select', {});
-			return {
-				ok: !!res.ok,
-				applied: !!res.applied,
-				changed: !!res.changed,
-				selected: res.selected || '',
-				useMirror: !!res.useMirror,
-				officialLatencyMs: Number(res.officialLatencyMs),
-				bmclapiLatencyMs: Number(res.bmclapiLatencyMs),
-				reason: res.reason || '',
-			};
-		},
 		async getRemoteVersions(options) {
 			let local = options?.preferRemote ? null : (await _req('/api/versions')).local || [];
 			try {

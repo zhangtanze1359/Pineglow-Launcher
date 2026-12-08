@@ -22,6 +22,10 @@
 	--input2: #0c1211;
 	--log: #0b100f;
 	--overlay: #121918;
+	/* 首页封面无图时的三段底色 */
+	--cover-top: #1b2724;
+	--cover-mid: #15211e;
+	--cover-bottom: #101817;
 
 	/* 文本层级 */
 	--fg: #f0f4f2;
@@ -4883,7 +4887,7 @@ button:disabled {
 		radial-gradient(760px 280px at 12% -12%, rgba(82, 209, 168, 0.28), transparent 62%),
 		radial-gradient(560px 220px at 88% 4%, rgba(124, 199, 255, 0.15), transparent 64%),
 		radial-gradient(900px 340px at 55% 128%, rgba(82, 209, 168, 0.10), transparent 72%),
-		linear-gradient(180deg, #1b2724 0%, #15211e 52%, #101817 100%);
+		linear-gradient(180deg, var(--cover-top) 0%, var(--cover-mid) 52%, var(--cover-bottom) 100%);
 }
 .pg-cover::before {
 	content: "";
