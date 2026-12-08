@@ -210,7 +210,7 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("POST", 3, "清理缓存与日志", (ctx, _) => HandleCleanStorageAsync(ctx.Request, ctx.Response), (1, "storage"), (2, "clean")));
 		r.Add(ApiRoute.Exact("GET", 2, "下载源列表", (ctx, _) => HandleListSourcesAsync(ctx.Response), (1, "sources")));
 		r.Add(ApiRoute.Exact("POST", 3, "选择下载源", (ctx, _) => HandleSelectSourceAsync(ctx.Request, ctx.Response), (1, "sources"), (2, "select")));
-		r.Add(ApiRoute.Exact("POST", 3, "首次自动选择下载源", (ctx, _) => HandleAutoSelectSourceAsync(ctx.Response), (1, "sources"), (2, "auto-select")));
+		r.Add(ApiRoute.Exact("POST", 3, "自动选源（已停用，仅返回测速建议）", (ctx, _) => HandleAutoSelectSourceAsync(ctx.Response), (1, "sources"), (2, "auto-select")));
 
 		r.Add(ApiRoute.Exact("GET", 2, "服务器列表", (ctx, _) => HandleListServersAsync(ctx.Response), (1, "servers")));
 		r.Add(ApiRoute.Exact("POST", 2, "添加服务器", (ctx, _) => HandleAddServerAsync(ctx.Request, ctx.Response), (1, "servers")));

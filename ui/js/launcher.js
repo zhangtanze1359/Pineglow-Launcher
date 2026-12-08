@@ -163,7 +163,7 @@ function renderOnboarding() {
 	const acc = selectedAccountForUi();
 	const nameOk = isUsablePlayerName(acc);
 	const sourceOn = String(cfg.downloadSource || 'official') !== 'official';
-	const sourceText = sourceOn ? uiText('国内加速（BMCLAPI）已开启', 'China mirror (BMCLAPI) enabled') : uiText('官方源', 'Official source');
+	const sourceText = sourceOn ? uiText('国内镜像（BMCLAPI）已手动开启', 'China mirror (BMCLAPI) manually enabled') : uiText('官方源（默认）', 'Official source (default)');
 	const accountText = nameOk
 		? uiText(`将使用「${acc.userName}」`, `Playing as “${acc.userName}”`)
 		: uiText('先取一个玩家名（可跳过 Microsoft 登录）', 'Choose a player name (Microsoft login optional)');
@@ -194,7 +194,7 @@ function renderOnboarding() {
 				</li>
 				<li class="onboarding-step ${sourceOn ? 'is-done' : ''}" data-step="source">
 					<span class="onboarding-num">${sourceOn ? '✓' : '3'}</span>
-					<div class="onboarding-step-main"><b>${uiText('下载加速（可选）', 'Download speed (optional)')}</b><span id="onboardingSource">${esc(sourceText)}</span></div>
+					<div class="onboarding-step-main"><b>${uiText('下载源（可选）', 'Download source (optional)')}</b><span id="onboardingSource">${esc(sourceText)}</span></div>
 					<button class="onboarding-link" id="onboardingSourceBtn" type="button">${uiText('切换', 'Change')}</button>
 				</li>
 			</ol>
@@ -387,20 +387,6 @@ async function startOnboardingInstall() {
 			if (label) label.textContent = original;
 		}
 	}
-}
-
-async function autoSelectDownloadSource() {
-	try {
-		const res = await SG.api.autoSelectSource();
-		if (!res || !res.applied) return;
-		if (STATE && STATE.config) {
-			STATE.config.downloadSource = res.selected;
-			STATE.config.useMirror = res.useMirror;
-		}
-		invalidate('settings');
-		invalidate('home');
-		if (res.changed && res.selected === 'bmclapi') toast(t('onboarding.autoMirrorEnabled'));
-	} catch (e) { /* 后台测速失败不影响启动；设置页仍可手动切换 */ }
 }
 
 async function renderHome() {
@@ -4085,8 +4071,6 @@ async function init() {
 	if (SG.applyStaticI18n) SG.applyStaticI18n(document);
 	// 预取账户用于侧栏
 	loadAccounts().then(refreshSidebarAccount).catch(() => {});
-	// 首次打开（或用户还没手动选过）后台测速；不阻塞首屏，失败静默。
-	void autoSelectDownloadSource();
 	const startNav = (location.hash || '').replace('#', '');
 	// 资源页或新闻页等依赖 STATE 的视图必须先于首次渲染加载实例状态；
 	// 否则 #content 直进时 searchContentOptions 拿不到 gameVersion/loader。
@@ -4408,7 +4392,6 @@ SG.__test__ = {
 	renderOnboarding,
 	loadLatestRelease,
 	startOnboardingInstall,
-	autoSelectDownloadSource,
 	isUsablePlayerName,
 	loaderDisplayName,
 	getOnboardingLatest() { return { ...onboardingLatest }; },

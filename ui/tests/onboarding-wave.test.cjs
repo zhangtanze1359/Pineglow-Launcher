@@ -43,7 +43,7 @@ test('首页清单与侧栏七项导航：HTML 接线与脚本顺序', () => {
 test('首次安装顺序：先下载、再创建配置、最后启动', () => {
 	const src = read('ui/js/launcher.js');
 	const start = src.indexOf('async function startOnboardingInstall');
-	const end = src.indexOf('function autoSelectDownloadSource', start);
+	const end = src.indexOf('async function renderHome', start);
 	assert.ok(start > 0 && end > start, '必须存在 startOnboardingInstall');
 	const body = src.slice(start, end);
 	const download = body.indexOf('SG.api.downloadVersion');
@@ -110,18 +110,29 @@ test('下载任务卡：速度/剩余时间与暂停续传入口', () => {
 	assert.match(src, /dl\.speedZero/, '速度为 0 不能假装进行中');
 });
 
-test('新端点：扫描接管 / 复制配置 / 自动选源 / 下载暂停续传', () => {
+test('新端点：扫描接管 / 复制配置 / 下载暂停续传', () => {
 	const api = read('ui/js/api.js');
 	assert.match(api, /\/api\/onboarding\/scan/);
 	assert.match(api, /\/api\/instances\/.+\/duplicate/);
-	assert.match(api, /\/api\/sources\/auto-select/);
 	assert.match(api, /\/api\/loaders\?/);
 	assert.match(api, /\/api\/storage/);
 	assert.match(api, /\/api\/downloads\/\$\{encodeURIComponent\(taskId\)\}\/pause/);
 	assert.match(api, /\/api\/downloads\/\$\{encodeURIComponent\(taskId\)\}\/resume/);
 	const routing = read('dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs');
 	assert.match(routing, /"onboarding"\), \(2, "scan"\)/);
+	// auto-select 路由保留只为兼容旧前端，v1.0.10 起不再应用到配置。
 	assert.match(routing, /"auto-select"/);
 	assert.match(routing, /"duplicate"/);
 	assert.match(routing, /"pause"/);
+});
+
+test('下载源：默认官方，启动不再自动换源，BMCLAPI 只留高级设置手动选', () => {
+	const launcher = read('ui/js/launcher.js');
+	assert.ok(!/autoSelectSource|autoSelectDownloadSource/.test(launcher), '启动流程不得再调用自动换源');
+	const settings = read('ui/js/settings.js');
+	assert.match(settings, /id="set-advanced"/, '下载源入口必须在高级设置分区');
+	assert.match(settings, /id="btnSourceChange"/, '高级设置里必须保留手动切换入口');
+	const i18n = read('ui/js/i18n.js');
+	assert.match(i18n, /'set\.advancedSection': '高级设置'/);
+	assert.match(i18n, /'set\.advancedSection': 'Advanced'/);
 });

@@ -139,90 +139,28 @@ public static partial class LocalApiService
 	}
 
 	/// <summary>
-	/// 首次启动（或用户从未手动选过）时的后台测速。默认源仍是 official，只有 BMCLAPI
-	/// 明显更快时才切换，并写明原因，避免"悄悄换源"。
+	/// v1.0.10 起「首次自动换源」已停用：下载固定默认走官方源，BMCLAPI 只能由用户
+	/// 在设置页「高级设置」里手动选择。此端点保留只为兼容旧前端/旧脚本——
+	/// 它仍会测速并给出建议，但**不再写配置**，`applied` 恒为 false。
 	/// </summary>
 	private static async Task HandleAutoSelectSourceAsync(HttpListenerResponse response)
 	{
 		AppConfig config = LoadConfig();
-		if (config.DownloadSourceUserSelected)
-		{
-			await WriteJsonAsync(response, 200, new
-			{
-				ok = true,
-				applied = false,
-				changed = false,
-				selected = MirrorHelper.SelectedKey,
-				reason = "user-selected"
-			});
-			return;
-		}
-		if (config.DownloadSourceAutoSelected)
-		{
-			await WriteJsonAsync(response, 200, new
-			{
-				ok = true,
-				applied = false,
-				changed = false,
-				selected = MirrorHelper.SelectedKey,
-				reason = "already-auto-selected"
-			});
-			return;
-		}
-
 		using CancellationTokenSource cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
 		List<DownloadSourceInfo> sources = await MeasureSourcesAsync(cts.Token);
 		long officialMs = sources.FirstOrDefault(s => s.Key == "official")?.LatencyMs ?? -1;
 		long bmclapiMs = sources.FirstOrDefault(s => s.Key == "bmclapi")?.LatencyMs ?? -1;
-		if (officialMs < 0 && bmclapiMs < 0)
-		{
-			// 双源都不可达：不写"已完成"，下次启动再试。
-			await WriteJsonAsync(response, 200, new
-			{
-				ok = true,
-				applied = false,
-				changed = false,
-				selected = MirrorHelper.SelectedKey,
-				officialLatencyMs = officialMs,
-				bmclapiLatencyMs = bmclapiMs,
-				reason = "unavailable"
-			});
-			return;
-		}
-
-		string chosen = MirrorHelper.ChooseAutoSource(officialMs, bmclapiMs);
-		config = LoadConfig();
-		if (config.DownloadSourceUserSelected)
-		{
-			// 测速期间用户手动选了源，尊重用户。
-			await WriteJsonAsync(response, 200, new
-			{
-				ok = true,
-				applied = false,
-				changed = false,
-				selected = MirrorHelper.SelectedKey,
-				officialLatencyMs = officialMs,
-				bmclapiLatencyMs = bmclapiMs,
-				reason = "user-selected-during-probe"
-			});
-			return;
-		}
-
-		string previous = MirrorHelper.Normalize(config.DownloadSource);
-		config.DownloadSource = chosen;
-		config.UseMirror = !chosen.Equals("official", StringComparison.OrdinalIgnoreCase);
-		config.DownloadSourceAutoSelected = true;
-		SaveConfig(config);
 		await WriteJsonAsync(response, 200, new
 		{
 			ok = true,
-			applied = true,
-			changed = !previous.Equals(chosen, StringComparison.OrdinalIgnoreCase),
-			selected = chosen,
-			useMirror = config.UseMirror,
+			applied = false,
+			changed = false,
+			selected = MirrorHelper.Normalize(config.DownloadSource),
 			officialLatencyMs = officialMs,
 			bmclapiLatencyMs = bmclapiMs,
-			reason = chosen == "bmclapi" ? "bmclapi-faster" : "official-default"
+			// 仅作参考；是否切换由用户在高级设置里手动决定。
+			recommended = MirrorHelper.ChooseAutoSource(officialMs, bmclapiMs),
+			reason = "auto-select-disabled"
 		});
 	}
 

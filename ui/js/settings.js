@@ -362,6 +362,7 @@ async function renderSettings() {
 			<button type="button" data-settings-jump="set-update">${esc(t('set.updateSection'))}</button>
 			<button type="button" data-settings-jump="set-storage">${esc(t('set.storageName'))}</button>
 			<button type="button" data-settings-jump="set-logs">${esc(t('set.logsName'))}</button>
+			<button type="button" data-settings-jump="set-advanced">${esc(t('set.advancedSection'))}</button>
 		</div>
 		<div class="settings-grid">
 		<div class="settings-section" id="set-java">
@@ -399,16 +400,6 @@ async function renderSettings() {
 		<div class="settings-section" id="set-download">
 			<div class="section-heading">${esc(t('set.downloadSection'))}</div>
 			<div class="section-content">
-				<div class="setting-row">
-					<div class="setting-info">
-						<span class="setting-name">${esc(t('set.sourceName'))}</span>
-						<span class="setting-desc">${esc(t('set.sourceDesc'))}</span>
-					</div>
-					<div class="source-select" id="sourceSelect">
-						<button class="setting-btn" id="btnSourceChange">${esc(t('set.sourceCurrent', { name: sourceLabel(dlSource) }))}</button>
-					</div>
-				</div>
-				<div class="setting-divider"></div>
 				<div class="setting-row">
 					<div class="setting-info">
 						<span class="setting-name">${esc(t('set.fakeIpName'))}</span>
@@ -477,6 +468,20 @@ async function renderSettings() {
 			</div>
 		</div>
         </div>
+		<div class="settings-section" id="set-advanced">
+				<div class="section-heading">${esc(t('set.advancedSection'))}</div>
+				<div class="section-content">
+					<div class="setting-row">
+						<div class="setting-info">
+							<span class="setting-name">${esc(t('set.sourceName'))}</span>
+							<span class="setting-desc">${esc(t('set.sourceDesc'))}</span>
+						</div>
+						<div class="source-select" id="sourceSelect">
+							<button class="setting-btn" id="btnSourceChange">${esc(t('set.sourceCurrent', { name: sourceLabel(dlSource) }))}</button>
+						</div>
+					</div>
+				</div>
+			</div>
 		<div class="settings-section" id="set-account">
 			<div class="section-heading">${esc(t('set.accountSection'))}</div>
 			<div class="section-content">
