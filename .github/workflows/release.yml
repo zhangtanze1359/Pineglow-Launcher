@@ -374,8 +374,11 @@ jobs:
           # 用 curl 上传（runner 自带 curl.exe，大文件上传比 Invoke-RestMethod -Form 稳定）
           # Gitee attach_files API：POST multipart，字段 access_token + file
           # 跨国传输慢。超时历史：120s（从未够过）→ 300s（v1.0.8 实测 2×5 分钟仍传不完
-          # 53 MB，2026-11-24）→ 900s（当前）。单次 15 分钟 × 2 次尝试最坏 30 分钟；
-          # job 整体 timeout-minutes 必须大于它（见下）。
+          # 53 MB，2026-11-24）→ 900s（2026-12-03～12-09，两次 15 分钟仍 0 字节）→ 120s（当前）。
+          # 2026-12-09 收紧为 120s 快速失败：900s 从未换来一次成功，只让每次发版白等 30 分钟。
+          # 失败仍走 ::error:: 并写 mirror-status.json；缺的附件用本机
+          # `node scripts/mirror-gitee.mjs <tag>` 补传，再用 `scripts/check-gitee-mirror.mjs` 自检。
+          # 这是收紧，不是放宽：不放宽通过条件、不删步骤、不改 continue-on-error。
           # 本地实测同文件 46 秒传完——瓶颈是 runner 出口带宽，不是 Gitee。
           $attempt = 0
           $uploaded = $null
@@ -392,7 +395,7 @@ jobs:
               # 表现为"上传附件尝试 #1"后 2 秒内 exit 1、镜像静默失败（2026-11-24 v1.0.7 实测）。
               $escaped = $token.Replace('\', '\\').Replace('"', '\"')
               Set-Content -Path $curlCfg -Value ('header = "Authorization: token ' + $escaped + '"') -Encoding ascii
-              $resp = & curl.exe -sS -K $curlCfg -X POST "$api/releases/$($release.id)/attach_files" -F "file=@$exePath" --max-time 900
+              $resp = & curl.exe -sS -K $curlCfg -X POST "$api/releases/$($release.id)/attach_files" -F "file=@$exePath" --max-time 120
             } finally {
               Remove-Item $curlCfg -Force -ErrorAction SilentlyContinue
             }
