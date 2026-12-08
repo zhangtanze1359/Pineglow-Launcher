@@ -139,7 +139,7 @@ public static partial class LocalApiService
 	}
 
 	/// <summary>
-	/// v1.0.10 起「首次自动换源」已停用：下载固定默认走官方源，BMCLAPI 只能由用户
+	/// v1.0.11 起「首次自动换源」已停用：下载固定默认走官方源，BMCLAPI 只能由用户
 	/// 在设置页「高级设置」里手动选择。此端点保留只为兼容旧前端/旧脚本——
 	/// 它仍会测速并给出建议，但**不再写配置**，`applied` 恒为 false。
 	/// </summary>

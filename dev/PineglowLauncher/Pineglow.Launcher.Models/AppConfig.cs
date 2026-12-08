@@ -97,7 +97,7 @@ public sealed class AppConfig
 	public bool DownloadSourceUserSelected { get; set; }
 
 	/// <summary>
-	/// 历史字段：旧版「首次自动测速」完成标记。v1.0.10 起自动换源已停用，不再置位；
+	/// 历史字段：旧版「首次自动测速」完成标记。v1.0.11 起自动换源已停用，不再置位；
 	/// 保留仅为兼容旧配置（含该字段的 config.json 仍可正常读入）。
 	/// </summary>
 	public bool DownloadSourceAutoSelected { get; set; }

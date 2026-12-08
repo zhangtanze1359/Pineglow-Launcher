@@ -66,6 +66,9 @@ internal sealed class OutboundHttp
 	/// <summary>测试缝：非 null 时压过按代理配置构造出来的 AI 客户端。</summary>
 	private HttpClient? _aiOverride;
 
+	/// <summary>测试缝：非 null 时压过按代理配置构造出来的 API 客户端（测速、更新、账号等）。</summary>
+	private HttpClient? _apiOverride;
+
 	public OutboundHttp() : this(ProxySettings.None)
 	{
 	}
@@ -77,7 +80,7 @@ internal sealed class OutboundHttp
 		_clients = Build();
 	}
 
-	public HttpClient Api => _clients.Api;
+	public HttpClient Api => _apiOverride ?? _clients.Api;
 
 	public HttpClient Ai => _aiOverride ?? _clients.Ai;
 
@@ -136,6 +139,41 @@ internal sealed class OutboundHttp
 			if (_disposed) return;
 			_disposed = true;
 			owner.ReleaseAiOverride();
+		}
+	}
+
+	/// <summary>
+	/// 测试缝：替换 API 客户端，让测速等请求真实走 <c>SendAsync</c> 但不触碰外网。
+	/// 只影响 API 这一条；Dispose 即恢复。
+	/// </summary>
+	internal IDisposable OverrideApiClient(HttpClient client)
+	{
+		if (client == null) throw new ArgumentNullException(nameof(client));
+		lock (_gate)
+		{
+			_apiOverride = client;
+		}
+
+		return new ApiOverrideScope(this);
+	}
+
+	private void ReleaseApiOverride()
+	{
+		lock (_gate)
+		{
+			_apiOverride = null;
+		}
+	}
+
+	private sealed class ApiOverrideScope(OutboundHttp owner) : IDisposable
+	{
+		private bool _disposed;
+
+		public void Dispose()
+		{
+			if (_disposed) return;
+			_disposed = true;
+			owner.ReleaseApiOverride();
 		}
 	}
 
