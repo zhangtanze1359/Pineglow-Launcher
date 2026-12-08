@@ -1725,8 +1725,12 @@ input[type="range"]::-webkit-slider-thumb:hover {
 }
 
 /* ============================================================================
-   8. Worlds & Servers — Structured High-Density Cards (Fixes All Layout Bugs!)
+   8. Worlds & Servers — Structured High-Density Cards (Flagship Polish)
    ============================================================================ */
+#view-worlds .content-view,
+#view-servers .content-view {
+  padding-bottom: 48px;
+}
 .list-panel-head {
   display: flex;
   align-items: flex-end;
@@ -1750,26 +1754,55 @@ input[type="range"]::-webkit-slider-thumb:hover {
   font-size: 13px;
   color: var(--muted);
 }
+.list-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.list-panel-actions .search-box {
+  height: 36px;
+  min-width: 220px;
+}
+.list-panel-actions .btn-new,
+#btnAddServer.btn-new {
+  height: 36px;
+  padding: 0 15px;
+  border-radius: var(--r10);
+  font-size: 13px;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  line-height: 1;
+}
+#btnAddServer.btn-new svg {
+  width: 15px;
+  height: 15px;
+}
 
-/* Worlds Grid & Card */
+/* Worlds Grid & Card — 3-col on 1360px, crisp 2-col on 980px */
 .list-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(276px, 1fr));
   gap: 14px;
 }
 .world-card {
+  position: relative;
   display: grid;
   grid-template-columns: 46px minmax(0, 1fr);
   grid-template-rows: auto auto;
-  gap: 12px 14px;
+  gap: 0 14px;
   align-items: center;
   text-align: left;
-  padding: 16px 18px;
+  padding: 16px 18px 14px;
   border-radius: var(--r16);
   background: linear-gradient(180deg, var(--card-grad-top), var(--card-grad-bottom));
   border: 1px solid var(--hair);
   box-shadow: var(--shadow);
   cursor: pointer;
+  overflow: hidden;
+  transition: transform var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
 }
 .world-card:hover {
   transform: translateY(-2px);
@@ -1787,6 +1820,22 @@ input[type="range"]::-webkit-slider-thumb:hover {
   color: var(--accent-t);
   display: grid;
   place-items: center;
+  box-shadow: var(--specular-top);
+}
+.world-icon svg,
+.server-icon svg {
+  color: inherit;
+}
+/* Subtle semantic tint variation so multi-world grids scan effortlessly */
+.world-card:nth-child(3n+2) .world-icon {
+  background: linear-gradient(145deg, var(--moon-gold-soft), var(--card-2));
+  border-color: var(--moon-gold-border);
+  color: var(--moon-gold);
+}
+.world-card:nth-child(3n+3) .world-icon {
+  background: linear-gradient(145deg, var(--info-soft), var(--card-2));
+  border-color: var(--info-border);
+  color: var(--info);
 }
 .world-meta {
   grid-column: 2;
@@ -1815,18 +1864,52 @@ input[type="range"]::-webkit-slider-thumb:hover {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Crisp hairline separator above World footer row */
+.world-size,
+.world-card .world-btn {
+  margin-top: 14px;
+}
+.world-card::after {
+  content: "";
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 52px;
+  height: 1px;
+  background: var(--hair);
+  pointer-events: none;
+}
 .world-size {
   grid-column: 1 / 2;
   grid-row: 2;
   justify-self: start;
-  padding: 3px 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
   border-radius: 99px;
   background: var(--input);
   border: 1px solid var(--hair);
   font-family: var(--font-m);
   font-size: 11px;
+  font-weight: 550;
   color: var(--ink2);
   white-space: nowrap;
+  margin-top: 22px;
+}
+.world-size::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.78;
+}
+.world-card:nth-child(3n+2) .world-size::before {
+  background: var(--moon-gold);
+}
+.world-card:nth-child(3n+3) .world-size::before {
+  background: var(--info);
 }
 .world-card .world-btn {
   grid-column: 2;
@@ -1835,47 +1918,131 @@ input[type="range"]::-webkit-slider-thumb:hover {
   height: 30px;
   padding: 0 13px;
   font-size: 12px;
+  font-weight: 550;
   border-radius: var(--r8);
+  margin-top: 22px;
+}
+.world-card:hover .world-btn {
+  background: var(--accent-dim);
+  border-color: var(--accent-border);
+  color: var(--accent-t);
+}
+.world-card .world-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent-hover);
+  color: var(--ink);
 }
 
 /* Save Recovery Panel under Worlds */
 .recovery-panel {
   margin-top: 22px;
-  padding: 16px 18px;
+  padding: 18px 20px;
   border-radius: var(--r16);
-  background: var(--surface);
+  background: linear-gradient(180deg, var(--card-grad-top), var(--card-grad-bottom));
   border: 1px solid var(--hair);
+  box-shadow: var(--shadow-sm);
 }
 .recovery-panel .wb-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-family: var(--font-m);
   font-size: 11px;
-  letter-spacing: 0.1em;
+  font-weight: 650;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--ink2);
-  margin-bottom: 6px;
+  color: var(--accent-t);
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--hair);
+}
+.recovery-panel > p.ui-muted {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.recovery-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+.recovery-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: var(--r10);
+  background: var(--input);
+  border: 1px solid var(--hair);
+}
+.recovery-row:hover {
+  border-color: var(--hair2);
+  background: var(--card-2);
+}
+.recovery-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--fg);
+}
+.recovery-meta {
+  font-family: var(--font-m);
+  font-size: 11px;
+  color: var(--muted);
+  margin-right: auto;
+}
+.recovery-row .world-btn {
+  height: 28px;
+  padding: 0 11px;
+  font-size: 11.5px;
+  border-radius: var(--r8);
 }
 
-/* Servers Card (Single-row crisp telemetry + aligned action strip, zero orphan wraps!) */
+/* Servers Card — Crisp live-vs-offline visual hierarchy + aligned single-row footer */
 #serverList.list-grid {
   grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
 }
 .server-card {
+  position: relative;
   display: grid;
   grid-template-columns: 46px minmax(0, 1fr);
   gap: 14px;
   align-items: center;
   text-align: left;
-  padding: 16px 18px;
+  padding: 16px 18px 15px;
   border-radius: var(--r16);
   background: linear-gradient(180deg, var(--card-grad-top), var(--card-grad-bottom));
   border: 1px solid var(--hair);
   box-shadow: var(--shadow);
   cursor: pointer;
+  overflow: hidden;
+  transition: transform var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
 }
 .server-card:hover {
   transform: translateY(-2px);
   border-color: var(--accent-border);
   box-shadow: var(--shadow-lg);
+}
+/* Live online servers get subtle top-left emerald atmosphere */
+.server-card:has(.server-count:not(.offline)) {
+  background:
+    radial-gradient(240px 110px at 0% 0%, var(--accent-dim), transparent 70%),
+    linear-gradient(180deg, var(--card-grad-top), var(--card-grad-bottom));
+}
+.server-card:has(.server-count:not(.offline)) .server-icon {
+  background: linear-gradient(145deg, var(--accent-dim), var(--card-2));
+  border-color: var(--accent-border);
+  color: var(--accent-t);
+}
+/* Offline servers step back slightly for instant scannability */
+.server-card:has(.server-count.offline) .server-icon {
+  background: var(--input);
+  border-color: var(--hair);
+  color: var(--muted);
+}
+.server-card:has(.server-count.offline) .server-name {
+  color: var(--ink2);
 }
 .server-icon {
   width: 46px;
@@ -1886,6 +2053,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
   color: var(--info);
   display: grid;
   place-items: center;
+  box-shadow: var(--specular-top);
 }
 .server-meta {
   display: flex;
@@ -1933,8 +2101,8 @@ input[type="range"]::-webkit-slider-thumb:hover {
 .server-count {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px 9px;
+  gap: 6px;
+  padding: 3px 10px;
   border-radius: 99px;
   background: var(--accent-dim);
   border: 1px solid var(--accent-border);
@@ -1950,17 +2118,16 @@ input[type="range"]::-webkit-slider-thumb:hover {
   height: 6px;
   border-radius: 50%;
   background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 .server-count.offline {
-  background: var(--input);
-  border-color: var(--hair);
-  color: var(--muted);
-}
-.server-count.offline::before {
-  background: var(--dot-idle);
+  display: none;
 }
 .server-ping {
-  padding: 3px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
   border-radius: 99px;
   font-family: var(--font-m);
   font-size: 10.5px;
@@ -1984,6 +2151,13 @@ input[type="range"]::-webkit-slider-thumb:hover {
   border-color: var(--danger-border);
   background: var(--danger-soft);
 }
+.server-ping.ping-off::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--danger);
+}
 .server-card .server-btn {
   height: 30px;
   padding: 0 11px;
@@ -2000,6 +2174,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
   background: var(--accent);
   border-color: var(--accent-hover);
   color: var(--ink);
+  box-shadow: var(--shadow-accent);
 }
 .server-card .inst-more {
   width: 30px;
@@ -3248,6 +3423,80 @@ input[type="range"]::-webkit-slider-thumb:hover {
   border: 1px solid var(--hair2);
   border-radius: 18px;
   box-shadow: var(--shadow-lg);
+}
+.modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.modal-label {
+  font-family: var(--font-m);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--ink2);
+}
+.modal-input,
+.modal-select {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: var(--r10);
+  background: var(--input2);
+  border: 1px solid var(--hair2);
+  color: var(--fg);
+  font-size: 13px;
+  box-shadow: var(--specular-top);
+}
+#mSvHost,
+#mSvPort {
+  font-family: var(--font-m);
+}
+.modal-input:focus,
+.modal-select:focus {
+  border-color: var(--accent-border-strong);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+  outline: none;
+}
+.modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 14px;
+  margin-top: 6px;
+  border-top: 1px solid var(--hair);
+}
+.world-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.world-backups {
+  margin-top: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hair);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.world-backups .wb-label {
+  font-family: var(--font-m);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-t);
+}
+.wb-row {
+  padding: 10px 12px;
+  border-radius: var(--r10);
+  background: var(--input);
+  border: 1px solid var(--hair);
+}
+.wb-row:hover {
+  border-color: var(--hair2);
+  background: var(--card-2);
 }
 
 /* Raycast-grade Command Palette */
