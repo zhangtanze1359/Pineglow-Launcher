@@ -86,14 +86,7 @@
 
 - [ ] **1. 创建最小权限密钥**：腾讯云控制台 → 访问管理（CAM）→ API 密钥管理，新建子账号或专用 API 密钥；建桶期权限用下方「第 1 步 CAM 策略片段（建桶期）」，建桶完成后换成「运行期」片段，只保留 `PutObject` / `GetObject`。
 - [x] **2. 记录 APPID**：APPID `1555369029`，桶名 `pineglow-launcher-1555369029`，地域 `ap-guangzhou`（2026-12-09 控制台确认）。**不要使用文档示例 `1250000000`；必须从控制台「存储桶列表」复制完整桶名。**
-- [ ] **3. 配置本地环境变量**（只配进程 / 用户级，不写入仓库，不提交 `.env`）：
-  - `CDN_S3_ACCESS_KEY=<SecretId>`
-  - `CDN_S3_SECRET_KEY=<SecretKey>`
-  - `CDN_S3_REGION=ap-guangzhou`
-  - `CDN_S3_ADDRESSING=virtual`
-  - `CDN_S3_BUCKET=pineglow-launcher-1555369029`
-  - `CDN_S3_ENDPOINT=https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com`
-  - `CDN_PUBLIC_BASE=https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com`
+- [ ] **3. 配置本地环境变量**：按下方「第 3 步 .env 示例模板」创建本地 `.env`（放在仓库外），或直接设进程 / 用户级变量；**不要把 `.env` 放进仓库或提交**。
 - [ ] **4. 验证凭证（只读）**：用 `coscli` 或 `cos-nodejs-sdk-v5` 做一次 `HeadBucket` / `GetBucket` 只读调用；`publish-cdn.mjs --dry-run` 只校验环境变量是否齐全，不能代替鉴权验证。
 - [x] **5. 建桶与策略**：建桶完成（2026-12-09）：公有读私有写、单 AZ、版本控制关闭；匿名 `GET /` 返回 `403 AccessDenied`（列举已禁止），匿名 `GET /__cindy_probe_does_not_exist__.txt` 返回 `404 NoSuchKey`（匿名可读对象）。未单独加 Deny 策略——控制台预设已实测禁止匿名列举；若后续调整权限需复查。`healthcheck/ping.txt` 上传与删除待凭证就绪后补做。
 - [ ] **6. 发版轮次再接 CI**：把运行密钥写入 GitHub Secrets（至少 `CDN_S3_ACCESS_KEY` / `CDN_S3_SECRET_KEY` / `CDN_S3_BUCKET` / `CDN_S3_ENDPOINT` / `CDN_PUBLIC_BASE`）；非发版轮次不改 `.github/workflows/*`。
@@ -152,15 +145,35 @@
 
 > 第 4 步若用 `GetBucket` 而非 `HeadBucket` 验证，建桶期策略需临时加 `cos:GetBucket`；只做 `HeadBucket` 时无需列桶权限。
 
+#### 第 3 步 .env 示例模板
+
+> 模板只含公开的桶名 / 地域 / 域名；`SecretId` / `SecretKey` 用占位符，填好后不要提交。当前仓库 `.gitignore` 未忽略 `.env`，建议把 `.env` 放在仓库外（例如 `%USERPROFILE%\.pineglow\cdn.env`），或先补忽略规则。
+
+```dotenv
+# OPEN-10 · 腾讯云 COS（广州）
+# 桶已建：pineglow-launcher-1555369029；密钥只填本地，不要提交
+CDN_S3_ENDPOINT=https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com
+CDN_S3_REGION=ap-guangzhou
+CDN_S3_BUCKET=pineglow-launcher-1555369029
+CDN_S3_ADDRESSING=virtual
+CDN_S3_ACCESS_KEY=<SecretId>
+CDN_S3_SECRET_KEY=<SecretKey>
+# 可选：仅临时凭证需要
+# CDN_S3_SESSION_TOKEN=
+CDN_PUBLIC_BASE=https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com
+```
+
+> `publish-cdn.mjs` 只读 `process.env`，不会自动加载 `.env`。本机 Node 20.20.2 可用 `node --env-file=<本地 .env 路径> scripts/publish-cdn.mjs --file <exe> --key <key>`，或在 PowerShell 中逐行设置 `$env:...` 后再运行。
+
 ### 预研进度（2026-12-09，分支 `feat/v1.0.12-stage1`）
 
 - 已写 `scripts/publish-cdn.mjs`：S3 兼容 SigV4 上传（AWS S3 / R2 / MinIO，腾讯云 COS virtual-hosted），支持 `--dry-run`、`--verify-only`，上传后匿名下载全文复算 SHA-256。
 - 已升级 `scripts/check-gitee-mirror.mjs`：新增 `--cdn-base`（校验清单 `url` 前缀 + CDN 附件可达 + 字节数）与 `--full`（全文 SHA-256）。
 - 已更新 `docs/gitee-mirror-checklist.md` 第 6 节：CDN 上传/自检命令与边界。
 - **provider 选型已定（2026-12-09）**：腾讯云 COS 中国大陆 + 默认域名；`publish-cdn.mjs` 新增 `CDN_S3_ADDRESSING=virtual`，按 virtual-hosted 签名。
-- **未做**：bucket 与凭证、真实上传、CI 接入（非发版轮次不动 workflow）。建桶参数已写入 `docs/gitee-mirror-checklist.md` 第 6 节，待腾讯云 SecretId / SecretKey 与 APPID 后执行。
-- **建桶核验（2026-12-09）**：对口头提供的 `pineglow-launcher-1250000000`、`pineglow-launcher-1318456789`、`pineglow-launcher-1318000001` 三个桶名做匿名探测，广州 / 上海 / 北京 / 成都 / 南京 / 重庆均返回 `NoSuchBucket`；未登记任何实际桶名，待控制台截图或 SecretId / SecretKey 后重试。
-- **状态**：**凭证未就绪，待配置**；结构预研 + provider 选型完成，建桶 / 真实上传 / CI 接入未开始，待腾讯云 SecretId / SecretKey 与 APPID 配齐后随下一个发版轮次落地销项。
+- **未做**：凭证、真实上传、CI 接入（非发版轮次不动 workflow）。建桶已完成；桶参数与匿名验证见 `docs/gitee-mirror-checklist.md` 第 6 节，待腾讯云 SecretId / SecretKey 后执行上传。
+- **建桶核验（2026-12-09）**：早期对口头提供的 `pineglow-launcher-1250000000`、`pineglow-launcher-1318456789`、`pineglow-launcher-1318000001` 三个桶名做匿名探测，广州 / 上海 / 北京 / 成都 / 南京 / 重庆均返回 `NoSuchBucket`；随后控制台确认实际桶 `pineglow-launcher-1555369029`，匿名列举 403 / 匿名读对象通过，详见「状态与影响」。
+- **状态**：**建桶完成，待凭证与发版接入**；结构预研 + provider 选型完成，真实上传 / CI 接入未开始，待腾讯云 SecretId / SecretKey 配齐后随下一个发版轮次落地销项。
 
 ### 验收条件
 
