@@ -70,6 +70,36 @@ dotnet 门槛需要把 `C:\Windows\System32;C:\Windows` 前置于 PATH（否则 
 **规范**：验收、复验、要写进证据的测试数字，一律在 `D:/Projects/_worktrees/` 下的工作树里跑；
 主工作区只做源码改动与提交，不要在主工作区得出「多少条失败」的结论。
 
+### 补证（2026-12-10）：这条规则绑的是**可执行文件所在路径**，不是 cwd
+
+同一个 exe（写各后缀文件到 `%TEMP%`、开 `HttpListener`）的对照：
+
+| exe 所在位置 | 写 `%TEMP%` | `HttpListener` |
+| --- | --- | --- |
+| 主工作区之外（`C:\Users\...\Documents`、`D:\cindyprobe2`、`D:\Projects\cindyprobe3`） | 正常 | 正常 |
+| 主工作区 `D:\Projects\松光启动器` 及任意子目录 | 拒绝 | 句柄无效 |
+
+所以 11-15 那条「从主仓库目录启动的进程本身正常」只证明 **cwd 无关**，不证明 **进程无关**：
+同一个 exe 复制到工作区外跑就正常，反向亦然。目录 ACL 正常（`Administrators` FullControl，
+继承自 `D:\Projects`），不是 DACL、不是 reparse point，用 junction 指过去也照样被拦（按真实路径判定）
+——「建软链接 / 换盘符 / 换 cwd」这类办法都别试了。
+
+**同一条规则也是 NuGet 那个错的成因**：受限进程里 `Environment.GetFolderPath(CommonApplicationData)`
+拿不到路径 → `NuGet.XPlatMachineWideSetting..ctor()` → `Path.Combine(null, ...)` →
+`Value cannot be null (Parameter 'path1')`。看到它先怀疑「在哪儿跑的」，不要去改 `ALLUSERSPROFILE`、
+清 obj、`dotnet build-server shutdown`、`env -i`（都试过，无效）。
+
+**不成立的绕法**：`ArtifactsPath=<工作区之外的路径>` 把测试二进制重定向出去，能救大部分用例，
+但「按程序集位置往上找仓库源码」的守卫测试（`WorkflowInvariantTests`、`OutboundEndpointPolicyTests`、
+`DiagnosticBenchmarkTests`、`BuildLockFileTests`、`CollectionGuardTests` 等 47 条）会因此假红——
+看着像代码坏了，其实是二进制不在仓库里。要数字就按上面的规范在 `_worktrees/` 里跑。
+
+**复核（2026-12-10）**：`18828c6` 上在克隆副本里四道门全绿（C# 1568 通过 / 前端 545 / CSS 133 / closure 通过），
+`docs/baseline.md` 记的 `4e8489b` 判为「此后只改文档、数字仍成立」，无需刷新。
+
+另：全量跑一次会在 `%TEMP%` 留数千个 `pineglow-*` / `pg-*` / `mcmini-*` 目录，验收后可以清，
+不影响结论（它既不是失败原因，也不是判断依据）。
+
 ## 平台支持与已知缺口
 
 - 只支持 win-x64。README 与发布说明不得写成「三平台可用」；「CI 三格绿」≠「三平台能跑」。
