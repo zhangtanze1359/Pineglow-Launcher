@@ -151,6 +151,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | 时间（UTC+8） | 谁 | 改了什么 |
 |---|---|---|
 | 2026-12-10 06:05 | L3 | T-37 真宿主验收 `df91c11`：文件选择导入 PASS（`T37-test-mod.jar` 0→1 Mod，API 返回 modId/418 B，落盘 SHA-256 与 fixture 一致）；拖拽 `.jar` FAIL（全局 `drop-overlay` 显示“松开以导入整合包”、抽屉被压暗、`mod-drop-active` 未出现、无新增 Mod；拖拽后 API 仍 1 Mod）。根因 `launcher.js:4225` 对所有拖拽显示 `drop-overlay`，`figma.css:782` `z-index:9999;pointer-events:all` 截走 `mod-workspace` 的 dragover/drop。T-37 done（FAIL），T-24 回退 in_progress；证据 `docs/evidence/T-37-20261210-*` |
+| 2026-12-10 06:30 | L2 | T-37 拖拽修复提交 `3d1745f`：`hasJar` 识别 `application/java-archive` 与文件名，抽屉打开时全局遮罩不抢事件；同步 CSS 与 mod-manager 测试；已发 L3 二次真机验收 |
 | 2026-12-10 06:12 | L3 | T-37 真机结果：文件选择 PASS（导入成功、哈希一致）；拖拽 FAIL（全局 `drop-overlay` 拦截 `.jar`，`mod-drop-active` 未出现，松手未导入）。根因 `launcher.js:4225-4242` 全局 dragenter + `figma.css:782-788` z-index 9999；修复后需真机重验 |
 | 2026-12-10 06:02 | 用户 | 开 T-37 真宿主 UI 验收：重点验 WebView2 下拖拽导入与文件选择 |
 | 2026-12-10 05:58 | L3 | T-36 二次复核 `df91c11`：LocalModImport 9/9（`../evil.txt` `/evil.txt` 两条 Theory 均断言非 200/错误含非法路径/无落盘）、file-recovery 11/11、mod-manager 2/2、四门 C# 1602/前端 553/CSS 133/closure exit 0、`gen-api-inventory --check` OK 105 routes。CSS `mod-drop-active` 只描边不改布局；真实浏览器拖拽仍未验。T-24 技术 PASS 附该边界；证据 `docs/evidence/T-36-20261210-*` |
