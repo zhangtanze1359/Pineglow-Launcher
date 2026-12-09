@@ -15,16 +15,16 @@
 | L5 门禁 / 证据 | e66525e9 | Carlos 门禁、回归、baseline、证据归档 | 不改业务代码 |
 | L6 缺陷修复 / 主干守护 | 0fba6308 | 启动失败类缺陷、版本一致性、worktree 清理 | 不做新功能、不发布 |
 
-worktree 路径统一在 `D:/Projects/_worktrees/`，均从 `main@7fd101d` 切出：
+worktree 路径：已移到仓库内 `.cindy-worktrees/`（host 管理的会话工作树目录，已在 `.git/info/exclude` 忽略）。`pg-l3` / `pg-l5` 因目录被运行中的会话占用暂未移动，仍为 `D:/Projects/_worktrees/`。基线均为 `main@7fd101d`：
 
 | 线 | 路径 | 分支 |
 |---|---|---|
-| L1 | `D:/Projects/_worktrees/pg-l1-20261210` | `docs/l1-roadmap-20261210` |
-| L2 | `D:/Projects/_worktrees/pg-l2-20261210` | `feat/l2-20261210` |
+| L1 | `D:/Projects/松光启动器/.cindy-worktrees/l1-20261210` | `docs/l1-roadmap-20261210` |
+| L2 | `D:/Projects/松光启动器/.cindy-worktrees/l2-20261210` | `feat/l2-20261210` |
 | L3 | `D:/Projects/_worktrees/pg-l3-20261210` | `test/l3-20261210` |
-| L4 | `D:/Projects/_worktrees/pg-l4-20261210` | `release/l4-20261210` |
+| L4 | `D:/Projects/松光启动器/.cindy-worktrees/l4-20261210` | `release/l4-20261210` |
 | L5 | `D:/Projects/_worktrees/pg-l5-20261210` | `docs/l5-gates-20261210` |
-| L6 | `D:/Projects/_worktrees/pg-l6-20261210` | `fix/l6-20261210` |
+| L6 | `D:/Projects/松光启动器/.cindy-worktrees/l6-20261210` | `fix/l6-20261210` |
 
 ## 二、任务卡
 
@@ -41,7 +41,7 @@ worktree 路径统一在 `D:/Projects/_worktrees/`，均从 `main@7fd101d` 切�
 | T-07 | v1.1.0 候选冻结与 `release-notes/v1.1.0.md` | L1→L4 | backlog | 写明升级路径与已知限制，经独立复核后进阶段审批 | `.cindy/todos.md` 三 |
 | T-08 | OPEN-09 旧 CurseForge Key 风险复评 | L1 | backlog | 仅按四个触发条件复评，结论写回 `docs/open-items.md` | `docs/open-items.md` |
 | T-09 | v1.0.17 tag / Release 一致性修复 | L4 | claimed | tag 树与发布产物版本一致，`release-notes/v1.0.17.md` 在 tag 树里，`check-release-consistency` 退出 0 | 本轮实测 |
-| T-10 | update.json 镜像竞态修复后的常态验证 | L4 | backlog | 连续两次发版后 Gitee update.json 与 GitHub 清单一致 | `5f91ebf` |
+| T-10 | update.json 镜像竞态修复后的常态验证 | L4 | blocked | 连续两次发版后 Gitee update.json 与 GitHub 清单一致 | `5f91ebf` |
 | T-11 | 主工作区 `dotnet test` 假失败根因 | L6 | backlog | 定位外部规则来源或给出替代验收口径 | `.cindy/todos.md` 六 |
 | T-12 | 两处 POSIX 缺口（`PathsEqual` / `IsPathInside`） | L6 | backlog | 修复或明确标注仅影响非交付平台 | `.cindy/todos.md` 六 |
 | T-13 | 平台口径守卫：README 与发布说明不得写成三平台可用 | L5 | backlog | 有自动检查或人工证据 | `.cindy/todos.md` 六 |
@@ -50,7 +50,7 @@ worktree 路径统一在 `D:/Projects/_worktrees/`，均从 `main@7fd101d` 切�
 | T-16 | 复核 L2 已提交的 `1cffd71`（导出实例 .mcm）与 `02221c0`（删除本地版本） | L3 | review | 独立工作树重跑相关测试并给 PASS/FAIL | 本轮 |
 | T-17 | refs 已备份后的历史分支清理 | L6 | backlog | 只删已合并或明确的过期分支，保留 tag 与 bundle 备份 | `317bd618` 回执 |
 
-统计：17 张卡；`backlog` 14、`claimed` 2（T-09、T-14）、`review` 1（T-16）、其余 0。按车道：L1 3、L2 4、L3 3、L4 2、L5 2、L6 3。
+统计：17 张卡；`backlog` 13、`claimed` 2（T-09、T-14）、`blocked` 1（T-10）、`review` 1（T-16）、其余 0。按车道：L1 3、L2 4、L3 3、L4 2、L5 2、L6 3。
 
 ## 三、阻塞与待决策
 
@@ -60,11 +60,12 @@ worktree 路径统一在 `D:/Projects/_worktrees/`，均从 `main@7fd101d` 切�
 
 ### T-09 核对结果与修复方案（L4，2026-12-10 03:58，待用户批准）
 
-**只读实测**（worktree `D:/Projects/_worktrees/pg-l4-20261210`，HEAD `7fd101d`）
+**只读实测**（worktree `D:/Projects/松光启动器/.cindy-worktrees/l4-20261210`，HEAD `7fd101d`）
 - `v1.0.17` 是轻量 tag（`cat-file -t = commit`），指向 `18b56e3`；该树 `csproj` 为 `1.0.16`，`release-notes/v1.0.17.md` 不存在（`cat-file -e` exit 128）。
 - `node scripts/check-release-consistency.cjs` exit 1：`csproj=1.0.16 · 最新说明=v1.0.16.md · 最新 tag=v1.0.17`，报错「v1.0.17 这个 tag 的树里没有 release-notes/v1.0.17.md」。
 - GitHub tag ref：type `commit`、sha `18b56e3`；Release `target_commitish=main`、published `19:38:29Z`；manifest version 1.0.17、sha256 `9ae788b1…`、size 53,597,667；Gitee `update.json` 同为 1.0.17 / `9ae788b1…`。
 - 原发布提交 `642159c`（含 csproj 1.0.17 与 release-notes/v1.0.17.md）是 `18b56e3` 的祖先，仍在 main 历史里。
+- 注：04:01 复核时 `pg-l4-20261210` 工作树已被并行清理；分支 `release/l4-20261210` 仍在 `7fd101d`，后续执行前需从该分支重建工作树。
 
 **影响面**
 1. 任何按 tag 重跑 release 都会用 1.0.16 的 csproj 构建，覆盖现有 1.0.17 资产/清单，风险高。
@@ -73,16 +74,25 @@ worktree 路径统一在 `D:/Projects/_worktrees/`，均从 `main@7fd101d` 切�
 4. 已下载客户端不受影响：CDN `releases/v1.0.17/` 对象与 update.json 仍是 1.0.17。
 
 **修复选项（均需用户批准，L4 未执行任何 tag/Release/版本号变更）**
-- **A 最小修复**：把 tag ref 指回 `642159c`（建议走 GitHub API PATCH ref，不触发新 workflow），保留现有 Release 资产与 update.json；预期 `check-release-consistency` exit 0。风险是 force-move tag 会影响已 fetch 的引用。
+- **A 最小修复**：把 tag ref 指回 `642159c`（GitHub API PATCH ref）。注意 `release.yml` 监听 `push tags: v*`，ref 更新可能触发一次从 `642159c`（1.0.17 正确源）的完整重建；执行时要么立即取消该 run，要么接受重建并复核资产。保留/重建后 update.json 仍应为 1.0.17，`check-release-consistency`（本地 `fetch --tags --force` 后）预期 exit 0。风险是 force-move tag 影响已 fetch 的引用。
 - **B 正式重切**：从 `642159c` 重打 tag，删旧 Release 后重跑发布，重建资产/清单；工作量与风险最大。
 - **C 撤销 v1.0.17**：删 Release/tag，跑 `sync-update-json` 把 update.json 回 1.0.16，CDN 对象可保留；与 `18b56e3` 回退意图一致，但放弃 save-recovery 修复发布。
 - 建议：确认仍要发 1.0.17 → A；确认跟随 `18b56e3` 回退 → C。
+
+### T-10 现状（L4，2026-12-10 04:00）
+
+- 镜像竞态修复 `362f4c7` 于 03:09:34 落地；此后只有一次发版：v1.0.17 重建（published `19:38:29Z`）。v1.0.16 重发（`19:06:54Z`）在修复前，不计入。
+- 当前 Gitee `update.json` 与 GitHub `v1.0.17` manifest 三项一致：version 1.0.17、sha256 `9ae788b1…`、size 53,597,667（`match=True`）。
+- 验收要求「连续两次发版后一致」还差第二次；且 T-09 未决前不应再发版。
+- 结论：T-10 阻塞，待 T-09 拍板并完成下一次授权发版后复验关闭。
 
 ## 四、变更记录
 
 | 时间（UTC+8） | 谁 | 改了什么 |
 |---|---|---|
+| 2026-12-10 04:02 | L0 | L2 反馈 `_worktrees/` 写入被目录授权拒绝；已把 l1/l2/l4/l6 移到仓库内 `.cindy-worktrees/`，l3/l5 待占用解除后移动 |
 | 2026-12-10 03:50 | L0 | 建立本看板；建 6 条车道 worktree（`main@7fd101d`）；初版 17 张任务卡 |
 | 2026-12-10 03:52 | L0 | 第一轮六条分工卡已下发（均返 `queued`，但队列清空、历史无记录，判定未落库） |
 | 2026-12-10 03:55–03:57 | L0 | 逐条重发并核对落库；六条会话均已进入 `running`（L2 03:55:38，其余 03:56:51）；12 份回执原文存 `.cindy/coordination/receipts/` |
 | 2026-12-10 03:58 | L4 | T-09 只读核对完成；修复方案 A/B/C 与影响面写入看板，等待用户批准（未执行 tag/Release 变更） |
+| 2026-12-10 04:00 | L4 | T-10 核对：竞态修复后仅 1 次发版，当前 update.json 与 v1.0.17 清单一致；标 `blocked`，待第二次发版 |

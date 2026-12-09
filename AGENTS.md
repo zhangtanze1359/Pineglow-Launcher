@@ -1,7 +1,7 @@
 # AGENTS.md · 松光启动器（Pineglow Launcher）
 
 > 任何 agent 在本仓库开工前先读本文件。它取代「凭印象猜规矩」。
-> 项目根：`D:/Projects/松光启动器`。并行工作只在 `D:/Projects/_worktrees/`。
+> 项目根：`D:/Projects/松光启动器`。并行工作只在 `D:/Projects/_worktrees/`；Cindy 会话工作树放仓库内 `.cindy-worktrees/`（host 管理、已在 `.git/info/exclude` 忽略），两者择一。
 
 ## 是什么
 
@@ -154,7 +154,7 @@ dotnet 门槛需要把 `C:\Windows\System32;C:\Windows` 前置于 PATH（否则 
 
 1. 一条线一个 owner；任务的 `owner` 与状态写在看板上，只接自己名下 `claimed` / `in_progress` 的卡。
 2. 同一文件同一时间只允许一个会话改；跨线改动先在 board 申请，得到 owner 或 L0 同意。
-3. 代码改动一律在自己的 worktree/分支完成；主工作树只做只读排查与合并，main 不接受执行会话直接提交。
+3. 代码改动一律在自己的 worktree/分支完成；worktree 用 `D:/Projects/_worktrees/` 或仓库内 `.cindy-worktrees/`（后者供目录授权只覆盖项目根时使用）。主工作树只做只读排查与合并，main 不接受执行会话直接提交。
 4. `tag` / `Release` / CDN / Gitee `update.json` / 版本号只能由 L4 执行；其他线需要发版时提交发布请求。
 5. 收尾回写 board：完成 / 阻塞 / 待决策 + 提交或 PR 链接；执行者不自签验收。
 6. 发现同文件被他人改过，立即停手并在 board 标 `conflict`，交 L0 裁决，不覆盖。
