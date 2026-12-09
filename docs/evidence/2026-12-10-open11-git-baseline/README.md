@@ -126,3 +126,4 @@ node D:/Projects/松光启动器/docs/evidence/2026-12-10-open11-git-baseline/ve
 - `open11-live-falsify.json` / `open11-live-verdict.json`：local 实例的 falsify 与 PASS 回执字段。
 - `open11-live-falsify-root.json` / `open11-live-verdict-root.json`：root 市场版的复验回执（03:17 完整重启后）。
 - `open11-final-regression-root.json`：local 卸载后的最终回归回执（单元 4/4 + root run/falsify + 双轴 + 审计链）。
+- `open11-final-regression-summary.md`：最终回归汇总（环境、证据链、复跑入口与边界）。
