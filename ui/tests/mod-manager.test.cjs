@@ -14,6 +14,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const API_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'api-mock.js'), 'utf8') +
 	fs.readFileSync(path.join(ROOT, 'ui', 'js', 'api.js'), 'utf8');
 const LAUNCHER_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'launcher.js'), 'utf8');
+const FIGMA_CSS = fs.readFileSync(path.join(ROOT, 'ui', 'css', 'figma.css'), 'utf8');
 
 function makeStubBrowser(fetchHandler) {
 	const fetchCalls = [];
@@ -60,6 +61,19 @@ test('T-24 static scan: Mod 抽屉有本地导入按钮、文件选择与拖拽�
 	assert.ok(block.includes('SG.api.importLocalMod('), '导入必须走专用 API');
 	assert.ok(block.includes("addEventListener('drop'"), '必须支持拖拽 .jar');
 	assert.ok(block.includes("addEventListener('dragover'"), '拖拽时要有可投放反馈');
+	assert.ok(block.includes('application/java-archive'), 'dragover 必须按 MIME 识别 .jar');
+});
+
+test('T-37 static scan: 全局拖拽遮罩给 Mod 抽屉让路，且遮罩不吞掉事件', () => {
+	const start = LAUNCHER_JS.indexOf('function isModDrawerDropTarget(');
+	const block = LAUNCHER_JS.slice(start, LAUNCHER_JS.indexOf('function showDropOverlay()', start));
+	assert.ok(block.includes('isModDrawerDropTarget'), '全局拖拽必须识别 Mod 抽屉');
+	assert.ok(block.includes('#modalHost[data-drawer="true"] #modWorkspace'), '识别范围限定在打开的 Mod 抽屉');
+	assert.ok(block.includes('hideDropOverlay()'), '进入 Mod 抽屉后必须隐藏整合包遮罩');
+
+	const active = FIGMA_CSS.match(/\.drop-overlay\.active\s*\{[^}]*\}/);
+	assert.ok(active, '必须找到 drop-overlay 激活规则');
+	assert.ok(active[0].includes('pointer-events: none'), '遮罩不得拦截拖放事件');
 });
 
 test('T-24: live importLocalMod 把文件名与 base64 发到 mods/import', async () => {

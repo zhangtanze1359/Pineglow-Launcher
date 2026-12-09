@@ -1307,7 +1307,7 @@ async function openModManager(inst, options) {
    importInput.onchange=()=>{const file=importInput.files&&importInput.files[0];if(file)importLocalModFile(file);};
  }
  if(workspace){
-   const hasJar=e=>Array.from(e.dataTransfer&&e.dataTransfer.items||[]).some(i=>i.kind==='file'&&/\.jar$/i.test(i.type||i.name||''))||Array.from(e.dataTransfer&&e.dataTransfer.files||[]).some(f=>/\.jar$/i.test(f.name));
+   const hasJar=e=>Array.from(e.dataTransfer&&e.dataTransfer.items||[]).some(i=>i.kind==='file'&&(/\.jar$/i.test(i.name||'')||i.type==='application/java-archive'))||Array.from(e.dataTransfer&&e.dataTransfer.files||[]).some(f=>/\.jar$/i.test(f.name));
    workspace.addEventListener('dragover',e=>{if(hasJar(e)){e.preventDefault();e.dataTransfer.dropEffect='copy';workspace.classList.add('mod-drop-active');}});
    workspace.addEventListener('dragleave',()=>workspace.classList.remove('mod-drop-active'));
    workspace.addEventListener('drop',e=>{workspace.classList.remove('mod-drop-active');const file=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];if(file&&/\.jar$/i.test(file.name)){e.preventDefault();importLocalModFile(file);}});
@@ -4220,14 +4220,25 @@ async function init() {
 }
 
 /* ---------------- 拖拽导入整合包 ---------------- */
+function isModDrawerDropTarget(e) {
+	const target = e.target;
+	return !!(target && target.closest && target.closest('#modalHost[data-drawer="true"] #modWorkspace'));
+}
+
 function wireDragImport() {
 	let counter = 0;
 	window.addEventListener('dragenter', (e) => {
 		e.preventDefault();
+		// Mod 抽屉自己接收 .jar；全局整合包遮罩此时不能抢事件，也不能显示。
+		if (isModDrawerDropTarget(e)) { counter = 0; hideDropOverlay(); return; }
 		counter++;
 		showDropOverlay();
 	});
-	window.addEventListener('dragover', (e) => { e.preventDefault(); });
+	window.addEventListener('dragover', (e) => {
+		e.preventDefault();
+		// 从抽屉外拖进来时遮罩可能已经显示；进入抽屉后立即让位。
+		if (isModDrawerDropTarget(e)) { counter = 0; hideDropOverlay(); }
+	});
 	window.addEventListener('dragleave', (e) => {
 		e.preventDefault();
 		if (--counter <= 0) { counter = 0; hideDropOverlay(); }
@@ -4236,6 +4247,7 @@ function wireDragImport() {
 		e.preventDefault();
 		counter = 0;
 		hideDropOverlay();
+		if (isModDrawerDropTarget(e)) return;
 		const files = e.dataTransfer && e.dataTransfer.files;
 		if (!files || !files.length) return;
 		handleImportFiles(files);

@@ -785,7 +785,8 @@ svg { display: block; }
 	display: flex; align-items: center; justify-content: center;
 	opacity: 0; pointer-events: none; transition: opacity 0.15s;
 }
-.drop-overlay.active { opacity: 1; pointer-events: all; }
+/* 覆盖层只做视觉提示：拖放事件必须留给页面本身（Mod 抽屉要接收 .jar）。 */
+.drop-overlay.active { opacity: 1; pointer-events: none; }
 .drop-box {
 	border: 2px dashed var(--green, var(--green));
 	border-radius: 18px; padding: 40px 56px;
