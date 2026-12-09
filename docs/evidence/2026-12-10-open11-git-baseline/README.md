@@ -81,6 +81,8 @@
 
 回执见 `open11-live-falsify-root.json` 与 `open11-live-verdict-root.json`。root 与 local 两次结果一致，确认 `baseRef` 已在市场版生效。
 
+验证完成后已卸载 local 开发副本 `_ns__local__carlos-flow`，本地安装目录已删除；root 市场版、gate-state 与 PASS 记录保留，`carlos_manage status` 仍为 `stage=complete`。
+
 ## 复跑命令
 
 ```powershell
