@@ -1,0 +1,9 @@
+✔ 版本：清单=1.0.17 · GitHub=1.0.17
+✔ 大小：清单=53597667 · GitHub=53597667
+✔ SHA256：清单=9ae788b19ce91996f2a6552e57057ce5e940c8c284de2bff9ebaf7d1c963e89d · GitHub=9ae788b19ce91996f2a6552e57057ce5e940c8c284de2bff9ebaf7d1c963e89d
+✔ 下载地址走 CDN：清单 url=https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com/releases/v1.0.17/Pineglow-Launcher-win-x64-single-file.exe · 期望前缀=https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com/releases/v1.0.17/
+✔ 附件可下载：HTTP 200 · https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com/releases/v1.0.17/Pineglow-Launcher-win-x64-single-file.exe
+✔ 附件大小：实际=53597667 · GitHub=53597667
+✔ 全文 SHA256：53597667 bytes · sha256=9ae788b19ce91996…
+
+OK：更新源与 GitHub v1.0.17 一致。
