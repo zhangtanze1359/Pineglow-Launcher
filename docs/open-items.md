@@ -87,7 +87,7 @@
 - [ ] **1. 创建最小权限密钥**：腾讯云控制台 → 访问管理（CAM）→ API 密钥管理，新建子账号或专用 API 密钥；建桶期权限用下方「第 1 步 CAM 策略片段（建桶期）」，建桶完成后换成「运行期」片段，只保留 `PutObject` / `GetObject`。
 - [x] **2. 记录 APPID**：APPID `1555369029`，桶名 `pineglow-launcher-1555369029`，地域 `ap-guangzhou`（2026-12-09 控制台确认）。**不要使用文档示例 `1250000000`；必须从控制台「存储桶列表」复制完整桶名。**
 - [ ] **3. 配置本地环境变量**：按下方「第 3 步 .env 示例模板」创建本地 `.env`（放在仓库外），或直接设进程 / 用户级变量；**不要把 `.env` 放进仓库或提交**。
-- [ ] **4. 验证凭证（只读）**：用 `coscli` 或 `cos-nodejs-sdk-v5` 做一次 `HeadBucket` / `GetBucket` 只读调用；`publish-cdn.mjs --dry-run` 只校验环境变量是否齐全，不能代替鉴权验证。
+- [ ] **4. 验证凭证与发布链路**：按下方「第 4 步 验证命令清单」逐条执行；先跑环境变量与 `healthcheck/ping.txt` 上传 / 匿名读，再用真实 exe 上传 + `--verify-only` + `check-gitee-mirror --cdn-base … --full` 验收；`--dry-run` 不能代替鉴权验证。
 - [x] **5. 建桶与策略**：建桶完成（2026-12-09）：公有读私有写、单 AZ、版本控制关闭；匿名 `GET /` 返回 `403 AccessDenied`（列举已禁止），匿名 `GET /__cindy_probe_does_not_exist__.txt` 返回 `404 NoSuchKey`（匿名可读对象）。未单独加 Deny 策略——控制台预设已实测禁止匿名列举；若后续调整权限需复查。`healthcheck/ping.txt` 上传与删除待凭证就绪后补做。
 - [ ] **6. 发版轮次再接 CI**：把运行密钥写入 GitHub Secrets（至少 `CDN_S3_ACCESS_KEY` / `CDN_S3_SECRET_KEY` / `CDN_S3_BUCKET` / `CDN_S3_ENDPOINT` / `CDN_PUBLIC_BASE`）；非发版轮次不改 `.github/workflows/*`。
 - [ ] **7. 安全边界**：SecretId / SecretKey 不进仓库、不进聊天、不进构建日志；如泄露立即在 CAM 禁用并轮换；建桶用的临时密钥在完成后回收。
@@ -164,6 +164,56 @@ CDN_PUBLIC_BASE=https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.c
 ```
 
 > `publish-cdn.mjs` 只读 `process.env`，不会自动加载 `.env`。本机 Node 20.20.2 可用 `node --env-file=<本地 .env 路径> scripts/publish-cdn.mjs --file <exe> --key <key>`，或在 PowerShell 中逐行设置 `$env:...` 后再运行。
+
+#### 第 4 步 验证命令清单
+
+> 在仓库根目录运行；`$EnvFile` 指向本地 `.env`（建议放在仓库外）。命令 2 会写一个 `healthcheck/ping.txt` 测试对象，命令 4 才会写真实 exe；其余为只读校验。
+
+```powershell
+# 在仓库根目录运行；先指向本地 .env（建议仓库外）
+$EnvFile = "$env:USERPROFILE\.pineglow\cdn.env"
+$Base = "https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com"
+
+# 1) 环境变量齐全（只打印键名和 OK/MISSING，不打印密钥值）
+Test-Path $EnvFile
+node --env-file="$EnvFile" -e "for (const k of ['CDN_S3_ENDPOINT','CDN_S3_REGION','CDN_S3_BUCKET','CDN_S3_ADDRESSING','CDN_S3_ACCESS_KEY','CDN_S3_SECRET_KEY','CDN_PUBLIC_BASE']) console.log(k, process.env[k] ? 'OK' : 'MISSING')"
+
+# 2) 凭证连通性：上传 healthcheck/ping.txt，脚本自动匿名下载并复算 SHA-256
+"open10 $(Get-Date -Format o)" | Set-Content -LiteralPath "$env:TEMP\open10-ping.txt" -Encoding utf8
+node --env-file="$EnvFile" scripts/publish-cdn.mjs --file "$env:TEMP\open10-ping.txt" --key healthcheck/ping.txt
+
+# 3) 匿名访问边界：列举 403、对象 200、缺失对象 404
+curl.exe -s -o NUL -w "%{http_code}\n" "$Base/?list-type=2"
+curl.exe -s -o NUL -w "%{http_code}\n" "$Base/healthcheck/ping.txt"
+curl.exe -s -o NUL -w "%{http_code}\n" "$Base/__open10_missing__.txt"
+
+# 4) 发布产物：上传 exe 并匿名复算（替换 <exe 路径> 与 <tag>）
+$Exe = "<exe 路径>"
+$Tag = "<tag，如 v1.1.0>"
+$Key = "releases/$Tag/Pineglow-Launcher-win-x64-single-file.exe"
+node --env-file="$EnvFile" scripts/publish-cdn.mjs --file "$Exe" --key "$Key"
+
+# 5) 已有 URL 单独复验（替换 <sha256> 与 <bytes>）
+node scripts/publish-cdn.mjs --verify-only --url "$Base/$Key" --expect-sha256 "<sha256>" --expect-size "<bytes>"
+
+# 6) 更新链四项 + 全文 SHA256
+node scripts/check-gitee-mirror.mjs --tag "$Tag" --cdn-base "$Base/releases/$Tag" --full
+
+# 7) 国内下载速度（可选，会下载完整 exe）
+curl.exe -L -o NUL -w "time=%{time_total}s speed=%{speed_download}B/s\n" "$Base/$Key"
+```
+
+预期结果：
+
+- 第 1 条：7 个键全部 `OK`，`Test-Path` 为 `True`
+- 第 2 条：出现 `✔ HTTP 200 … sha256=…`，最后一行是 `完成：把 manifest...`；上传失败会返回非 0
+- 第 3 条：依次输出 `403` / `200` / `404`
+- 第 4 条：出现 `✔` 和公共读 URL，最后一行同上
+- 第 5 条：`✔`，大小与 SHA-256 均与上传时一致
+- 第 6 条：末行 `OK：更新源与 GitHub <tag> 一致。`
+- 第 7 条（可选）：输出 `time=… speed=…`，速度可接受即通过
+
+> `publish-cdn.mjs --dry-run` 只做本地签名预检，不联网、不验证凭证；不要用它代替第 2 条。验证完成后到控制台删除 `healthcheck/ping.txt`（脚本目前只上传 / 校验，不含删除）。
 
 ### 预研进度（2026-12-09，分支 `feat/v1.0.12-stage1`）
 
