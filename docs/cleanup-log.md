@@ -1,0 +1,22 @@
+# 清理日志
+
+记录仓库外的临时文件清理，便于追溯。约定：只清理系统临时目录与测试残留，不动仓库文件；每次清理后必须复核 `git status`。
+
+## 2026-12-09 · Temp 下的发版核验文件与测试残留（UTC+08）
+
+**背景**：v1.0.10 / v1.0.11 的 Gitee 镜像核对、正文与附件补传期间，在 `C:/Users/Administrator/AppData/Local/Temp` 留下临时文件；仓库历史测试也在同目录留下大量残留。
+
+**清理分三批**：
+
+1. 发版核验目录：`pineglow-verify-1010/`（含 `gh.json`、`gt*.json`、`LICENSE` / `manifest.json` 副本、`gh_body_exact.txt` 等）。
+2. 其余发布核对文件：`pineglow-gitee-v1010/` 目录（含 `LICENSE`、`manifest.json`、`patch_resp.json`、`upload_*.json` 等），以及 `v1010_github_body.md`、`v1010_github_body_new.md`、`v1011_github_body.md`、`gh_v1010_body.txt`、`gitee_user.json`、`gitee_repo.json`。
+3. 任务产物与测试残留：`Pineglow-Launcher-win-x64-single-file-v1.0.10.exe`、`Pineglow-Launcher-win-x64-single-file-v1.0.11.exe`（各约 52 MB），`gitee-releases.json`、`gitee-update.json`、`gitee-update2.json`、`mf-v1011.json`；27 个 `pineglow-conc-stale-worker-*.exe`（1 字节哨兵）；28 个 `pineglow-a2-*` / `pineglow-a15-*` 目录；累计 **2239 个** `pineglow-*` 测试临时条目（含 `step3-test`、`log`、`deps-*`、`boundary-*`、`newsimg`、`recovery-test` 等）。
+
+**复核结果**：
+
+- 删除命令退出码均为 `0`，无文件占用报错。
+- Temp 中 `pineglow-*` 条目清零；`v1010` / `v1011` / `gitee-*` / `mf-v1011` 均无残留。
+- `git status -sb` 为 `## main...origin/main`，`git diff --stat` 无输出，仓库未改动。
+- 未处理 Cindy / Claude 自身管理的 `Temp/claude/...` 任务输出目录。
+
+**备注**：本次清理后，其他会话继续跑测试又新建了若干 `pineglow-*` 残留（2026-12-09 复核时为 166 个），属于新产生的测试文件，不在本条记录范围内。
