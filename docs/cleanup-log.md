@@ -20,3 +20,13 @@
 - 未处理 Cindy / Claude 自身管理的 `Temp/claude/...` 任务输出目录。
 
 **备注**：本次清理后，其他会话继续跑测试又新建了若干 `pineglow-*` 残留（2026-12-09 复核时为 166 个），属于新产生的测试文件，不在本条记录范围内。
+
+## 2026-12-09 · 清理复核后的 pineglow-* 增量残留（UTC+08）
+
+**背景**：上一条记录提到的 166 个新残留，随着其他会话继续跑测试增长到 **331 个**（327 个目录 + 4 个文件，约 78.78 MB）。其中 `D:/Projects/_worktrees/pg-test-20261209` 的 testhost 于 13:33 启动，待其退出后才执行删除，避免打断运行中的测试。
+
+**清理结果**：
+
+- 删除 `C:/Users/Administrator/AppData/Local/Temp` 下全部 331 个 `pineglow-*` 条目（`log-*`、`deps-*`、`step3-*`、`boundary-*`、`closure-*`、`newsimg-*`、`rbr-*`、`hostdeps-*`、`conc-stale-worker-*.exe` 等）。
+- 删除成功 331 个，失败 0 个；复查剩余 0 个。
+- `git status -sb` 为 `## main...origin/main`，仓库未改动。
