@@ -75,6 +75,16 @@ CDN_S3_SECRET_KEY=<SecretKey>
 CDN_PUBLIC_BASE=https://<bucket>-<appid>.cos.ap-guangzhou.myqcloud.com
 ```
 
+**建桶参数（待凭证执行）**
+
+- 地域：`ap-guangzhou`（备选 `ap-shanghai`）。
+- 桶名：`pineglow-launcher-<APPID>`，COS 要求 `<name>-<appid>`，全小写。
+- 访问权限：公有读私有写；匿名可 `GetObject`，但禁止匿名 `GetBucket` / `GetBucketObjectVersions`。注意：ACL 的 `public-read` 自带 READ（含列举），必须再用桶策略显式 Deny 列举。
+- 桶策略：`Deny`、`Principal: qcs::cam::anyone:anyone`、`Action: name/cos:GetBucket + name/cos:GetBucketObjectVersions`、`Resource: qcs::cos:ap-guangzhou:uid/<APPID>:<bucket>/*`。
+- 默认域名：`https://<bucket>.cos.ap-guangzhou.myqcloud.com`。
+- 验证：上传 `healthcheck/ping.txt` → 匿名 GET 200；匿名 `?list-type=2` 返回 403；删除测试对象。
+- 状态：**未执行**，缺腾讯云 SecretId / SecretKey 与 APPID。
+
 **上传与校验（本地先跑通，发版轮次再进 workflow）**
 
 ```bash

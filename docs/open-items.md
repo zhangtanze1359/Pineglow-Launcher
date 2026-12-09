@@ -85,7 +85,7 @@
 - 已升级 `scripts/check-gitee-mirror.mjs`：新增 `--cdn-base`（校验清单 `url` 前缀 + CDN 附件可达 + 字节数）与 `--full`（全文 SHA-256）。
 - 已更新 `docs/gitee-mirror-checklist.md` 第 6 节：CDN 上传/自检命令与边界。
 - **provider 选型已定（2026-12-09）**：腾讯云 COS 中国大陆 + 默认域名；`publish-cdn.mjs` 新增 `CDN_S3_ADDRESSING=virtual`，按 virtual-hosted 签名。
-- **未做**：bucket 与凭证、真实上传、CI 接入（非发版轮次不动 workflow）。
+- **未做**：bucket 与凭证、真实上传、CI 接入（非发版轮次不动 workflow）。建桶参数已写入 `docs/gitee-mirror-checklist.md` 第 6 节，待腾讯云 SecretId / SecretKey 与 APPID 后执行。
 - **状态**：结构预研 + provider 选型完成，`OPEN-10` 仍为「已复现待修」，随下一个发版轮次落地后销项。
 
 ### 验收条件
