@@ -84,8 +84,8 @@
 
 ## 六、平台与已知限制
 
-- [ ] 两处 POSIX 缺口：`PathSafetyGuard.PathsEqual` / `FileRecoveryService.IsPathInside` 恒用 `OrdinalIgnoreCase`，且无 `trustedGameDirectory` 时缺跨平台重解析点链检查
+- [x] 两处 POSIX 缺口：`PathSafetyGuard.PathsEqual` / `FileRecoveryService.IsPathInside` 已由 `e4f583c` 统一为平台感知比较；非 Windows 重解析链为 `ResolveLinkTarget` 的 best-effort，交付平台 win-x64 不受影响（2026-12-10 L6 复核，29 条路径用例通过，证据 `docs/evidence/2026-12-10-l6/README.md`）
 - [ ] macOS 下 testhost 加载 `Pineglow.Launcher.dll` 报 `FileNotFoundException`，非交付平台不修
-- [ ] 主工作区 `dotnet test` 假失败（疑为机器上安全产品的目录规则）根因待查；验收一律在 `_worktrees/` 工作树跑
+- [x] 主工作区 `dotnet test` 假失败已定位到 Windows 低完整性标签（`Low Mandatory Level:(OI)(CI)(NW)`）+ Codex Windows Sandbox 的用户/ACL，不是杀毒产品；验收一律在项目根之外的 `_worktrees/` 工作树跑（证据同上）
 - [ ] 交付平台口径保持「只支持 win-x64」，README 与发布说明不得写成三平台可用
 - [x] 历史销项：OPEN-02、03、04、05、07、08 均已关闭并移出 `docs/open-items.md`
