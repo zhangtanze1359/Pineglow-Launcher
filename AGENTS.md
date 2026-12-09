@@ -112,6 +112,7 @@ dotnet 门槛需要把 `C:\Windows\System32;C:\Windows` 前置于 PATH（否则 
 - 中文路径下 `fs.cpSync` 会另建乱码目录且**不报错**（祖先目录含非 ASCII 时目标 0 文件）→ 先 `mkdirSync` 再逐文件复制。
 - 原生 `git`/`node`/`dotnet` 不认 `/d/...` 路径，用 `D:/...` 形式。
 - 桌面版 agent 的「工作区」就是会话 cwd：新建会话前先选中项目工作区，否则相对路径会写到别处。
+- Cindy 任务切模型：从**插件引擎**（`acp`，如豆包）切到内置引擎后**没有接口路径切回**——`set_session_runtime` 的 `harness` 只接受 `claude-code` / `codex` / `pi`，插件引擎只在 `list_available_models.plugin_engines[]` 里可见。要「先切走再切回」的排查或临时验证，别在 `acp` 任务上做：换一条同路径（同供应商同引擎）的会话验证，否则任务会停在错误的模型上，只能人工在模型选择器改回（2026-12-09 实测，已记入 cindy issue #17084 评论）。
 
 
 ## 团队角色与协作入口（2026-11-30）
