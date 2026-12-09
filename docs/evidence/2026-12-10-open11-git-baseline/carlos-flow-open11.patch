@@ -1,8 +1,8 @@
 ﻿diff --git a/src/dispatch.js b/src/dispatch.js
-index c128e9c..6e76c8a 100644
+index c128e9c..cbaf7ef 100644
 --- a/src/dispatch.js
 +++ b/src/dispatch.js
-@@ -2229,6 +2229,123 @@ function verifyRestoredState(saved, expectedDigests) {
+@@ -2229,6 +2229,116 @@ function verifyRestoredState(saved, expectedDigests) {
    return { ok: mismatched.length === 0 && unreadable.length === 0, checked, mismatched, unreadable }
  }
  
@@ -73,24 +73,17 @@ index c128e9c..6e76c8a 100644
 +      return { ok: false, error: `scope 目标不在仓库根内：[${e.orig}]` }
 +    const relPosix = rel.split(path.sep).join('/')
 +
-+    const headExists = gitCapture(restoreRoot, ['cat-file', '-e', `HEAD:${relPosix}`])
-+    let headDigest = 'ABSENT'
-+    if (headExists.status === 0) {
-+      const blob = gitCapture(restoreRoot, ['show', `HEAD:${relPosix}`], true)
-+      if (blob.status !== 0)
-+        return { ok: false, error: `读取 HEAD:${relPosix} 失败：` + (blob.stderr || '') }
-+      headDigest = createHash('sha256').update(Buffer.from(blob.stdout)).digest('hex')
-+    }
-+    let curDigest = 'ABSENT'
-+    try {
-+      curDigest = fs.existsSync(orig) ? digestOf(orig) : 'ABSENT'
-+    } catch {
-+      curDigest = 'UNKNOWN'
-+    }
-+    if (curDigest === 'UNKNOWN' || curDigest !== headDigest)
++    // 用 git 自己判断「工作区是否等于 HEAD」，不要直接比原始字节：
++    // Windows 的 core.autocrlf / clean filter 会让工作区 CRLF 与仓库 blob 的 LF
++    // 摘要不同，但 `git status` 仍判为干净；直接比 sha256 会把干净工作区误判为脏。
++    const status = gitCapture(restoreRoot, ['status', '--porcelain', '--', relPosix])
++    if (status.status !== 0)
++      return { ok: false, error: `检查 worktree 状态失败：[${e.orig}] ` + (status.stderr || 'git status 失败') }
++    const dirty = String(status.stdout || '').trim()
++    if (dirty)
 +      return {
 +        ok: false,
-+        error: `已合并模式要求 worktree 与 HEAD 一致：[${e.orig}] 当前=${curDigest} HEAD=${headDigest}（先提交或还原未提交改动）`,
++        error: `已合并模式要求 worktree 与 HEAD 一致：[${e.orig}] ${dirty}（先提交或还原未提交改动）`,
 +      }
 +
 +    const baseExists = gitCapture(restoreRoot, ['cat-file', '-e', `${baseSha}:${relPosix}`])
@@ -126,7 +119,7 @@ index c128e9c..6e76c8a 100644
  // 负对照：证明 verify.cmd 真的在测「本次改动」。
  //
  // 层次：这是「证据门禁」的执行侧 —— 不是让 LLM 声称「我试图证伪但没成功」，
-@@ -2318,6 +2435,13 @@ export async function runNegativeControl(sid, cmd, cwd, options = {}) {
+@@ -2318,6 +2428,13 @@ export async function runNegativeControl(sid, cmd, cwd, options = {}) {
      }
    }
  
@@ -140,7 +133,7 @@ index c128e9c..6e76c8a 100644
    // 严格快照完整性检查：运行负对照前检查当前有效 card.scope + new_files 与同 card_ts 快照的规范路径集合完全一致。
    // 处理 # 符号级 AST Scope，使用与卡片层相同的平台感知 pathKey；基准目录按权威 validCardObj.env.project / resolveRestoreRoot 解析（与 snapshotFiles / gate 派发基准一致），不以外部 cwd 更换授权集合；遗漏或多余都写前拒绝，绝不读取旧卡补齐。
    if (hasValidCard && validCardObj) {
-@@ -2424,22 +2548,35 @@ export async function runNegativeControl(sid, cmd, cwd, options = {}) {
+@@ -2424,22 +2541,35 @@ export async function runNegativeControl(sid, cmd, cwd, options = {}) {
      }
    }
  
@@ -185,7 +178,7 @@ index c128e9c..6e76c8a 100644
    for (const e of entries) {
      if (!e || !e.orig) continue
      // 密钥材料：进入负对照前也不做原样副本（市场准入硬要求）。
-@@ -2722,25 +2859,32 @@ export async function runNegativeControl(sid, cmd, cwd, options = {}) {
+@@ -2722,25 +2852,32 @@ export async function runNegativeControl(sid, cmd, cwd, options = {}) {
    let restoreReport = { ok: true, checked: 0, mismatched: [], unreadable: [] }
    let preRestore = null
    let restoreFailure = null
@@ -230,7 +223,7 @@ index c128e9c..6e76c8a 100644
        )
        throw restoreFailure
      }
-@@ -2882,8 +3026,17 @@ export async function runNegativeControl(sid, cmd, cwd, options = {}) {
+@@ -2882,8 +3019,17 @@ export async function runNegativeControl(sid, cmd, cwd, options = {}) {
    const afterStateHash = fingerprintOfState(afterDigests)
  
    // 两态是否可区分 —— 判定的前提，必须写进 reason（不能靠隐含假设）
@@ -249,7 +242,7 @@ index c128e9c..6e76c8a 100644
        ? '；改动后态来源=' +
          (afterSource === 'recorded'
            ? '上次负对照显式记录的改动后态'
-@@ -2898,7 +3051,9 @@ export async function runNegativeControl(sid, cmd, cwd, options = {}) {
+@@ -2898,7 +3044,9 @@ export async function runNegativeControl(sid, cmd, cwd, options = {}) {
            ' 个文件状态不可还原/不可读（' +
            unknownFiles.join(', ') +
            '）'
@@ -260,7 +253,7 @@ index c128e9c..6e76c8a 100644
  
    let verdict = ''
    let reason = ''
-@@ -2976,6 +3131,10 @@ export async function runNegativeControl(sid, cmd, cwd, options = {}) {
+@@ -2976,6 +3124,10 @@ export async function runNegativeControl(sid, cmd, cwd, options = {}) {
      ok: true,
      verdict,
      reason,
