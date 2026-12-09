@@ -1,0 +1,9 @@
+{
+  "version": "1.0.13",
+  "url": "https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com/releases/v1.0.13/Pineglow-Launcher-win-x64-single-file.exe",
+  "size": 53597667,
+  "sha256": "60a4e0944bdfb462d5908e6762b34ccfa296838db2fe98904c07ea5243e444e1",
+  "notes": "## 主要更新\r\n\r\n本版是发布与更新链路的维护版：更新包改由 CDN 分发，Gitee 只保留轻量清单。\r\n\r\n- **更新包改走 CDN**：发版时 exe 自动上传到 CDN，更新清单里的主下载地址指向 CDN，\r\n  GitHub 直链作为备用地址（客户端按顺序取，首个成功即停）。此前 Gitee 上传 53 MB 附件\r\n  在跨国链路上多次 900 秒超时，清单因此没被改写，1.0.9 及更早的版本会静默显示「已是最新」。\r\n- **Gitee 只写 update.json**：发版不再向 Gitee 传 53 MB 附件，只更新仓库根的轻量清单，\r\n  失败面从「传大文件」缩小到「写一个小文件」。\r\n- **发版不再误判失败**：修掉了 CDN 上传脚本在 Node 24 上强制退出与 HTTP 连接收尾竞争、\r\n  导致明明上传成功却返回 127 的问题。\r\n\r\n## 已知问题\r\n\r\n- **只支持 Windows x64**，本版为 win-x64 单文件。\r\n- **从 v1.0.4 起的自动更新曾不能保证成功**：旧版本自带的替换脚本有缺陷，从 v1.0.5 之后的新版本开始才恢复正常。\r\n- 更新检查在全部下载源都失败时会明确报错，不会误报「已是最新」。\r\n\r\n## 版本\r\n\r\n1.0.13",
+  "mandatory": false,
+  "fallbackUrl": "https://github.com/zhangtanze1359/Pineglow-Launcher/releases/download/v1.0.13/Pineglow-Launcher-win-x64-single-file.exe"
+}

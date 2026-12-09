@@ -1,0 +1,9 @@
+{
+  "version": "1.0.14",
+  "url": "https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com/releases/v1.0.14/Pineglow-Launcher-win-x64-single-file.exe",
+  "size": 53597667,
+  "sha256": "e3324d52428377b888326eb9fe9e505d07152420f32d41b968a4d67df8416d7c",
+  "notes": "## 主要更新\r\n\r\n本版是启动链路的维护版：实例绑定的游戏版本没装时，启动前就会拦下并给可操作的安装入口，不再等启动后才弹出难懂的 JSON 错误。\r\n\r\n- **启动前拦截版本缺失**：实例关联的版本在游戏目录里不存在时，启动前检查会直接指出是哪个版本未安装，并提供「去安装版本」按钮，阻止无效启动。\r\n- **启动报错改成可操作文案**：版本文件缺失会提示到下载页安装；版本 JSON 损坏会说明哪个版本的哪个文件损坏，并建议重新安装，不再把 `System.Text.Json` 的原文暴露给用户。\r\n- **回归覆盖**：新增判定层、预检接口与启动报错的测试用例，全量 C# 测试 1572 条通过。\r\n\r\n## 已知问题\r\n\r\n- **只支持 Windows x64**，本版为 win-x64 单文件。\r\n- **从 v1.0.4 起的自动更新曾不能保证成功**：旧版本自带的替换脚本有缺陷，从 v1.0.5 之后的新版本开始才恢复正常。\r\n- 更新检查在全部下载源都失败时会明确报错，不会误报「已是最新」。\r\n\r\n## 版本\r\n\r\n1.0.14",
+  "mandatory": false,
+  "fallbackUrl": "https://github.com/zhangtanze1359/Pineglow-Launcher/releases/download/v1.0.14/Pineglow-Launcher-win-x64-single-file.exe"
+}

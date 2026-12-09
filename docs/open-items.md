@@ -417,5 +417,6 @@ node scripts/check-release-consistency.cjs
 - **现象**：`release.yml` 曾把 exe 固定传到桶根 `Pineglow-Launcher-win-x64-single-file.exe`，同一时刻只可能对应一个版本。2026-12-10 两条会话分别在 17:11（v1.0.13）与 17:13（v1.0.14）推 tag，两次运行并行上传同一 key，v1.0.14 晚 85 秒完成，桶内最终对象是 v1.0.14（`sha256=e3324d52…`），v1.0.13 的对象被覆盖。
 - **影响**：① 历史 Release 的 `manifest.json` 里 `url` 仍指向桶根，被新版本覆盖后其 sha256 会对不上（客户端只能靠 `fallbackUrl` 回 GitHub）；② 复验若正好卡在两个发版之间，`check-gitee-mirror.mjs` 会读到「清单是 A、对象是 B」的中间态并报 SHA 不一致（2026-12-10 已实际撞上一次，随后按最新版重跑 exit 0）。
 - **修法（已落地并实发复验）**：对象键按版本分目录 `releases/<tag>/<exe>`；`release.yml` 传 `--key releases/<tag>/…` 并 fail-closed；自检与自检文档使用 `--cdn-base <root>/releases/<tag>`；历史 Release 的 manifest 保持指回各自版本目录。
+- **历史清单回补（2026-12-10，OPEN-12 收尾）**：新增手动工作流 `.github/workflows/backfill-cdn.yml`，把 v1.0.13 / v1.0.14 的 exe 补传到 `releases/v1.0.13/`（ETag `9184c478…`）与 `releases/v1.0.14/`（`dd699b7a…`，run `48378941539` success），并把两个 Release 的 `manifest.json` 改指各自版本目录（sha256 / size 未动，全文下载复算与 GitHub digest 一致）。桶根旧对象保留不删，仅供历史对照。
 - **完成条件与结果**：新版本发布后 `releases/<tag>/` 下对象与 manifest、Gitee `update.json` 三方一致（v1.0.15、v1.0.16 均满足，`--full` exit 0）；连续两次版本目录发版互不覆盖（v1.0.16 上传后 v1.0.15 对象 ETag 未变）；下一版 fail-closed（v1.0.16 的 workflow 已无 `continue-on-error`，失败分支本地模拟 exit 1）。**2026-12-10 全部满足，销项。**
 

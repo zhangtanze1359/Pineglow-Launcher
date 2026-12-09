@@ -1,0 +1,218 @@
+﻿2026-12-09T18:51:49.9100165Z Current runner version: '2.338.2'
+2026-12-09T18:51:49.9141809Z ##[group]Runner Image Provisioner
+2026-12-09T18:51:49.9143363Z Hosted Compute Agent
+2026-12-09T18:51:49.9144867Z Version: 20261111.635
+2026-12-09T18:51:49.9146222Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-09T18:51:49.9147574Z Build Date: 2026-11-11T01:49:01Z
+2026-12-09T18:51:49.9148896Z Worker ID: {c69b544c-9f87-4ab9-bb73-846902e89cc7}
+2026-12-09T18:51:49.9150288Z Region: eastus
+2026-12-09T18:51:49.9151314Z Cloud: Azure
+2026-12-09T18:51:49.9152622Z ##[endgroup]
+2026-12-09T18:51:49.9155315Z ##[group]Operating System
+2026-12-09T18:51:49.9156873Z Ubuntu
+2026-12-09T18:51:49.9157975Z 26.04.1
+2026-12-09T18:51:49.9159755Z LTS
+2026-12-09T18:51:49.9160819Z ##[endgroup]
+2026-12-09T18:51:49.9162010Z ##[group]Runner Image
+2026-12-09T18:51:49.9163312Z Image: ubuntu-26.04
+2026-12-09T18:51:49.9164613Z Version: 20261129.15.1
+2026-12-09T18:51:49.9166650Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261129.15/images/ubuntu/Ubuntu2604-Readme.md
+2026-12-09T18:51:49.9169677Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261129.15
+2026-12-09T18:51:49.9171634Z ##[endgroup]
+2026-12-09T18:51:49.9174237Z ##[group]GITHUB_TOKEN Permissions
+2026-12-09T18:51:49.9177524Z Contents: read
+2026-12-09T18:51:49.9178681Z Metadata: read
+2026-12-09T18:51:49.9179827Z Packages: read
+2026-12-09T18:51:49.9180945Z ##[endgroup]
+2026-12-09T18:51:49.9184425Z Secret source: Actions
+2026-12-09T18:51:49.9186113Z Cache mode: write
+2026-12-09T18:51:49.9187625Z Prepare workflow directory
+2026-12-09T18:51:49.9698513Z Prepare all required actions
+2026-12-09T18:51:49.9806249Z Getting action download info
+2026-12-09T18:51:50.2577862Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-09T18:51:50.3586107Z Download action repository 'actions/setup-node@v4' (SHA:49933ea5288caeca8642d1e84afbd3f7d6820020)
+2026-12-09T18:51:50.5372541Z Complete job name: backfill
+2026-12-09T18:51:50.6356534Z ##[group]Run actions/checkout@v4
+2026-12-09T18:51:50.6357538Z with:
+2026-12-09T18:51:50.6358107Z   repository: zhangtanze1359/Pineglow-Launcher
+2026-12-09T18:51:50.6362547Z   token: ***
+2026-12-09T18:51:50.6363052Z   ssh-strict: true
+2026-12-09T18:51:50.6363708Z   ssh-user: git
+2026-12-09T18:51:50.6364222Z   persist-credentials: true
+2026-12-09T18:51:50.6364758Z   clean: true
+2026-12-09T18:51:50.6365255Z   sparse-checkout-cone-mode: true
+2026-12-09T18:51:50.6365828Z   fetch-depth: 1
+2026-12-09T18:51:50.6366313Z   fetch-tags: false
+2026-12-09T18:51:50.6366804Z   show-progress: true
+2026-12-09T18:51:50.6367305Z   lfs: false
+2026-12-09T18:51:50.6367763Z   submodules: false
+2026-12-09T18:51:50.6368261Z   set-safe-directory: true
+2026-12-09T18:51:50.6368807Z   allow-unsafe-pr-checkout: false
+2026-12-09T18:51:50.6369670Z ##[endgroup]
+2026-12-09T18:51:50.9810042Z Syncing repository: zhangtanze1359/Pineglow-Launcher
+2026-12-09T18:51:50.9812456Z ##[group]Getting Git version info
+2026-12-09T18:51:50.9814233Z Working directory is '/home/runner/work/Pineglow-Launcher/Pineglow-Launcher'
+2026-12-09T18:51:50.9816841Z [command]/usr/bin/git version
+2026-12-09T18:51:50.9851398Z git version 2.56.1
+2026-12-09T18:51:50.9876652Z ##[endgroup]
+2026-12-09T18:51:50.9894780Z Temporarily overriding HOME='/home/runner/work/_temp/9d70a9e0-1b00-4a63-81fb-c0b0b1ad14fc' before making global git config changes
+2026-12-09T18:51:50.9898002Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-09T18:51:50.9902297Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/Pineglow-Launcher/Pineglow-Launcher
+2026-12-09T18:51:51.0015892Z Deleting the contents of '/home/runner/work/Pineglow-Launcher/Pineglow-Launcher'
+2026-12-09T18:51:51.0019720Z ##[group]Initializing the repository
+2026-12-09T18:51:51.0022448Z [command]/usr/bin/git init /home/runner/work/Pineglow-Launcher/Pineglow-Launcher
+2026-12-09T18:51:51.0167151Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-09T18:51:51.0192614Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-09T18:51:51.0198272Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-09T18:51:51.0220174Z hint: call:
+2026-12-09T18:51:51.0221580Z hint:
+2026-12-09T18:51:51.0223134Z hint: 	git config --global init.defaultBranch <name>
+2026-12-09T18:51:51.0225074Z hint:
+2026-12-09T18:51:51.0226714Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-09T18:51:51.0229034Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-09T18:51:51.0230913Z hint:
+2026-12-09T18:51:51.0232339Z hint: 	git branch -m <name>
+2026-12-09T18:51:51.0233800Z hint:
+2026-12-09T18:51:51.0235417Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-09T18:51:51.0237852Z Initialized empty Git repository in /home/runner/work/Pineglow-Launcher/Pineglow-Launcher/.git/
+2026-12-09T18:51:51.0241830Z [command]/usr/bin/git remote add origin https://github.com/zhangtanze1359/Pineglow-Launcher
+2026-12-09T18:51:51.0280934Z ##[endgroup]
+2026-12-09T18:51:51.0282603Z ##[group]Disabling automatic garbage collection
+2026-12-09T18:51:51.0286407Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-09T18:51:51.0331472Z ##[endgroup]
+2026-12-09T18:51:51.0333757Z ##[group]Setting up auth
+2026-12-09T18:51:51.0369085Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-09T18:51:51.0388125Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-09T18:51:51.1021223Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-09T18:51:51.1059136Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-09T18:51:51.1346816Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-09T18:51:51.1385894Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-09T18:51:51.1679994Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-09T18:51:51.1732882Z ##[endgroup]
+2026-12-09T18:51:51.1734717Z ##[group]Fetching the repository
+2026-12-09T18:51:51.1747584Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +d70d9306b86a8c2cfc289cbfcf0a7afbe5c6174e:refs/remotes/origin/main
+2026-12-09T18:51:51.7175897Z From https://github.com/zhangtanze1359/Pineglow-Launcher
+2026-12-09T18:51:51.7179102Z  * [new ref]         d70d9306b86a8c2cfc289cbfcf0a7afbe5c6174e -> origin/main
+2026-12-09T18:51:51.7185889Z ##[endgroup]
+2026-12-09T18:51:51.7187742Z ##[group]Determining the checkout info
+2026-12-09T18:51:51.7189623Z ##[endgroup]
+2026-12-09T18:51:51.7191508Z [command]/usr/bin/git sparse-checkout disable
+2026-12-09T18:51:51.7251620Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-09T18:51:51.7283701Z ##[group]Checking out the ref
+2026-12-09T18:51:51.7287701Z [command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+2026-12-09T18:51:51.8752175Z Switched to a new branch 'main'
+2026-12-09T18:51:51.8758097Z branch 'main' set up to track 'origin/main'.
+2026-12-09T18:51:51.8773042Z ##[endgroup]
+2026-12-09T18:51:51.8833143Z [command]/usr/bin/git log -1 --format=%H
+2026-12-09T18:51:51.8863726Z d70d9306b86a8c2cfc289cbfcf0a7afbe5c6174e
+2026-12-09T18:51:51.9306207Z ##[group]Run actions/setup-node@v4
+2026-12-09T18:51:51.9307554Z with:
+2026-12-09T18:51:51.9308530Z   node-version: 24
+2026-12-09T18:51:51.9309591Z   always-auth: false
+2026-12-09T18:51:51.9310681Z   check-latest: false
+2026-12-09T18:51:51.9322437Z   token: ***
+2026-12-09T18:51:51.9323567Z ##[endgroup]
+2026-12-09T18:51:52.0960043Z Found in cache @ /opt/hostedtoolcache/node/24.22.3/x64
+2026-12-09T18:51:52.0965175Z (node:2425) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-09T18:51:52.0970397Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-09T18:51:52.0974943Z ##[group]Environment details
+2026-12-09T18:51:52.5280059Z node: v24.22.3
+2026-12-09T18:51:52.5283248Z npm: 11.19.1
+2026-12-09T18:51:52.5285298Z yarn: 1.22.22
+2026-12-09T18:51:52.5287817Z ##[endgroup]
+2026-12-09T18:51:52.5498229Z ##[group]Run set -euo pipefail
+2026-12-09T18:51:52.5499624Z [36;1mset -euo pipefail[0m
+2026-12-09T18:51:52.5501101Z [36;1mexe='Pineglow-Launcher-win-x64-single-file.exe'[0m
+2026-12-09T18:51:52.5502801Z [36;1mfor tag in $(echo "$TAGS" | tr ',' ' '); do[0m
+2026-12-09T18:51:52.5504536Z [36;1m  [ -z "$tag" ] && continue[0m
+2026-12-09T18:51:52.5505791Z [36;1m  echo "== $tag =="[0m
+2026-12-09T18:51:52.5506984Z [36;1m  mkdir -p "dl/$tag"[0m
+2026-12-09T18:51:52.5508516Z [36;1m  gh release download "$tag" -p "$exe" -D "dl/$tag" --clobber[0m
+2026-12-09T18:51:52.5510410Z [36;1m  sha256=$(sha256sum "dl/$tag/$exe" | cut -d' ' -f1)[0m
+2026-12-09T18:51:52.5512188Z [36;1m  echo "sha256=$sha256 size=$(stat -c%s "dl/$tag/$exe")"[0m
+2026-12-09T18:51:52.5513958Z [36;1m  if [ "$VERIFY" = "true" ]; then[0m
+2026-12-09T18:51:52.5516105Z [36;1m    node scripts/publish-cdn.mjs --file "dl/$tag/$exe" --key "releases/$tag/$exe" --verify etag[0m
+2026-12-09T18:51:52.5518209Z [36;1m  else[0m
+2026-12-09T18:51:52.5519979Z [36;1m    node scripts/publish-cdn.mjs --file "dl/$tag/$exe" --key "releases/$tag/$exe" --verify none[0m
+2026-12-09T18:51:52.5522050Z [36;1m  fi[0m
+2026-12-09T18:51:52.5523013Z [36;1mdone[0m
+2026-12-09T18:51:52.5573777Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-09T18:51:52.5575336Z env:
+2026-12-09T18:51:52.5585862Z   GH_TOKEN: ***
+2026-12-09T18:51:52.5587651Z   CDN_S3_ENDPOINT: ***
+2026-12-09T18:51:52.5588770Z   CDN_S3_REGION: ***
+2026-12-09T18:51:52.5589940Z   CDN_S3_BUCKET: ***
+2026-12-09T18:51:52.5591020Z   CDN_S3_ADDRESSING: ***
+2026-12-09T18:51:52.5592349Z   CDN_S3_ACCESS_KEY: ***
+2026-12-09T18:51:52.5593759Z   CDN_S3_SECRET_KEY: ***
+2026-12-09T18:51:52.5595579Z   CDN_PUBLIC_BASE: ***
+2026-12-09T18:51:52.5596744Z   TAGS: v1.0.13,v1.0.14
+2026-12-09T18:51:52.5597800Z   VERIFY: true
+2026-12-09T18:51:52.5598756Z ##[endgroup]
+2026-12-09T18:51:52.5753041Z == v1.0.13 ==
+2026-12-09T18:51:54.0395173Z sha256=60a4e0944bdfb462d5908e6762b34ccfa296838db2fe98904c07ea5243e444e1 size=53597667
+2026-12-09T18:51:54.2862117Z 文件 Pineglow-Launcher-win-x64-single-file.exe · 51.1 MB · sha256=60a4e0944bdfb462… · md5=9184c478b581aa64…
+2026-12-09T18:51:54.2877511Z [1/2] 上传 ***/releases/v1.0.13/Pineglow-Launcher-win-x64-single-file.exe（*** 寻址，120 秒无进展才中止）
+2026-12-09T18:51:57.3393425Z       ... 已发送 10.0/51.1 MB（3356 KB/s）
+2026-12-09T18:51:58.5911032Z       ... 已发送 20.0/51.1 MB（4759 KB/s）
+2026-12-09T18:51:59.6377635Z       ... 已发送 30.0/51.1 MB（5742 KB/s）
+2026-12-09T18:52:00.6819917Z       ... 已发送 40.0/51.1 MB（6406 KB/s）
+2026-12-09T18:52:01.7670429Z       ... 已发送 50.0/51.1 MB（6846 KB/s）
+2026-12-09T18:52:01.7695033Z       ... 已发送 51.1/51.1 MB（6996 KB/s）
+2026-12-09T18:52:02.2862837Z       完成，用时 8.0 秒
+2026-12-09T18:52:02.2866198Z [2/2] 匿名校验 ***/releases/v1.0.13/Pineglow-Launcher-win-x64-single-file.exe（--verify etag）
+2026-12-09T18:52:02.5563687Z ✔ HTTP 200 · 53597667 bytes · ETag=MD5 一致 9184c478b581aa64…（零下载全文校验）
+2026-12-09T18:52:02.5564535Z 
+2026-12-09T18:52:02.5567219Z 完成：把 manifest 的 url 指向 ***/releases/v1.0.13/Pineglow-Launcher-win-x64-single-file.exe，fallbackUrl 保持 GitHub Release。
+2026-12-09T18:52:02.5700816Z == v1.0.14 ==
+2026-12-09T18:52:03.6709011Z sha256=e3324d52428377b888326eb9fe9e505d07152420f32d41b968a4d67df8416d7c size=53597667
+2026-12-09T18:52:03.9054525Z 文件 Pineglow-Launcher-win-x64-single-file.exe · 51.1 MB · sha256=e3324d52428377b8… · md5=dd699b7a98817674…
+2026-12-09T18:52:03.9069717Z [1/2] 上传 ***/releases/v1.0.14/Pineglow-Launcher-win-x64-single-file.exe（*** 寻址，120 秒无进展才中止）
+2026-12-09T18:52:06.5150527Z       ... 已发送 10.0/51.1 MB（3926 KB/s）
+2026-12-09T18:52:07.5631422Z       ... 已发送 20.0/51.1 MB（5602 KB/s）
+2026-12-09T18:52:08.6078220Z       ... 已发送 30.0/51.1 MB（6535 KB/s）
+2026-12-09T18:52:09.6536416Z       ... 已发送 40.0/51.1 MB（7127 KB/s）
+2026-12-09T18:52:10.6992007Z       ... 已发送 50.0/51.1 MB（7538 KB/s）
+2026-12-09T18:52:10.9069221Z       ... 已发送 51.1/51.1 MB（7477 KB/s）
+2026-12-09T18:52:11.3991858Z       完成，用时 7.5 秒
+2026-12-09T18:52:11.3995878Z [2/2] 匿名校验 ***/releases/v1.0.14/Pineglow-Launcher-win-x64-single-file.exe（--verify etag）
+2026-12-09T18:52:11.6370666Z ✔ HTTP 200 · 53597667 bytes · ETag=MD5 一致 dd699b7a98817674…（零下载全文校验）
+2026-12-09T18:52:11.6371335Z 
+2026-12-09T18:52:11.6373933Z 完成：把 manifest 的 url 指向 ***/releases/v1.0.14/Pineglow-Launcher-win-x64-single-file.exe，fallbackUrl 保持 GitHub Release。
+2026-12-09T18:52:11.6516254Z ##[group]Run exe='Pineglow-Launcher-win-x64-single-file.exe'
+2026-12-09T18:52:11.6516869Z [36;1mexe='Pineglow-Launcher-win-x64-single-file.exe'[0m
+2026-12-09T18:52:11.6517314Z [36;1mbase=$(echo "$CDN_PUBLIC_BASE" | sed 's:/*$::')[0m
+2026-12-09T18:52:11.6517725Z [36;1mfor tag in $(echo "$TAGS" | tr ',' ' '); do[0m
+2026-12-09T18:52:11.6518084Z [36;1m  [ -z "$tag" ] && continue[0m
+2026-12-09T18:52:11.6518407Z [36;1m  url="$base/releases/$tag/$exe"[0m
+2026-12-09T18:52:11.6518810Z [36;1m  code=$(curl -s -o /dev/null -w '%{http_code}' -I "$url")[0m
+2026-12-09T18:52:11.6519345Z [36;1m  size=$(curl -sI "$url" | tr -d '\r' | awk 'tolower($1)=="content-length:"{print $2}')[0m
+2026-12-09T18:52:11.6519901Z [36;1m  etag=$(curl -sI "$url" | tr -d '\r' | awk 'tolower($1)=="etag:"{print $2}')[0m
+2026-12-09T18:52:11.6520404Z [36;1m  echo "$tag -> HTTP $code · $size bytes · ETag $etag · $url"[0m
+2026-12-09T18:52:11.6520792Z [36;1mdone[0m
+2026-12-09T18:52:11.6556756Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-09T18:52:11.6557167Z env:
+2026-12-09T18:52:11.6557755Z   CDN_PUBLIC_BASE: ***
+2026-12-09T18:52:11.6558026Z   TAGS: v1.0.13,v1.0.14
+2026-12-09T18:52:11.6558310Z ##[endgroup]
+2026-12-09T18:52:14.1293370Z v1.0.13 -> HTTP 200 · 53597667 bytes · ETag "9184c478b581aa6435fa09f5c6d86f18" · ***/releases/v1.0.13/Pineglow-Launcher-win-x64-single-file.exe
+2026-12-09T18:52:16.6830283Z v1.0.14 -> HTTP 200 · 53597667 bytes · ETag "dd699b7a98817674b5c6ae20fdaa5571" · ***/releases/v1.0.14/Pineglow-Launcher-win-x64-single-file.exe
+2026-12-09T18:52:16.6937342Z Post job cleanup.
+2026-12-09T18:52:16.8248567Z (node:2548) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-09T18:52:16.8250087Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-09T18:52:16.8458607Z Post job cleanup.
+2026-12-09T18:52:16.9545488Z [command]/usr/bin/git version
+2026-12-09T18:52:16.9597768Z git version 2.56.1
+2026-12-09T18:52:16.9657568Z Temporarily overriding HOME='/home/runner/work/_temp/ea56666c-7f66-41f8-a1ad-ad1985007745' before making global git config changes
+2026-12-09T18:52:16.9677326Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-09T18:52:16.9678598Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/Pineglow-Launcher/Pineglow-Launcher
+2026-12-09T18:52:16.9680570Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-09T18:52:16.9742101Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-09T18:52:17.0111422Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-09T18:52:17.0145467Z http.https://github.com/.extraheader
+2026-12-09T18:52:17.0159580Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-09T18:52:17.0227364Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-09T18:52:17.0644946Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-09T18:52:17.0688053Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-09T18:52:17.1297676Z Cleaning up orphan processes
+2026-12-09T18:52:17.1739952Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
