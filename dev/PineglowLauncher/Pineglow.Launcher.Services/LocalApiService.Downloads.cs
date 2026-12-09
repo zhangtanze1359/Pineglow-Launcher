@@ -23,6 +23,12 @@ namespace Pineglow.Launcher.Services;
 /// </summary>
 public static partial class LocalApiService
 {
+	/// <summary>
+	/// 测试缝：版本删除在「释放 <c>DownloadGate</c>」之后、真正 <c>Directory.Delete</c> 之前调用。
+	/// 生产默认 null，不改变行为；L3 用它把「检查完到删除前」的竞态窗口变成确定性断言。
+	/// </summary>
+	internal static Action? AfterDownloadGateReleaseForTest { get; set; }
+
 	private static async Task HandleListVersionsAsync(HttpListenerResponse response)
 	{
 		AppConfig config = LoadConfig();
@@ -188,6 +194,10 @@ public static partial class LocalApiService
 			});
 			return;
 		}
+
+		// 到达这里时 DownloadGate 已在上面释放；测试缝放在真正删除之前，
+		// 让「检查通过后、删除前又加入下载任务」的窗口可被确定性地复现。
+		AfterDownloadGateReleaseForTest?.Invoke();
 
 		long freedBytes = GetDirectorySize(versionDir);
 		try
