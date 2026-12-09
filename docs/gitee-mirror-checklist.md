@@ -66,24 +66,35 @@ curl -sL https://gitee.com/ztz1359/pineglow-launcher/raw/master/update.json
 **环境变量（腾讯云 COS）**
 
 ```bash
-CDN_S3_ENDPOINT=https://<bucket>-<appid>.cos.ap-guangzhou.myqcloud.com
+CDN_S3_ENDPOINT=https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com
 CDN_S3_REGION=ap-guangzhou
-CDN_S3_BUCKET=<bucket>-<appid>
+CDN_S3_BUCKET=pineglow-launcher-1555369029
 CDN_S3_ADDRESSING=virtual
 CDN_S3_ACCESS_KEY=<SecretId>
 CDN_S3_SECRET_KEY=<SecretKey>
-CDN_PUBLIC_BASE=https://<bucket>-<appid>.cos.ap-guangzhou.myqcloud.com
+CDN_PUBLIC_BASE=https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com
 ```
 
-**建桶参数（待凭证执行）**
+**建桶结果（2026-12-09，控制台创建）**
+
+- 桶名：`pineglow-launcher-1555369029`（APPID `1555369029`）。
+- 地域：`ap-guangzhou`（公有云园区-中国-广州）。
+- 默认域名：`https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com`。
+- 建桶选项：访问权限「公有读私有写」；数据冗余「单 AZ」；版本控制关闭；服务端加密「不加密」；默认告警开启（1 分钟内网外下行 > 5000 MB 告警）。
+- 匿名验证（2026-12-09）：
+  - `GET /`（列举）→ **403 AccessDenied**，禁止匿名列举生效。
+  - `GET /__cindy_probe_does_not_exist__.txt` → **404 NoSuchKey**；若桶不存在会返回 `NoSuchBucket`，因此该结果同时证明桶存在且匿名可读对象（公有读生效）。
+- 尚未做：桶策略显式 Deny（控制台预设已实测禁止匿名列举，暂未单独加，后续若调整权限需复查）；真实上传与 SHA-256 复核；GitHub Secrets 与 workflow 接入（留到发版轮次）。
+- 凭证配置的可勾选清单见 `docs/open-items.md` §凭证配置步骤。
+
+**建桶参数（备查，重建时用）**
 
 - 地域：`ap-guangzhou`（备选 `ap-shanghai`）。
 - 桶名：`pineglow-launcher-<APPID>`，COS 要求 `<name>-<appid>`，全小写。**必须从控制台「存储桶列表」复制完整桶名；不要把文档示例 `1250000000` 当成真实 APPID。**
-- 访问权限：公有读私有写；匿名可 `GetObject`，但禁止匿名 `GetBucket` / `GetBucketObjectVersions`。注意：ACL 的 `public-read` 自带 READ（含列举），必须再用桶策略显式 Deny 列举。
-- 桶策略：`Deny`、`Principal: qcs::cam::anyone:anyone`、`Action: name/cos:GetBucket + name/cos:GetBucketObjectVersions`、`Resource: qcs::cos:ap-guangzhou:uid/<APPID>:<bucket>/*`。
+- 访问权限：公有读私有写；匿名可 `GetObject`，但禁止匿名 `GetBucket` / `GetBucketObjectVersions`。
+- 桶策略（如控制台预设未禁止列举时补加）：`Deny`、`Principal: qcs::cam::anyone:anyone`、`Action: name/cos:GetBucket + name/cos:GetBucketObjectVersions`、`Resource: qcs::cos:ap-guangzhou:uid/<APPID>:<bucket>/*`。
 - 默认域名：`https://<bucket>.cos.ap-guangzhou.myqcloud.com`。
 - 验证：上传 `healthcheck/ping.txt` → 匿名 GET 200；匿名 `?list-type=2` 返回 403；删除测试对象。
-- 状态：**凭证未就绪，待配置**；缺腾讯云 SecretId / SecretKey 与 APPID，建桶参数已定，待凭证就绪后执行。凭证配置的可勾选清单见 `docs/open-items.md` §凭证配置步骤。
 
 **上传与校验（本地先跑通，发版轮次再进 workflow）**
 
