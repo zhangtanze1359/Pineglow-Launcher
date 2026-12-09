@@ -39,3 +39,9 @@
 
 - 删除 9 个目录，成功 9 个，失败 0 个；复查剩余 0 个。
 - 仓库文件未改动。
+
+## 2026-12-09 · 零残留扫描（UTC+08）
+
+**扫描结果**：`C:/Users/Administrator/AppData/Local/Temp` 下 `pineglow-*` 剩余 **0 个**；扫描时无 `testhost` / `Pineglow` / `vstest` 进程在跑。
+
+**处理**：无需清理，未产生临时文件改动；本条仅作复查记录。
