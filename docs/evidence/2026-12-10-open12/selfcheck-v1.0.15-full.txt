@@ -1,0 +1,18 @@
+# v1.0.15 版本目录 CDN 自检（2026-12-10）
+
+命令：
+node scripts/check-gitee-mirror.mjs --tag v1.0.15 --cdn-base https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com/releases/v1.0.15 --full
+
+输出：
+✔ 版本：清单=1.0.15 · GitHub=1.0.15
+✔ 大小：清单=53597667 · GitHub=53597667
+✔ SHA256：清单=816888c0205a452d7545460da35d4284776ff764727262fbc6bb5a0f3bc0f746 · GitHub=816888c0205a452d7545460da35d4284776ff764727262fbc6bb5a0f3bc0f746
+✔ 下载地址走 CDN：清单 url=https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com/releases/v1.0.15/Pineglow-Launcher-win-x64-single-file.exe · 期望前缀=https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com/releases/v1.0.15/
+✔ 附件可下载：HTTP 200 · https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com/releases/v1.0.15/Pineglow-Launcher-win-x64-single-file.exe
+✔ 附件大小：实际=53597667 · GitHub=53597667
+✔ 全文 SHA256：53597667 bytes · sha256=816888c0205a452d…
+
+OK：更新源与 GitHub v1.0.15 一致。
+exit=0
+
+备注：Release 刚完成时首次复核命中 Gitee raw 的 60 秒 CDN 缓存（读到 1.0.14，exit 1）；缓存刷新后重跑得到上述结果。

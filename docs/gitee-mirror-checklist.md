@@ -96,7 +96,7 @@ CDN_PUBLIC_BASE=https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.c
 - **CI 校验用 `--verify etag`**：COS 单段 PUT 的 `ETag` 就是对象 MD5（`healthcheck/ping.txt`、`healthcheck/selftest.txt` 均实测一致）。比 Content-Length + ETag 等价于全文校验，且**不用把 51 MB 再从广州下载回 runner**（那又是十几分钟）；国内链路上复核仍用 `--full` 做全文 SHA-256。
 - **自检加 token**：`check-gitee-mirror.mjs` 支持 `GITHUB_TOKEN` / `GH_TOKEN`（只加在 `api.github.com` 请求上）。匿名是 60 次/小时，连续复验很容易 403（`X-RateLimit-Remaining: 0`），别误判成数据不一致。
 - **验收命令（按版本目录）**：`node scripts/check-gitee-mirror.mjs --cdn-base https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com/releases/v1.0.15 --full`；通用写法 `--cdn-base <root>/releases/<tag>`，脚本会在后面拼 `Pineglow-Launcher-win-x64-single-file.exe`，不要只传桶根。
-- **版本目录的边界与状态**：同一版本目录只对应一个 tag，正常发版不再互相覆盖；`release.yml` 的 key 已改 `releases/<tag>/`，CDN 步骤已 fail-closed。v1.0.15 tag 只含版本目录、未含 fail-closed；OPEN-12 保持开放，待 v1.0.15 与下一版连续两次版本目录发版复验对象 / manifest / Gitee `update.json` 三方一致。
+- **版本目录的边界与状态**：同一版本目录只对应一个 tag，正常发版不再互相覆盖；`release.yml` 的 key 已改 `releases/<tag>/`，CDN 步骤已 fail-closed。v1.0.15（run `48372432669`）已验证 `releases/v1.0.15/` 对象 / GitHub Release manifest / Gitee `update.json` 三方一致，`--full` exit 0；但该 tag 未含 fail-closed，OPEN-12 保持开放，待下一版验证 fail-closed 与连续两次版本目录发版。
 
 **建桶参数（备查，重建时用）**
 
