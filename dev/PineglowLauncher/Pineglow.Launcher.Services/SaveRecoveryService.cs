@@ -398,7 +398,8 @@ public sealed class SaveRecoveryService
 		}
 
 		bool protectedFailed = IsProtectedFailedRecord(record);
-		if (record.Status != "quarantined" && !protectedFailed)
+		bool interrupted = record.Status == "quarantining";
+		if (record.Status != "quarantined" && !protectedFailed && !interrupted)
 		{
 			throw new InvalidOperationException("该记录的状态为「" + record.Status + "」，无法恢复。");
 		}
@@ -423,6 +424,32 @@ public sealed class SaveRecoveryService
 		// 隔离副本必须精确属于**本实例、本操作**，防伪造记录消耗别人的数据。
 		string operationDir = GetOperationDirectory(instanceId, operationId);
 		string dataDir = Path.Combine(operationDir, "data");
+
+		// 中断恢复（2026-12-10，T-01）：记录已落盘，但数据还没搬完就断电/被杀。
+		// 源仍完整时不能拿恢复区里的半份副本去覆盖它；直接把记录收尾为 restored。
+		if (interrupted && !string.IsNullOrWhiteSpace(record.OriginalPath))
+		{
+			string originalPath = Path.GetFullPath(record.OriginalPath);
+			if (FileRecoveryService.IsPathInside(savesDir, originalPath) && Directory.Exists(originalPath))
+			{
+				if (!string.IsNullOrWhiteSpace(record.ManifestSha256)
+					&& !string.Equals(ComputeManifest(originalPath).Sha256, record.ManifestSha256, StringComparison.OrdinalIgnoreCase))
+				{
+					throw new InvalidOperationException(
+						"中断记录对应的源存档内容已变化，无法自动恢复，请人工核对：" + originalPath);
+				}
+
+				// 源是完好的唯一数据，恢复区里的半份副本可以直接清掉。
+				TryDeleteDirectory(dataDir);
+				record.Status = "restored";
+				record.RestoredAt = DateTimeOffset.UtcNow;
+				record.RestoredPath = originalPath;
+				record.Error = null;
+				await RecoveryStoreSupport.WriteRecordAsync(operationDir, record).ConfigureAwait(false);
+				return record;
+			}
+		}
+
 		string storedPath;
 		if (protectedFailed)
 		{
@@ -588,7 +615,7 @@ public sealed class SaveRecoveryService
 	/// 表示恢复区里那一份是**最后一份完整数据**。判定只看记录自身，
 	/// 不掺入"路径是否属于当前恢复根"——搬迁后旧路径必然不属于新根。
 	/// </summary>
-	private static bool IsProtectedFailedRecord(SaveRecoveryRecord record) =>
+	internal static bool IsProtectedFailedRecord(SaveRecoveryRecord record) =>
 		record.Status == "failed"
 		&& !string.IsNullOrWhiteSpace(record.StoredPath)
 		&& string.Equals(record.OriginalPath, record.StoredPath, StringComparison.OrdinalIgnoreCase);

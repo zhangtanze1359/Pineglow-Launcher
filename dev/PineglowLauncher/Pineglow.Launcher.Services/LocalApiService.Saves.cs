@@ -175,6 +175,8 @@ public static partial class LocalApiService
 				r.FileCount,
 				r.SizeBytes,
 				sizeText = SaveProgressText(r.SizeBytes),
+				// 受保护的 failed 记录是"最后一份完整副本"：前端据此只给恢复、不给永久清理。
+				protectedCopy = SaveRecoveryService.IsProtectedFailedRecord(r),
 				r.RestoredAt,
 				r.RestoredPath,
 				r.Error,

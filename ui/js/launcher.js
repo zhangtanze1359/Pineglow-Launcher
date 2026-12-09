@@ -2352,13 +2352,21 @@ function renderSaveRecoveryList(recoveries, error) {
 			<p class="ui-muted">${esc(t('worlds.deletedEmpty'))}</p></div>`;
 	}
 	const days = recoveries[0].retentionDays || 30;
-	const rows = recoveries.map(r => `
-		<div class="recovery-row" data-op="${esc(r.operationId)}" data-inst="${esc(r.instanceId || '')}" data-name="${esc(r.saveFolderName)}">
-			<span class="recovery-name">${esc(r.saveFolderName)}</span>
-			<span class="recovery-meta">${esc(r.sizeText || '')}${r.fileCount ? ' · ' + r.fileCount + ' 个文件' : ''}</span>
-			<button class="world-btn" data-recovery-restore>${esc(t('restoreDeleted'))}</button>
-			<button class="world-btn danger" data-recovery-purge>${esc(t('purgeDeleted'))}</button>
-		</div>`).join('');
+	const rows = recoveries.map(r => {
+		const status = r.status || 'quarantined';
+		const canRestore = status === 'quarantined' || status === 'quarantining'
+			|| (status === 'failed' && !!r.protectedCopy);
+		const canPurge = status === 'quarantined' || (status === 'failed' && !r.protectedCopy);
+		const statusText = t('recovery.status.' + status);
+		return `
+			<div class="recovery-row" data-op="${esc(r.operationId)}" data-inst="${esc(r.instanceId || '')}" data-name="${esc(r.saveFolderName)}">
+				<span class="recovery-name">${esc(r.saveFolderName)}</span>
+				<span class="recovery-meta">${esc(r.sizeText || '')}${r.fileCount ? ' · ' + r.fileCount + ' 个文件' : ''}</span>
+				<span class="recovery-state">${esc(statusText)}${r.protectedCopy ? ' · ' + esc(t('recovery.protectedCopy')) : ''}</span>
+				<button class="world-btn" data-recovery-restore${canRestore ? '' : ' disabled'}>${esc(t('restoreDeleted'))}</button>
+				<button class="world-btn danger" data-recovery-purge${canPurge ? '' : ' disabled'}>${esc(t('purgeDeleted'))}</button>
+			</div>`;
+	}).join('');
 	return `<div class="recovery-panel"><div class="wb-label">${esc(t('worlds.deletedList'))}</div>
 		<p class="ui-muted">${esc(t('worlds.deletedHint', { days }))}</p>
 		<div class="recovery-list">${rows}</div></div>`;
