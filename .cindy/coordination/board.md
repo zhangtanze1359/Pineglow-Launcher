@@ -42,13 +42,13 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-08 | OPEN-09 旧 CurseForge Key 风险复评 | L1 | done | 仅按四个触发条件复评，结论写回 `docs/open-items.md` | `docs/open-items.md` |
 | T-09 | v1.0.17 tag / Release 一致性修复（A2 已执行：tag=642159c、重建 success、产物字节一致） | L4 | review | tag 树与发布产物版本一致，`release-notes/v1.0.17.md` 在 tag 树里，`check-release-consistency` 退出 0 | 本轮实测 |
 | T-10 | update.json 镜像竞态修复后的常态验证 | L4 | blocked | 连续两次发版后 Gitee update.json 与 GitHub 清单一致 | `5f91ebf` |
-| T-11 | 主工作区 `dotnet test` 假失败根因 | L6 | review | 定位外部规则来源或给出替代验收口径 | `.cindy/todos.md` 六 |
-| T-12 | 两处 POSIX 缺口（`PathsEqual` / `IsPathInside`） | L6 | review | 修复或明确标注仅影响非交付平台 | `.cindy/todos.md` 六 |
+| T-11 | 主工作区 `dotnet test` 假失败根因 | L6 | done | 定位外部规则来源或给出替代验收口径 | `.cindy/todos.md` 六 |
+| T-12 | 两处 POSIX 缺口（`PathsEqual` / `IsPathInside`） | L6 | done | 修复或明确标注仅影响非交付平台 | `.cindy/todos.md` 六 |
 | T-13 | 平台口径守卫：README 与发布说明不得写成三平台可用 | L5 | done | 有自动检查或人工证据 | `.cindy/todos.md` 六 |
 | T-14 | baseline 刷新到当前 HEAD | L5 | done | 在 `_worktrees/` 跑 `gates.cjs --baseline`，四门全绿 | `docs/baseline.md` |
 | T-15 | 功能缺口复核（`3d2d052`）中仍成立的 10 条分派 | L1 | done | 每条给出处置：进 T-0x 或明确不做 | `docs/review` 复核 |
 | T-16 | 复核 L2 已提交的 `1cffd71`（导出实例 .mcm）与 `02221c0`（删除本地版本） | L3 | done | 独立工作树重跑相关测试并给 PASS/FAIL | 本轮 |
-| T-17 | refs 已备份后的历史分支清理 | L6 | review | 只删已合并或明确的过期分支，保留 tag 与 bundle 备份 | `317bd618` 回执 |
+| T-17 | refs 已备份后的历史分支清理 | L6 | done | 只删已合并或明确的过期分支，保留 tag 与 bundle 备份 | `317bd618` 回执 |
 | T-18 | 独立复核 v1.0.17 A2 重建后的三方一致 | L5 | in_progress | tag 树/Release/CDN/Gitee 四方一致，consistency 与 --full 均 exit 0 | T-09 |
 | T-24 | 本地 Mod 导入（W2） | L2 | backlog | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-25 | 资源包 / 光影管理（W2） | L2 | backlog | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
@@ -61,7 +61,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-32 | 独立复核 L6 的 T-11/T-12/T-17 | L5 | done | PASS：定向 29/29、全量 1582/1582；T-17 50 分支、18 tag、bundle 330,121,455 B；复核提交 `e200127` | L5 回执 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`） | L2 | backlog | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：28 张卡；`done` 7、`in_progress` 3、`review` 3、`blocked` 4、`backlog` 11。按车道：L1 3、L2 12、L3 4、L4 2、L5 4、L6 3。
+统计：28 张卡；`done` 10、`in_progress` 3、`review` 1、`blocked` 3、`backlog` 11。按车道：L1 3、L2 12、L3 4、L4 2、L5 4、L6 3。
 
 ## 三、阻塞与待决策
 
@@ -135,6 +135,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 
 | 时间（UTC+8） | 谁 | 改了什么 |
 |---|---|---|
+| 2026-12-10 04:50 | 用户 | 依据 L5 独立复核 PASS，T-11/T-12/T-17 三张全部转 done；T-11 保留「testhost 令牌末环未捕获」残余注明 |
 | 2026-12-10 04:47 | L0 | A2 完成：run 48394074325 attempt 2 success，tag=642159c，重建产物与旧版字节一致（sha 仍 9ae788b1…），CDN 已重传；T-09 转 review，T-18 开跑 |
 | 2026-12-10 04:45 | L0 | 修复看板表格错列与统计（T-17~T-31 曾因替换切断行、统计停在上版）；重建 28 张卡表 |
 | 2026-12-10 04:45 | L5 | T-32 PASS：`verify/l6-20261210` 基于 `ebcac64` 独立复核；定向 29/29、全量 1582/1582（0 失败 0 跳过，exit 0）；T-17 分支 50（不含临时复核分支）、tag 18、bundle 330,121,455 B / `git bundle verify` 351 refs exit 0；证据提交 `e200127` |
