@@ -32,7 +32,8 @@ public sealed class PrelaunchCheckEvaluatorTests
 		GameDirectoryExists: true,
 		DriveFreeBytes: 64L * 1024 * 1024 * 1024,
 		AvailableMemoryBytes: 16L * 1024 * 1024 * 1024,
-		MaxMemoryMb: 4096);
+		MaxMemoryMb: 4096,
+		VersionFileExists: true);
 
 	private static List<PrelaunchIssue> Evaluate(PrelaunchFacts facts) => PrelaunchCheckEvaluator.Evaluate(facts);
 
@@ -57,6 +58,20 @@ public sealed class PrelaunchCheckEvaluatorTests
 		Assert.Equal(PrelaunchActions.InstallVersion, issue.Action);
 		Assert.Contains("游戏版本", issue.Message);
 		// 动作按钮必须有文案，否则前端渲染出空按钮
+		Assert.False(string.IsNullOrWhiteSpace(issue.ActionLabel));
+	}
+
+	[Fact]
+	public void MissingVersionFile_IsAnErrorPointingAtInstallVersion()
+	{
+		// 和“没选版本”分开一条：用户要做的事一样（去装版本），但排查时能区分
+		// 是配置没选，还是版本目录被删/从没下载过。
+		PrelaunchIssue issue = Assert.Single(Evaluate(Healthy() with { VersionFileExists = false }));
+
+		Assert.Equal(PrelaunchIssueCodes.VersionMissing, issue.Code);
+		Assert.Equal(PrelaunchIssue.SeverityError, issue.Severity);
+		Assert.Equal(PrelaunchActions.InstallVersion, issue.Action);
+		Assert.Contains("1.20.1", issue.Message);
 		Assert.False(string.IsNullOrWhiteSpace(issue.ActionLabel));
 	}
 
@@ -191,7 +206,8 @@ public sealed class PrelaunchCheckEvaluatorTests
 			GameDirectoryExists: false,
 			DriveFreeBytes: 1,
 			AvailableMemoryBytes: 1L * 1024 * 1024 * 1024,
-			MaxMemoryMb: 4096));
+			MaxMemoryMb: 4096,
+			VersionFileExists: true));
 
 		Assert.NotEmpty(issues);
 		foreach (PrelaunchIssue issue in issues)
@@ -243,5 +259,51 @@ public sealed class PrelaunchCheckEvaluatorTests
 	public void FormatBytes_MatchesTheHandlerConvention(long bytes, string expected)
 	{
 		Assert.Equal(expected, PrelaunchCheckEvaluator.FormatBytes(bytes));
+	}
+
+	/* ===================== 启动报错文案 ===================== */
+	// 预检拦不住的历史路径（例如直接调 /launch）也不能再把 System.Text.Json 原文丢给用户。
+
+	[Fact]
+	public async Task LaunchError_MissingVersionNamesTheVersionAndInstallEntry()
+	{
+		string root = Path.Combine(Path.GetTempPath(), "pineglow-version-message-" + Guid.NewGuid().ToString("N"));
+		try
+		{
+			FileNotFoundException ex = await Assert.ThrowsAsync<FileNotFoundException>(
+				() => VersionResolver.ResolveAsync(root, "1.20.4"));
+
+			Assert.Contains("1.20.4", ex.Message);
+			Assert.Contains("未安装或版本文件缺失", ex.Message);
+			Assert.Contains("下载页", ex.Message);
+		}
+		finally
+		{
+			if (Directory.Exists(root)) Directory.Delete(root, true);
+		}
+	}
+
+	[Fact]
+	public async Task LaunchError_CorruptVersionJsonExplainsHowToRecover()
+	{
+		string root = Path.Combine(Path.GetTempPath(), "pineglow-version-message-" + Guid.NewGuid().ToString("N"));
+		try
+		{
+			string path = VersionResolver.GetVersionJsonPath(root, "1.20.4");
+			Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+			File.WriteAllText(path, "{ this is not json ");
+
+			InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(
+				() => VersionResolver.ResolveAsync(root, "1.20.4"));
+
+			Assert.Contains("1.20.4", ex.Message);
+			Assert.Contains("版本文件损坏", ex.Message);
+			Assert.Contains("重新安装该版本", ex.Message);
+			Assert.IsAssignableFrom<System.Text.Json.JsonException>(ex.InnerException);
+		}
+		finally
+		{
+			if (Directory.Exists(root)) Directory.Delete(root, true);
+		}
 	}
 }

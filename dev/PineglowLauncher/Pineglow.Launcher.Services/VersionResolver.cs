@@ -24,12 +24,13 @@ public static class VersionResolver
 		string versionJsonPath = GetVersionJsonPath(gameDirectory, versionId);
 		if (!File.Exists(versionJsonPath))
 		{
-			throw new FileNotFoundException("未找到版本 JSON：" + versionJsonPath);
+			throw new FileNotFoundException(
+				"游戏版本「" + versionId + "」未安装或版本文件缺失：" + versionJsonPath + "。请先在下载页安装该版本后再启动。");
 		}
 		MinecraftVersion result;
 		await using (FileStream stream = File.OpenRead(versionJsonPath))
 		{
-			using JsonDocument doc = await JsonDocument.ParseAsync(stream);
+			using JsonDocument doc = await ParseVersionJsonAsync(stream, versionJsonPath, versionId);
 			JsonElement root = doc.RootElement.Clone();
 			string parentId = JsonUtil.GetString(root, "inheritsFrom");
 			MinecraftVersion minecraftVersion = (string.IsNullOrWhiteSpace(parentId) ? new MinecraftVersion() : (await ResolveInternalAsync(gameDirectory, parentId, visited)));
@@ -61,6 +62,21 @@ public static class VersionResolver
 			result = minecraftVersion;
 		}
 		return result;
+	}
+
+	private static async Task<JsonDocument> ParseVersionJsonAsync(Stream stream, string path, string versionId)
+	{
+		try
+		{
+			return await JsonDocument.ParseAsync(stream);
+		}
+		catch (JsonException ex)
+		{
+			// 直接把 System.Text.Json 的原文抛给用户只会看到 “'x' is an invalid start of a value”，
+			// 既不知道是哪个版本坏了，也不知道该做什么。
+			throw new InvalidOperationException(
+				"游戏版本「" + versionId + "」的版本文件损坏，无法解析：" + path + "。请重新安装该版本。", ex);
+		}
 	}
 
 	private static JsonElement MergeArguments(JsonElement? parent, JsonElement child)

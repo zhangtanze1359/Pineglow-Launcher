@@ -32,6 +32,8 @@ public sealed class JavaLocatorProcessTests : IDisposable
     public async Task Prelaunch_ValidatesPinnedJavaBeforeReportingSuccess(string mode, string version, bool expected)
     {
         string probe = Probe(mode);
+        WriteVersionJson("1.20.4", 17);
+        WriteVersionJson("1.21.1", 21);
         var instance = new GameInstance { Id = "pinned", Name = "pinned", JavaPath = probe, GameDirectory = root, MinecraftVersion = version };
         var config = new AppConfig { GameDirectory = root, Instances = new() { instance }, SelectedInstanceId = instance.Id };
         await using var harness = await LocalApiTestHarness.StartAsync(config);
@@ -61,6 +63,40 @@ public sealed class JavaLocatorProcessTests : IDisposable
         Assert.Equal(0, result.GetProperty("javaInstallMajor").GetInt32());
         var error = Assert.Single(result.GetProperty("issues").EnumerateArray(), value => value.GetProperty("severity").GetString() == "error");
         Assert.Equal("install-version", error.GetProperty("action").GetString());
+    }
+
+    [Fact]
+    public async Task Prelaunch_BlocksWhenVersionJsonIsMissing()
+    {
+        Directory.CreateDirectory(root);
+        var instance = new GameInstance
+        {
+            Id = "missing-version",
+            Name = "missing-version",
+            JavaPath = Probe("normal"),
+            GameDirectory = root,
+            MinecraftVersion = "1.21.1",
+        };
+        var config = new AppConfig { GameDirectory = root, Instances = new() { instance }, SelectedInstanceId = instance.Id };
+        await using var harness = await LocalApiTestHarness.StartAsync(config);
+        var (status, body) = await harness.SendAsync(HttpMethod.Get, "/api/instances/missing-version/prelaunch-check");
+        Assert.Equal(200, status);
+        using var json = JsonDocument.Parse(body);
+        var result = json.RootElement;
+        Assert.False(result.GetProperty("ok").GetBoolean());
+        var error = Assert.Single(result.GetProperty("issues").EnumerateArray(), value => value.GetProperty("severity").GetString() == "error");
+        Assert.Equal("version.missing", error.GetProperty("code").GetString());
+        Assert.Equal("install-version", error.GetProperty("action").GetString());
+        Assert.Contains("1.21.1", error.GetProperty("message").GetString());
+    }
+
+    private void WriteVersionJson(string version, int javaMajor)
+    {
+        string dir = Path.Combine(root, "versions", version);
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(
+            Path.Combine(dir, version + ".json"),
+            $"{{\"id\":\"{version}\",\"javaVersion\":{{\"majorVersion\":{javaMajor}}}}}");
     }
 
     private string Probe(string mode)

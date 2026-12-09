@@ -285,6 +285,11 @@ public static partial class LocalApiService
 		{
 		}
 
+		// 版本文件是否真的存在：选了版本不等于装了版本。缺这个判定会让
+		// “实例指向一个从没下载过的版本”一路放行，直到真正启动时才抛 JSON 错误。
+		bool versionFileExists = string.IsNullOrWhiteSpace(instance.MinecraftVersion)
+			|| File.Exists(VersionResolver.GetVersionJsonPath(gameDir, instance.MinecraftVersion));
+
 		PrelaunchFacts facts = new PrelaunchFacts(
 			instance.MinecraftVersion ?? string.Empty,
 			javaPath,
@@ -294,7 +299,8 @@ public static partial class LocalApiService
 			gameDirExists,
 			driveFree,
 			availableBytes,
-			maxMemoryMb)
+			maxMemoryMb,
+			versionFileExists)
 		{
 			JavaInstallMajor = javaInstallMajor,
 			VulkanModFile = vulkanModFile,

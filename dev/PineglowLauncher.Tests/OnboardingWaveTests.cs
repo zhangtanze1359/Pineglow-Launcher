@@ -79,7 +79,8 @@ public class OnboardingWaveTests
 			true,
 			10L * 1024 * 1024 * 1024,
 			16L * 1024 * 1024 * 1024,
-			4096)
+			4096,
+			true)
 		{
 			VulkanModFile = "vulkanmod-1.0.jar",
 			HasShaderMod = true
@@ -97,7 +98,7 @@ public class OnboardingWaveTests
 	{
 		var baseFacts = new PrelaunchFacts(
 			"1.21.4", @"C:\Java\bin\java.exe", true, string.Empty,
-			@"D:\Games\.minecraft", true, 10L * 1024 * 1024 * 1024, 16L * 1024 * 1024 * 1024, 4096);
+			@"D:\Games\.minecraft", true, 10L * 1024 * 1024 * 1024, 16L * 1024 * 1024 * 1024, 4096, true);
 
 		Assert.DoesNotContain(
 			PrelaunchCheckEvaluator.Evaluate(baseFacts with { VulkanModFile = "vulkanmod.jar" }),

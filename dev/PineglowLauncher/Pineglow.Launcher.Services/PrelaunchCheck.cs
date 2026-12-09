@@ -46,6 +46,9 @@ public static class PrelaunchIssueCodes
 {
 	public const string InstanceNoVersion = "instance.no-version";
 
+	/// <summary>实例选了版本，但游戏目录里缺少该版本的 &lt;版本&gt;.json（从没装过或文件被删）。</summary>
+	public const string VersionMissing = "version.missing";
+
 	public const string JavaMissing = "java.missing";
 
 	public const string JavaResolveFailed = "java.resolve-failed";
@@ -63,6 +66,7 @@ public static class PrelaunchIssueCodes
 	public static readonly string[] All =
 	{
 		InstanceNoVersion,
+		VersionMissing,
 		JavaMissing,
 		JavaResolveFailed,
 		GameDirMissing,
@@ -108,7 +112,8 @@ public sealed record PrelaunchFacts(
 	bool GameDirectoryExists,
 	long DriveFreeBytes,
 	long AvailableMemoryBytes,
-	int MaxMemoryMb)
+	int MaxMemoryMb,
+	bool VersionFileExists)
 {
 	public int JavaInstallMajor { get; init; }
 
@@ -141,6 +146,14 @@ public static class PrelaunchCheckEvaluator
 			issues.Add(PrelaunchIssue.Error(
 				PrelaunchIssueCodes.InstanceNoVersion,
 				"实例未关联游戏版本，请先在设置中安装版本",
+				PrelaunchActions.InstallVersion,
+				"去安装版本"));
+		}
+		else if (!facts.VersionFileExists)
+		{
+			issues.Add(PrelaunchIssue.Error(
+				PrelaunchIssueCodes.VersionMissing,
+				$"实例关联的游戏版本「{facts.MinecraftVersion.Trim()}」未安装或版本文件缺失，请先在下载页安装该版本后再启动。",
 				PrelaunchActions.InstallVersion,
 				"去安装版本"));
 		}
