@@ -8,13 +8,13 @@
 
 ## 一、优先级与执行总览
 
-建议顺序：**OPEN-12**（下一轮发版随版本分目录修正）→ **OPEN-11**（门禁侧定夺）→ **OPEN-09**（风险接受型，无立即动作）。
+建议顺序：**OPEN-12**（版本目录已改，待 v1.0.15 与下一版连续实发复验）→ **OPEN-11**（门禁侧定夺）→ **OPEN-09**（风险接受型，无立即动作）。
 
 | ID | 类型 | 状态 | 当前阶段 | 下一步与启动条件 |
 | --- | --- | --- | --- | --- |
 | [OPEN-09](#open-09--旧-curseforge-key-继续有效编排方已接受风险) | 安全 / 风险接受 | **已接受风险** | 旧 Key 仍在公开历史与已发布二进制中，且 CurseForge 侧仍有效（平台无删除入口）。**编排方 2026-11-24 决定接受**，不再尝试吊销 | 仅在以下情况重新评估：配额异常消耗 / Key 被平台封禁 / 平台新增删除入口 / 用户规模显著增长 |
 | [OPEN-10](#open-10--gitee-发布镜像附件上传超时issue-3) | 发布基础设施 / 更新链 | **已销项（2026-12-10）** | CDN 发布链已在真实发版跑通：v1.0.13（run `48358442248`）与 v1.0.14（run `48359025027`）均上传成功、ETag=MD5 校验通过、Gitee `update.json` 写入成功；本地 `check-gitee-mirror.mjs --cdn-base … --full` 七项全绿（exit 0） | 见下方销项记录；遗留的对象名覆盖问题转入 [OPEN-12](#open-12--cdn-对象名固定桶根导致版本互相覆盖2026-12-10) |
-| [OPEN-12](#open-12--cdn-对象名固定桶根导致版本互相覆盖2026-12-10) | 发布基础设施 / 更新链 | **已登记，待下一轮发版修正** | 桶根对象名固定为 `Pineglow-Launcher-win-x64-single-file.exe`，同时只能对应一个版本；并行发版时后完成者覆盖先完成者，历史 Release 的 `manifest.json` 会与新对象对不上 | 下一轮发版改为按版本分目录 `releases/<tag>/<exe>`，同步改 `publish-cdn.mjs` 的 `--key`、`release.yml` 与 `check-gitee-mirror.mjs --cdn-base` 口径 |
+| [OPEN-12](#open-12--cdn-对象名固定桶根导致版本互相覆盖2026-12-10) | 发布基础设施 / 更新链 | **代码已修正，待连续实发复验** | `release.yml` 的 CDN key 已改为 `releases/v<version>/<exe>`；CDN 上传步骤已去掉 `continue-on-error`，缺 Secrets / 上传失败 / 校验失败改为 `exit 1`（fail-closed）；`check-gitee-mirror.mjs` 的口径改为 `<root>/releases/<tag>`。v1.0.15 tag 只含版本目录、仍是 fail-open 提交，fail-closed 从下一版起生效 | v1.0.15 复验版本目录三方一致；下一版验证 fail-closed；连续两次版本目录发版互不覆盖；`check-gitee-mirror.mjs --cdn-base <root>/releases/<tag> --full` exit 0 |
 
 ## 二、逐项执行与验收
 
@@ -407,8 +407,9 @@ node scripts/check-release-consistency.cjs
 
 ## OPEN-12 · CDN 对象名固定桶根导致版本互相覆盖（2026-12-10）
 
-- **状态**：已登记，待下一轮发版修正（本条为 2026-12-10 实发验收时实测暴露；不改变 OPEN-09 / OPEN-11 的状态）。
-- **现象**：`release.yml` 把 exe 固定传到桶根 `Pineglow-Launcher-win-x64-single-file.exe`，同一时刻只可能对应一个版本。2026-12-10 两条会话分别在 17:11（v1.0.13）与 17:13（v1.0.14）推 tag，两次运行并行上传同一 key，v1.0.14 晚 85 秒完成，桶内最终对象是 v1.0.14（`sha256=e3324d52…`），v1.0.13 的对象被覆盖。
+- **状态**：代码已修正（2026-12-10，main），待连续实发复验；本条保持开放，不改变 OPEN-09 / OPEN-11 的状态。
+- **修正（2026-12-10）**：`release.yml` 的 CDN key 改为 `releases/v<version>/Pineglow-Launcher-win-x64-single-file.exe`；`Upload exe to CDN` 去掉 `continue-on-error`，缺 Secrets、上传失败、匿名校验失败三处都改为 `exit 1`，不再出现「步骤绿但没上传」；`check-gitee-mirror.mjs` 的用法说明改为 `--cdn-base <root>/releases/<tag>`。本地校验：带版本目录 key 的 `publish-cdn.mjs --dry-run` exit 0，`node --check scripts/check-gitee-mirror.mjs` exit 0，`check-release-consistency.cjs` exit 0。证据见 [OPEN-12 修正证据](evidence/2026-12-10-open12/README.md)。
+- **现象**：`release.yml` 曾把 exe 固定传到桶根 `Pineglow-Launcher-win-x64-single-file.exe`，同一时刻只可能对应一个版本。2026-12-10 两条会话分别在 17:11（v1.0.13）与 17:13（v1.0.14）推 tag，两次运行并行上传同一 key，v1.0.14 晚 85 秒完成，桶内最终对象是 v1.0.14（`sha256=e3324d52…`），v1.0.13 的对象被覆盖。
 - **影响**：① 历史 Release 的 `manifest.json` 里 `url` 仍指向桶根，被新版本覆盖后其 sha256 会对不上（客户端只能靠 `fallbackUrl` 回 GitHub）；② 复验若正好卡在两个发版之间，`check-gitee-mirror.mjs` 会读到「清单是 A、对象是 B」的中间态并报 SHA 不一致（2026-12-10 已实际撞上一次，随后按最新版重跑 exit 0）。
-- **建议修法（下一轮发版）**：对象键改为按版本分目录 `releases/<tag>/<exe>`；`release.yml` 传 `--key releases/${tag}/…`；自检与自检文档改用 `--cdn-base <root>/releases/<tag>`；历史 Release 的 manifest 保持指回各自版本目录。
-- **完成条件**：新版本发布后 `releases/<tag>/` 下对象与 manifest、Gitee `update.json` 三方一致；连续两次发版互不覆盖；`check-gitee-mirror.mjs --cdn-base <root>/releases/<tag> --full` exit 0。
+- **修法（已落地代码，待实发复验）**：对象键按版本分目录 `releases/<tag>/<exe>`；`release.yml` 传 `--key releases/<tag>/…` 并 fail-closed；自检与自检文档使用 `--cdn-base <root>/releases/<tag>`；历史 Release 的 manifest 保持指回各自版本目录。
+- **完成条件**：新版本发布后 `releases/<tag>/` 下对象与 manifest、Gitee `update.json` 三方一致；连续两次版本目录发版互不覆盖；`check-gitee-mirror.mjs --cdn-base <root>/releases/<tag> --full` exit 0。

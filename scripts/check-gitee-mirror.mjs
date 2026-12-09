@@ -5,7 +5,7 @@
  * 用法：
  *   node scripts/check-gitee-mirror.mjs                     # 以 GitHub latest release 为基准
  *   node scripts/check-gitee-mirror.mjs --tag v1.0.11
- *   node scripts/check-gitee-mirror.mjs --cdn-base https://cdn.example.com   # 按 CDN 校验（OPEN-10 预研）
+ *   node scripts/check-gitee-mirror.mjs --cdn-base https://cdn.example.com/releases/v1.0.11   # 按 CDN 版本目录校验（OPEN-12）
  *   node scripts/check-gitee-mirror.mjs --full              # 额外下载全文并复算 SHA-256（默认只探 1 字节）
  *   node scripts/check-gitee-mirror.mjs --json
  *
@@ -23,7 +23,8 @@
  *
  * 由来：v1.0.10 / v1.0.11 发版后 CI 的 Gitee 镜像静默失败，而 run 仍显示 success，
  * 导致 update.json 停在 1.0.9、用户收不到更新提示。发版后跑一次本脚本即可发现。
- * OPEN-10 预研：附件换成对象存储/CDN 后，用 --cdn-base 把第 3~5 项切到 CDN 地址校验。
+ * OPEN-10 / OPEN-12：附件换成对象存储/CDN 后，用 --cdn-base 把第 3~5 项切到 CDN 地址校验；
+ * 对象按版本分目录时，--cdn-base 传 `<CDN 根>/releases/<tag>`（脚本在后面拼 EXE_NAME）。
  */
 
 import { createHash } from 'node:crypto';

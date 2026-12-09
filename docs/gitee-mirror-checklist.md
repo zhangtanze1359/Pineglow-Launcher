@@ -85,8 +85,8 @@ CDN_PUBLIC_BASE=https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.c
   - `GET /`（列举）→ **403 AccessDenied**，禁止匿名列举生效。
   - `GET /__cindy_probe_does_not_exist__.txt` → **404 NoSuchKey**；若桶不存在会返回 `NoSuchBucket`，因此该结果同时证明桶存在且匿名可读对象（公有读生效）。
 - 桶策略显式 Deny：控制台预设已实测禁止匿名列举，暂未单独加，后续若调整权限需复查。
-- 真实上传与 SHA-256 复核：2026-12-10 已完成（`healthcheck/ping.txt` + `sigv4-probe.txt` 签名 PUT 200、匿名 GET 200、SHA-256 一致）。
-- GitHub Secrets 与 workflow 接入（2026-12-10 完成，同日实发验收通过）：7 项 CDN Secrets 已配齐；`release.yml` 新增「Upload exe to CDN」步骤（exe 上传 COS，key 固定为桶根 `Pineglow-Launcher-win-x64-single-file.exe`，上传后用 `--verify etag` 校验），并把 manifest.url 改写为 CDN 直链、fallbackUrl 保留 GitHub；Gitee 镜像步骤改为只写轻量 update.json、不再上传 53MB exe。验收结果见 `docs/open-items.md` 的 OPEN-10 销项记录。
+- 真实上传与 SHA-256 复核：2026-12-10 已完成（`healthcheck/ping.txt` + `sigv4-probe.txt` 签名 PUT 200、匿名 GET 200、SHA-256 一致）；复核后已用签名 DELETE 清理，复测匿名 GET 404。
+- GitHub Secrets 与 workflow 接入（2026-12-10 完成，同日实发验收通过）：7 项 CDN Secrets 已配齐；`release.yml` 新增「Upload exe to CDN」步骤（exe 上传 COS，key 按版本分目录 `releases/v<version>/Pineglow-Launcher-win-x64-single-file.exe`，上传后用 `--verify etag` 校验），并把 manifest.url 改写为 CDN 直链、fallbackUrl 保留 GitHub；Gitee 镜像步骤改为只写轻量 update.json、不再上传 53MB exe。CDN 步骤已去掉 `continue-on-error`，缺 Secrets / 上传失败 / 校验失败改为 `exit 1`（fail-closed）；v1.0.15 tag 仍是旧 fail-open 提交，该收紧从下一版起生效。验收结果见 `docs/open-items.md` 的 OPEN-10 销项记录与 OPEN-12 修正记录。
 - 凭证配置的可勾选清单见 `docs/open-items.md` §凭证配置步骤。
 
 **6.1 传输层实测与口径（2026-12-10）**
@@ -95,8 +95,8 @@ CDN_PUBLIC_BASE=https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.c
   - 同一带宽也能解释旧问题：53 MB 需要 ~890 秒，正好卡在 Gitee 那步的 900 秒超时线上。
 - **CI 校验用 `--verify etag`**：COS 单段 PUT 的 `ETag` 就是对象 MD5（`healthcheck/ping.txt`、`healthcheck/selftest.txt` 均实测一致）。比 Content-Length + ETag 等价于全文校验，且**不用把 51 MB 再从广州下载回 runner**（那又是十几分钟）；国内链路上复核仍用 `--full` 做全文 SHA-256。
 - **自检加 token**：`check-gitee-mirror.mjs` 支持 `GITHUB_TOKEN` / `GH_TOKEN`（只加在 `api.github.com` 请求上）。匿名是 60 次/小时，连续复验很容易 403（`X-RateLimit-Remaining: 0`），别误判成数据不一致。
-- **验收命令（对象名固定在桶根时）**：`node scripts/check-gitee-mirror.mjs --cdn-base https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com --full`；改成按版本分目录后（见 OPEN-12）用 `--cdn-base <root>/releases/<tag>`。
-- **固定桶根的边界**：同一时刻只能对应一个版本，并行发版会互相覆盖，历史 Release 的 manifest 会与新对象对不上——已登记 OPEN-12，下一轮发版改 `releases/<tag>/`。
+- **验收命令（按版本目录）**：`node scripts/check-gitee-mirror.mjs --cdn-base https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com/releases/v1.0.15 --full`；通用写法 `--cdn-base <root>/releases/<tag>`，脚本会在后面拼 `Pineglow-Launcher-win-x64-single-file.exe`，不要只传桶根。
+- **版本目录的边界与状态**：同一版本目录只对应一个 tag，正常发版不再互相覆盖；`release.yml` 的 key 已改 `releases/<tag>/`，CDN 步骤已 fail-closed。v1.0.15 tag 只含版本目录、未含 fail-closed；OPEN-12 保持开放，待 v1.0.15 与下一版连续两次版本目录发版复验对象 / manifest / Gitee `update.json` 三方一致。
 
 **建桶参数（备查，重建时用）**
 

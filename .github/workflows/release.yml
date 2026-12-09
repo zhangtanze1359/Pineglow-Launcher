@@ -254,9 +254,10 @@ jobs:
       # 对象按版本分目录（OPEN-12）：releases/<版本>/<EXE_NAME>。此前固定在桶根，同一时刻只能对应
       # 一个版本——2026-12-10 两条会话并行发 v1.0.13 / v1.0.14，后完成者把先完成者覆盖，历史版本的
       # manifest 里 url 还指着桶根，sha256 就对不上了。自检时传 --cdn-base <桶根>/releases/<tag> 即可。
-      # 失败不阻断 GitHub Release（manifest 保持 GitHub 直链），但用 ::error:: 标红，不静默。
-      - name: Upload exe to CDN (OPEN-10)
-        continue-on-error: true
+      # 失败不再被 continue-on-error / exit 0 吞掉：缺 Secrets、上传失败或匿名校验失败都会让 job
+      # 直接失败（fail-closed），避免出现「步骤绿但 CDN 没上传」；后续步骤默认不再执行，GitHub Release
+      # 也不会在未上传 CDN 的情况下发出。
+      - name: Upload exe to CDN (OPEN-10 / OPEN-12)
         timeout-minutes: 45
         shell: pwsh
         env:
@@ -283,20 +284,20 @@ jobs:
           $required = @('CDN_S3_ENDPOINT','CDN_S3_REGION','CDN_S3_BUCKET','CDN_S3_ACCESS_KEY','CDN_S3_SECRET_KEY','CDN_PUBLIC_BASE')
           $missing = @($required | Where-Object { [string]::IsNullOrWhiteSpace((Get-Item "env:$_" -ErrorAction SilentlyContinue).Value) })
           if ($missing.Count -gt 0) {
-            $status.note = "CDN Secrets 未配齐（$($missing -join ', ')）：未上传 exe，manifest 保持 GitHub 直链。"
+            $status.note = "CDN Secrets 未配齐（$($missing -join ', ')）：未上传 exe，本次发布终止。"
             Save-CdnStatus
             Write-Host $status.note
             Write-Host "::error::[CDN 上传失败] $($status.note)"
-            exit 0
+            exit 1
           }
           $status.secretsPresent = $true
 
           node scripts/publish-cdn.mjs --file $exe --key $key --verify etag
           if ($LASTEXITCODE -ne 0) {
-            $status.note = "CDN 上传/匿名校验失败（node exit $LASTEXITCODE）：manifest 保持 GitHub 直链。"
+            $status.note = "CDN 上传/匿名校验失败（node exit $LASTEXITCODE）：本次发布终止。"
             Save-CdnStatus
             Write-Host "::error::[CDN 上传失败] $($status.note)"
-            exit 0
+            exit 1
           }
 
           $publicBase = $env:CDN_PUBLIC_BASE.TrimEnd('/')
