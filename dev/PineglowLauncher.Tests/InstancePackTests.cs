@@ -501,10 +501,13 @@ public class InstanceExportRouteTests
 	{
 		using var fx = new ExportFixture();
 		await using var h = await LocalApiTestHarness.StartAsync(fx.Config);
+		string[] before = Directory.GetFiles(Path.GetTempPath(), "pineglow-export-*.mcm");
 
 		(int status, string body) = await h.SendAsync(HttpMethod.Get, "/api/instances/no-such-instance/export");
 
 		Assert.Equal(404, status);
 		Assert.Equal("instance_not_found", JsonNode.Parse(body)!["code"]!.GetValue<string>());
+		string[] after = Directory.GetFiles(Path.GetTempPath(), "pineglow-export-*.mcm");
+		Assert.Equal(before.OrderBy(x => x).ToArray(), after.OrderBy(x => x).ToArray());
 	}
 }
