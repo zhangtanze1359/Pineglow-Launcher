@@ -682,3 +682,58 @@ test('deleteVersion: force adds ?force=1 and keeps the structured 409 payload', 
 	assert.equal(call.init.method, 'DELETE');
 	assert.equal(call.url, '/api/versions/1.20.4?force=1');
 });
+
+/* 2026-12-10 实例导出前端契约：GET（不是 POST）+ token 头 + filename* 解码。 */
+test('exportInstance: GET returns blob and decodes UTF-8 filename', async () => {
+	const { api, stub } = loadApi(() => Promise.resolve({
+		ok: true,
+		status: 200,
+		headers: {
+			get: name => name.toLowerCase() === 'content-disposition'
+				? 'attachment; filename="instance.mcm"; filename*=UTF-8\'\'%E4%BD%A0%E5%A5%BD.mcm'
+				: null,
+		},
+		blob: () => Promise.resolve(new Blob([new Uint8Array([1, 2, 3])])),
+	}));
+
+	const result = await api.exportInstance('export-1');
+	assert.equal(result.ok, true);
+	assert.equal(result.fileName, '你好.mcm');
+	assert.equal(result.sizeBytes, 3);
+
+	const call = stub.fetchCalls[stub.fetchCalls.length - 1];
+	assert.equal(call.init.method, undefined);
+	assert.ok(Object.prototype.hasOwnProperty.call(call.init.headers, 'X-Pineglow-Token'));
+	assert.equal(call.url, '/api/instances/export-1/export');
+});
+
+test('exportInstance: 404 keeps the structured payload', async () => {
+	const { api } = loadApi(() => Promise.resolve({
+		ok: false,
+		status: 404,
+		json: () => Promise.resolve({ ok: false, code: 'instance_not_found', error: '实例不存在' }),
+	}));
+
+	await assert.rejects(
+		api.exportInstance('missing'),
+		(error) => {
+			assert.equal(error.status, 404);
+			assert.equal(error.payload.code, 'instance_not_found');
+			return true;
+		},
+	);
+});
+
+test('i18n.js has inst.export keys in both languages', () => {
+	const stub = makeStubBrowser();
+	const sg = loadI18nRaw(stub.ctx);
+	for (const locale of ['zh', 'en']) {
+		sg.setLocale(locale);
+		for (const key of ['inst.export', 'inst.exporting', 'inst.exported', 'inst.exportFailed']) {
+			const value = sg.t(key);
+			assert.equal(typeof value, 'string');
+			assert.notEqual(value, key, `${locale} missing ${key}`);
+			assert.ok(value.length > 0, `${locale} empty ${key}`);
+		}
+	}
+});

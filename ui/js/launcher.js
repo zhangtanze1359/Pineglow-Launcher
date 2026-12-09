@@ -1020,6 +1020,7 @@ function openInstanceMenu(inst, anchor) {
 		<div class="menu-list">
 			<button class="menu-item" role="menuitem" id="mSettings">${esc(t('iset.open'))}</button>
 			<button class="menu-item" role="menuitem" id="mDuplicate">${esc(t('inst.duplicate'))}</button>
+			<button class="menu-item" role="menuitem" id="mExport">${esc(t('inst.export'))}</button>
 			<button class="menu-item" role="menuitem" id="mLoader">${esc(t('inst.installLoader'))}</button>
 			<button class="menu-item" role="menuitem" id="mRepair">${esc(t('inst.repair'))}</button>
 			<button class="menu-item" role="menuitem" id="mMods">${esc(t('inst.manageMods'))}</button>
@@ -1067,6 +1068,29 @@ function openInstanceMenu(inst, anchor) {
 				toast(t('inst.duplicateFailed') + (err.message || t('common.unknownError')));
 			} finally {
 				if (dupBtn.isConnected) dupBtn.disabled = false;
+			}
+		};
+		const exportBtn = document.getElementById('mExport');
+		exportBtn.onclick = async () => {
+			if (exportBtn.disabled) return;
+			exportBtn.disabled = true;
+			exportBtn.textContent = t('inst.exporting');
+			try {
+				const res = await SG.api.exportInstance(inst.id);
+				const url = URL.createObjectURL(res.blob);
+				const a = document.createElement('a');
+				a.href = url;
+				a.download = res.fileName || (inst.name + '.mcm');
+				document.body.appendChild(a);
+				a.click();
+				document.body.removeChild(a);
+				setTimeout(() => URL.revokeObjectURL(url), 4000);
+				closeMenuPanel();
+				toast(t('inst.exported', { name: res.fileName || inst.name }));
+			} catch (err) {
+				toast(t('inst.exportFailed') + (err.message || t('common.unknownError')));
+			} finally {
+				if (exportBtn.isConnected) { exportBtn.disabled = false; exportBtn.textContent = t('inst.export'); }
 			}
 		};
 		document.getElementById('mMods').onclick = () => { closeMenuPanel(); openModManager(inst); };

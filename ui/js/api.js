@@ -241,6 +241,17 @@ SG.api = (() => {
 			+ '&token=' + encodeURIComponent(token);
 	};
 
+	// 后端导出响应带 filename*，这里只解析一次；解析失败回退调用方给的默认名。
+	const fileNameFromDisposition = value => {
+		const text = String(value || '');
+		const star = /filename\*=UTF-8''([^;]+)/i.exec(text);
+		if (star) {
+			try { return decodeURIComponent(star[1]); } catch (e) { /* 继续尝试普通 filename */ }
+		}
+		const plain = /filename="?([^";]+)"?/i.exec(text);
+		return plain ? plain[1] : '';
+	};
+
 	const mapContent = c => ({
 		id: c.id || c.projectId,
 		title: c.title || '未知项目',
@@ -383,6 +394,34 @@ SG.api = (() => {
 		async repairInstance(instanceId) {
 			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/repair', {});
 			return { ok: !!res.ok, versionId: res.versionId || '' };
+		},
+		/** 导出实例为 .mcm：返回 Blob 与后端给的文件名，由界面触发浏览器下载。 */
+		async exportInstance(instanceId) {
+			const path = '/api/instances/' + encodeURIComponent(instanceId) + '/export';
+			const res = await fetch(BASE + path, {
+				headers: { 'X-Pineglow-Token': SG.apiToken },
+			});
+			if (!res.ok) {
+				let msg = 'HTTP ' + res.status;
+				let payload = null;
+				try {
+					const j = await res.json();
+					payload = j;
+					if (j && (j.error || j.message)) msg = j.error || j.message;
+				} catch (e) { /* 非 JSON 错误体 */ }
+				const err = new Error(msg + ' (' + path + ')');
+				err.status = res.status;
+				err.payload = payload;
+				throw err;
+			}
+			const blob = await res.blob();
+			const fallbackName = String(instanceId || 'instance') + '.mcm';
+			return {
+				ok: true,
+				blob,
+				fileName: fileNameFromDisposition(res.headers.get('Content-Disposition')) || fallbackName,
+				sizeBytes: blob.size,
+			};
 		},
 		async getLoaders(type, minecraftVersion) {
 			const params = new URLSearchParams({ type: type || 'fabric', minecraftVersion: minecraftVersion || '' });

@@ -35,7 +35,7 @@
 ### 系统
 <!-- API-TABLE-BEGIN -->
 > 口径说明：下表由 `scripts/gen-api-reference.cjs` 从
-> `LocalApiService.Routing.cs` 的 `ApiRoute` 登记逐条派生（2026-12-09 实测 102 条），"用途"列沿用旧文档可匹配行的描述、新端点暂用代码里的业务意图。
+> `LocalApiService.Routing.cs` 的 `ApiRoute` 登记逐条派生（2026-12-09 实测 103 条），"用途"列沿用旧文档可匹配行的描述、新端点暂用代码里的业务意图。
 > 参数段按位置标注（`{p2}` = 第 2 段，handlers 里即 `s[2]`）；以 `/…` 结尾的是区间兜底路由。
 >
 ### 系统
@@ -73,6 +73,7 @@
 | `/api/instances/{p2}/diagnose/export` | GET | **MR08**：导出报告。查询参数 `reportId`、`format=md\|json`、`includeEvidence=0\|1`。导出物已脱敏（token/API Key/authorization/session/地址/用户路径/provider URL），保留类名与 Mod 名；证据摘录默认不含，需 `includeEvidence=1` 且诊断时开启 `DiagnosticKeepEvidence` 才有内容 |
 | `/api/instances/{p2}/diagnose/history` | GET | **MR08**：诊断历史列表（只读本地）。返回 `limit/retentionDays/overLimitCount/olderThanRetentionCount/notice` 与逐条摘要；**超量/超期只提示、不自动删除**，避免静默丢掉待恢复证据 |
 | `/api/instances/{p2}/duplicate` | POST | 复制实例配置 |
+| `/api/instances/{p2}/export` | GET | 导出实例 |
 | `/api/instances/{p2}/install-loader` | POST | 给实例安装加载器 |
 | `/api/instances/{p2}/launch` | POST | 启动游戏 |
 | `/api/instances/{p2}/mods` | GET | Mod 列表 |

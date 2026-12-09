@@ -818,7 +818,7 @@ public sealed class InstancePackService
 		}
 	}
 
-	private static string SanitizeFileName(string value)
+	internal static string SanitizeFileName(string value)
 	{
 		char[] invalid = Path.GetInvalidFileNameChars();
 		string text = new string(value.Where((char ch) => !invalid.Contains(ch)).ToArray()).Trim();

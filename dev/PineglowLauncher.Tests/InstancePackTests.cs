@@ -401,3 +401,110 @@ public class InstancePackTests
 		Assert.Empty(handler.Requested); // 路径不合法就不该发出任何请求
 	}
 }
+
+/// <summary>
+/// 2026-12-10 实例导出：`GET /api/instances/{id}/export` 必须真的回一个可解压的 .mcm，
+/// 而不是只回 200 或一段 JSON。包内容与 InstancePackService 的导出语义保持一致。
+/// </summary>
+[Collection("LocalApiService")]
+public class InstanceExportRouteTests
+{
+	private sealed class ExportFixture : IDisposable
+	{
+		public string Root { get; }
+		public GameInstance Instance { get; }
+		public AppConfig Config { get; }
+
+		public ExportFixture()
+		{
+			Root = Path.Combine(Path.GetTempPath(), "pineglow-export-" + Guid.NewGuid().ToString("N"));
+			Directory.CreateDirectory(Root);
+			Directory.CreateDirectory(Path.Combine(Root, "mods"));
+			Directory.CreateDirectory(Path.Combine(Root, "config"));
+			Directory.CreateDirectory(Path.Combine(Root, "resourcepacks"));
+			Directory.CreateDirectory(Path.Combine(Root, "shaderpacks"));
+			Directory.CreateDirectory(Path.Combine(Root, "saves", "world"));
+			File.WriteAllBytes(Path.Combine(Root, "mods", "a.jar"), new byte[] { 1, 2, 3 });
+			File.WriteAllText(Path.Combine(Root, "config", "settings.json"), "{\"key\":\"value\"}");
+			File.WriteAllBytes(Path.Combine(Root, "saves", "world", "level.dat"), new byte[] { 4, 5 });
+			File.WriteAllText(Path.Combine(Root, "options.txt"), "fov:70");
+
+			Instance = new GameInstance
+			{
+				Id = "export-" + Guid.NewGuid().ToString("N"),
+				Name = "导出 测试/实例",
+				GameDirectory = Root,
+				MinecraftVersion = "1.20.4",
+				LoaderType = "Fabric",
+				LoaderVersion = "0.16.5"
+			};
+			Config = new AppConfig
+			{
+				GameDirectory = Root,
+				SelectedInstanceId = Instance.Id,
+				Instances = new List<GameInstance> { Instance }
+			};
+		}
+
+		public void Dispose()
+		{
+			try { if (Directory.Exists(Root)) Directory.Delete(Root, true); } catch { }
+		}
+	}
+
+	private static string ContentDisposition(HttpResponseMessage response)
+	{
+		if (response.Content.Headers.TryGetValues("Content-Disposition", out IEnumerable<string>? values))
+		{
+			return string.Join(";", values);
+		}
+		return response.Headers.TryGetValues("Content-Disposition", out IEnumerable<string>? headerValues)
+			? string.Join(";", headerValues)
+			: string.Empty;
+	}
+
+	[Fact]
+	public async Task Export_ExistingInstance_ReturnsReadableMcmArchive()
+	{
+		using var fx = new ExportFixture();
+		await using var h = await LocalApiTestHarness.StartAsync(fx.Config);
+		string[] before = Directory.GetFiles(Path.GetTempPath(), "pineglow-export-*.mcm");
+
+		using var request = new HttpRequestMessage(HttpMethod.Get, "/api/instances/" + fx.Instance.Id + "/export");
+		request.Headers.Add("X-Pineglow-Token", h.SessionToken);
+		using HttpResponseMessage response = await h.Client.SendAsync(request);
+
+		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+		Assert.Equal("application/zip", response.Content.Headers.ContentType?.MediaType);
+		Assert.Contains(".mcm", ContentDisposition(response));
+
+		byte[] bytes = await response.Content.ReadAsByteArrayAsync();
+		using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
+		Assert.NotNull(zip.GetEntry("instance.json"));
+		Assert.NotNull(zip.GetEntry("mods/a.jar"));
+		Assert.NotNull(zip.GetEntry("config/settings.json"));
+		Assert.NotNull(zip.GetEntry("saves/world/level.dat"));
+		Assert.NotNull(zip.GetEntry("options.txt"));
+
+		using StreamReader reader = new StreamReader(zip.GetEntry("instance.json")!.Open(), Encoding.UTF8);
+		JsonNode manifest = JsonNode.Parse(reader.ReadToEnd())!;
+		Assert.Equal(fx.Instance.Name, manifest["Name"]!.GetValue<string>());
+		Assert.Equal("1.20.4", manifest["MinecraftVersion"]!.GetValue<string>());
+
+		// 响应结束后临时包必须被清掉；只比较文件名，避免并行用例的临时目录干扰。
+		string[] after = Directory.GetFiles(Path.GetTempPath(), "pineglow-export-*.mcm");
+		Assert.Equal(before.OrderBy(x => x).ToArray(), after.OrderBy(x => x).ToArray());
+	}
+
+	[Fact]
+	public async Task Export_MissingInstance_Returns404WithStableCode()
+	{
+		using var fx = new ExportFixture();
+		await using var h = await LocalApiTestHarness.StartAsync(fx.Config);
+
+		(int status, string body) = await h.SendAsync(HttpMethod.Get, "/api/instances/no-such-instance/export");
+
+		Assert.Equal(404, status);
+		Assert.Equal("instance_not_found", JsonNode.Parse(body)!["code"]!.GetValue<string>());
+	}
+}

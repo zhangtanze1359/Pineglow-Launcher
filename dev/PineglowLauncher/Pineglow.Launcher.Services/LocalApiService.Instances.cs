@@ -410,6 +410,51 @@ public static partial class LocalApiService
 		await WriteJsonAsync(response, 200, new { ok = true, instance = summary, registeredExistingDirectory = true });
 	}
 
+	/// <summary>
+	/// 把一个实例导出成 `.mcm` 包（instance.json + mods/config/资源包/光影/存档/options）。
+	/// 响应体直接流式返回文件，不把整包读进内存；临时文件在 finally 里清理。
+	/// </summary>
+	private static async Task HandleExportInstanceAsync(HttpListenerResponse response, string instanceId)
+	{
+		AppConfig config = LoadConfig();
+		GameInstance? instance = config.Instances.FirstOrDefault(x => x.Id == instanceId);
+		if (instance == null)
+		{
+			await WriteJsonAsync(response, 404, new
+			{
+				ok = false,
+				code = "instance_not_found",
+				error = "实例不存在：" + instanceId
+			});
+			return;
+		}
+
+		string fileName = InstancePackService.SanitizeFileName(instance.Name)
+			+ "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".mcm";
+		string tempPath = Path.Combine(Path.GetTempPath(), "pineglow-export-" + Guid.NewGuid().ToString("N") + ".mcm");
+		try
+		{
+			InstancePackService packService = new InstancePackService(Outbound.Api, ResolveGameDirectory(config, instance), _ => { });
+			await packService.ExportInstanceAsync(instance, tempPath);
+
+			// 中文文件名不能直接写进 HTTP 头：ASCII 回退给老客户端，filename* 给现代浏览器。
+			string asciiName = Regex.Replace(fileName, @"[^\x20-\x7E]", "_").Replace("\"", "'");
+			response.StatusCode = 200;
+			response.ContentType = "application/zip";
+			response.Headers["Content-Disposition"] = "attachment; filename=\"" + asciiName
+				+ "\"; filename*=UTF-8''" + Uri.EscapeDataString(fileName);
+			response.Headers["X-Content-Type-Options"] = "nosniff";
+			response.Headers["Cache-Control"] = "no-store";
+			response.ContentLength64 = new FileInfo(tempPath).Length;
+			await using FileStream stream = File.OpenRead(tempPath);
+			await stream.CopyToAsync(response.OutputStream);
+		}
+		finally
+		{
+			try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+		}
+	}
+
 	private static string SafeFullPath(string? path)
 	{
 		if (string.IsNullOrWhiteSpace(path))
