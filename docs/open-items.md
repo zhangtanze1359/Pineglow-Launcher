@@ -123,6 +123,16 @@
 - **下一步**
   - 随下一个发版轮次按上文「落地步骤」执行；发版后照 `docs/gitee-mirror-checklist.md` 核对。
 
+## 阶段一（v1.0.12 维护版）任务收尾（2026-12-09）
+
+S1-04、S1-02、S1-01 三条任务卡已完成并合入 `main`；本条只记录完成状态，不改变 `OPEN-10` 的开放状态。
+
+- **S1-04 路由清单与文档对齐 — 已完成**（`80226e1`）：`docs/api-inventory.json` 由 100 条补至 101 条（补 `POST /api/instances/{id}/stop`，修正「自动选源」标签漂移）；`docs/api-reference.md`、`docs/README.md`、`docs/功能全景清单-2026-12-02.md` 口径同步。`node scripts/gen-api-inventory.cjs --check` → `api-inventory OK: 101 routes`。
+- **S1-02 他家启动器实例识别与导入 — 已完成**（`cf16ea3`）：新增 `LauncherInstanceScanner.cs`，识别 Prism/MultiMC 的 `instances/<名>/.minecraft` 与 Modrinth 的 `profiles/<名>`，解析 MC 版本与 Fabric/Quilt/Forge/NeoForge；API 与前端展示/导入参数接通，新增 7 条单测。
+- **S1-01 OPEN-10 CDN 发布预研 — 预研已完成**（`95b2554`）：新增 `scripts/publish-cdn.mjs`（S3 兼容 SigV4、`--dry-run`、`--verify-only`、上传后匿名下载复算 SHA-256）；`check-gitee-mirror.mjs` 新增 `--cdn-base` / `--full`；`docs/gitee-mirror-checklist.md` 第 6 节补 CDN 方案。provider 选型、bucket/凭证、真实上传与 CI 接入仍随下一个发版轮次；**`OPEN-10` 仍为「已复现待修」，未销项**。
+- **S1-03 Mod 事务化更新与删除保护 — 已核查**：现有实现满足事务化替换、逐项暂存与失败回滚，本轮无代码改动。
+- **验证基线**：四道门 C# 1560 / 前端 545 / CSS 133 / 资源闭包通过；具体绑定见 [docs/baseline.md](baseline.md)。
+
 ## 三、统一更新、验证与销项规则
 
 ### 状态与证据时效
