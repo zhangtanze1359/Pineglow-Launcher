@@ -1,0 +1,36 @@
+{
+  "captured_at": "2026-12-10T18:55:00+08:00",
+  "namespace": "local",
+  "instance": "_ns__local__carlos-flow",
+  "card_ts": 1796841890457,
+  "session_id": "e66525e9-fe6f-4a81-b2eb-cf55d1ea3573",
+  "batch_id": "batch-1796842431545-qff9em",
+  "axes": {
+    "standards": "PASS",
+    "spec": "PASS"
+  },
+  "check_scope": {
+    "ok": true,
+    "scope": [
+      "dev/PineglowLauncher/Pineglow.Launcher.Services/SaveRecoveryService.cs"
+    ],
+    "new_files": [],
+    "checked": [],
+    "violations": [],
+    "baseline_excluded": 0
+  },
+  "verdict": {
+    "ok": true,
+    "verdict": "PASS",
+    "completed_ok": true,
+    "verdict_role": "auditor",
+    "warn_count": 0,
+    "notes": "OPEN-11 门禁侧已合并模式实测通过：baseRef=d09f112^ 得到 meaningful，改动前 exit 1、改动后 exit 0，restore.ok=true；双轴审查 PASS；工作区干净。"
+  },
+  "worktree": {
+    "path": "D:/Projects/_worktrees/pg-open11-audit",
+    "head": "712c3161f1a8cae2a868253a782bd508ee02a96d",
+    "git_status_porcelain": "",
+    "git_diff_stat": ""
+  }
+}
