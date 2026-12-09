@@ -43,6 +43,34 @@
 
 结束后断言 `git status --porcelain` 为空并清理临时目录。
 
+## 实跑中发现的 CRLF 误判（已修）
+
+第一次在真实工作树上跑 `falsify baseRef=d09f112^` 时，被拒绝：
+
+```text
+已合并模式要求 worktree 与 HEAD 一致：...SaveRecoveryService.cs
+当前=f3cf873a... HEAD=79e0c099...
+```
+
+但同一时刻 `git status --porcelain` 与 `git diff --stat` 都是空。根因是 Windows 的 `core.autocrlf=true`：工作区文件是 CRLF、仓库 blob 是 LF，直接比较原始 sha256 必然不等，把干净工作区误判为脏。
+
+修复：worktree 是否等于 HEAD 改由 `git status --porcelain -- <path>` 判定（git 自己会按 `core.autocrlf` / clean filter 归一化）；不再用原始字节 sha 对比 HEAD blob。`git show` 取出的基线内容与回放逻辑不变。修复后重跑回归仍 `4/4`，真实工作树上的 `falsify` 得到 `meaningful`。
+
+## 真实门禁实跑（local 实例）
+
+由于 root 市场版是常驻进程，改盘后不重载不会加载新代码；本轮用 `ghost_forge_install` 把同一份源码安装为 local 开发副本 `_ns__local__carlos-flow`，在同一 gate-state、同一会话里实跑：
+
+- 卡片：`card_ts=1796841890457`，项目 `D:/Projects/_worktrees/pg-open11-audit`（HEAD `712c316`），scope 为 `SaveRecoveryService.cs`；
+- `carlos_verify run`：exit 0；
+- `carlos_verify falsify baseRef=d09f112^`：`verdict=meaningful`，`base_sha=0fab349e9f3c`，`head_sha=712c3161f1a8`，`before.exitCode=1`（`missing RecoveryCopyUnverifiedException`），`after.exitCode=0`（`verify ok`），`restore.ok=true`（checked 1 / mismatched []）；
+- `carlos_verify check_scope`：`violations=[]`；
+- 双轴：`batch-1796842431545-qff9em`，standards=PASS、spec=PASS；
+- `carlos_review verdict=PASS`：`completed_ok=true`，`verdict_role=auditor`，`warn_count=0`。
+
+回执原文见 `open11-live-falsify.json` 与 `open11-live-verdict.json`。
+
+> root 市场实例仍加载旧代码；重启 Cindy（让常驻插件重新拉起）后，root 会读取磁盘上已修的 `src`，届时无需 baseRef 之外的新配置即可使用。
+
 ## 复跑命令
 
 ```powershell
@@ -58,13 +86,14 @@ node D:/Projects/松光启动器/docs/evidence/2026-12-10-open11-git-baseline/ve
 
 ## 已知边界
 
-- **已安装插件是常驻进程**：源码改完后，MCP 工具面（`carlos_verify` 的 schema）仍是旧版本，未出现 `baseRef`；需要 Cindy/插件重载后才会生效。本证据的 4/4 是直接加载修改后的模块跑出的，不能替代「重载后的工具面复验」。
+- **root 常驻实例需重启 Cindy 才加载改盘代码**：本轮 live PASS 跑在同源码的 local 开发副本上，证明工具面、`baseRef` 参数与裁定链路可用；root 市场实例在重启前仍是旧代码。
 - `baseRef` 模式要求目标目录是 git 仓库；插件安装目录本身不是 git 仓库，所以不用它给插件自身做负对照。
 - 只覆盖任务卡 `scope` 内文件；scope 外依赖不参与「改动前」基线。
-- 仍需在重载后，用真实已合并提交（如 `9eae578^` / `44aecad^`）复跑 `carlos_verify falsify` 并落 `verdict`，才算满足 OPEN-11 完成条件。
+- live 验收的 verify 命令检查的是 `d09f112` 新增的 `RecoveryCopyUnverifiedException` 保护标记，属于内容级判别；完整行为测试因宿主环境无法完成 NuGet/Avalonia 构建而未纳入本轮卡。
 
 ## 文件
 
 - `carlos-flow-open11.patch`：三份文件的统一 diff（相对 3.7.27 原版）。
 - `verify-open11.mjs`：回归脚本副本。
 - `open11-verify-new.log` / `open11-verify-red.log`：新旧实现原始输出。
+- `open11-live-falsify.json` / `open11-live-verdict.json`：真实门禁的 falsify 与 PASS 回执字段。
