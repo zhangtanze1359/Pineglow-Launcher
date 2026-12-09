@@ -58,9 +58,31 @@ worktree 路径统一在 `D:/Projects/_worktrees/`，均从 `main@7fd101d` 切�
 - **中**：Gitee `update.json` 已是 1.0.17，CDN `releases/v1.0.17/` 对象 200；客户端可下载，但清单指向与 tag 不一致，回滚版本时会混乱。
 - **中**：78 个 worktree 中有大量历史残留，部分属于 T3/Orca 工具（`C:/Users/Administrator/.t3/...`、`C:/Users/Administrator/orca/...`），不能按仓库自管目录清理。
 
+### T-09 核对结果与修复方案（L4，2026-12-10 03:58，待用户批准）
+
+**只读实测**（worktree `D:/Projects/_worktrees/pg-l4-20261210`，HEAD `7fd101d`）
+- `v1.0.17` 是轻量 tag（`cat-file -t = commit`），指向 `18b56e3`；该树 `csproj` 为 `1.0.16`，`release-notes/v1.0.17.md` 不存在（`cat-file -e` exit 128）。
+- `node scripts/check-release-consistency.cjs` exit 1：`csproj=1.0.16 · 最新说明=v1.0.16.md · 最新 tag=v1.0.17`，报错「v1.0.17 这个 tag 的树里没有 release-notes/v1.0.17.md」。
+- GitHub tag ref：type `commit`、sha `18b56e3`；Release `target_commitish=main`、published `19:38:29Z`；manifest version 1.0.17、sha256 `9ae788b1…`、size 53,597,667；Gitee `update.json` 同为 1.0.17 / `9ae788b1…`。
+- 原发布提交 `642159c`（含 csproj 1.0.17 与 release-notes/v1.0.17.md）是 `18b56e3` 的祖先，仍在 main 历史里。
+
+**影响面**
+1. 任何按 tag 重跑 release 都会用 1.0.16 的 csproj 构建，覆盖现有 1.0.17 资产/清单，风险高。
+2. `check-release-consistency` 持续 exit 1，发版门槛与 L4/L6 版本一致性检查被阻断。
+3. GitHub Release 页面源码树显示 1.0.16，与资产/清单不符，审计不自洽；GitHub fallback 指向的 tag 树也是 1.0.16。
+4. 已下载客户端不受影响：CDN `releases/v1.0.17/` 对象与 update.json 仍是 1.0.17。
+
+**修复选项（均需用户批准，L4 未执行任何 tag/Release/版本号变更）**
+- **A 最小修复**：把 tag ref 指回 `642159c`（建议走 GitHub API PATCH ref，不触发新 workflow），保留现有 Release 资产与 update.json；预期 `check-release-consistency` exit 0。风险是 force-move tag 会影响已 fetch 的引用。
+- **B 正式重切**：从 `642159c` 重打 tag，删旧 Release 后重跑发布，重建资产/清单；工作量与风险最大。
+- **C 撤销 v1.0.17**：删 Release/tag，跑 `sync-update-json` 把 update.json 回 1.0.16，CDN 对象可保留；与 `18b56e3` 回退意图一致，但放弃 save-recovery 修复发布。
+- 建议：确认仍要发 1.0.17 → A；确认跟随 `18b56e3` 回退 → C。
+
 ## 四、变更记录
 
 | 时间（UTC+8） | 谁 | 改了什么 |
 |---|---|---|
 | 2026-12-10 03:50 | L0 | 建立本看板；建 6 条车道 worktree（`main@7fd101d`）；初版 17 张任务卡 |
-| 2026-12-10 03:52 | L0 | 六条分工卡已下发（`send_to_session` 均返 `wake_kind=queued`）；回执原文存 `.cindy/coordination/receipts/` |
+| 2026-12-10 03:52 | L0 | 第一轮六条分工卡已下发（均返 `queued`，但队列清空、历史无记录，判定未落库） |
+| 2026-12-10 03:55–03:57 | L0 | 逐条重发并核对落库；六条会话均已进入 `running`（L2 03:55:38，其余 03:56:51）；12 份回执原文存 `.cindy/coordination/receipts/` |
+| 2026-12-10 03:58 | L4 | T-09 只读核对完成；修复方案 A/B/C 与影响面写入看板，等待用户批准（未执行 tag/Release 变更） |
