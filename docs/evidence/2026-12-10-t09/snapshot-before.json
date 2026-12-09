@@ -1,0 +1,27 @@
+﻿{
+    "tag_sha":  "18b56e3e5bff7d2b8402ae1246a288c65326cbfe",
+    "release_id":  475721355,
+    "release_assets":  [
+                           {
+                               "name":  "LICENSE",
+                               "size":  35823,
+                               "digest":  "sha256:230184f60bae2feaf244f10a8bac053c8ff33a183bcc365b4d8b876d2b7f4809"
+                           },
+                           {
+                               "name":  "manifest.json",
+                               "size":  2286,
+                               "digest":  "sha256:73decfa017ec071cbcbdccc705a85498ccbe6a04b0041bce4e7961ea6c2f5896"
+                           },
+                           {
+                               "name":  "Pineglow-Launcher-win-x64-single-file.exe",
+                               "size":  53597667,
+                               "digest":  "sha256:9ae788b19ce91996f2a6552e57057ce5e940c8c284de2bff9ebaf7d1c963e89d"
+                           }
+                       ],
+    "manifest_sha256":  "9ae788b19ce91996f2a6552e57057ce5e940c8c284de2bff9ebaf7d1c963e89d",
+    "manifest_size":  53597667,
+    "cdn_sha256":  "9ae788b19ce91996f2a6552e57057ce5e940c8c284de2bff9ebaf7d1c963e89d",
+    "gitee_version":  "1.0.17",
+    "gitee_sha256":  "9ae788b19ce91996f2a6552e57057ce5e940c8c284de2bff9ebaf7d1c963e89d",
+    "captured_at":  "2026-12-10T04:07:48.6963916+08:00"
+}
