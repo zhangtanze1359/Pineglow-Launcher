@@ -50,7 +50,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-16 | 复核 L2 已提交的 `1cffd71`（导出实例 .mcm）与 `02221c0`（删除本地版本） | L3 | done | 独立工作树重跑相关测试并给 PASS/FAIL | 本轮 |
 | T-17 | refs 已备份后的历史分支清理 | L6 | done | 只删已合并或明确的过期分支，保留 tag 与 bundle 备份 | `317bd618` 回执 |
 | T-18 | 独立复核 v1.0.17 A2 重建后的三方一致 | L5 | done | PASS：tag 树 1.0.17、Release exe 9ae788b1…、CDN 全文 9ae788b1…、Gitee 六字段 same=True；consistency 与 --full 均 exit 0；证据 `0331857` | T-09 |
-| T-24 | 本地 Mod 导入（W2）（T-35：后端 PASS，待补 API 清单/zip 路径测试/UI 验收）（df91c11 已补四项，待 T-36 二次复核）（T-36 PASS；T-37 真机拖拽 FAIL，待修） | L2 | in_progress | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
+| T-24 | 本地 Mod 导入（W2）（T-35：后端 PASS，待补 API 清单/zip 路径测试/UI 验收）（df91c11 已补四项，T-36 PASS；3d1745f 真机文件选择/拖拽导入 PASS，拖拽描边未观察到，待 L0 裁定） | L2 | in_progress | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-25 | 资源包 / 光影管理（W2） | L2 | backlog | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-26 | 导出启动脚本（W1） | L2 | backlog | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-27 | 披风预览（W2） | L2 | backlog | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
@@ -62,6 +62,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-34 | 独立复核 L2 的 T-01~T-04（含 T-02/T-04 的部分交付边界） | L3 | done | 按各自验收条件给 PASS/FAIL，单测不当真机证据（结论：T-01 PASS 附注；T-02/T-03/T-04 FAIL） | T-01~T-04 |
 | T-36 | 二次复核 T-24（df91c11：API 清单/zip 路径/拖拽 CSS/测试迁移） | L3 | done | 四项 PASS：API 105 路由、9/9 路径 Theory、CSS 只描边不改布局、file-recovery 11/11 + mod-manager 2/2 + inventory 553；真实浏览器拖拽仍未验 | T-35 |
 | T-37 | 真实 WebView2 UI 验收：Mod 导入按钮/文件选择/FileReader/拖拽 | L3 | done | FAIL：文件选择导入 PASS（按钮可见、弹系统选择器、1 Mod、API/落盘一致）；拖拽 .jar 被全局 `drop-overlay` 拦截，`mod-drop-active` 未出现、无新增 Mod。证据 `docs/evidence/T-37-20261210-*` | T-24 |
+| T-37b | 真宿主复核 `3d1745f`：Mod 抽屉 `.jar` 文件选择与拖拽 | L3 | done | 文件选择 PASS；拖拽导入 PASS（0→1、1→2 Mod，API/落盘一致）；但 `mod-drop-active` 描边未观察到，视觉项 FAIL。证据 `docs/evidence/T-37b-20261210-*` | T-37 |
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
@@ -150,7 +151,9 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 
 | 时间（UTC+8） | 谁 | 改了什么 |
 |---|---|---|
+| 2026-12-10 07:35 | L3 | T-37b 真宿主复核 `3d1745f`：文件选择 PASS（`T37b-file-mod.jar` 0→1 Mod，API/落盘哈希一致）；拖拽导入 PASS（`T37b-drag-mod.jar` 1→2 Mod，出现导入提示，API/落盘一致，全局整合包遮罩不再拦截）；但真实拖拽悬停未观察到 `mod-drop-active` 描边，视觉项 FAIL。证据 `docs/evidence/T-37b-20261210-*`；未改 L2 分支 |
 | 2026-12-10 06:05 | L3 | T-37 真宿主验收 `df91c11`：文件选择导入 PASS（`T37-test-mod.jar` 0→1 Mod，API 返回 modId/418 B，落盘 SHA-256 与 fixture 一致）；拖拽 `.jar` FAIL（全局 `drop-overlay` 显示“松开以导入整合包”、抽屉被压暗、`mod-drop-active` 未出现、无新增 Mod；拖拽后 API 仍 1 Mod）。根因 `launcher.js:4225` 对所有拖拽显示 `drop-overlay`，`figma.css:782` `z-index:9999;pointer-events:all` 截走 `mod-workspace` 的 dragover/drop。T-37 done（FAIL），T-24 回退 in_progress；证据 `docs/evidence/T-37-20261210-*` |
+| 2026-12-10 07:35 | L3 | T-37b：功能 PASS（文件选择 0→1、拖拽 1→2，API/落盘哈希一致，全局遮罩不再拦截）；但真实拖拽悬停无 `mod-drop-active` 描边，视觉项 FAIL。证据 `T-37b-20261210-README.md`；待 L2 查 dragover 的 hasJar 与 dragleave 清 class |
 | 2026-12-10 06:30 | L2 | T-37 拖拽修复提交 `3d1745f`：`hasJar` 识别 `application/java-archive` 与文件名，抽屉打开时全局遮罩不抢事件；同步 CSS 与 mod-manager 测试；已发 L3 二次真机验收 |
 | 2026-12-10 06:12 | L3 | T-37 真机结果：文件选择 PASS（导入成功、哈希一致）；拖拽 FAIL（全局 `drop-overlay` 拦截 `.jar`，`mod-drop-active` 未出现，松手未导入）。根因 `launcher.js:4225-4242` 全局 dragenter + `figma.css:782-788` z-index 9999；修复后需真机重验 |
 | 2026-12-10 06:02 | 用户 | 开 T-37 真宿主 UI 验收：重点验 WebView2 下拖拽导入与文件选择 |
