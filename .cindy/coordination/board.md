@@ -32,10 +32,10 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 
 | ID | 目标 | owner | 状态 | 验收条件 | 来源 |
 |---|---|---|---|---|---|
-| T-01 | P0 存档可恢复删除：跨卷、占用、空间不足、中断恢复复验 | L2 | in_progress | 合成存档覆盖四类场景；失败时至少保留一份完整存档且界面能定位恢复状态 | `.cindy/todos.md` 三 |
-| T-02 | P0 退出后备份：真实退出链、可见结果、超时/取消、共享目录与大体量边界 | L2 | backlog | 真宿主跑退出链；成功/失败/超时/取消四种结果可见且可重试 | `.cindy/todos.md` 三 |
-| T-03 | P1 Mod 批量更新与撤销：检查、替换、取消、撤销与侧车一致性 | L2 | backlog | 从已有 Modrinth 真机证据复验全流程 | `.cindy/todos.md` 三 |
-| T-04 | P1 启动前检查：Java 缺失、版本不符、文件修复、回到同一实例重试 | L2 | backlog | 真宿主串起四种情况并正常启动 | `.cindy/todos.md` 三 |
+| T-01 | P0 存档可恢复删除：跨卷、占用、空间不足、中断恢复复验 | L2 | review | 合成存档覆盖四类场景；失败时至少保留一份完整存档且界面能定位恢复状态 | `.cindy/todos.md` 三 |
+| T-02 | P0 退出后备份：真实退出链、可见结果、超时/取消、共享目录与大体量边界 | L2 | review | 真宿主跑退出链；成功/失败/超时/取消四种结果可见且可重试 | `.cindy/todos.md` 三 |
+| T-03 | P1 Mod 批量更新与撤销：检查、替换、取消、撤销与侧车一致性 | L2 | review | 从已有 Modrinth 真机证据复验全流程 | `.cindy/todos.md` 三 |
+| T-04 | P1 启动前检查：Java 缺失、版本不符、文件修复、回到同一实例重试 | L2 | review | 真宿主串起四种情况并正常启动 | `.cindy/todos.md` 三 |
 | T-05 | 主题工作室真宿主验收（缺源码/补丁，待提供） | L3 | blocked | 拿到原补丁后再验：自定义名称/颜色/本地图保存、新 PID 冷启恢复 | `.cindy/todos.md` 三 |
 | T-06 | 多宿主域状态隔离与测试集并行排期（未实现，转 T-30） | L3 | blocked | 同一 instanceId 在不同 host 隔离且结果等价 | `.cindy/todos.md` 三 |
 | T-07 | v1.1.0 候选冻结与 `release-notes/v1.1.0.md` | L1→L4 | done | 写明升级路径与已知限制，经独立复核后进阶段审批 | `.cindy/todos.md` 三 |
@@ -59,9 +59,10 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-30 | 多宿主域隔离实施（域注册表/下载任务按 host 实例化） | L2 | backlog | 拆掉进程级静态 `_host`/`Routes`，同一 instanceId 在不同 host 隔离 | T-06 |
 | T-31 | T-16 覆盖缺口补测（2/3：409 与中文 filename* 已完成，并发竞态待 seam） | L3 | in_progress | 三处缺口均有确定性断言；并发项等 T-33 的 seam | T-16 |
 | T-32 | 独立复核 L6 的 T-11/T-12/T-17 | L5 | done | PASS：定向 29/29、全量 1582/1582；T-17 50 分支、18 tag、bundle 330,121,455 B；复核提交 `e200127` | L5 回执 |
-| T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`） | L2 | backlog | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
+| T-34 | 独立复核 L2 的 T-01~T-04（含 T-02/T-04 的部分交付边界） | L3 | backlog | 按各自验收条件给 PASS/FAIL，单测不当真机证据 | T-01~T-04 |
+| T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | review | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：28 张卡；`done` 10、`in_progress` 3、`review` 1、`blocked` 3、`backlog` 11。按车道：L1 3、L2 12、L3 4、L4 2、L5 4、L6 3。
+统计：29 张卡；`done` 10、`in_progress` 2、`review` 6、`blocked` 3、`backlog` 8。按车道：L1 3、L2 12、L3 5、L4 2、L5 4、L6 3。
 
 ## 三、阻塞与待决策
 
@@ -124,17 +125,29 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 - 执行：`gh release delete v1.0.17 --yes`（不带 `--cleanup-tag`）→ 删除 tag ref `v1.0.17`（API DELETE 或 `git push origin :refs/tags/v1.0.17`）→ 手动跑 `sync-update-json`，`tag=v1.0.16` → 复验 update.json=1.0.16、`check-release-consistency` exit 0；CDN 的 v1.0.17 对象可保留（不再被引用），清理需另批。
 - 回滚点：删除前可直接放弃；删完→用备份重建 tag（`18b56e3`）与 Release 资产，再跑 `sync-update-json` `tag=v1.0.17`；tag 创建会触发 release run，需立即取消。C 的“撤回”不是一键可逆，必须保留完整备份。
 
+### T-09 A2 执行结果（L4，2026-12-10 04:21，证据 commit `5598249`）
+
+- 执行：`PATCH git/refs/tags/v1.0.17` → `642159c9871786ea44f4d123366dbfb801f726b8`，触发 run `48394074325`（event `push`，created `20:08:04Z`）。
+- `verify` job `20:13:59Z`–`20:18:12Z` success；`release` job `20:18:15Z`–`20:20:27Z` success，全部步骤 success（含 CDN 上传、Gitee 镜像、manifest 校验、Create GitHub Release）。
+- tag 树：csproj `<Version>1.0.17</Version>`，`release-notes/v1.0.17.md` 存在（`cat-file -e` exit 0）。
+- Release 三资产 `updated_at` `20:20:21Z`–`20:20:23Z`，exe sha256 仍为 `9ae788b1…`（重建产物与旧版字节一致）；CDN ETag 仍为 `61decb23…`；Gitee `update.json` 仍为 1.0.17 / `9ae788b1…` / 53,597,667。
+- `check-release-consistency` exit 0（仅 v1.0.0 历史 warning）；`check-gitee-mirror --tag v1.0.17 --cdn-base <CDN>/releases/v1.0.17 --full` 七项全绿 exit 0。
+- 证据：`docs/evidence/2026-12-10-t09-a2/`（7 个文件，结果 commit `5598249`）与 `docs/evidence/2026-12-10-t09/`（备份清单与快照，commit `e64d30f`）；分支 `release/l4-20261210`，均未推送。执行前大体积 exe 备份在 `C:/Users/Administrator/AppData/Local/doubao_cli/agent_mode/4484270918741546/workspace/t09-20261210-backup/`。
+- 结论：A2 完成，T-09 三条验收均满足；按“执行者 ≠ 裁判”，等待 L5 的 T-18 独立复核后转 done。
+
 ### T-10 现状（L4，2026-12-10 04:00）
 
 - 镜像竞态修复 `362f4c7` 于 03:09:34 落地；此后只有一次发版：v1.0.17 重建（published `19:38:29Z`）。v1.0.16 重发（`19:06:54Z`）在修复前，不计入。
 - 当前 Gitee `update.json` 与 GitHub `v1.0.17` manifest 三项一致：version 1.0.17、sha256 `9ae788b1…`、size 53,597,667（`match=True`）。
 - 验收要求「连续两次发版后一致」还差第二次；且 T-09 未决前不应再发版。
 - 结论：T-10 阻塞，待 T-09 拍板并完成下一次授权发版后复验关闭。
+- 04:21 更新：A2 重建是竞态修复后的第二次 Release 运行（第一次为 v1.0.17 重建 `19:38Z`），本次 `--full` 七项全绿。若按“两次 Release 运行”计入，T-10 已具备转 review 的证据；因两次是同一版本重建，是否计入由 L5/L0 判定，暂保持 blocked。
 
 ## 四、变更记录
 
 | 时间（UTC+8） | 谁 | 改了什么 |
 |---|---|---|
+| 2026-12-10 05:05 | L2 | T-01~T-04 完成到 review（`a3eb7fd`/`49808a5`/`48660a9`/`dd492ff`，分支 feat/l2-20261210@dd492ff；四门 C# 1593/前端 551/CSS 133/closure；T-02 取消入口与真游戏退出链未做、T-04 真游戏启动未验）；T-33 seam 已在 `4d71a16` |
 | 2026-12-10 04:50 | 用户 | 依据 L5 独立复核 PASS，T-11/T-12/T-17 三张全部转 done；T-11 保留「testhost 令牌末环未捕获」残余注明 |
 | 2026-12-10 04:47 | L0 | A2 完成：run 48394074325 attempt 2 success，tag=642159c，重建产物与旧版字节一致（sha 仍 9ae788b1…），CDN 已重传；T-09 转 review，T-18 开跑 |
 | 2026-12-10 04:45 | L0 | 修复看板表格错列与统计（T-17~T-31 曾因替换切断行、统计停在上版）；重建 28 张卡表 |
@@ -143,6 +156,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | 2026-12-10 04:34 | L6 | T-11/T-12/T-17 完成到 review（`e4f583c` 代码、`ebcac64` 证据）；L0 核过提交、工作树、分支 50、tag 18、bundle 330,121,455 B |
 | 2026-12-10 04:30 | L0 | L3 关闭 build server 后，工作树成功移到 `.cindy-worktrees/l3-20261210`；T-16 证据随迁 |
 | 2026-12-10 04:26 | L3 | T-16 PASS（C# 24/24、路由/守卫 32/32、前端 34/34、inventory 550/550），附 3 个覆盖缺口；T-05 blocked（仓库全部 refs 无 ThemeStudio 源码）、T-06 blocked（仍进程级静态 _host，未实现多宿主） |
+| 2026-12-10 04:21 | L4 | T-09 A2 执行完成：tag→642159c，run 48394074325 success，重建产物与旧版字节一致（sha 仍 9ae788b1…）；consistency exit 0、`--full` 7/7；证据 commit `5598249`（分支 `release/l4-20261210`，未推送） |
 | 2026-12-10 04:20 | L1 | T-15/T-07/T-08 完成并提交 `2f717dc`；L0 已合并为 `4c4179e`，卡号重排为 T-24～T-29，并清理重复的 l1 worktree |
 | 2026-12-10 04:18 | L2 | 确认新工作树 `.cindy-worktrees/l2-20261210` 可写，从 T-01 开工 |
 | 2026-12-10 04:16 | L5 | T-14 PASS（`cebaa2c`：C# 1582/0、前端 550、CSS 133、closure PASS，baseline 刷到 7fd101d）；T-13 PASS（人工核对三平台口径）。证据 `docs/evidence/2026-12-10-l5-gates.md` |
