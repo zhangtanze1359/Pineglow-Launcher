@@ -88,7 +88,7 @@
 - [x] **2. 记录 APPID**：APPID `1555369029`，桶名 `pineglow-launcher-1555369029`，地域 `ap-guangzhou`（2026-12-09 控制台确认）。**不要使用文档示例 `1250000000`；必须从控制台「存储桶列表」复制完整桶名。**
 - [ ] **3. 配置本地环境变量**：按下方「第 3 步 .env 示例模板」创建本地 `.env`（放在仓库外），或直接设进程 / 用户级变量；**不要把 `.env` 放进仓库或提交**。
 - [ ] **4. 验证凭证与发布链路**：按下方「第 4 步 验证命令清单」逐条执行；先跑环境变量与 `healthcheck/ping.txt` 上传 / 匿名读，再用真实 exe 上传 + `--verify-only` + `check-gitee-mirror --cdn-base … --full` 验收；`--dry-run` 不能代替鉴权验证。
-- [x] **5. 建桶与策略**：建桶完成（2026-12-09）：公有读私有写、单 AZ、版本控制关闭；匿名 `GET /` 返回 `403 AccessDenied`（列举已禁止），匿名 `GET /__cindy_probe_does_not_exist__.txt` 返回 `404 NoSuchKey`（匿名可读对象）。未单独加 Deny 策略——控制台预设已实测禁止匿名列举；若后续调整权限需复查。`healthcheck/ping.txt` 上传与删除待凭证就绪后补做。
+- [x] **5. 建桶与策略**：建桶完成（2026-12-09）：公有读私有写、单 AZ、版本控制关闭；匿名 `GET /` 返回 `403 AccessDenied`（列举已禁止），匿名 `GET /__cindy_probe_does_not_exist__.txt` 返回 `404 NoSuchKey`（匿名可读对象）。未单独加 Deny 策略——控制台预设已实测禁止匿名列举；若后续调整权限需复查。`healthcheck/ping.txt` 上传与删除待凭证就绪后补做。失败回滚见下方「第 5 步 失败回滚方案」。
 - [ ] **6. 发版轮次再接 CI**：把运行密钥写入 GitHub Secrets（至少 `CDN_S3_ACCESS_KEY` / `CDN_S3_SECRET_KEY` / `CDN_S3_BUCKET` / `CDN_S3_ENDPOINT` / `CDN_PUBLIC_BASE`）；非发版轮次不改 `.github/workflows/*`。
 - [ ] **7. 安全边界**：SecretId / SecretKey 不进仓库、不进聊天、不进构建日志；如泄露立即在 CAM 禁用并轮换；建桶用的临时密钥在完成后回收。
 
@@ -214,6 +214,43 @@ curl.exe -L -o NUL -w "time=%{time_total}s speed=%{speed_download}B/s\n" "$Base/
 - 第 7 条（可选）：输出 `time=… speed=…`，速度可接受即通过
 
 > `publish-cdn.mjs --dry-run` 只做本地签名预检，不联网、不验证凭证；不要用它代替第 2 条。验证完成后到控制台删除 `healthcheck/ping.txt`（脚本目前只上传 / 校验，不含删除）。
+
+#### 第 5 步 失败回滚方案
+
+> 适用：建桶、ACL / 桶策略、匿名读写验证失败，或发布时 CDN 上传 / 自检失败。原则：先停发版，保留 Gitee + GitHub 旧链；**不直接删桶、不删 Release 对象**，除非确认无引用且用户明确同意。
+
+**1. 先定位失败类型（只读探测）**
+
+```powershell
+$Base = "https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com"
+
+# 期望 403；若 200，匿名列举未被禁止
+curl.exe -s -o NUL -w "list=%{http_code}\n" "$Base/?list-type=2"
+
+# 期望 200；若 403，公有读未生效或对象不存在
+curl.exe -s -o NUL -w "ping=%{http_code}\n" "$Base/healthcheck/ping.txt"
+
+# 期望 404；若 403，ACL / 策略异常
+curl.exe -s -o NUL -w "missing=%{http_code}\n" "$Base/__open10_missing__.txt"
+```
+
+> 需要看错误码时，把对应命令的 `-o NUL` 去掉再跑一次；响应体 XML 的 `Code`：`NoSuchBucket` = 桶不存在，`NoSuchKey` = 桶存在但对象不存在，`AccessDenied` = 权限拒绝。
+
+**2. 按失败类型处置**
+
+1. **建桶失败 / 桶不存在**：检查 CAM 是否授予 `cos:PutBucket`，核对 APPID、桶名、地域；没有桶就不存在“回滚”，修正后重试。不要连续创建多个近似桶名。
+2. **匿名列举未被禁止（返回 200）**：按 `docs/gitee-mirror-checklist.md` 第 6 节加显式 `Deny` 桶策略（匿名 `GetBucket` / `GetBucketObjectVersions`），再测 `?list-type=2` 应为 403。若仍无法禁止，把 ACL 改为私有、**放弃本轮 CDN**，不要带病上线。
+3. **匿名读对象失败（ping 返回 403）**：把桶 ACL 调整为公有读私有写，或加只允许匿名 `GetObject` 的桶策略；用已知对象重测 200。仍失败则放弃本轮 CDN。
+4. **桶名 / 地域建错**：新建正确桶，更新 `.env` 的 `CDN_S3_BUCKET` / `CDN_S3_ENDPOINT` / `CDN_PUBLIC_BASE` 和文档中的 `$Base`；新桶验证通过前保留旧桶。旧桶只有在**空桶、无任何清单引用、且用户明确同意**后才删除。
+5. **凭证失效 / 泄露**：立即在 CAM 禁用并轮换 SecretId / SecretKey，更新本地 `.env`（或 GitHub Secrets），重跑第 4 步命令清单；不要复用已泄露的密钥。
+6. **已写入 CDN URL 后自检失败**：把 `manifest.json` 的 CDN `url` 回退到 GitHub Release 地址（`fallbackUrl` 保持 GitHub）；把 `update.json` 的 `url` 与 `version` 回退到上一个已验证版本（仍留 Gitee）；跑 `node scripts/check-gitee-mirror.mjs`（不带 `--cdn-base`）确认旧链可用。**不要删 tag、不要重打 tag**。
+7. **发版 workflow 的 CDN 步骤失败（未来接入后）**：保持该步骤 optional / 不阻断主链，回退到 Gitee + GitHub 旧链；不要用 `continue-on-error` 或放宽超时掩盖失败。
+
+**3. 清理与记录**
+
+- 只删除 `healthcheck/ping.txt` 和本次产生的、未被任何清单引用的测试对象；已被清单引用的发布对象不要删，GitHub Release 资产另行处理。
+- 在 `docs/open-items.md` 的 OPEN-10 段落记录：失败类型、实际命令、HTTP 状态 / 响应 Code、涉及桶与对象、处置动作、是否回退旧链、时间。
+- 回退旧链后必须重跑 `check-gitee-mirror.mjs` 四项全绿，才能认为恢复到可用状态。
 
 ### 预研进度（2026-12-09，分支 `feat/v1.0.12-stage1`）
 
