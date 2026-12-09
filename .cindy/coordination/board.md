@@ -40,7 +40,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-06 | 多宿主域状态隔离与测试集并行排期 | L3 | backlog | 同一 instanceId 在不同 host 隔离且结果等价 | `.cindy/todos.md` 三 |
 | T-07 | v1.1.0 候选冻结与 `release-notes/v1.1.0.md` | L1→L4 | backlog | 写明升级路径与已知限制，经独立复核后进阶段审批 | `.cindy/todos.md` 三 |
 | T-08 | OPEN-09 旧 CurseForge Key 风险复评 | L1 | backlog | 仅按四个触发条件复评，结论写回 `docs/open-items.md` | `docs/open-items.md` |
-| T-09 | v1.0.17 tag / Release 一致性修复 | L4 | claimed | tag 树与发布产物版本一致，`release-notes/v1.0.17.md` 在 tag 树里，`check-release-consistency` 退出 0 | 本轮实测 |
+| T-09 | v1.0.17 tag / Release 一致性修复（A2：tag 重指 642159c，接受重建） | L4 | in_progress | tag 树与发布产物版本一致，`release-notes/v1.0.17.md` 在 tag 树里，`check-release-consistency` 退出 0 | 本轮实测 |
 | T-10 | update.json 镜像竞态修复后的常态验证 | L4 | blocked | 连续两次发版后 Gitee update.json 与 GitHub 清单一致 | `5f91ebf` |
 | T-11 | 主工作区 `dotnet test` 假失败根因 | L6 | backlog | 定位外部规则来源或给出替代验收口径 | `.cindy/todos.md` 六 |
 | T-12 | 两处 POSIX 缺口（`PathsEqual` / `IsPathInside`） | L6 | backlog | 修复或明确标注仅影响非交付平台 | `.cindy/todos.md` 六 |
@@ -90,6 +90,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 
 | 时间（UTC+8） | 谁 | 改了什么 |
 |---|---|---|
+| 2026-12-10 04:12 | 用户 | 选定 A2：tag 指回 642159c，接受 release workflow 重建并复核；L4 已授权执行 |
 | 2026-12-10 04:02 | L0 | L2 反馈 `_worktrees/` 写入被目录授权拒绝（其权限模式为 `auto`）；已把 l1/l2/l4/l6 移到仓库内 `.cindy-worktrees/`。l3/l5 为 `bypassPermissions`，可写原路径且目录被自身占用，保留不动 |
 | 2026-12-10 03:50 | L0 | 建立本看板；建 6 条车道 worktree（`main@7fd101d`）；初版 17 张任务卡 |
 | 2026-12-10 03:52 | L0 | 第一轮六条分工卡已下发（均返 `queued`，但队列清空、历史无记录，判定未落库） |
