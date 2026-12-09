@@ -150,6 +150,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 |---|---|---|
 | 2026-12-10 05:20 | L5 | T-18 PASS：tag 本地/远端均 `642159c`（轻量 tag），tag 树 csproj 1.0.17、`release-notes/v1.0.17.md` 存在；A2 run `48394074325` headSha `642159c`、verify/release 均 success；Release exe 53,597,667 B / sha256 `9ae788b1…`；CDN 全文同 sha、ETag `61decb23…`；Gitee update.json 六字段与 Release manifest 全同；`check-release-consistency` exit 0、`check-gitee-mirror --full` exit 0；证据 `0331857`（`verify/t18-20261210`） |
 | 2026-12-10 05:15 | L3 | T-34 复核 `feat/l2-20261210@dd492ff`：定向 86/86、前端 8/8、四门 1593/551/133/closure exit 0。T-01 PASS（附浏览器点击级未验）；T-02 FAIL（取消入口/真退出链未做）；T-03 FAIL（未复验 Modrinth 真机全流程）；T-04 FAIL（无真宿主启动与文件修复场景）。证据 `docs/evidence/T-34-20261210-*` |
+| 2026-12-10 05:32 | L2 | 解释 T-24 中 `file-recovery.test.cjs` +26 行：该文件本是 Mod 抽屉静态接线测试归属地，新增 modImportBtn/accept=.jar/drop 静态扫描与 live importLocalMod URL/请求体断言，未改原用例 |
 | 2026-12-10 05:28 | L2 | T-24 完成到 review（`6ffb637`：本地 .jar 导入 + 结构校验/去重/原子写入，7 条新用例；四门 C# 1600/前端 553/CSS 133/closure）；UI 仅静态接线；新增 T-35 给 L3 独立复核 |
 | 2026-12-10 05:22 | L5 | T-18 PASS：tag=642159c、csproj=1.0.17、notes 存在；run 48394074325 两 job success；consistency exit 0；--full 六项/七项全绿；Release/CDN/Gitee 四方 sha 一致。证据 `docs/evidence/2026-12-10-t18.md`（`0331857`，已合并 `22bb0cc`）。T-09 随之转 done |
 | 2026-12-10 05:16 | L3 | T-34 结论：T-01 PASS（附注：缺浏览器点击级验证）；T-02/T-03/T-04 FAIL（缺真宿主退出链/取消入口、未重跑 Modrinth 真机、缺文件修复与真实启动）。L0 将 T-01 转 done，其余三张退回 L2 补交付 |
