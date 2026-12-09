@@ -1,0 +1,5 @@
+﻿PASS 默认模式 vacuous（复现 OPEN-11）
+PASS baseRef=HEAD^ 得到 meaningful
+PASS 非祖先 baseRef 拒绝
+PASS 脏工作区拒绝
+OPEN11 ALL PASS (4/4)

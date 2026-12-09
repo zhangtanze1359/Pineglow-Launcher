@@ -399,10 +399,12 @@ node scripts/check-release-consistency.cjs
 
 ## OPEN-11 · Carlos 门禁缺「已合并改动」负对照支持（2026-12-09）
 
-- **状态**：已复现待修（本条为 2026-12-09 在 auditor 会话 `5ae116ba-…` 实测登记；不改变 OPEN-09 / OPEN-10 的状态）。
+- **状态**：已复现；门禁侧修复代码已落地（2026-12-10），待插件重载后在工具面复验，未销项（本条为 2026-12-09 在 auditor 会话 `5ae116ba-…` 实测登记；不改变 OPEN-09 / OPEN-10 的状态）。
 - **影响**：改动已合入 `main` 后再做独立审计时，Carlos 自动负对照（`flow_falsify`）以派发快照为「改动前」状态，快照与工作区逐字节一致，必然返回 `vacuous`，门禁随即硬拦 `verdict=PASS`；手工负对照证明 `verify.cmd` 有判别力，门禁却不认手工证据形态。结果是已合并改动无法按正常流程落裁定，只能在「伪造派发基线」（不可取）与「bypass」（需授权）之间二选一；文档卡路径亦被拒（`AGENTS.md` 属提示指令 / 构建依赖文件，不能按文档处理）。
 - **证据**（会话 `5ae116ba-…`、本会话审计卡 `card_ts=1796805230424`，工作目录 `D:/Projects/松光启动器`）：`carlos_verify run` exitCode=0、输出 `44aecadc…` + `VERIFY_OK`；手工负对照删 `AGENTS.md:115` 整行 → exit 1 `Error: AGENTS.md missing entry`，`cp` 还原 → exit 0，md5 `32eafca69babeca013dc281a3ba5337e` 与基线一致且 `git diff -- AGENTS.md` 无输出；自动 `falsify` 返回 `verdict=vacuous`（before/after 均 exit 0、hash 同为 `6879d29f…`，`restore checked=4 mismatched=[]`）；`verdict PASS` 被拒原文「负对照未通过（vacuous）…不能记录 PASS 裁定」。双轴 standards/spec 已 PASS 并绑定该 `card_ts`，但 `verdict=null`。另：跨会话 `claim` 双向实测均为 `SESSION_MISMATCH`（卡片 per-session），外部 auditor 会话无法直接给 owner 卡落裁定。
-- **下一步**：二选一，由编排方 / 门禁侧定夺——① **门禁侧改**：`flow_falsify` 增加已合并改动模式，以目标提交父链的改动前内容为 baseline（如 `9eae578^` 无 AGENTS 条目、`44aecad^` 无三份工件），或认可附还原证明（前后退出码 + md5 + `git diff` 为空）的手工负对照记录；② **授权 bypass**：编排方明确授权对本类已合并纯文档改动免检落裁定，并留痕。未获上述任一处理前，不通过回改工作区文件制造基线的方式凑 `falsify` 通过。
+- **门禁侧修复（2026-12-10，已选路线①）**：`flow_falsify` 新增可选 `baseRef`，以目标提交父链内容为「改动前」基线。实现要点：`baseRef` 必须是 `HEAD` 祖先；`scope` 内工作区必须与 `HEAD` 一致；逐文件 `git show <baseSha>:<path>` 取字节并核验 sha256，基线中不存在的路径记 `ABSENT`（回放删除）；未传 `baseRef` 时行为不变。改动位于已安装 Carlos Flow 3.7.27 的 `src/dispatch.js`、`src/handlers/verify.js`、`src/handlers/facade.js`（该目录不是 git 仓库，交付物为 [补丁](evidence/2026-12-10-open11-git-baseline/carlos-flow-open11.patch)）。回归 4/4 绿（默认 `vacuous`、`baseRef=HEAD^` 得 `meaningful`、非祖先拒绝、脏工作区拒绝）；旧 `dispatch.js` 负对照 3/4 红；`carlos_verify action=run` exit 0。补丁在原版文件副本上 `git apply --check` 通过。详见 [证据](evidence/2026-12-10-open11-git-baseline/README.md)。
+- **剩余卡点（2026-12-10）**：已安装插件是常驻进程，改盘后 MCP 工具面 `carlos_verify` schema 尚未出现 `baseRef`；需 Cindy/插件重载后，再用真实已合并提交复跑 `carlos_verify falsify --baseRef` 并落 `verdict`。因此本条保持开放。
+- **下一步**：路线①已实现，路线②（授权 bypass）不再采用。重载后复验通过并落裁定，再按完成条件销项。未获复验前，不通过回改工作区文件制造基线的方式凑 `falsify` 通过。
 - **完成条件**：对已合并 main 的改动，在不伪造派发基线的前提下，负对照能得出「改动前失败（exit 1）、改动后通过（exit 0）」的可审计回执并据此记录 `verdict`；或 bypass 授权留痕后裁定落版。销项时附实测会话 id、card_ts 与回执字段。
 
 ## OPEN-12 · CDN 对象名固定桶根导致版本互相覆盖（2026-12-10）

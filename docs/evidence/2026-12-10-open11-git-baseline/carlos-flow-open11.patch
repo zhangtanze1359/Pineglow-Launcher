@@ -1,0 +1,342 @@
+﻿diff --git a/src/dispatch.js b/src/dispatch.js
+index c128e9c..6e76c8a 100644
+--- a/src/dispatch.js
++++ b/src/dispatch.js
+@@ -2229,6 +2229,123 @@ function verifyRestoredState(saved, expectedDigests) {
+   return { ok: mismatched.length === 0 && unreadable.length === 0, checked, mismatched, unreadable }
+ }
+ 
++// ---- OPEN-11：已合并改动的 git 父链基线 ----
++//
++// 派发快照记录的是「派发那一刻」的工作区。当改动**已经合入 main** 后才做独立审计，
++// 派发快照本身就是改动后状态，before/after 逐字节相同 → 负对照恒为 vacuous。
++// 这里提供一条不伪造工作区的替代基线：显式指定 baseRef（目标提交的父链提交），
++// 用 `git show <baseRef>:<path>` 构造「改动前」态；要求：
++//   · baseRef 必须是有效提交，且是 HEAD 的祖先（父链）；
++//   · scope 内工作区内容必须与 HEAD 完全一致（无未提交改动）——否则 after 态不是目标提交；
++//   · 基线内容逐文件写盘并核验 sha256，仍走 restoreEntries 的边界与内容闸。
++function gitCapture(cwd, args, asBuffer = false) {
++  const proc = spawnSync('git', args, {
++    cwd,
++    encoding: asBuffer ? 'buffer' : 'utf8',
++    timeout: 15000,
++    windowsHide: true,
++    shell: false,
++    maxBuffer: 64 * 1024 * 1024,
++  })
++  return {
++    status: typeof proc.status === 'number' ? proc.status : null,
++    stdout: proc.stdout,
++    stderr: String(proc.stderr || ''),
++  }
++}
++
++function buildGitBaseline(baseRef, entries, restoreRoot, tmpDir) {
++  const top = gitCapture(restoreRoot, ['rev-parse', '--show-toplevel'])
++  if (top.status !== 0)
++    return { ok: false, error: 'baseRef 模式需要一个 git 仓库：' + (top.stderr || 'git rev-parse 失败') }
++  const repoRoot = String(top.stdout || '').trim()
++  if (!repoRoot) return { ok: false, error: 'baseRef 模式无法解析仓库根' }
++
++  const resolved = gitCapture(restoreRoot, ['rev-parse', '--verify', baseRef + '^{commit}'])
++  if (resolved.status !== 0 || !String(resolved.stdout || '').trim())
++    return { ok: false, error: 'baseRef 不是有效提交：' + baseRef }
++  const baseSha = String(resolved.stdout).trim()
++
++  const ancestor = gitCapture(restoreRoot, ['merge-base', '--is-ancestor', baseSha, 'HEAD'])
++  if (ancestor.status !== 0)
++    return {
++      ok: false,
++      error: 'baseRef 必须是 HEAD 的祖先提交（父链），实际 ' + baseSha.slice(0, 12) + ' 不在 HEAD 父链上',
++    }
++
++  const headProc = gitCapture(restoreRoot, ['rev-parse', 'HEAD'])
++  const headSha = headProc.status === 0 ? String(headProc.stdout || '').trim() : ''
++
++  const preDir = path.join(tmpDir, 'git_baseline')
++  try {
++    fs.mkdirSync(preDir, { recursive: true })
++  } catch (e) {
++    return { ok: false, error: '无法创建 git 基线目录：' + (e && e.message ? e.message : e) }
++  }
++
++  const items = []
++  const digests = {}
++  let index = 0
++  for (const e of entries) {
++    if (!e || !e.orig) continue
++    if (e.excluded)
++      return { ok: false, error: `已合并模式拒绝含敏感/无法读取的 scope 目标：[${e.orig}] (${e.excluded})` }
++    const orig = path.resolve(e.orig)
++    const rel = path.relative(repoRoot, orig)
++    if (!rel || rel.startsWith('..') || path.isAbsolute(rel))
++      return { ok: false, error: `scope 目标不在仓库根内：[${e.orig}]` }
++    const relPosix = rel.split(path.sep).join('/')
++
++    const headExists = gitCapture(restoreRoot, ['cat-file', '-e', `HEAD:${relPosix}`])
++    let headDigest = 'ABSENT'
++    if (headExists.status === 0) {
++      const blob = gitCapture(restoreRoot, ['show', `HEAD:${relPosix}`], true)
++      if (blob.status !== 0)
++        return { ok: false, error: `读取 HEAD:${relPosix} 失败：` + (blob.stderr || '') }
++      headDigest = createHash('sha256').update(Buffer.from(blob.stdout)).digest('hex')
++    }
++    let curDigest = 'ABSENT'
++    try {
++      curDigest = fs.existsSync(orig) ? digestOf(orig) : 'ABSENT'
++    } catch {
++      curDigest = 'UNKNOWN'
++    }
++    if (curDigest === 'UNKNOWN' || curDigest !== headDigest)
++      return {
++        ok: false,
++        error: `已合并模式要求 worktree 与 HEAD 一致：[${e.orig}] 当前=${curDigest} HEAD=${headDigest}（先提交或还原未提交改动）`,
++      }
++
++    const baseExists = gitCapture(restoreRoot, ['cat-file', '-e', `${baseSha}:${relPosix}`])
++    if (baseExists.status !== 0) {
++      digests[e.orig] = 'ABSENT'
++      items.push({ orig: e.orig, mode: 'delete' })
++      continue
++    }
++    const blob = gitCapture(restoreRoot, ['show', `${baseSha}:${relPosix}`], true)
++    if (blob.status !== 0)
++      return { ok: false, error: `读取 ${baseSha.slice(0, 12)}:${relPosix} 失败：` + (blob.stderr || '') }
++    const buf = Buffer.from(blob.stdout)
++    const verdict = classifyBackupContent(buf)
++    if (!verdict.safe)
++      return { ok: false, error: `baseRef 基线内容含密或编码无法确认：[${e.orig}] (${verdict.reason})` }
++    const sha = createHash('sha256').update(buf).digest('hex')
++    const savedPath = path.join(preDir, `${index}_${path.basename(orig)}`)
++    index++
++    try {
++      fs.writeFileSync(savedPath, buf, { flag: 'wx' })
++    } catch (err) {
++      return { ok: false, error: `写 git 基线副本失败：[${e.orig}] ${err && err.message ? err.message : err}` }
++    }
++    if (digestOf(savedPath) !== sha)
++      return { ok: false, error: `git 基线副本摘要核验失败：[${e.orig}]` }
++    digests[e.orig] = sha
++    items.push({ orig: e.orig, mode: 'write', source: savedPath, sha })
++  }
++  if (!Object.keys(digests).length) return { ok: false, error: 'baseRef 模式下没有可用的 scope 文件' }
++  return { ok: true, baseRef, baseSha, headSha, items, digests }
++}
++
+ // 负对照：证明 verify.cmd 真的在测「本次改动」。
+ //
+ // 层次：这是「证据门禁」的执行侧 —— 不是让 LLM 声称「我试图证伪但没成功」，
+@@ -2318,6 +2435,13 @@ export async function runNegativeControl(sid, cmd, cwd, options = {}) {
+     }
+   }
+ 
++  // OPEN-11：可选 baseRef（已合并改动模式）。只接受字符串；空串等同未提供。
++  if (options.baseRef !== undefined && options.baseRef !== null && typeof options.baseRef !== 'string') {
++    return { ok: false, error: formatError('baseRef 必须是提交名字符串（如 HEAD^ 或 44aecad）') }
++  }
++  const gitBaseRef = typeof options.baseRef === 'string' ? options.baseRef.trim() : ''
++  const restoreRoot = resolveRestoreRoot(sid, cwd)
++
+   // 严格快照完整性检查：运行负对照前检查当前有效 card.scope + new_files 与同 card_ts 快照的规范路径集合完全一致。
+   // 处理 # 符号级 AST Scope，使用与卡片层相同的平台感知 pathKey；基准目录按权威 validCardObj.env.project / resolveRestoreRoot 解析（与 snapshotFiles / gate 派发基准一致），不以外部 cwd 更换授权集合；遗漏或多余都写前拒绝，绝不读取旧卡补齐。
+   if (hasValidCard && validCardObj) {
+@@ -2424,22 +2548,35 @@ export async function runNegativeControl(sid, cmd, cwd, options = {}) {
+     }
+   }
+ 
+-  // ---- 状态 A：改动前态（派发时的快照，来自 manifest 备份） ----
++  let gitBaseline = null
++  if (gitBaseRef) {
++    gitBaseline = buildGitBaseline(gitBaseRef, entries, restoreRoot, tmpDir)
++    if (!gitBaseline.ok) {
++      try { fs.rmSync(tmpDir, { recursive: true, force: true }) } catch {}
++      return { ok: false, error: formatError(gitBaseline.error) }
++    }
++  }
++
++  // ---- 状态 A：改动前态（默认来自派发快照；OPEN-11 已合并模式来自 git baseRef） ----
+   const preDigests = {}
+   const excludedSecret = []
+-  for (const e of entries) {
+-    if (!e || !e.orig) continue
+-    // 密钥材料未做副本，也就不参与“改动前态”的摘要比对。
+-    if (e.excluded) { excludedSecret.push(e.orig); continue }
+-    if (e.created === true) preDigests[e.orig] = 'ABSENT'
+-    else if (e.backup) preDigests[e.orig] = digestOf(e.backup)
+-    else preDigests[e.orig] = 'UNKNOWN' // 备份缺失 → 改动前态无法完整还原
++  if (gitBaseline) {
++    for (const d of Object.keys(gitBaseline.digests)) preDigests[d] = gitBaseline.digests[d]
++  } else {
++    for (const e of entries) {
++      if (!e || !e.orig) continue
++      // 密钥材料未做副本，也就不参与“改动前态”的摘要比对。
++      if (e.excluded) { excludedSecret.push(e.orig); continue }
++      if (e.created === true) preDigests[e.orig] = 'ABSENT'
++      else if (e.backup) preDigests[e.orig] = digestOf(e.backup)
++      else preDigests[e.orig] = 'UNKNOWN' // 备份缺失 → 改动前态无法完整还原
++    }
+   }
+ 
+   // ---- 状态 B：改动后候选① —— 当前工作区（显式捕获，之后显式还原） ----
+   const saved = []
+   const backupFailures = []
+-  const falsifyRoot = resolveRestoreRoot(sid, cwd)
++  const falsifyRoot = restoreRoot
+   for (const e of entries) {
+     if (!e || !e.orig) continue
+     // 密钥材料：进入负对照前也不做原样副本（市场准入硬要求）。
+@@ -2722,25 +2859,32 @@ export async function runNegativeControl(sid, cmd, cwd, options = {}) {
+   let restoreReport = { ok: true, checked: 0, mismatched: [], unreadable: [] }
+   let preRestore = null
+   let restoreFailure = null
+-  // 还原边界：只允许动任务卡登记项目（仓库根）内的路径。
+-  const restoreRoot = resolveRestoreRoot(sid, cwd)
+   try {
+-    // 1. 还原「改动前」（派发快照）—— 必须失败
++    // 1. 还原「改动前」（派发快照 / OPEN-11 git baseRef）—— 必须失败
+     //    失败关闭：还原失败就如实报告，**不拿半还原状态去跑对照**。
+-    preRestore = restoreFromManifest(entries, {
+-      root: restoreRoot,
+-      onAction: (a) => {
+-        restoreLog.push(a)
+-        writeJournal('restoring', { restore_log: restoreLog })
+-      },
+-    })
++    preRestore = gitBaseline
++      ? restoreEntries(gitBaseline.items, {
++          root: restoreRoot,
++          onAction: (a) => {
++            restoreLog.push(a)
++            writeJournal('restoring', { restore_log: restoreLog })
++          },
++        })
++      : restoreFromManifest(entries, {
++          root: restoreRoot,
++          onAction: (a) => {
++            restoreLog.push(a)
++            writeJournal('restoring', { restore_log: restoreLog })
++          },
++        })
+     if (!preRestore.ok) {
+       const detail = preRestore.failures
+         .map((f) => f.orig + '（' + (f.error || f.result) + '）')
+         .join('；')
+       restoreFailure = new Error(
+-        '还原改动前态失败：' + detail + '。工作区未回到派发时的状态，' +
+-          '负对照结论不可信，本次负对照失败关闭。',
++        '还原改动前态失败：' + detail + '。工作区未回到' +
++          (gitBaseline ? ` git 基线 ${gitBaseline.baseSha.slice(0, 12)}` : '派发时') +
++          '的状态，负对照结论不可信，本次负对照失败关闭。',
+       )
+       throw restoreFailure
+     }
+@@ -2882,8 +3026,17 @@ export async function runNegativeControl(sid, cmd, cwd, options = {}) {
+   const afterStateHash = fingerprintOfState(afterDigests)
+ 
+   // 两态是否可区分 —— 判定的前提，必须写进 reason（不能靠隐含假设）
++  const baseNote = gitBaseline
++    ? '；改动前态来源=git ' +
++      gitBaseline.baseRef +
++      ' @ ' +
++      gitBaseline.baseSha.slice(0, 12) +
++      '（HEAD ' +
++      String(gitBaseline.headSha || '').slice(0, 12) +
++      '）'
++    : ''
+   const stateNote =
+-    changedFiles.length > 0
++    (changedFiles.length > 0
+       ? '；改动后态来源=' +
+         (afterSource === 'recorded'
+           ? '上次负对照显式记录的改动后态'
+@@ -2898,7 +3051,9 @@ export async function runNegativeControl(sid, cmd, cwd, options = {}) {
+           ' 个文件状态不可还原/不可读（' +
+           unknownFiles.join(', ') +
+           '）'
+-        : '；未检出任何改动：工作区与派发快照逐字节一致，「改动前」「改动后」是同一状态'
++        : '；未检出任何改动：工作区与' +
++          (gitBaseline ? ' git 基线' : '派发快照') +
++          '逐字节一致，「改动前」「改动后」是同一状态') + baseNote
+ 
+   let verdict = ''
+   let reason = ''
+@@ -2976,6 +3131,10 @@ export async function runNegativeControl(sid, cmd, cwd, options = {}) {
+     ok: true,
+     verdict,
+     reason,
++    // OPEN-11 已合并模式：回执必须能定位「改动前」来自哪个提交
++    ...(gitBaseline
++      ? { base_ref: gitBaseline.baseRef, base_sha: gitBaseline.baseSha, head_sha: gitBaseline.headSha }
++      : {}),
+     before: {
+       exitCode: before.exitCode,
+       ok: before.ok,
+diff --git a/src/handlers/facade.js b/src/handlers/facade.js
+index dfbdd86..0679041 100644
+--- a/src/handlers/facade.js
++++ b/src/handlers/facade.js
+@@ -358,6 +358,7 @@ const TOOLS = [
+         complexity: { type: 'number', description: '复杂度数值（trigger_check）' },
+         paths: { type: 'array', items: { type: 'string' }, description: '待查路径列表' },
+         timeoutMs: { type: 'integer', minimum: 1000, maximum: 600000, description: '超时毫秒数' },
++        baseRef: { type: 'string', description: 'OPEN-11 已合并模式：HEAD 祖先提交名，作为改动前基线（falsify）' },
+         force: { type: 'boolean', description: '强制重跑验证（run）' },
+         isolateHome: { type: 'boolean', description: '隔离 HOME 后执行（run/falsify）' },
+         expected: { type: 'object', description: '向导领取身份（run，不得回退手动执行）' },
+diff --git a/src/handlers/verify.js b/src/handlers/verify.js
+index 7a1c026..c4b4d5f 100644
+--- a/src/handlers/verify.js
++++ b/src/handlers/verify.js
+@@ -312,7 +312,8 @@ const TOOLS = [
+     description:
+       '负对照（negative control）：把工作区还原到派发时的「改动前」状态跑同一 verify.cmd，要求它**失败**；' +
+       '再还原「改动后」状态跑一次，要求它**通过**。只有「改动前失败 + 改动后通过」才证明这个测试真的在测本次改动' +
+-      '（而不是 `|| true` / `echo ok` 这类空测试）。记 PASS 裁定前必须先做负对照。',
++      '（而不是 `|| true` / `echo ok` 这类空测试）。记 PASS 裁定前必须先做负对照。' +
++      '已合入 main 的改动可传 baseRef（HEAD 的祖先提交）用父链内容作为「改动前」基线，避免派发快照与工作区相同导致 vacuous。',
+     inputSchema: {
+       type: 'object',
+       properties: {
+@@ -320,6 +321,12 @@ const TOOLS = [
+         timeoutMs: { type: 'integer', minimum: 1000, maximum: 600000 },
+         sessionId: { type: 'string', description: '会话 ID，默认 unknown' },
+         cwd: { type: 'string', description: '工作目录，默认 process.cwd()' },
++        baseRef: {
++          type: 'string',
++          description:
++            'OPEN-11 已合并改动模式：以该提交（必须是 HEAD 的祖先，如 HEAD^ 或 44aecad）的文件内容作为「改动前」基线；' +
++            '要求 scope 内工作区与 HEAD 完全一致（无未提交改动）。不传时沿用派发快照基线。',
++        },
+       },
+     },
+     handler: async (args, context, runtime) => {
+@@ -357,6 +364,7 @@ const TOOLS = [
+             {
+               timeoutMs: a.timeoutMs,
+               isolateHome: a.isolateHome,
++              baseRef: a.baseRef,
+               sendProgress: context?.sendProgress,
+               progressToken: context?.progressToken,
+               cardTs: activeCardTs,
+@@ -443,6 +451,10 @@ const TOOLS = [
+             // 证据必须属于**当前卡片**（与 last_verify 同口径）：
+             // 旧卡的负对照结论不得冒充新卡的证据。
+             card_ts: falsifiedCardTs,
++            // OPEN-11：已合并模式记录基线提交，裁定可复核
++            base_ref: r.base_ref || null,
++            base_sha: r.base_sha || null,
++            head_sha: r.head_sha || null,
+             before: {
+               exitCode: r.before.exitCode,
+               ok: r.before.ok,
+@@ -514,6 +526,10 @@ const TOOLS = [
+           ok: true,
+           verdict: r.verdict,
+           reason: r.reason,
++          // OPEN-11 已合并模式：回执可追溯到「改动前」的提交
++          base_ref: r.base_ref || null,
++          base_sha: r.base_sha || null,
++          head_sha: r.head_sha || null,
+           before: {
+             exitCode: r.before.exitCode,
+             ok: r.before.ok,
