@@ -38,18 +38,24 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-04 | P1 启动前检查：Java 缺失、版本不符、文件修复、回到同一实例重试 | L2 | backlog | 真宿主串起四种情况并正常启动 | `.cindy/todos.md` 三 |
 | T-05 | 主题工作室真宿主验收（自定义名称/颜色/本地图、新 PID 冷启恢复） | L3 | backlog | 有交互桌面环境实跑并留证据 | `.cindy/todos.md` 三 |
 | T-06 | 多宿主域状态隔离与测试集并行排期 | L3 | backlog | 同一 instanceId 在不同 host 隔离且结果等价 | `.cindy/todos.md` 三 |
-| T-07 | v1.1.0 候选冻结与 `release-notes/v1.1.0.md` | L1→L4 | backlog | 写明升级路径与已知限制，经独立复核后进阶段审批 | `.cindy/todos.md` 三 |
-| T-08 | OPEN-09 旧 CurseForge Key 风险复评 | L1 | backlog | 仅按四个触发条件复评，结论写回 `docs/open-items.md` | `docs/open-items.md` |
+| T-07 | v1.1.0 候选冻结与 `release-notes/v1.1.0.md` | L1→L4 | done | 写明升级路径与已知限制，经独立复核后进阶段审批 | `.cindy/todos.md` 三 |
+| T-08 | OPEN-09 旧 CurseForge Key 风险复评 | L1 | done | 仅按四个触发条件复评，结论写回 `docs/open-items.md` | `docs/open-items.md` |
 | T-09 | v1.0.17 tag / Release 一致性修复（A2：tag 重指 642159c，接受重建） | L4 | in_progress | tag 树与发布产物版本一致，`release-notes/v1.0.17.md` 在 tag 树里，`check-release-consistency` 退出 0 | 本轮实测 |
 | T-10 | update.json 镜像竞态修复后的常态验证 | L4 | blocked | 连续两次发版后 Gitee update.json 与 GitHub 清单一致 | `5f91ebf` |
 | T-11 | 主工作区 `dotnet test` 假失败根因 | L6 | backlog | 定位外部规则来源或给出替代验收口径 | `.cindy/todos.md` 六 |
 | T-12 | 两处 POSIX 缺口（`PathsEqual` / `IsPathInside`） | L6 | backlog | 修复或明确标注仅影响非交付平台 | `.cindy/todos.md` 六 |
 | T-13 | 平台口径守卫：README 与发布说明不得写成三平台可用 | L5 | done | 有自动检查或人工证据 | `.cindy/todos.md` 六 |
 | T-14 | baseline 刷新到当前 HEAD | L5 | done | 在 `_worktrees/` 跑 `gates.cjs --baseline`，四门全绿 | `docs/baseline.md` |
-| T-15 | 功能缺口复核（`3d2d052`）中仍成立的 10 条分派 | L1 | backlog | 每条给出处置：进 T-0x 或明确不做 | `docs/review` 复核 |
+| T-15 | 功能缺口复核（`3d2d052`）中仍成立的 10 条分派 | L1 | done | 每条给出处置：进 T-0x 或明确不做 | `docs/review` 复核 |
 | T-16 | 复核 L2 已提交的 `1cffd71`（导出实例 .mcm）与 `02221c0`（删除本地版本） | L3 | review | 独立工作树重跑相关测试并给 PASS/FAIL | 本轮 |
 | T-17 | refs 已备份后的历史分支清理 | L6 | backlog |
-| T-18 | 独立复核 v1.0.17 A2 重建后的三方一致 | L5 | blocked | 只删已合并或明确的过期分支，保留 tag 与 bundle 备份 | `317bd618` 回执 |
+| T-18 | 独立复核 v1.0.17 A2 重建后的三方一致 | L5 | blocked |
+| T-24 | 本地 Mod 导入（W2） | L2 | backlog |
+| T-25 | 资源包 / 光影管理（W2） | L2 | backlog |
+| T-26 | 导出启动脚本（W1） | L2 | backlog |
+| T-27 | 披风预览（W2） | L2 | backlog |
+| T-28 | 手选 Java（W3） | L2 | backlog |
+| T-29 | 日志查看器（W3） | L2 | backlog | 只删已合并或明确的过期分支，保留 tag 与 bundle 备份 | `317bd618` 回执 |
 
 统计：17 张卡；`backlog` 13、`claimed` 2（T-09、T-14）、`blocked` 1（T-10）、`review` 1（T-16）、其余 0。按车道：L1 3、L2 4、L3 3、L4 2、L5 2、L6 3。
 
@@ -80,6 +86,40 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 - **C 撤销 v1.0.17**：删 Release/tag，跑 `sync-update-json` 把 update.json 回 1.0.16，CDN 对象可保留；与 `18b56e3` 回退意图一致，但放弃 save-recovery 修复发布。
 - 建议：确认仍要发 1.0.17 → A；确认跟随 `18b56e3` 回退 → C。
 
+### T-09 执行子路径与前置/回滚点（L4，2026-12-10 04:05，只读补充；授权状态以任务行为准）
+
+**共同前置（A/B/C 执行前一次做完，存 `docs/evidence/2026-12-10-t09/`）**
+- 记录 tag：`git rev-parse v1.0.17^{}` = `18b56e3`，远端 `git ls-remote --tags origin v1.0.17` 同。
+- 备份 Release 资产（exe / manifest.json / LICENSE）与各自 sha256；备份 CDN 对象 `releases/v1.0.17/…exe`（HEAD ETag=`61decb23…`、size 53,597,667，最好下载全文）。
+- 备份 Gitee `update.json` 原文与 contents API 的 `sha`；记录当前 release run 列表，确认没有在跑的 `release.yml`。
+- 执行后统一复验：`git fetch --tags --force` → `node scripts/check-release-consistency.cjs`；`node scripts/check-gitee-mirror.mjs --tag v1.0.17 --cdn-base <CDN>/releases/v1.0.17 --full`；证据写文件再提交。
+
+**A（tag 指回 642159c，保留 1.0.17 产物）**
+
+- **A1 移动后立即取消 run**（tag 生效、产物不变）
+  - 前置：用户已批准；`gh` 已登录且有 `repo`/`workflow` scope；无在跑 release。
+  - 执行：`PATCH /repos/.../git/refs/tags/v1.0.17`，`sha=642159c`、`force=true`；立刻 `gh run list --workflow=release.yml --limit=1`，在 `release` job 开始前 `gh run cancel <id>`。
+  - 判据：run 结论 `cancelled`；Release 三资产 sha256 不变；CDN ETag、Gitee update.json 不变；本地 fetch 后 consistency exit 0。
+  - 回滚点：PATCH 回 `18b56e3`（会再触发 run，需同样立即取消）；资产未动，退回当前不一致状态但不丢数据。
+  - 风险：取消晚于 `release` job 启动就无法保证产物不变；此时转 A2 流程，不重复重试。
+
+- **A2 接受重建**（用户已选时用这条）
+  - 前置：A1 的备份；接受新构建 sha 与旧 `9ae788b1…` 不同；接受最多约 60 分钟的 release run。
+  - 执行顺序（`release.yml`）：verify 测试 → 构建 1.0.17 → 覆盖 CDN 同 key `releases/v1.0.17/…exe` → 写 Gitee `update.json`（`continue-on-error`）→ 校验 manifest → `Create GitHub Release` 覆盖 exe/manifest/LICENSE。
+  - 中间态风险：CDN 与 update.json 可能先变成新 sha，而 GitHub Release 还是旧资产；若后续步骤失败，三方会短暂不一致，必须按回滚点收口。
+  - 判据：run success；Release manifest 的 version/sha256/size 与新 exe 一致；CDN HEAD ETag=新 exe MD5；Gitee update.json 与 Release manifest 三项一致；consistency exit 0；`check-gitee-mirror --full` 七项全绿。
+  - 回滚点：release job 前失败→取消并保持旧资产；CDN 已覆盖但 Release 未覆盖→用备份 exe 重传 CDN 同 key，再用旧 Release manifest 跑 `sync-update-json` 回写；Release 已覆盖→用备份资产 `gh release upload --clobber` 恢复，再回写 update.json；tag 回 `18b56e3` 需再次批准（会触发 run）。
+
+**B（正式重切，工作量最大）**
+- 前置：A1 全部备份 + 用户明确批准删除旧 Release/tag；确认 `642159c` 含 `release-notes/v1.0.17.md` 与 csproj 1.0.17；无在跑 release。
+- 执行：删 GitHub Release `v1.0.17`（先不删 tag 或一并删，按批准口径）→ 删 tag → 在 `642159c` 重建 tag 并推送 → 让 `release.yml` 从干净状态重建资产/清单/update.json → 复验同上。
+- 回滚点：删除前可直接放弃；删完未重建→用备份资产重建 Release 并恢复 tag（tag 创建会触发 run，需立即取消）；重建中途失败→按 A2 的回滚点恢复 CDN/Release/update.json。B 的回滚成本高于 A2，执行前必须确认备份可下载。
+
+**C（撤销 v1.0.17）**
+- 前置：A1 全部备份 + 用户明确批准撤销；确认 v1.0.16 Release 的 manifest 与 CDN 对象可用（已核：version 1.0.16、sha256 `4bf32aa6…`、size 53,597,667、CDN HTTP 200 / ETag `7f091142…`）；无在跑 release。
+- 执行：`gh release delete v1.0.17 --yes`（不带 `--cleanup-tag`）→ 删除 tag ref `v1.0.17`（API DELETE 或 `git push origin :refs/tags/v1.0.17`）→ 手动跑 `sync-update-json`，`tag=v1.0.16` → 复验 update.json=1.0.16、`check-release-consistency` exit 0；CDN 的 v1.0.17 对象可保留（不再被引用），清理需另批。
+- 回滚点：删除前可直接放弃；删完→用备份重建 tag（`18b56e3`）与 Release 资产，再跑 `sync-update-json` `tag=v1.0.17`；tag 创建会触发 release run，需立即取消。C 的“撤回”不是一键可逆，必须保留完整备份。
+
 ### T-10 现状（L4，2026-12-10 04:00）
 
 - 镜像竞态修复 `362f4c7` 于 03:09:34 落地；此后只有一次发版：v1.0.17 重建（published `19:38:29Z`）。v1.0.16 重发（`19:06:54Z`）在修复前，不计入。
@@ -91,6 +131,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 
 | 时间（UTC+8） | 谁 | 改了什么 |
 |---|---|---|
+| 2026-12-10 04:20 | L1 | T-15/T-07/T-08 完成并提交 `2f717dc`；L0 已合并为 `4c4179e`，卡号重排为 T-24～T-29，并清理重复的 l1 worktree |
 | 2026-12-10 04:18 | L2 | 确认新工作树 `.cindy-worktrees/l2-20261210` 可写，从 T-01 开工 |
 | 2026-12-10 04:16 | L5 | T-14 PASS（`cebaa2c`：C# 1582/0、前端 550、CSS 133、closure PASS，baseline 刷到 7fd101d）；T-13 PASS（人工核对三平台口径）。证据 `docs/evidence/2026-12-10-l5-gates.md` |
 | 2026-12-10 04:12 | 用户 | 选定 A2：tag 指回 642159c，接受 release workflow 重建并复核；L4 已授权执行 |
@@ -100,3 +141,4 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | 2026-12-10 03:55–03:57 | L0 | 逐条重发并核对落库；六条会话均已进入 `running`（L2 03:55:38，其余 03:56:51）；12 份回执原文存 `.cindy/coordination/receipts/` |
 | 2026-12-10 03:58 | L4 | T-09 只读核对完成；修复方案 A/B/C 与影响面写入看板，等待用户批准（未执行 tag/Release 变更） |
 | 2026-12-10 04:00 | L4 | T-10 核对：竞态修复后仅 1 次发版，当前 update.json 与 v1.0.17 清单一致；标 `blocked`，待第二次发版 |
+| 2026-12-10 04:05 | L4 | 补 T-09 执行子路径 A1/A2、B/C 前置与回滚点（只读；未执行 tag/Release/版本号变更） |
