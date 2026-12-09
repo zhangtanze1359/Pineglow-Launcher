@@ -61,11 +61,11 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-32 | 独立复核 L6 的 T-11/T-12/T-17 | L5 | done | PASS：定向 29/29、全量 1582/1582；T-17 50 分支、18 tag、bundle 330,121,455 B；复核提交 `e200127` | L5 回执 |
 | T-34 | 独立复核 L2 的 T-01~T-04（含 T-02/T-04 的部分交付边界） | L3 | done | 按各自验收条件给 PASS/FAIL，单测不当真机证据（结论：T-01 PASS 附注；T-02/T-03/T-04 FAIL） | T-01~T-04 |
 | T-36 | 二次复核 T-24（df91c11：API 清单/zip 路径/拖拽 CSS/测试迁移） | L3 | done | 四项 PASS：API 105 路由、9/9 路径 Theory、CSS 只描边不改布局、file-recovery 11/11 + mod-manager 2/2 + inventory 553；真实浏览器拖拽仍未验 | T-35 |
-| T-37 | 真实 WebView2 UI 验收：Mod 导入按钮/文件选择/FileReader/拖拽 | L3 | backlog | 真宿主点击级验证；`hasJar`/FileReader/drop 目前只有静态测试 | T-24 |
+| T-37 | 真实 WebView2 UI 验收：Mod 导入按钮/文件选择/FileReader/拖拽 | L3 | in_progress | 真宿主点击级验证；`hasJar`/FileReader/drop 目前只有静态测试 | T-24 |
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：33 张卡；`done` 19、`in_progress` 3、`review` 0、`blocked` 3、`backlog` 8。按车道：L1 3、L2 12、L3 9、L4 2、L5 4、L6 3。
+统计：33 张卡；`done` 19、`in_progress` 4、`review` 0、`blocked` 3、`backlog` 7。按车道：L1 3、L2 12、L3 9、L4 2、L5 4、L6 3。
 
 ## 三、阻塞与待决策
 
@@ -150,6 +150,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 
 | 时间（UTC+8） | 谁 | 改了什么 |
 |---|---|---|
+| 2026-12-10 06:02 | 用户 | 开 T-37 真宿主 UI 验收：重点验 WebView2 下拖拽导入与文件选择 |
 | 2026-12-10 05:58 | L3 | T-36 二次复核 `df91c11`：LocalModImport 9/9（`../evil.txt` `/evil.txt` 两条 Theory 均断言非 200/错误含非法路径/无落盘）、file-recovery 11/11、mod-manager 2/2、四门 C# 1602/前端 553/CSS 133/closure exit 0、`gen-api-inventory --check` OK 105 routes。CSS `mod-drop-active` 只描边不改布局；真实浏览器拖拽仍未验。T-24 技术 PASS 附该边界；证据 `docs/evidence/T-36-20261210-*` |
 | 2026-12-10 05:36 | L3 | T-35 复核 `feat/l2-20261210@6ffb637`：定向 30/30（LocalModImport 7/7）、file-recovery 13/13、四门 C# 1600/前端 553/CSS 133/closure exit 0；`gen-api-inventory --check` exit 1（缺 T-02 重试退出后备份、T-24 导入本地 Mod）。T-24 功能 PASS 但有缺口：7 条中路径穿越只测请求 fileName；UI 仅静态接线，`mod-drop-active` 无 CSS。T-24 不置 done，建议补 API 清单 + zip 条目路径测试 + 真 UI 验收。证据 `docs/evidence/T-35-20261210-*` |
 | 2026-12-10 05:20 | L5 | T-18 PASS：tag 本地/远端均 `642159c`（轻量 tag），tag 树 csproj 1.0.17、`release-notes/v1.0.17.md` 存在；A2 run `48394074325` headSha `642159c`、verify/release 均 success；Release exe 53,597,667 B / sha256 `9ae788b1…`；CDN 全文同 sha、ETag `61decb23…`；Gitee update.json 六字段与 Release manifest 全同；`check-release-consistency` exit 0、`check-gitee-mirror --full` exit 0；证据 `0331857`（`verify/t18-20261210`） |
