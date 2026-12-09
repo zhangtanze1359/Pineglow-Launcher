@@ -13,7 +13,7 @@
 | ID | 类型 | 状态 | 当前阶段 | 下一步与启动条件 |
 | --- | --- | --- | --- | --- |
 | [OPEN-09](#open-09--旧-curseforge-key-继续有效编排方已接受风险) | 安全 / 风险接受 | **已接受风险** | 旧 Key 仍在公开历史与已发布二进制中，且 CurseForge 侧仍有效（平台无删除入口）。**编排方 2026-11-24 决定接受**，不再尝试吊销 | 仅在以下情况重新评估：配额异常消耗 / Key 被平台封禁 / 平台新增删除入口 / 用户规模显著增长 |
-| [OPEN-10](#open-10--gitee-发布镜像附件上传超时issue-3) | 发布基础设施 / 更新链 | **已复现待修** | 根因已定位（GitHub runner → Gitee 跨国链路）；v1.0.10 / v1.0.11 已本机补传止血；结构性修复未开始 | 随下一个发版轮次落地：首选 v1.1.0；若 26.4 未上线且有必须发版的修复，则 v1.0.12 维护版 |
+| [OPEN-10](#open-10--gitee-发布镜像附件上传超时issue-3) | 发布基础设施 / 更新链 | **凭证未就绪，待配置** | 根因已定位（GitHub runner → Gitee 跨国链路）；v1.0.10 / v1.0.11 已本机补传止血；结构预研与 provider 选型完成；缺腾讯云 SecretId / SecretKey 与 APPID，建桶 / 真实上传 / CI 接入未开始 | 先配腾讯云 SecretId / SecretKey 与 APPID；随后随下一个发版轮次落地：首选 v1.1.0；若 26.4 未上线且有必须发版的修复，则 v1.0.12 维护版 |
 
 ## 二、逐项执行与验收
 
@@ -55,7 +55,7 @@
 
 ### 状态与影响
 
-- 状态：**已复现待修**。根因已定位，止血已完成，结构性修复尚未开始。
+- 状态：**凭证未就绪，待配置**。根因已定位，止血已完成；结构预研与 provider 选型完成，建桶 / 真实上传 / CI 接入尚未开始，缺腾讯云 SecretId / SecretKey 与 APPID。
 - 现象：`release.yml` 的 `Mirror to Gitee (optional)` 步骤在 GitHub runner 上传 53 MB exe 时两次各 900 秒超时（0 字节）；该步为 optional，整条 run 仍记 `success`，只有一行 `::error::`。
 - 影响：附件未上传 → manifest 未改写 → Gitee 仓库根 `update.json` 未更新。客户端更新链「配置源 → Gitee `update.json` → GitHub `manifest.json`」**首个成功即停**，所以 1.0.9 及更早的用户曾静默收不到 1.0.10 / 1.0.11，界面显示「已是最新」而不是报错。
 - 止血：2026-12-09 已用 `scripts/mirror-gitee.mjs` 本机补传 v1.0.10 / v1.0.11，`update.json` = 1.0.11，下载 exe 复算 SHA256 与清单一致。
@@ -86,7 +86,7 @@
 - 已更新 `docs/gitee-mirror-checklist.md` 第 6 节：CDN 上传/自检命令与边界。
 - **provider 选型已定（2026-12-09）**：腾讯云 COS 中国大陆 + 默认域名；`publish-cdn.mjs` 新增 `CDN_S3_ADDRESSING=virtual`，按 virtual-hosted 签名。
 - **未做**：bucket 与凭证、真实上传、CI 接入（非发版轮次不动 workflow）。建桶参数已写入 `docs/gitee-mirror-checklist.md` 第 6 节，待腾讯云 SecretId / SecretKey 与 APPID 后执行。
-- **状态**：结构预研 + provider 选型完成，`OPEN-10` 仍为「已复现待修」，随下一个发版轮次落地后销项。
+- **状态**：**凭证未就绪，待配置**；结构预研 + provider 选型完成，建桶 / 真实上传 / CI 接入未开始，待腾讯云 SecretId / SecretKey 与 APPID 配齐后随下一个发版轮次落地销项。
 
 ### 验收条件
 
@@ -130,7 +130,7 @@ S1-04、S1-02、S1-01 三条任务卡已完成并合入 `main`；本条只记录
 
 - **S1-04 路由清单与文档对齐 — 已完成**（`80226e1`）：`docs/api-inventory.json` 由 100 条补至 101 条（补 `POST /api/instances/{id}/stop`，修正「自动选源」标签漂移）；`docs/api-reference.md`、`docs/README.md`、`docs/功能全景清单-2026-12-02.md` 口径同步。`node scripts/gen-api-inventory.cjs --check` → `api-inventory OK: 101 routes`。
 - **S1-02 他家启动器实例识别与导入 — 已完成**（`cf16ea3`）：新增 `LauncherInstanceScanner.cs`，识别 Prism/MultiMC 的 `instances/<名>/.minecraft` 与 Modrinth 的 `profiles/<名>`，解析 MC 版本与 Fabric/Quilt/Forge/NeoForge；API 与前端展示/导入参数接通，新增 7 条单测。
-- **S1-01 OPEN-10 CDN 发布预研 — 预研已完成**（`95b2554`）：新增 `scripts/publish-cdn.mjs`（S3 兼容 SigV4、`--dry-run`、`--verify-only`、上传后匿名下载复算 SHA-256）；`check-gitee-mirror.mjs` 新增 `--cdn-base` / `--full`；`docs/gitee-mirror-checklist.md` 第 6 节补 CDN 方案。provider 选型、bucket/凭证、真实上传与 CI 接入仍随下一个发版轮次；**`OPEN-10` 仍为「已复现待修」，未销项**。
+- **S1-01 OPEN-10 CDN 发布预研 — 预研已完成**（`95b2554`）：新增 `scripts/publish-cdn.mjs`（S3 兼容 SigV4、`--dry-run`、`--verify-only`、上传后匿名下载复算 SHA-256）；`check-gitee-mirror.mjs` 新增 `--cdn-base` / `--full`；`docs/gitee-mirror-checklist.md` 第 6 节补 CDN 方案。provider 选型、bucket/凭证、真实上传与 CI 接入仍随下一个发版轮次；**`OPEN-10` 当时为「已复现待修」，未销项**。
 - **S1-03 Mod 事务化更新与删除保护 — 已核查**：现有实现满足事务化替换、逐项暂存与失败回滚，本轮无代码改动。
 - **验证基线**：四道门 C# 1560 / 前端 545 / CSS 133 / 资源闭包通过；具体绑定见 [docs/baseline.md](baseline.md)。
 
@@ -138,7 +138,7 @@ S1-04、S1-02、S1-01 三条任务卡已完成并合入 `main`；本条只记录
 
 ### 状态与证据时效
 
-- 状态沿用 `未处置`、`进行中`、`已复现待修`；启动条件和阻塞另列，不为整理文档擅自提升状态。
+- 状态沿用 `未处置`、`进行中`、`已复现待修`；因外部凭证 / 权限未就绪而暂停时标 `凭证未就绪，待配置`（属阻塞态，不改变技术结论）。启动条件和阻塞另列，不为整理文档擅自提升状态。
 - `已复现待修` 必须有真实失败证据；代码推断、历史失败和未进入脚本均不能替代。
 - 每次更新区分：历史已验证、目标基线已验证、尚待验证。历史证据注明日期、提交和范围，不把旧测试数字当成当前通过。
 - 新增事项顺延 ID，附影响、证据、下一步与完成条件；已关闭项不重新混入开放清单，不另建第二份遗留事项清单。
