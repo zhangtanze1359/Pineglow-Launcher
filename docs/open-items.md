@@ -55,7 +55,7 @@
 
 ### 状态与影响
 
-- 状态：**建桶完成，待凭证与发版接入**。根因已定位，止血已完成；provider 选型与预研脚本完成；2026-12-09 已在控制台建桶并完成匿名验证；真实上传与 CI 接入待腾讯云 SecretId / SecretKey。
+- 状态：**建桶完成，凭证已配通，待发版轮次接 CI**。根因已定位，止血已完成；provider 选型与预研脚本完成；2026-12-09 已在控制台建桶并完成匿名验证；2026-12-10 子账号 `zane` 的 CAM 策略 `PineglowReleaseCOS` 修正 resource 后，`healthcheck/ping.txt` 真实 PUT / GET 均 200；CI 接入待发版轮次。
 - 桶信息（2026-12-09 创建）：`pineglow-launcher-1555369029`，`ap-guangzhou`，默认域名 `https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com`；访问权限公有读私有写、单 AZ、版本控制关闭。匿名 `GET /` → `403 AccessDenied`；匿名 `GET /__cindy_probe_does_not_exist__.txt` → `404 NoSuchKey`（桶不存在会返回 `NoSuchBucket`，故同时证明桶存在且匿名可读对象）。
 - 现象：`release.yml` 的 `Mirror to Gitee (optional)` 步骤在 GitHub runner 上传 53 MB exe 时两次各 900 秒超时（0 字节）；该步为 optional，整条 run 仍记 `success`，只有一行 `::error::`。
 - 影响：附件未上传 → manifest 未改写 → Gitee 仓库根 `update.json` 未更新。客户端更新链「配置源 → Gitee `update.json` → GitHub `manifest.json`」**首个成功即停**，所以 1.0.9 及更早的用户曾静默收不到 1.0.10 / 1.0.11，界面显示「已是最新」而不是报错。
@@ -84,11 +84,11 @@
 
 > 完成一项勾一项；勾选状态只用于人工跟踪，不要把 SecretId / SecretKey 的真实值写进本文件。
 
-- [ ] **1. 创建最小权限密钥**：腾讯云控制台 → 访问管理（CAM）→ API 密钥管理，新建子账号或专用 API 密钥；建桶期权限用下方「第 1 步 CAM 策略片段（建桶期）」，建桶完成后换成「运行期」片段，只保留 `PutObject` / `GetObject`。
+- [x] **1. 创建最小权限密钥**：已建子账号 `zane`（`100056266601`）及自定义策略 `PineglowReleaseCOS`（策略 ID `297324409`），关联给 zane；已换成运行期片段，当前含 `PutObject` / `GetObject` 等对象级操作。密钥放仓库外（本机为 `%USERPROFILE%/.cindy/cos-credentials.json`）。2026-12-10 修正 resource 后实测生效（见下方第 1 步说明）。
 - [x] **2. 记录 APPID**：APPID `1555369029`，桶名 `pineglow-launcher-1555369029`，地域 `ap-guangzhou`（2026-12-09 控制台确认）。**不要使用文档示例 `1250000000`；必须从控制台「存储桶列表」复制完整桶名。**
 - [ ] **3. 配置本地环境变量**：按下方「第 3 步 .env 示例模板」创建本地 `.env`（放在仓库外），或直接设进程 / 用户级变量；**不要把 `.env` 放进仓库或提交**。
-- [ ] **4. 验证凭证与发布链路**：按下方「第 4 步 验证命令清单」逐条执行；先跑环境变量与 `healthcheck/ping.txt` 上传 / 匿名读，再用真实 exe 上传 + `--verify-only` + `check-gitee-mirror --cdn-base … --full` 验收；`--dry-run` 不能代替鉴权验证。
-- [x] **5. 建桶与策略**：建桶完成（2026-12-09）：公有读私有写、单 AZ、版本控制关闭；匿名 `GET /` 返回 `403 AccessDenied`（列举已禁止），匿名 `GET /__cindy_probe_does_not_exist__.txt` 返回 `404 NoSuchKey`（匿名可读对象）。未单独加 Deny 策略——控制台预设已实测禁止匿名列举；若后续调整权限需复查。`healthcheck/ping.txt` 上传与删除待凭证就绪后补做。失败回滚见下方「第 5 步 失败回滚方案」。
+- [ ] **4. 验证凭证与发布链路**：2026-12-10 已跑通 `healthcheck/ping.txt` 签名 PUT（200）与带签名 GET 读回（200，内容 `ping`），证明凭证与最小权限策略生效。剩余：真实 exe 上传 + `--verify-only` + `check-gitee-mirror --cdn-base … --full` 待发版轮次验收；`--dry-run` 不能代替鉴权验证。
+- [x] **5. 建桶与策略**：建桶完成（2026-12-09）：公有读私有写、单 AZ、版本控制关闭；匿名 `GET /` 返回 `403 AccessDenied`（列举已禁止），匿名 `GET /__cindy_probe_does_not_exist__.txt` 返回 `404 NoSuchKey`（匿名可读对象）。未单独加 Deny 策略——控制台预设已实测禁止匿名列举；若后续调整权限需复查。`healthcheck/ping.txt` 上传（PUT 200）与读回（GET 200）已于 2026-12-10 补做通过。失败回滚见下方「第 5 步 失败回滚方案」。
 - [ ] **6. 发版轮次再接 CI**：把运行密钥写入 GitHub Secrets（至少 `CDN_S3_ACCESS_KEY` / `CDN_S3_SECRET_KEY` / `CDN_S3_BUCKET` / `CDN_S3_ENDPOINT` / `CDN_PUBLIC_BASE`）；非发版轮次不改 `.github/workflows/*`。验收标准见下方「第 6 步 验收勾选清单」；全部勾选并经独立复验后，才可改 OPEN-10 状态并销项。
 - [ ] **7. 安全边界**：SecretId / SecretKey 不进仓库、不进聊天、不进构建日志；如泄露立即在 CAM 禁用并轮换；建桶用的临时密钥在完成后回收。
 
@@ -96,7 +96,7 @@
 
 #### 第 1 步 CAM 策略片段
 
-> `APPID` 与桶名按实际值替换；CAM 用户策略的资源用 `appid/<APPID>`，第 5 步桶策略用 `uid/<APPID>`，两者不要混用。标准 COS 创建桶的 CAM Action 是 `cos:PutBucket`，不要写成 `cos:CreateBucket`。
+> `APPID` 与桶名按实际值替换。**CAM 用户策略与桶策略的资源都用 `uid/<APPID>` 写法**（`qcs::cos:<region>:uid/<APPID>:<bucket>/*`）。关键坑（2026-12-10 实测）：`uid/` 后面必须是 **APPID（`1555369029`）**，不是主账号 UIN（`100056256168`）——写成 UIN 时策略语法看着对、也关联到了子账号，但签名 PUT 一直 `403 AccessDenied`；改为 APPID 后立刻 `200`。标准 COS 创建桶的 CAM Action 是 `cos:PutBucket`，不要写成 `cos:CreateBucket`。
 
 **建桶期（临时密钥，建桶完成后回收）**
 
@@ -116,7 +116,7 @@
         "cos:DeleteObject"
       ],
       "resource": [
-        "qcs::cos:ap-guangzhou:appid/<APPID>:pineglow-launcher-<APPID>/*"
+        "qcs::cos:ap-guangzhou:uid/<APPID>:pineglow-launcher-<APPID>/*"
       ]
     }
   ]
@@ -136,7 +136,7 @@
         "cos:GetObject"
       ],
       "resource": [
-        "qcs::cos:ap-guangzhou:appid/<APPID>:pineglow-launcher-<APPID>/*"
+        "qcs::cos:ap-guangzhou:uid/<APPID>:pineglow-launcher-<APPID>/*"
       ]
     }
   ]
@@ -243,8 +243,9 @@ curl.exe -s -o NUL -w "missing=%{http_code}\n" "$Base/__open10_missing__.txt"
 3. **匿名读对象失败（ping 返回 403）**：把桶 ACL 调整为公有读私有写，或加只允许匿名 `GetObject` 的桶策略；用已知对象重测 200。仍失败则放弃本轮 CDN。
 4. **桶名 / 地域建错**：新建正确桶，更新 `.env` 的 `CDN_S3_BUCKET` / `CDN_S3_ENDPOINT` / `CDN_PUBLIC_BASE` 和文档中的 `$Base`；新桶验证通过前保留旧桶。旧桶只有在**空桶、无任何清单引用、且用户明确同意**后才删除。
 5. **凭证失效 / 泄露**：立即在 CAM 禁用并轮换 SecretId / SecretKey，更新本地 `.env`（或 GitHub Secrets），重跑第 4 步命令清单；不要复用已泄露的密钥。
-6. **已写入 CDN URL 后自检失败**：把 `manifest.json` 的 CDN `url` 回退到 GitHub Release 地址（`fallbackUrl` 保持 GitHub）；把 `update.json` 的 `url` 与 `version` 回退到上一个已验证版本（仍留 Gitee）；跑 `node scripts/check-gitee-mirror.mjs`（不带 `--cdn-base`）确认旧链可用。**不要删 tag、不要重打 tag**。
-7. **发版 workflow 的 CDN 步骤失败（未来接入后）**：保持该步骤 optional / 不阻断主链，回退到 Gitee + GitHub 旧链；不要用 `continue-on-error` 或放宽超时掩盖失败。
+6. **签名 PUT 一直 `403 AccessDenied`（密钥、策略关联都看着对）**：优先核对 CAM 策略 `resource` 中 `uid/` 后面是不是 **APPID `1555369029`**，而不是主账号 UIN `100056256168`。2026-12-10 的坑就在这里：策略语法合法、也已关联子账号 zane，但写成 UIN 时对象级签名请求一律 403；改成 APPID 后 PUT / GET 立刻 200。确认后再复核子账号的策略关联与 action 是否含 `cos:PutObject`。
+7. **已写入 CDN URL 后自检失败**：把 `manifest.json` 的 CDN `url` 回退到 GitHub Release 地址（`fallbackUrl` 保持 GitHub）；把 `update.json` 的 `url` 与 `version` 回退到上一个已验证版本（仍留 Gitee）；跑 `node scripts/check-gitee-mirror.mjs`（不带 `--cdn-base`）确认旧链可用。**不要删 tag、不要重打 tag**。
+8. **发版 workflow 的 CDN 步骤失败（未来接入后）**：保持该步骤 optional / 不阻断主链，回退到 Gitee + GitHub 旧链；不要用 `continue-on-error` 或放宽超时掩盖失败。
 
 **3. 清理与记录**
 
@@ -297,9 +298,9 @@ curl.exe -s -o NUL -w "missing=%{http_code}\n" "$Base/__open10_missing__.txt"
 - 已升级 `scripts/check-gitee-mirror.mjs`：新增 `--cdn-base`（校验清单 `url` 前缀 + CDN 附件可达 + 字节数）与 `--full`（全文 SHA-256）。
 - 已更新 `docs/gitee-mirror-checklist.md` 第 6 节：CDN 上传/自检命令与边界。
 - **provider 选型已定（2026-12-09）**：腾讯云 COS 中国大陆 + 默认域名；`publish-cdn.mjs` 新增 `CDN_S3_ADDRESSING=virtual`，按 virtual-hosted 签名。
-- **未做**：凭证、真实上传、CI 接入（非发版轮次不动 workflow）。建桶已完成；桶参数与匿名验证见 `docs/gitee-mirror-checklist.md` 第 6 节，待腾讯云 SecretId / SecretKey 后执行上传。
+- **未做**：CI 接入（非发版轮次不动 workflow）。凭证已配通、真实上传已验证（2026-12-10 签名 PUT / GET 均 200）；桶参数与匿名验证见 `docs/gitee-mirror-checklist.md` 第 6 节。
 - **建桶核验（2026-12-09）**：早期对口头提供的 `pineglow-launcher-1250000000`、`pineglow-launcher-1318456789`、`pineglow-launcher-1318000001` 三个桶名做匿名探测，广州 / 上海 / 北京 / 成都 / 南京 / 重庆均返回 `NoSuchBucket`；随后控制台确认实际桶 `pineglow-launcher-1555369029`，匿名列举 403 / 匿名读对象通过，详见「状态与影响」。
-- **状态**：**建桶完成，待凭证与发版接入**；结构预研 + provider 选型完成，真实上传 / CI 接入未开始，待腾讯云 SecretId / SecretKey 配齐后随下一个发版轮次落地销项。
+- **状态**：**建桶完成、凭证配通、真实上传验证通过，待发版轮次接 CI**；结构预研 + provider 选型完成；剩余 CI 接入随下一个发版轮次落地销项。
 
 ### 验收条件
 
