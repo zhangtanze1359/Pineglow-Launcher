@@ -44,11 +44,12 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-10 | update.json 镜像竞态修复后的常态验证 | L4 | blocked | 连续两次发版后 Gitee update.json 与 GitHub 清单一致 | `5f91ebf` |
 | T-11 | 主工作区 `dotnet test` 假失败根因 | L6 | backlog | 定位外部规则来源或给出替代验收口径 | `.cindy/todos.md` 六 |
 | T-12 | 两处 POSIX 缺口（`PathsEqual` / `IsPathInside`） | L6 | backlog | 修复或明确标注仅影响非交付平台 | `.cindy/todos.md` 六 |
-| T-13 | 平台口径守卫：README 与发布说明不得写成三平台可用 | L5 | backlog | 有自动检查或人工证据 | `.cindy/todos.md` 六 |
-| T-14 | baseline 刷新到当前 HEAD | L5 | claimed | 在 `_worktrees/` 跑 `gates.cjs --baseline`，四门全绿 | `docs/baseline.md` |
+| T-13 | 平台口径守卫：README 与发布说明不得写成三平台可用 | L5 | done | 有自动检查或人工证据 | `.cindy/todos.md` 六 |
+| T-14 | baseline 刷新到当前 HEAD | L5 | done | 在 `_worktrees/` 跑 `gates.cjs --baseline`，四门全绿 | `docs/baseline.md` |
 | T-15 | 功能缺口复核（`3d2d052`）中仍成立的 10 条分派 | L1 | backlog | 每条给出处置：进 T-0x 或明确不做 | `docs/review` 复核 |
 | T-16 | 复核 L2 已提交的 `1cffd71`（导出实例 .mcm）与 `02221c0`（删除本地版本） | L3 | review | 独立工作树重跑相关测试并给 PASS/FAIL | 本轮 |
-| T-17 | refs 已备份后的历史分支清理 | L6 | backlog | 只删已合并或明确的过期分支，保留 tag 与 bundle 备份 | `317bd618` 回执 |
+| T-17 | refs 已备份后的历史分支清理 | L6 | backlog |
+| T-18 | 独立复核 v1.0.17 A2 重建后的三方一致 | L5 | blocked | 只删已合并或明确的过期分支，保留 tag 与 bundle 备份 | `317bd618` 回执 |
 
 统计：17 张卡；`backlog` 13、`claimed` 2（T-09、T-14）、`blocked` 1（T-10）、`review` 1（T-16）、其余 0。按车道：L1 3、L2 4、L3 3、L4 2、L5 2、L6 3。
 
@@ -90,6 +91,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 
 | 时间（UTC+8） | 谁 | 改了什么 |
 |---|---|---|
+| 2026-12-10 04:16 | L5 | T-14 PASS（`cebaa2c`：C# 1582/0、前端 550、CSS 133、closure PASS，baseline 刷到 7fd101d）；T-13 PASS（人工核对三平台口径）。证据 `docs/evidence/2026-12-10-l5-gates.md` |
 | 2026-12-10 04:12 | 用户 | 选定 A2：tag 指回 642159c，接受 release workflow 重建并复核；L4 已授权执行 |
 | 2026-12-10 04:02 | L0 | L2 反馈 `_worktrees/` 写入被目录授权拒绝（其权限模式为 `auto`）；已把 l1/l2/l4/l6 移到仓库内 `.cindy-worktrees/`。l3/l5 为 `bypassPermissions`，可写原路径且目录被自身占用，保留不动 |
 | 2026-12-10 03:50 | L0 | 建立本看板；建 6 条车道 worktree（`main@7fd101d`）；初版 17 张任务卡 |
