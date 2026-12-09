@@ -89,7 +89,7 @@
 - [ ] **3. 配置本地环境变量**：按下方「第 3 步 .env 示例模板」创建本地 `.env`（放在仓库外），或直接设进程 / 用户级变量；**不要把 `.env` 放进仓库或提交**。
 - [ ] **4. 验证凭证与发布链路**：按下方「第 4 步 验证命令清单」逐条执行；先跑环境变量与 `healthcheck/ping.txt` 上传 / 匿名读，再用真实 exe 上传 + `--verify-only` + `check-gitee-mirror --cdn-base … --full` 验收；`--dry-run` 不能代替鉴权验证。
 - [x] **5. 建桶与策略**：建桶完成（2026-12-09）：公有读私有写、单 AZ、版本控制关闭；匿名 `GET /` 返回 `403 AccessDenied`（列举已禁止），匿名 `GET /__cindy_probe_does_not_exist__.txt` 返回 `404 NoSuchKey`（匿名可读对象）。未单独加 Deny 策略——控制台预设已实测禁止匿名列举；若后续调整权限需复查。`healthcheck/ping.txt` 上传与删除待凭证就绪后补做。失败回滚见下方「第 5 步 失败回滚方案」。
-- [ ] **6. 发版轮次再接 CI**：把运行密钥写入 GitHub Secrets（至少 `CDN_S3_ACCESS_KEY` / `CDN_S3_SECRET_KEY` / `CDN_S3_BUCKET` / `CDN_S3_ENDPOINT` / `CDN_PUBLIC_BASE`）；非发版轮次不改 `.github/workflows/*`。
+- [ ] **6. 发版轮次再接 CI**：把运行密钥写入 GitHub Secrets（至少 `CDN_S3_ACCESS_KEY` / `CDN_S3_SECRET_KEY` / `CDN_S3_BUCKET` / `CDN_S3_ENDPOINT` / `CDN_PUBLIC_BASE`）；非发版轮次不改 `.github/workflows/*`。验收标准见下方「第 6 步 验收勾选清单」；全部勾选并经独立复验后，才可改 OPEN-10 状态并销项。
 - [ ] **7. 安全边界**：SecretId / SecretKey 不进仓库、不进聊天、不进构建日志；如泄露立即在 CAM 禁用并轮换；建桶用的临时密钥在完成后回收。
 
 > 7 项全部勾选后，按下方「验收条件」做发版验证；通过后再改 OPEN-10 状态并销项。
