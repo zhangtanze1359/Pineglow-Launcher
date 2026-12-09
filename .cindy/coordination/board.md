@@ -40,7 +40,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-06 | 多宿主域状态隔离与测试集并行排期（未实现，转 T-30） | L3 | blocked | 同一 instanceId 在不同 host 隔离且结果等价 | `.cindy/todos.md` 三 |
 | T-07 | v1.1.0 候选冻结与 `release-notes/v1.1.0.md` | L1→L4 | done | 写明升级路径与已知限制，经独立复核后进阶段审批 | `.cindy/todos.md` 三 |
 | T-08 | OPEN-09 旧 CurseForge Key 风险复评 | L1 | done | 仅按四个触发条件复评，结论写回 `docs/open-items.md` | `docs/open-items.md` |
-| T-09 | v1.0.17 tag / Release 一致性修复（A2 已执行：tag=642159c、重建 success、产物字节一致） | L4 | review | tag 树与发布产物版本一致，`release-notes/v1.0.17.md` 在 tag 树里，`check-release-consistency` 退出 0 | 本轮实测 |
+| T-09 | v1.0.17 tag / Release 一致性修复（A2 已执行：tag=642159c、重建 success、产物字节一致） | L4 | done | tag 树与发布产物版本一致，`release-notes/v1.0.17.md` 在 tag 树里，`check-release-consistency` 退出 0 | 本轮实测 |
 | T-10 | update.json 镜像竞态修复后的常态验证 | L4 | blocked | 连续两次发版后 Gitee update.json 与 GitHub 清单一致 | `5f91ebf` |
 | T-11 | 主工作区 `dotnet test` 假失败根因 | L6 | done | 定位外部规则来源或给出替代验收口径 | `.cindy/todos.md` 六 |
 | T-12 | 两处 POSIX 缺口（`PathsEqual` / `IsPathInside`） | L6 | done | 修复或明确标注仅影响非交付平台 | `.cindy/todos.md` 六 |
@@ -62,7 +62,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-34 | 独立复核 L2 的 T-01~T-04（含 T-02/T-04 的部分交付边界） | L3 | done | 按各自验收条件给 PASS/FAIL，单测不当真机证据（结论：T-01 PASS 附注；T-02/T-03/T-04 FAIL） | T-01~T-04 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：29 张卡；`done` 13、`in_progress` 4、`review` 1、`blocked` 3、`backlog` 8。按车道：L1 3、L2 12、L3 5、L4 2、L5 4、L6 3。
+统计：29 张卡；`done` 16、`in_progress` 3、`review` 0、`blocked` 3、`backlog` 7。按车道：L1 3、L2 12、L3 5、L4 2、L5 4、L6 3。
 
 ## 三、阻塞与待决策
 
@@ -149,6 +149,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 |---|---|---|
 | 2026-12-10 05:20 | L5 | T-18 PASS：tag 本地/远端均 `642159c`（轻量 tag），tag 树 csproj 1.0.17、`release-notes/v1.0.17.md` 存在；A2 run `48394074325` headSha `642159c`、verify/release 均 success；Release exe 53,597,667 B / sha256 `9ae788b1…`；CDN 全文同 sha、ETag `61decb23…`；Gitee update.json 六字段与 Release manifest 全同；`check-release-consistency` exit 0、`check-gitee-mirror --full` exit 0；证据 `0331857`（`verify/t18-20261210`） |
 | 2026-12-10 05:15 | L3 | T-34 复核 `feat/l2-20261210@dd492ff`：定向 86/86、前端 8/8、四门 1593/551/133/closure exit 0。T-01 PASS（附浏览器点击级未验）；T-02 FAIL（取消入口/真退出链未做）；T-03 FAIL（未复验 Modrinth 真机全流程）；T-04 FAIL（无真宿主启动与文件修复场景）。证据 `docs/evidence/T-34-20261210-*` |
+| 2026-12-10 05:22 | L5 | T-18 PASS：tag=642159c、csproj=1.0.17、notes 存在；run 48394074325 两 job success；consistency exit 0；--full 六项/七项全绿；Release/CDN/Gitee 四方 sha 一致。证据 `docs/evidence/2026-12-10-t18.md`（`0331857`，已合并 `22bb0cc`）。T-09 随之转 done |
 | 2026-12-10 05:16 | L3 | T-34 结论：T-01 PASS（附注：缺浏览器点击级验证）；T-02/T-03/T-04 FAIL（缺真宿主退出链/取消入口、未重跑 Modrinth 真机、缺文件修复与真实启动）。L0 将 T-01 转 done，其余三张退回 L2 补交付 |
 | 2026-12-10 05:10 | L0 | T-31 3/3 收口：`8113633` 用 seam 做 `Delete_ConcurrentDownloadAfterGateRelease_LeavesNoActiveTaskOrFiles`，1/1 通过；相关类 28/28、前端 550/550，exit 0；T-31/T-33 置 done |
 | 2026-12-10 05:05 | L2 | T-01~T-04 完成到 review（`a3eb7fd`/`49808a5`/`48660a9`/`dd492ff`，分支 feat/l2-20261210@dd492ff；四门 C# 1593/前端 551/CSS 133/closure；T-02 取消入口与真游戏退出链未做、T-04 真游戏启动未验）；T-33 seam 已在 `4d71a16` |
