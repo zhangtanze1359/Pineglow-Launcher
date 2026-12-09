@@ -1,5 +1,0 @@
-﻿command=dotnet test dev/PineglowLauncher.Tests -c Release --no-restore --filter FullyQualifiedName~N09R4EarlyExitDesktopHost --logger console;verbosity=detailed --logger trx;LogFileName=desktop-backend.trx --results-directory D:/Projects/松光启动器/docs/evidence/2026-11-26-n09-r4-independent --no-build
-cwd=D:\Projects\_worktrees\pineglow-n09-r4-independent
-start=2026-11-26T18:47:38.6113212+08:00
-end=2026-11-26T18:49:51.3608561+08:00
-exit=0

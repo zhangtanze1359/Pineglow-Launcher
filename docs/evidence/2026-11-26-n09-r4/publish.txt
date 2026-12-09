@@ -1,6 +1,0 @@
-﻿  姝ｅ湪纭畾瑕佽繕鍘熺殑椤圭洰鈥?
-  宸茶繕鍘?D:\Projects\_worktrees\pineglow-n09-r4-package\dev\PineglowLauncher\Pineglow.Launcher.csproj (鐢ㄦ椂 2.29 绉?銆?
-  [curseforge-key] 鏋勫缓鏈烘湭鎻愪緵 PINEGLOW_CURSEFORGE_BUILD_KEY锛氫骇鐗╀笉鍚唴缃?Key锛孋urseForge 闇€鐢ㄦ埛鑷閰嶇疆銆?
-  Pineglow.Launcher -> D:\Projects\_worktrees\pineglow-n09-r4-package\dev\PineglowLauncher\bin\Release\net10.0\win-x64\Pineglow.Launcher.dll
-  R01: 鍗曟枃浠跺彂琛屽凡宓屽叆 28 椤?UI 璧勬簮锛堢敱 UiBundle 瑙ｅ寘锛夈€?
-  Pineglow.Launcher -> D:\Projects\_worktrees\pineglow-n09-r4-package\portable\

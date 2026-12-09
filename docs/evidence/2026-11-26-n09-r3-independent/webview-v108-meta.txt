@@ -1,4 +1,0 @@
-start=2026-11-26T13:24:01.3923668+08:00 cwd=D:\Projects\_worktrees\pineglow-n09-r3-independent command=node "D:/Projects/松光启动器/docs/evidence/2026-11-26-n09-r3-independent/webview-server.cjs" "D:\Projects\_worktrees\pineglow-n09-r3-independent/.qa/desktop/v108/ui" "D:/Projects/松光启动器/docs/evidence/2026-11-26-n09-r3-independent" v108
-pid=18244
-restart=2026-11-26T13:24:57.0092181+08:00 reason=fixture /api/state shape corrected before any sample
-restartPid=25320

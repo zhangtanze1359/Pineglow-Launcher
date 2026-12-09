@@ -1,3 +1,0 @@
-﻿[release-consistency] csproj=1.0.9 · 最新说明=v1.0.9.md · 最新 tag=v1.0.8
-  ⚠ v1.0.0 没有 release-notes/v1.0.0.md（早于 v1.0.1，历史缺口，不追溯）
-  OK：版本号与发布说明一致

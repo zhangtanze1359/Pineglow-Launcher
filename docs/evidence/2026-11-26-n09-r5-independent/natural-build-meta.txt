@@ -1,5 +1,0 @@
-command=dotnet build dev/PineglowLauncher.Tests -c Release --no-restore -t:Rebuild
-cwd=D:\Projects\_worktrees\pineglow-n09-r5-independent
-start=2026-11-26T19:20:06.8810878+08:00
-end=2026-11-26T19:20:10.9880637+08:00
-exit=0

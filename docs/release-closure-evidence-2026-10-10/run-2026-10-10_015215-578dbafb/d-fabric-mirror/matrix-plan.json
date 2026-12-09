@@ -1,6 +1,0 @@
-﻿{
-    "loader":  "fabric",
-    "mc":  "1.21.11",
-    "ver":  "0.19.5",
-    "dep":  "fabric-loader"
-}

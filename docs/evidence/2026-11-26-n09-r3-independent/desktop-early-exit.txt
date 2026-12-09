@@ -1,3 +1,0 @@
-2026-11-26T14:23:31.7738045+08:00 READY: port=48123; ui=D:\Projects\_worktrees\pineglow-n09-r3-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\UI; Java=D:\Projects\_worktrees\pineglow-n09-r3-independent\dev\PineglowLauncher.Tests\bin\Release\net10.0\data\runtimes\java-21-windows-x64\jdk-21.0.13.1+2-jre\bin\java.exe
-2026-11-26T14:24:57.7027101+08:00 registered launch count=1; no live JVM remains
-2026-11-26T14:26:50.7652023+08:00 done; simulated config only, production credential calls=0

@@ -1,4 +1,0 @@
-2026-11-26T13:27:05.4770080+08:00 GET /api/instances/qa-r3/prelaunch-check status=200 elapsedMs=208 body={"ok":true,"errors":[],"warnings":[],"issues":[],"javaInstallMajor":21,"maxMemoryMb":2048,"gameDir":"D:\\Projects\\_worktrees\\pineglow-n09-r3-independent/.qa/game\\minecraft"}
-2026-11-26T13:27:05.5937456+08:00 first attempt: proxy received CONNECT api.adoptium.net:443 HTTP/1.1; responding HTTP 503
-2026-11-26T13:27:05.5991833+08:00 POST /api/instances/qa-r3/launch status=400 elapsedMs=120 body={"error":"\u8BE5\u5B9E\u4F8B\u9700\u8981 Java 21\uFF0C\u81EA\u52A8\u5B89\u88C5\u5931\u8D25\uFF1AThe proxy tunnel request to proxy \u0027http://127.0.0.1:53556/\u0027 failed with status code \u0027503\u0027.\u0022\u3002\u8BF7\u91CD\u8BD5\u6216\u5728\u8BBE\u7F6E\u4E2D\u9009\u62E9\u517C\u5BB9\u7684 Java\u3002"}
-2026-11-26T13:27:05.6023060+08:00 Windows credential backend calls=0

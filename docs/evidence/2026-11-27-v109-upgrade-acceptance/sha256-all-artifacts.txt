@@ -1,5 +1,0 @@
-5cb81f53eb0fed46d4cf94b4687b83bd7515349bdcebc48390b3b4908c5712fd *downloads/gh-v108.exe
-fe5a20c2d46ff76aaaa140273d0fcefbca6a801c4e01d1c18db59641ff7ddce6 *downloads/gh-v109.exe
-fe5a20c2d46ff76aaaa140273d0fcefbca6a801c4e01d1c18db59641ff7ddce6 *downloads/gitee-v109.exe
-df163c33962e18c04482dda697fb31c48135dee677db507fd2b5a21d27d1141d *src/out-nokey/Pineglow.Launcher.exe
-11862e93f62603d6a4a02517af24e31d4504b5a4875fd12ef33992d1fafcf340 *src/out-fakekey/Pineglow.Launcher.exe

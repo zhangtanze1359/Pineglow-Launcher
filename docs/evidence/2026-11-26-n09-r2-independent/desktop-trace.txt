@@ -1,6 +1,0 @@
-2026-11-26T13:09:53.2280289+08:00 WINDOW HOST READY
-2026-11-26T13:10:39.2042333+08:00 attempt 1 source=bmclapi
-2026-11-26T13:10:39.2047919+08:00 simulated disk write failure; persisted source still official
-2026-11-26T13:10:59.4150160+08:00 attempt 2 source=bmclapi
-2026-11-26T13:10:59.4165500+08:00 persisted source read back: bmclapi; useMirror=True
-2026-11-26T13:11:25.9998359+08:00 ASSERTIONS OK disk source=bmclapi, useMirror=true; save attempts=2; production credential calls=0
