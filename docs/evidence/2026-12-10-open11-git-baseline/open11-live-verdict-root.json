@@ -1,0 +1,40 @@
+{
+  "captured_at": "2026-12-10T03:20:00+08:00",
+  "namespace": null,
+  "instance": "root-market-3.7.27",
+  "cindy_main_pid": 24496,
+  "cindy_main_started_at": "2026-12-10T03:17:35+08:00",
+  "card_ts": 1796841890457,
+  "session_id": "e66525e9-fe6f-4a81-b2eb-cf55d1ea3573",
+  "batch_id": "batch-1796843944612-9pnki9",
+  "axes": {
+    "standards": "PASS",
+    "spec": "PASS"
+  },
+  "verdict": {
+    "ok": true,
+    "verdict": "PASS",
+    "completed_ok": true,
+    "verdict_role": "auditor",
+    "warn_count": 0,
+    "notes": "root 市场版完整重载后复验：baseRef=d09f112^ 得到 meaningful，before exit 1、after exit 0、restore.ok=true；双轴 PASS；工作区干净。"
+  },
+  "status_after": {
+    "has_card": true,
+    "verdict": "PASS",
+    "verdict_role": "auditor",
+    "completed_ok": true,
+    "verify_passed": true,
+    "wizard": {
+      "stage": "complete",
+      "status": "complete",
+      "completed_ok": true
+    }
+  },
+  "worktree": {
+    "path": "D:/Projects/_worktrees/pg-open11-audit",
+    "head": "712c3161f1a8cae2a868253a782bd508ee02a96d",
+    "git_status_porcelain": "",
+    "git_diff_stat": ""
+  }
+}

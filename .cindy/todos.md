@@ -31,7 +31,7 @@
 
 ## 二、门禁与安全
 
-- [x] OPEN-11：`flow_falsify` 支持「已合并改动」负对照（以目标提交父链的改动前内容为基线），解决自动负对照恒为 `vacuous` 而硬拦 `verdict=PASS`（2026-12-10 已销项：回归 4/4、旧实现 3/4 红；真实已合并 `d09f112` 用 `baseRef=d09f112^` 实跑 `meaningful`，`card_ts=1796841890457`，双轴 PASS + `verdict=PASS`）
+- [x] OPEN-11：`flow_falsify` 支持「已合并改动」负对照（以目标提交父链的改动前内容为基线），解决自动负对照恒为 `vacuous` 而硬拦 `verdict=PASS`（2026-12-10 已销项：回归 4/4、旧实现 3/4 红；真实已合并 `d09f112` 用 `baseRef=d09f112^` 实跑 `meaningful`，`card_ts=1796841890457`，双轴 PASS + `verdict=PASS`；root 市场版完整重启后复验同样 `meaningful` + `PASS`）
 - [x] OPEN-11 备选：由编排方授权对「已合并纯文档改动」这类情形免检落裁定并留痕（不采用：路线①已解决，无需 bypass）
 - [x] OPEN-11：跨会话 `claim` 返回 `SESSION_MISMATCH`（卡片按会话隔离）的问题，确认是否属于预期设计（按设计保留：裁定须在持卡会话内以 auditor 角色提交）
 - [ ] 对已合并改动，不通过回改工作区文件伪造派发基线来凑 `falsify` 通过

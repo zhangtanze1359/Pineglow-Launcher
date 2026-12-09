@@ -1,0 +1,49 @@
+{
+  "captured_at": "2026-12-10T03:19:00+08:00",
+  "namespace": null,
+  "instance": "root-market-3.7.27",
+  "cindy_main_pid": 24496,
+  "cindy_main_started_at": "2026-12-10T03:17:35+08:00",
+  "card_ts": 1796841890457,
+  "session_id": "e66525e9-fe6f-4a81-b2eb-cf55d1ea3573",
+  "tool": "carlos_verify",
+  "action": "falsify",
+  "args": {
+    "baseRef": "d09f112^",
+    "cwd": "D:/Projects/_worktrees/pg-open11-audit"
+  },
+  "result": {
+    "ok": true,
+    "verdict": "meaningful",
+    "reason": "改动前失败（exitCode=1）+ 改动后通过（exitCode=0）—— 测试有判别力；改动后态来源=当前工作区，检出改动文件 1 个：D:\\Projects\\_worktrees\\pg-open11-audit\\dev\\PineglowLauncher\\Pineglow.Launcher.Services\\SaveRecoveryService.cs；改动前态来源=git d09f112^ @ 0fab349e9f3c（HEAD 712c3161f1a8）",
+    "base_ref": "d09f112^",
+    "base_sha": "0fab349e9f3c0c07e16b056eda2b70f015432d6f",
+    "head_sha": "712c3161f1a8cae2a868253a782bd508ee02a96d",
+    "before": {
+      "exitCode": 1,
+      "ok": false,
+      "hash": "fa157f6b0adccb957067dc945872328e377e4a4c19c4d9473d77cb2516ba5531",
+      "stdout": "",
+      "stderr": "missing RecoveryCopyUnverifiedException\n"
+    },
+    "after": {
+      "exitCode": 0,
+      "ok": true,
+      "hash": "53b660f0014b5b67233526aaf212adb52a11dc56821ab00c350176ade44286fc",
+      "stdout": "verify ok\n",
+      "stderr": ""
+    },
+    "restore": {
+      "ok": true,
+      "checked": 1,
+      "mismatched": [],
+      "unreadable": []
+    },
+    "recovered": {
+      "dirs": 0,
+      "files": 0,
+      "unresolved": []
+    },
+    "note": "负对照通过：测试有判别力，可以记 PASS。"
+  }
+}

@@ -69,7 +69,17 @@
 
 回执原文见 `open11-live-falsify.json` 与 `open11-live-verdict.json`。
 
-> root 市场实例仍加载旧代码；重启 Cindy（让常驻插件重新拉起）后，root 会读取磁盘上已修的 `src`，届时无需 baseRef 之外的新配置即可使用。
+## root 市场版复验（2026-12-10 03:17 完整重启后）
+
+完全退出 Cindy 并重开（主进程 PID `24496`，启动 `03:17:35`）后，用 root 市场实例重跑：
+
+- root `carlos_verify` schema 已包含 `baseRef`；
+- `carlos_verify falsify baseRef=d09f112^`：`verdict=meaningful`，`base_sha=0fab349e9f3c`、`head_sha=712c3161f1a8`，`before.exitCode=1`、`after.exitCode=0`、`restore.ok=true`（checked 1 / mismatched []）；
+- root 双轴 `batch-1796843944612-9pnki9`：standards=PASS、spec=PASS；
+- root `carlos_review verdict=PASS`：`completed_ok=true`、`verdict_role=auditor`、`warn_count=0`；
+- `carlos_manage status`：`stage=complete`、`completed_ok=true`。
+
+回执见 `open11-live-falsify-root.json` 与 `open11-live-verdict-root.json`。root 与 local 两次结果一致，确认 `baseRef` 已在市场版生效。
 
 ## 复跑命令
 
@@ -86,7 +96,7 @@ node D:/Projects/松光启动器/docs/evidence/2026-12-10-open11-git-baseline/ve
 
 ## 已知边界
 
-- **root 常驻实例需重启 Cindy 才加载改盘代码**：本轮 live PASS 跑在同源码的 local 开发副本上，证明工具面、`baseRef` 参数与裁定链路可用；root 市场实例在重启前仍是旧代码。
+- **root 已完成完整重启复验**：local 先证明工具面与裁定链路可用；完整退出/重开 Cindy 后，root 市场版复跑同一 `baseRef=d09f112^` 也返回 `meaningful` 并落 `PASS`。
 - `baseRef` 模式要求目标目录是 git 仓库；插件安装目录本身不是 git 仓库，所以不用它给插件自身做负对照。
 - 只覆盖任务卡 `scope` 内文件；scope 外依赖不参与「改动前」基线。
 - live 验收的 verify 命令检查的是 `d09f112` 新增的 `RecoveryCopyUnverifiedException` 保护标记，属于内容级判别；完整行为测试因宿主环境无法完成 NuGet/Avalonia 构建而未纳入本轮卡。
@@ -96,4 +106,5 @@ node D:/Projects/松光启动器/docs/evidence/2026-12-10-open11-git-baseline/ve
 - `carlos-flow-open11.patch`：三份文件的统一 diff（相对 3.7.27 原版）。
 - `verify-open11.mjs`：回归脚本副本。
 - `open11-verify-new.log` / `open11-verify-red.log`：新旧实现原始输出。
-- `open11-live-falsify.json` / `open11-live-verdict.json`：真实门禁的 falsify 与 PASS 回执字段。
+- `open11-live-falsify.json` / `open11-live-verdict.json`：local 实例的 falsify 与 PASS 回执字段。
+- `open11-live-falsify-root.json` / `open11-live-verdict-root.json`：root 市场版的复验回执（03:17 完整重启后）。
