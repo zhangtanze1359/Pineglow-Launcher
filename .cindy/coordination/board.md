@@ -57,12 +57,12 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-28 | 手选 Java（W3） | L2 | backlog | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-29 | 日志查看器（W3） | L2 | backlog | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-30 | 多宿主域隔离实施（域注册表/下载任务按 host 实例化） | L2 | backlog | 拆掉进程级静态 `_host`/`Routes`，同一 instanceId 在不同 host 隔离 | T-06 |
-| T-31 | T-16 覆盖缺口补测（2/3：409 与中文 filename* 已完成，并发竞态待 seam） | L3 | in_progress | 三处缺口均有确定性断言；并发项等 T-33 的 seam | T-16 |
+| T-31 | T-16 覆盖缺口补测（2/3：409 与中文 filename* 已完成，并发竞态待 seam） | L3 | done | 三处缺口均有确定性断言；并发项等 T-33 的 seam | T-16 |
 | T-32 | 独立复核 L6 的 T-11/T-12/T-17 | L5 | done | PASS：定向 29/29、全量 1582/1582；T-17 50 分支、18 tag、bundle 330,121,455 B；复核提交 `e200127` | L5 回执 |
 | T-34 | 独立复核 L2 的 T-01~T-04（含 T-02/T-04 的部分交付边界） | L3 | backlog | 按各自验收条件给 PASS/FAIL，单测不当真机证据 | T-01~T-04 |
-| T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | review | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
+| T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：29 张卡；`done` 10、`in_progress` 2、`review` 6、`blocked` 3、`backlog` 8。按车道：L1 3、L2 12、L3 5、L4 2、L5 4、L6 3。
+统计：29 张卡；`done` 12、`in_progress` 1、`review` 5、`blocked` 3、`backlog` 8。按车道：L1 3、L2 12、L3 5、L4 2、L5 4、L6 3。
 
 ## 三、阻塞与待决策
 
@@ -147,6 +147,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 
 | 时间（UTC+8） | 谁 | 改了什么 |
 |---|---|---|
+| 2026-12-10 05:10 | L0 | T-31 3/3 收口：`8113633` 用 seam 做 `Delete_ConcurrentDownloadAfterGateRelease_LeavesNoActiveTaskOrFiles`，1/1 通过；相关类 28/28、前端 550/550，exit 0；T-31/T-33 置 done |
 | 2026-12-10 05:05 | L2 | T-01~T-04 完成到 review（`a3eb7fd`/`49808a5`/`48660a9`/`dd492ff`，分支 feat/l2-20261210@dd492ff；四门 C# 1593/前端 551/CSS 133/closure；T-02 取消入口与真游戏退出链未做、T-04 真游戏启动未验）；T-33 seam 已在 `4d71a16` |
 | 2026-12-10 04:50 | 用户 | 依据 L5 独立复核 PASS，T-11/T-12/T-17 三张全部转 done；T-11 保留「testhost 令牌末环未捕获」残余注明 |
 | 2026-12-10 04:47 | L0 | A2 完成：run 48394074325 attempt 2 success，tag=642159c，重建产物与旧版字节一致（sha 仍 9ae788b1…），CDN 已重传；T-09 转 review，T-18 开跑 |
