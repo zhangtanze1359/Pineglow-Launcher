@@ -50,7 +50,7 @@ worktree 路径统一在 `D:/Projects/_worktrees/`，均从 `main@7fd101d` 切�
 | T-16 | 复核 L2 已提交的 `1cffd71`（导出实例 .mcm）与 `02221c0`（删除本地版本） | L3 | review | 独立工作树重跑相关测试并给 PASS/FAIL | 本轮 |
 | T-17 | refs 已备份后的历史分支清理 | L6 | backlog | 只删已合并或明确的过期分支，保留 tag 与 bundle 备份 | `317bd618` 回执 |
 
-统计：17 张卡；`backlog` 13、`claimed` 2（T-09、T-14）、`review` 1（T-16）、其余 0。
+统计：17 张卡；`backlog` 14、`claimed` 2（T-09、T-14）、`review` 1（T-16）、其余 0。按车道：L1 3、L2 4、L3 3、L4 2、L5 2、L6 3。
 
 ## 三、阻塞与待决策
 
@@ -63,3 +63,4 @@ worktree 路径统一在 `D:/Projects/_worktrees/`，均从 `main@7fd101d` 切�
 | 时间（UTC+8） | 谁 | 改了什么 |
 |---|---|---|
 | 2026-12-10 03:50 | L0 | 建立本看板；建 6 条车道 worktree（`main@7fd101d`）；初版 17 张任务卡 |
+| 2026-12-10 03:52 | L0 | 六条分工卡已下发（`send_to_session` 均返 `wake_kind=queued`）；回执原文存 `.cindy/coordination/receipts/` |
