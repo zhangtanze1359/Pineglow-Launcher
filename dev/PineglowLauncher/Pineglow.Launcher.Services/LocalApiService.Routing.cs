@@ -127,6 +127,7 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("POST", 5, "恢复未完成的二分定位", (ctx, s) => HandleBisectResumeAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "bisect"), (4, "resume")));
 
 		// Mod
+		r.Add(ApiRoute.Exact("POST", 5, "导入本地 Mod", (ctx, s) => HandleImportLocalModAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "mods"), (4, "import")));
 		r.Add(ApiRoute.Exact("POST", 6, "启用/禁用 Mod", (ctx, s) => HandleToggleModAsync(ctx.Response, s[2], s[4]), (1, "instances"), (3, "mods"), (5, "toggle")));
 		r.Add(ApiRoute.Exact("POST", 6, "删除 Mod", (ctx, s) => HandleDeleteModAsync(ctx.Response, s[2], s[4]), (1, "instances"), (3, "mods"), (5, "delete")));
 		r.Add(ApiRoute.Exact("POST", 6, "事务化替换 Mod", (ctx, s) => HandleReplaceModAsync(ctx.Request, ctx.Response, s[2], s[4]), (1, "instances"), (3, "mods"), (5, "replace")));

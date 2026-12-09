@@ -130,8 +130,28 @@ public sealed class ModService
 		string modsDirectory = GetModsDirectory(instance);
 		Directory.CreateDirectory(modsDirectory);
 		string availableTargetPath = GetAvailableTargetPath(modsDirectory, Path.GetFileName(sourceFilePath));
-		File.Copy(sourceFilePath, availableTargetPath, overwrite: false);
-		return availableTargetPath;
+
+		// 先写同目录临时文件，完整写入后再原子改名。原先直接 File.Copy 到目标：
+		// 磁盘写满/进程被杀会留下半截 jar，而它会被当成正常 Mod 列出来。
+		string tempPath = Path.Combine(modsDirectory, "." + Path.GetFileName(availableTargetPath) + "." + Guid.NewGuid().ToString("N") + ".import");
+		try
+		{
+			using (FileStream source = File.OpenRead(sourceFilePath))
+			using (FileStream destination = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+			{
+				source.CopyTo(destination);
+			}
+			File.Move(tempPath, availableTargetPath);
+			return availableTargetPath;
+		}
+		catch
+		{
+			if (File.Exists(tempPath))
+			{
+				try { File.Delete(tempPath); } catch { /* 清理失败不能掩盖原始错误 */ }
+			}
+			throw;
+		}
 	}
 
 	public void WriteOnlineMetadata(string modPath, ModVersion version)

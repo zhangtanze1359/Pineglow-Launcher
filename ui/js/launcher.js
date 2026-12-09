@@ -1250,7 +1250,7 @@ async function openInstallLoaderDialog(inst) {
 
 /* Mod 管理弹窗 */
 async function openModManager(inst, options) {
- const host = openModal(`<div class="drawer-head"><div><div class="modal-title">${esc(t('mod.manageTitle', { name: inst.name }))}</div><p>${esc(inst.version||'—')} · ${esc(inst.loader||'Vanilla')} · <span data-mod-count>—</span> Mod · ${uiText('恢复区','Recovery')} <span data-recovery-count>—</span></p></div><button class="ui-button drawer-close" id="mCancel" aria-label="${esc(t('common.close'))}">${uiIcon('close')}</button></div><div class="drawer-tabs" role="group" aria-label="${uiText('管理视图','Manage view')}"><button id="modsListTab" aria-pressed="true">${uiText('模组列表','Mod list')} (<span data-mod-count>—</span>)</button><button id="modsRecovery" aria-pressed="false">${esc(t('mod.recoveryOpen'))} (<span data-recovery-count>—</span>)</button></div><div id="modWorkspace" class="mod-workspace"><div class="drawer-tools"><input type="search" id="modSearch" placeholder="${esc(t('mod.search'))}" aria-label="${esc(t('mod.search'))}"><div class="mod-filters" role="group" aria-label="${esc(t('mod.filter.all'))}">${['all','enabled','disabled'].map(k=>`<button data-mod-filter="${k}" aria-pressed="${k==='all'}">${esc(t('mod.filter.'+k))} <span data-mod-filter-count="${k}">—</span></button>`).join('')}</div>
+ const host = openModal(`<div class="drawer-head"><div><div class="modal-title">${esc(t('mod.manageTitle', { name: inst.name }))}</div><p>${esc(inst.version||'—')} · ${esc(inst.loader||'Vanilla')} · <span data-mod-count>—</span> Mod · ${uiText('恢复区','Recovery')} <span data-recovery-count>—</span></p></div><button class="ui-button drawer-close" id="mCancel" aria-label="${esc(t('common.close'))}">${uiIcon('close')}</button></div><div class="drawer-tabs" role="group" aria-label="${uiText('管理视图','Manage view')}"><button id="modsListTab" aria-pressed="true">${uiText('模组列表','Mod list')} (<span data-mod-count>—</span>)</button><button id="modsRecovery" aria-pressed="false">${esc(t('mod.recoveryOpen'))} (<span data-recovery-count>—</span>)</button></div><div id="modWorkspace" class="mod-workspace"><div class="drawer-tools"><input type="search" id="modSearch" placeholder="${esc(t('mod.search'))}" aria-label="${esc(t('mod.search'))}"><button class="ui-button" id="modImportBtn" type="button" title="${esc(t('mod.importLocalHint'))}">${esc(t('mod.importLocal'))}</button><input type="file" id="modImportFile" accept=".jar" hidden><div class="mod-filters" role="group" aria-label="${esc(t('mod.filter.all'))}">${['all','enabled','disabled'].map(k=>`<button data-mod-filter="${k}" aria-pressed="${k==='all'}">${esc(t('mod.filter.'+k))} <span data-mod-filter-count="${k}">—</span></button>`).join('')}</div>
 <div class="mod-updates" role="group" aria-label="${esc(t('mod.checkUpdates'))}"><button class="ui-button" id="modCheckUpdates">${esc(t('mod.checkUpdates'))}</button><button class="ui-button primary" id="modUpdateAll" hidden></button><button class="ui-button" id="modCancelUpdate" hidden>${esc(t('mod.cancelUpdate'))}</button><button class="ui-button" id="modUndoUpdates" hidden>${esc(t('mod.undoUpdates'))}</button><span class="mod-updates-status" data-updates-status></span></div></div><div class="drawer-body mod-manage-list" id="modList"><div class="loading-state">${esc(t('common.loading'))}</div></div></div><div class="drawer-body" id="modRecoveryBody" hidden></div>`);
  if (!host) return;
  host.dataset.drawer = 'true';
@@ -1280,6 +1280,38 @@ async function openModManager(inst, options) {
    catch(err){if(!alive())return;list.innerHTML=`<div class="content-error" role="alert"><div class="state-icon state-icon--danger" aria-hidden="true">!</div><div class="state-main"><div class="state-title">${esc(t('mod.queryFailed'))}</div><p class="state-desc">${esc(err.message)}</p><div class="state-actions"><button class="ui-button" data-mod-retry>${esc(t('content.retry'))}</button></div></div></div>`;}
  };
  document.getElementById('modSearch').oninput=e=>{query=e.target.value;draw();};
+ const importInput=document.getElementById('modImportFile'), importButton=document.getElementById('modImportBtn');
+ let importingMod=false;
+ const readFileBase64=file=>new Promise((resolve,reject)=>{
+   const reader=new FileReader();
+   reader.onload=()=>{const result=String(reader.result||'');resolve(result.slice(result.indexOf(',')+1));};
+   reader.onerror=()=>reject(reader.error||new Error('读取文件失败'));
+   reader.readAsDataURL(file);
+ });
+ const importLocalModFile=async file=>{
+   if(importingMod) return;
+   if(!file||!/\.jar$/i.test(file.name)){toast(t('mod.importOnlyJar'));return;}
+   if(file.size>20*1024*1024){toast(t('mod.importTooLarge'));return;}
+   importingMod=true; if(importButton) importButton.disabled=true;
+   try{
+     const base64=await readFileBase64(file);
+     const res=await SG.api.importLocalMod(inst.id,file.name,base64);
+     if(!alive())return;
+     if(res.duplicate) toast(t('mod.importDuplicate',{name:res.fileName}));
+     else { toast(t('mod.imported',{name:res.fileName})); await load(); }
+   }catch(err){ if(alive()) toast(t('mod.importFailed')+(err.message||'')); }
+   finally{ importingMod=false; if(importButton) importButton.disabled=false; if(importInput) importInput.value=''; }
+ };
+ if(importButton&&importInput){
+   importButton.onclick=()=>importInput.click();
+   importInput.onchange=()=>{const file=importInput.files&&importInput.files[0];if(file)importLocalModFile(file);};
+ }
+ if(workspace){
+   const hasJar=e=>Array.from(e.dataTransfer&&e.dataTransfer.items||[]).some(i=>i.kind==='file'&&/\.jar$/i.test(i.type||i.name||''))||Array.from(e.dataTransfer&&e.dataTransfer.files||[]).some(f=>/\.jar$/i.test(f.name));
+   workspace.addEventListener('dragover',e=>{if(hasJar(e)){e.preventDefault();e.dataTransfer.dropEffect='copy';workspace.classList.add('mod-drop-active');}});
+   workspace.addEventListener('dragleave',()=>workspace.classList.remove('mod-drop-active'));
+   workspace.addEventListener('drop',e=>{workspace.classList.remove('mod-drop-active');const file=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];if(file&&/\.jar$/i.test(file.name)){e.preventDefault();importLocalModFile(file);}});
+ }
  host.querySelectorAll('[data-mod-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.modFilter;host.querySelectorAll('[data-mod-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));draw();});
  list.onclick=async e=>{
    const b=e.target.closest('button');if(!b||b.disabled)return;

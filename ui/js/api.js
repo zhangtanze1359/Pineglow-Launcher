@@ -592,6 +592,16 @@ SG.api = (() => {
 			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/mods/' + encodeURIComponent(fileName) + '/delete', {});
 			return { ok: !!res.ok, operationId: res.operationId || '', recoverable: !!res.recoverable };
 		},
+		async importLocalMod(instanceId, fileName, base64) {
+			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/mods/import', { fileName, base64 });
+			return {
+				ok: !!res.ok,
+				duplicate: !!res.duplicate,
+				fileName: res.fileName || fileName,
+				sha256: res.sha256 || '',
+				sizeBytes: Number(res.sizeBytes) || 0,
+			};
+		},
 		// D3③：更新检查 + 批量更新（任务式：建任务 → 轮询 → 撤销）
 		async getModUpdates(instanceId) {
 			const data = await _req('/api/instances/' + encodeURIComponent(instanceId) + '/mods/updates');

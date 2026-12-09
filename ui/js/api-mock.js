@@ -223,6 +223,14 @@ SG.createMockApi = function (delay) {
 			if (mod) mod.enabled = !mod.enabled;
 			return this._mock({ ok: true, fileName, enabled: !!(mod && mod.enabled) });
 		},
+		async importLocalMod(instanceId, fileName) {
+			const list = SG.mock.mods[instanceId] = SG.mock.mods[instanceId] || [];
+			if (list.some(m => m.fileName === fileName)) {
+				return this._mock({ ok: true, duplicate: true, fileName, sizeBytes: 0 });
+			}
+			list.push({ fileName, displayName: fileName, version: '', loader: '', enabled: true, sizeText: '—' });
+			return this._mock({ ok: true, duplicate: false, fileName, sizeBytes: 0 });
+		},
 		async deleteMod(instanceId, fileName) {
 			const list = SG.mock.mods[instanceId] || [];
 			const idx = list.findIndex(m => m.fileName === fileName);
