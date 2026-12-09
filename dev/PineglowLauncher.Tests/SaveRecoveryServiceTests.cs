@@ -512,4 +512,81 @@ public sealed class SaveRecoveryServiceTests : IDisposable
 		// 源存档必须原样。
 		Assert.Equal(before.Sha256, SaveRecoveryService.ComputeManifest(saveDir).Sha256);
 	}
+
+	[Fact]
+	public async Task DeleteAsync_WhenPostMoveVerificationFailsAndRollbackAlsoFails_KeepsTheOnlyCopy()
+	{
+		// 2026-12-10（架构计划「待验证」分支）：
+		// 同卷快路径 Directory.Move 成功 → 副本校验不一致 → 搬回原位置的回滚也失败。
+		// 此时源位置已空、副本又不符清单，副本是**唯一剩下的数据**。
+		// 修复前外层按「源完好」处理会 TryDeleteDirectory(dataDir)，把唯一一份数据也删掉。
+		// 受控故障：注入点破坏副本（必然校验不一致），再用同名目录占住原路径（搬回必然失败）。
+		string saveDir = CreateSave("RollbackFailWorld", regionFiles: 3);
+		SaveManifest before = SaveRecoveryService.ComputeManifest(saveDir);
+		Assert.NotEqual(string.Empty, before.Sha256);
+
+		SaveRecoveryService svc = Service();
+		bool seamRan = false;
+		svc.AfterMoveBeforeVerifyForTest = stored =>
+		{
+			seamRan = true;
+			File.WriteAllText(Path.Combine(stored, "unexpected.tmp"), "corrupt");
+			Directory.CreateDirectory(saveDir);
+			File.WriteAllText(Path.Combine(saveDir, "blocker.txt"), "blocker");
+		};
+
+		Exception? thrown = null;
+		try
+		{
+			await svc.DeleteAsync("inst-1", _gameDir, "RollbackFailWorld");
+		}
+		catch (Exception ex)
+		{
+			thrown = ex;
+		}
+
+		Assert.True(seamRan, "故障注入点没有执行");
+		Assert.NotNull(thrown);
+		Assert.Contains("副本已保留在恢复区", thrown.Message);
+
+		// 记录必须落成受保护的 failed：OriginalPath 改写成 StoredPath。
+		string opDir = Directory.GetDirectories(Path.Combine(_recoveryRoot, "saves", "inst-1")).Single();
+		string operationId = Path.GetFileName(opDir);
+		string storedPath = Path.Combine(opDir, "data", "RollbackFailWorld");
+		Assert.True(Directory.Exists(storedPath), "唯一副本被删掉了");
+		Assert.Contains("failed", File.ReadAllText(Path.Combine(opDir, "record.json")));
+
+		SaveRecoveryRecord? record = await svc.LoadAsync("inst-1", operationId);
+		Assert.NotNull(record);
+		Assert.Equal("failed", record.Status);
+		Assert.Equal(record.StoredPath, record.OriginalPath);
+
+		// 清理入口必须拒绝，且拒绝后副本仍在。
+		Exception? purgeThrown = null;
+		try
+		{
+			await svc.PurgeAsync("inst-1", operationId);
+		}
+		catch (Exception ex)
+		{
+			purgeThrown = ex;
+		}
+		Assert.NotNull(purgeThrown);
+		Assert.Contains("最后一份完整副本", purgeThrown.Message);
+		Assert.True(Directory.Exists(storedPath), "清理拒绝后副本必须还在");
+
+		// 恢复入口按指纹拒绝（副本已被破坏），同样不能删数据。
+		Exception? restoreThrown = null;
+		try
+		{
+			await svc.RestoreAsync("inst-1", operationId, _gameDir);
+		}
+		catch (Exception ex)
+		{
+			restoreThrown = ex;
+		}
+		Assert.NotNull(restoreThrown);
+		Assert.Contains("拒绝恢复", restoreThrown.Message);
+		Assert.True(Directory.Exists(storedPath), "恢复拒绝后副本必须还在");
+	}
 }

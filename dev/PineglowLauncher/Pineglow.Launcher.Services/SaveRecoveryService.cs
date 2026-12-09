@@ -27,6 +27,21 @@ public sealed class SourceDeletionStartedException : IOException
 
 
 /// <summary>
+/// 2026-12-10（架构计划「待验证」分支）：同卷快路径 <c>Directory.Move</c> 已成功、但副本校验不一致，
+/// 且「搬回原位置」的回滚也失败。
+///
+/// 此时源位置已经空了、恢复区副本又与原清单不符——副本是**唯一剩下的数据**。
+/// 必须用独立异常类型把它和「源完好」的普通失败区分开：外层绝不能按常规路径
+/// <c>TryDeleteDirectory(dataDir)</c> 清掉它，记录要标成受保护 failed（OriginalPath = StoredPath），
+/// 清理入口拒绝、恢复入口按指纹拒绝但不删数据。
+/// </summary>
+public sealed class RecoveryCopyUnverifiedException : IOException
+{
+	public RecoveryCopyUnverifiedException(string message) : base(message) { }
+}
+
+
+/// <summary>
 /// M2-1①：存档（**目录**）级的可恢复删除。
 ///
 /// 为什么不在 <see cref="FileRecoveryService"/> 上加目录支持：
@@ -64,6 +79,13 @@ public sealed class SaveRecoveryService
 	internal Func<string, Exception>? DeleteSourceOverrideForTest { get; set; }
 
 	internal Func<string, string, Exception>? CopyOverrideForTest { get; set; }
+
+	/// <summary>
+	/// 同卷快路径改名成功之后、校验副本之前的注入点（2026-12-10）。
+	/// 用于制造「移动后校验不一致 + 回滚也失败」的受控故障：测试可在此破坏副本，
+	/// 并用同名目录占住原路径，让搬回操作必然失败。
+	/// </summary>
+	internal Action<string>? AfterMoveBeforeVerifyForTest { get; set; }
 
 	public SaveRecoveryService(string recoveryRoot)
 	{
@@ -178,6 +200,16 @@ public sealed class SaveRecoveryService
 				throw new InvalidOperationException(
 					"存档删除失败：原目录已不完整，但完整副本已保留在恢复区（可在恢复区找回）。", ex);
 			}
+			catch (RecoveryCopyUnverifiedException ex)
+			{
+				// 源位置已空、回滚也失败——副本是唯一剩下的数据。**绝不清副本**。
+				record.Status = "failed";
+				record.Error = "原目录已移走后副本校验不一致，且无法自动回滚；为避免丢失唯一数据，副本已保留在恢复区：" + ex.Message;
+				record.OriginalPath = storedPath;
+				await RecoveryStoreSupport.WriteRecordAsync(operationDir, record).ConfigureAwait(false);
+				throw new InvalidOperationException(
+					"存档删除失败：恢复区副本校验不一致且无法自动回滚，副本已保留在恢复区（请人工核对）。", ex);
+			}
 			catch (Exception ex)
 			{
 				// 其他一切失败（复制失败、快路径校验失败、无法创建目录……）都发生在
@@ -259,6 +291,11 @@ public sealed class SaveRecoveryService
 
 		// 快路径也要复核：Directory.Move 在同一卷上几乎不会出错，但恢复区可能在别的卷且被重定向，
 		// 真出问题时宁可早报，也不要留一个"记录说搬了、实际没搬全"的状态。
+		if (AfterMoveBeforeVerifyForTest != null)
+		{
+			AfterMoveBeforeVerifyForTest(storedPath);
+		}
+
 		SaveManifest moved = ComputeManifest(storedPath);
 		if (!string.Equals(moved.Sha256, expected.Sha256, StringComparison.OrdinalIgnoreCase))
 		{
@@ -267,12 +304,13 @@ public sealed class SaveRecoveryService
 			{
 				Directory.Move(storedPath, sourcePath);
 			}
-			catch
+			catch (Exception rollbackEx)
 			{
-				// 搬不回去时至少把差异说清楚，让人能手工找回
-				throw new IOException(
+				// 搬不回去时至少把差异说清楚，让人能手工找回；并且必须让外层知道
+				// 「源位置已空、副本是唯一数据」，不能走"源完好"的清理分支。
+				throw new RecoveryCopyUnverifiedException(
 					$"移动到恢复区后内容校验不一致（期望 {expected.Sha256}，实际 {moved.Sha256}），" +
-					$"且无法自动回滚。数据在：{storedPath}");
+					$"且无法自动回滚（{rollbackEx.Message}）。数据在：{storedPath}");
 			}
 
 			throw new IOException("移动到恢复区后内容校验不一致，已回滚到原位置。");

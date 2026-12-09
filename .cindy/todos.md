@@ -58,10 +58,10 @@
 
 ## 四、架构改进（`docs/架构改进执行计划-2026-11-25.md`）
 
-- [ ] 首批：让删除 / 恢复 / 清理共用副本处置规则，并覆盖历史 `failed` 记录（恢复入口可救回、清理入口拒删）
-- [ ] 首批：源目录已有残留时恢复到独立名称并保留残留；哈希异常时拒绝恢复
-- [ ] 首批：补测试覆盖旧标记、实例 / 操作归属、非空清单哈希与恢复幂等
-- [ ] 待验证：同卷改名后校验或回滚失败的清理分支需要单独的受控故障证据
+- [x] 首批：让删除 / 恢复 / 清理共用副本处置规则，并覆盖历史 `failed` 记录（恢复入口可救回、清理入口拒删）——2026-12-10 核对：`IsProtectedFailedRecord` 为两侧共用判定，`d923f72` 后由 `SaveRecoveryRelocationTests` 覆盖「搬根后恢复可救回 / 清理拒删 / 常规 failed 仍可清」
+- [x] 首批：源目录已有残留时恢复到独立名称并保留残留；哈希异常时拒绝恢复——2026-12-10 核对：`GetAvailableTargetPath`（`(restored N)`）与指纹校验均已有测试（`Restore_NameConflict_...`、`Restore_RelocatedProtectedBackup_WithHashMismatch_...`）
+- [x] 首批：补测试覆盖旧标记、实例 / 操作归属、非空清单哈希与恢复幂等——2026-12-10 核对：`Restore_RelocatedProtectedBackup_ReanchorsToCurrentRoot`、`Restore_RejectsRecordBelongingToAnotherGameDirectory`、`Restore_IsIdempotent_SecondCallDoesNotDuplicate` 均在 `SaveRecovery*Tests` 中通过
+- [x] 待验证：同卷改名后校验或回滚失败的清理分支需要单独的受控故障证据——2026-12-10 已补：旧实现会删掉唯一副本并报「原存档已保留在原处」；新增 `RecoveryCopyUnverifiedException` 专用保留分支与注入点 `AfterMoveBeforeVerifyForTest`，负对照 1 失败 / 正例 37 通过，证据见 `docs/evidence/2026-12-10-save-rollback-fix/README.md`
 - [ ] 后续候选：分块导入——由会话 module 管理 append、已落盘字节与 finish 的文件交接
 - [ ] 后续候选：Java 准备——由同一 module 解释手配路径、最低主版本、已安装与缺失状态
 - [ ] 恢复列表按钮能力、上传等留在架构报告中的能力项
