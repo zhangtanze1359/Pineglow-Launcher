@@ -32,7 +32,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 
 | ID | 目标 | owner | 状态 | 验收条件 | 来源 |
 |---|---|---|---|---|---|
-| T-01 | P0 存档可恢复删除：跨卷、占用、空间不足、中断恢复复验 | L2 | backlog | 合成存档覆盖四类场景；失败时至少保留一份完整存档且界面能定位恢复状态 | `.cindy/todos.md` 三 |
+| T-01 | P0 存档可恢复删除：跨卷、占用、空间不足、中断恢复复验 | L2 | in_progress | 合成存档覆盖四类场景；失败时至少保留一份完整存档且界面能定位恢复状态 | `.cindy/todos.md` 三 |
 | T-02 | P0 退出后备份：真实退出链、可见结果、超时/取消、共享目录与大体量边界 | L2 | backlog | 真宿主跑退出链；成功/失败/超时/取消四种结果可见且可重试 | `.cindy/todos.md` 三 |
 | T-03 | P1 Mod 批量更新与撤销：检查、替换、取消、撤销与侧车一致性 | L2 | backlog | 从已有 Modrinth 真机证据复验全流程 | `.cindy/todos.md` 三 |
 | T-04 | P1 启动前检查：Java 缺失、版本不符、文件修复、回到同一实例重试 | L2 | backlog | 真宿主串起四种情况并正常启动 | `.cindy/todos.md` 三 |
@@ -91,6 +91,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 
 | 时间（UTC+8） | 谁 | 改了什么 |
 |---|---|---|
+| 2026-12-10 04:18 | L2 | 确认新工作树 `.cindy-worktrees/l2-20261210` 可写，从 T-01 开工 |
 | 2026-12-10 04:16 | L5 | T-14 PASS（`cebaa2c`：C# 1582/0、前端 550、CSS 133、closure PASS，baseline 刷到 7fd101d）；T-13 PASS（人工核对三平台口径）。证据 `docs/evidence/2026-12-10-l5-gates.md` |
 | 2026-12-10 04:12 | 用户 | 选定 A2：tag 指回 642159c，接受 release workflow 重建并复核；L4 已授权执行 |
 | 2026-12-10 04:02 | L0 | L2 反馈 `_worktrees/` 写入被目录授权拒绝（其权限模式为 `auto`）；已把 l1/l2/l4/l6 移到仓库内 `.cindy-worktrees/`。l3/l5 为 `bypassPermissions`，可写原路径且目录被自身占用，保留不动 |
