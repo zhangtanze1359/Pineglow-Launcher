@@ -476,7 +476,11 @@ public class InstanceExportRouteTests
 
 		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 		Assert.Equal("application/zip", response.Content.Headers.ContentType?.MediaType);
-		Assert.Contains(".mcm", ContentDisposition(response));
+		string disposition = ContentDisposition(response);
+		Assert.Contains(".mcm", disposition);
+		// 中文实例名必须走 RFC 5987 的 filename*；ASCII 回退名不能残留中文。
+		Assert.Contains("filename*=UTF-8''" + Uri.EscapeDataString("导出 测试实例") + "-", disposition);
+		Assert.DoesNotContain("导出", disposition);
 
 		byte[] bytes = await response.Content.ReadAsByteArrayAsync();
 		using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
