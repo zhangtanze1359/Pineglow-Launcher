@@ -3,7 +3,7 @@
 > 本文件供项目看板与人工跟踪使用，按行维护，不替代 [docs/open-items.md](../docs/open-items.md)（项目唯一遗留事项清单）与 [docs/baseline.md](../docs/baseline.md)。
 > 更新方式：新增事项追加一行；完成事项把 `[ ]` 改成 `[x]`，**不要删除**，保留历史。
 > 来源：`docs/open-items.md`、`docs/任务计划-2026-11-22.md`、`docs/架构改进执行计划-2026-11-25.md`、`release-notes/`、近期提交记录。
-> 本文件会进 git：不写密钥、令牌、账号或个人凭据。最后核对：2026-12-09（UTC+08），HEAD `bcaf6a8`。
+> 本文件会进 git：不写密钥、令牌、账号或个人凭据。最后核对：2026-12-09（UTC+08），HEAD `67129b8`。
 
 ## 一、发布与更新链（OPEN-10 · 腾讯云 COS）
 
@@ -70,7 +70,7 @@
 
 - [ ] `docs/baseline.md` 现记 `release/v1.0.12-20261209 @ 9062611`，而 `main` 已合并到 `bcaf6a8`；下次改动后跑 `node scripts/gates.cjs --baseline` 刷新
 - [ ] 路线清单保持与代码一致：`node scripts/gen-api-inventory.cjs --check`（现为 101 条路由）
-- [ ] 给 `.gitignore` 补 `.env` 忽略规则（当前未忽略，CDN 凭证模板要求放仓库外）
+- [x] 给 `.gitignore` 补 `.env` 忽略规则（已补：`.env` / `.env.*` 一律忽略，仅 `.env.example` / `.env.sample` / `.env.template` 模板例外；仓库根 `cdn.env` 同拦）
 - [ ] 发版前跑版本一致性检查：`node scripts/check-release-consistency.cjs`
 - [ ] `docs/open-items.md` 销项时同步移出条目，历史交接与证据保留不删
 - [x] S1-04 路由清单与文档对齐（补 `POST /api/instances/{id}/stop`，101 条）

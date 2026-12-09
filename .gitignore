@@ -133,3 +133,15 @@ docs/feature-audit-*/
 docs/auto-update-*/
 docs/commit-all-*/
 docs/opendesign-ui-artifact-*/
+
+# ===== 密钥 / 本地环境（防误提交，OPEN-10 CDN 凭证） =====
+# 真实 .env（含 CDN_S3_ACCESS_KEY / CDN_S3_SECRET_KEY 等）只放仓库外，
+# 仓库内一律忽略；仅模板类文件（占位符、无真实值）例外进仓库。
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+# 仓库外推荐路径是 %USERPROFILE%\.pineglow\cdn.env；若误拷进仓库根同样拦截。
+/cdn.env
+/cdn.env.*

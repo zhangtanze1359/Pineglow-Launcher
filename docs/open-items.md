@@ -147,7 +147,7 @@
 
 #### 第 3 步 .env 示例模板
 
-> 模板只含公开的桶名 / 地域 / 域名；`SecretId` / `SecretKey` 用占位符，填好后不要提交。当前仓库 `.gitignore` 未忽略 `.env`，建议把 `.env` 放在仓库外（例如 `%USERPROFILE%\.pineglow\cdn.env`），或先补忽略规则。
+> 模板只含公开的桶名 / 地域 / 域名；`SecretId` / `SecretKey` 用占位符，填好后不要提交。仓库 `.gitignore` 已补 `.env` 忽略（`.env` / `.env.*` 一律忽略，仅 `.env.example` / `.env.sample` / `.env.template` 模板例外；仓库根 `cdn.env` 同拦），真实凭证仍放仓库外（例如 `%USERPROFILE%\.pineglow\cdn.env`）。
 
 ```dotenv
 # OPEN-10 · 腾讯云 COS（广州）
