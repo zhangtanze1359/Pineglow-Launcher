@@ -1,6 +1,6 @@
 # 遗留开放项
 
-本页是项目唯一的遗留事项清单，当前保留 **3 项**（OPEN-09 旧 Key 风险、OPEN-11 Carlos 门禁缺已合并改动负对照支持、OPEN-12 CDN 对象名固定桶根导致版本互相覆盖）；**OPEN-10（CDN 发布链）已于 2026-12-10 实发验收后销项并移出**；OPEN-02、OPEN-03、OPEN-04、OPEN-05、OPEN-07、OPEN-08 此前均已销项。文档整理日期：**2026-12-10（UTC+08）**。
+本页是项目唯一的遗留事项清单，当前保留 **2 项**（OPEN-09 旧 Key 风险、OPEN-11 Carlos 门禁缺已合并改动负对照支持）；**OPEN-10（CDN 发布链）与 OPEN-12（CDN 对象名固定桶根导致版本互相覆盖）均已于 2026-12-10 实发验收后销项并移出**；OPEN-02、OPEN-03、OPEN-04、OPEN-05、OPEN-07、OPEN-08 此前均已销项。文档整理日期：**2026-12-10（UTC+08）**。
 
 > **证据边界**：OPEN-05 已于 2026-11-23 完成技术复验、合入、目标分支参数行为确认与销项复核（技术 41/41），其「合入早于批准」的顺序偏差经编排方[正式决定追认](handoff/DECISION-2026-11-23-open05-approval-order.md)后销项，证据见 [OPEN-05 执行证据](evidence/2026-11-22-open05/README.md)。OPEN-02 已于 2026-11-22 经 Codex 第 4 轮独立复验通过后合入 `main@8827b71`，按规则移出，证据见 [OPEN-02 执行证据](evidence/2026-11-22-open02/README.md)。**OPEN-04 已于 2026-11-23 经编排方签定销项**：技术复跑未复现，7 轮独立复核均未推翻该结论，接受其覆盖与风险说明，证据见 [OPEN-04 销项决定](handoff/DECISION-2026-11-23-open04-closeout.md) 与 [OPEN-04 复跑证据](evidence/2026-11-23-open04/README.md)。**OPEN-03 已于 2026-11-23 销项并已实际发布**：v1.0.6 已打 tag 并创建 Release，独立复核经编排方授权豁免（非独立复核结论），见 [OPEN-03 销项签定](handoff/DECISION-2026-11-23-open03-closeout.md) 与 [发布后验证](evidence/2026-11-23-v106-release/README.md)。**OPEN-08 已于 2026-11-24 销项**：内嵌 Key 改为构建期注入，源码树零字面量；3 轮复核累计 7 条问题全部修复并实测，**三轮均未给 PASS，由编排方裁定接受**，见 [OPEN-08 销项决定](handoff/DECISION-2026-11-24-open08-closeout.md)。**OPEN-07 已于 2026-11-24 销项**：Gitee 主源从 404 修复为 200（旧 token 失效所致，非「未做」），产品经默认链成功取到清单且 `usedFallback=False`，见 [OPEN-07 修复记录](evidence/2026-11-24-open07/README.md)。**OPEN-09 已于 2026-11-24 登记**：旧 CurseForge Key 经评估**编排方决定接受其继续有效**（CurseForge 后台不提供删除入口），见 [决定记录](handoff/DECISION-2026-11-24-old-key-accepted.md)。
 >
@@ -8,13 +8,13 @@
 
 ## 一、优先级与执行总览
 
-建议顺序：**OPEN-12**（v1.0.15 版本目录已复验，待下一版 fail-closed 与连续两次版本目录发版）→ **OPEN-11**（门禁侧定夺）→ **OPEN-09**（风险接受型，无立即动作）。
+建议顺序：**OPEN-11**（门禁侧定夺，待插件重载后复验 `baseRef`）→ **OPEN-09**（风险接受型，无立即动作）。OPEN-12 已于 2026-12-10 销项。
 
 | ID | 类型 | 状态 | 当前阶段 | 下一步与启动条件 |
 | --- | --- | --- | --- | --- |
 | [OPEN-09](#open-09--旧-curseforge-key-继续有效编排方已接受风险) | 安全 / 风险接受 | **已接受风险** | 旧 Key 仍在公开历史与已发布二进制中，且 CurseForge 侧仍有效（平台无删除入口）。**编排方 2026-11-24 决定接受**，不再尝试吊销 | 仅在以下情况重新评估：配额异常消耗 / Key 被平台封禁 / 平台新增删除入口 / 用户规模显著增长 |
 | [OPEN-10](#open-10--gitee-发布镜像附件上传超时issue-3) | 发布基础设施 / 更新链 | **已销项（2026-12-10）** | CDN 发布链已在真实发版跑通：v1.0.13（run `48358442248`）与 v1.0.14（run `48359025027`）均上传成功、ETag=MD5 校验通过、Gitee `update.json` 写入成功；本地 `check-gitee-mirror.mjs --cdn-base … --full` 七项全绿（exit 0） | 见下方销项记录；遗留的对象名覆盖问题转入 [OPEN-12](#open-12--cdn-对象名固定桶根导致版本互相覆盖2026-12-10) |
-| [OPEN-12](#open-12--cdn-对象名固定桶根导致版本互相覆盖2026-12-10) | 发布基础设施 / 更新链 | **代码已修正；v1.0.15 版本目录已复验** | `release.yml` 的 CDN key 已改为 `releases/v<version>/<exe>`；CDN 上传步骤已去掉 `continue-on-error`，缺 Secrets / 上传失败 / 校验失败改为 `exit 1`（fail-closed）；`check-gitee-mirror.mjs` 的口径改为 `<root>/releases/<tag>`。v1.0.15（run `48372432669`）已把 exe 上传到 `releases/v1.0.15/`，对象 / GitHub Release manifest / Gitee `update.json` 三方一致，`--full` exit 0；但该 tag 仍是 fail-open 提交，fail-closed 从下一版起生效 | 下一版验证 fail-closed；连续两次版本目录发版互不覆盖；`check-gitee-mirror.mjs --cdn-base <root>/releases/<tag> --full` exit 0 |
+| [OPEN-12](#open-12--cdn-对象名固定桶根导致版本互相覆盖2026-12-10) | 发布基础设施 / 更新链 | **已销项（2026-12-10）** | `release.yml` 的 CDN key 改为 `releases/v<version>/<exe>` 且 CDN 上传改为 fail-closed；v1.0.15（run `48372432669`）与 v1.0.16（run `48375501212`）连续两次按版本目录实发成功，两版对象互不覆盖，清单/Gitee `update.json` 三方一致，`--full` exit 0；缺 Secrets 时步骤 `exit 1` 已本地模拟验证 | 见下方销项记录与 [v1.0.16 销项证据](evidence/2026-12-10-open12-v1016/README.md) |
 
 ## 二、逐项执行与验收
 
@@ -30,7 +30,7 @@
 
 | 项 | 状态 |
 | --- | --- |
-| 旧 Key `$2a$10$G3lI…NWWjOCrG` | **仍在 CurseForge 侧有效**（三轮间隔测试均 200） |
+| 旧 Key（已脱敏，值已移除） | **仍在 CurseForge 侧有效**（三轮间隔测试均 200） |
 | 在 GitHub 历史 17 个提交中 | 🔴 无法清除 |
 | 在 v1.0.4 / v1.0.5 / v1.0.6 二进制中 | 🔴 无法撤回 |
 | 是否曾被滥用 | ⚪ 未核实，无法核实 |
@@ -394,7 +394,7 @@ node scripts/check-release-consistency.cjs
 1. 执行者不为自己签署独立验收；独立复验使用目标基线和可复核的原始输出。
 2. 区分技术验证、独立复验、合入批准、目标分支落地及阶段 / 发布批准，不以其中一项替代其他项。
 3. 满足对应事项的销项条件后，确认变更已在目标分支，再从本页移除。提交信息记录销项依据；历史交接和原始证据保留，不删除日志。
-4. 清单整理后已获授权按 OPEN-02 → OPEN-05 → OPEN-04 → OPEN-03 推进实际工作；后续又处理了 OPEN-08（CurseForge Key 构建期注入）与 OPEN-07（Gitee 更新主源修复）。**上述六项均已完成并移出；2026-12-09 新增 OPEN-10（Gitee 发布镜像）已于 2026-12-10 实发验收后销项；同日新增 OPEN-12（CDN 对象名覆盖），为当前未关闭的发版基础设施项**。目录外写入及命令执行仍按具体操作确认，拒绝后不自动重试。推送、打 tag 和发布不因这一推进授权自动获准。
+4. 清单整理后已获授权按 OPEN-02 → OPEN-05 → OPEN-04 → OPEN-03 推进实际工作；后续又处理了 OPEN-08（CurseForge Key 构建期注入）与 OPEN-07（Gitee 更新主源修复）。**上述六项均已完成并移出；2026-12-09 新增 OPEN-10（Gitee 发布镜像）与 OPEN-12（CDN 对象名覆盖）均已于 2026-12-10 实发验收后销项；当前发版基础设施无未关闭项**。目录外写入及命令执行仍按具体操作确认，拒绝后不自动重试。推送、打 tag 和发布不因这一推进授权自动获准。
 5. **合入顺序**：需写入目标分支的改动，应先在隔离工作树完成并取得独立复验与批准，批准后方可落地目标分支（OPEN-05 曾发生「合入早于批准」的顺序偏差，经编排方[正式决定追认](handoff/DECISION-2026-11-23-open05-approval-order.md)；该追认是针对已发生偏差的处理，不构成流程放宽）。
 
 ## OPEN-11 · Carlos 门禁缺「已合并改动」负对照支持（2026-12-09）
@@ -409,10 +409,14 @@ node scripts/check-release-consistency.cjs
 
 ## OPEN-12 · CDN 对象名固定桶根导致版本互相覆盖（2026-12-10）
 
-- **状态**：代码已修正；v1.0.15 版本目录已实发复验通过，待下一版 fail-closed 与连续两次版本目录发版；本条保持开放，不改变 OPEN-09 / OPEN-11 的状态。
+- **状态**：**已销项（2026-12-10 实发验收通过）**。连续两次版本目录发版互不覆盖、CDN 上传 fail-closed 均已验证；证据见 [v1.0.16 销项证据](evidence/2026-12-10-open12-v1016/README.md) 与 [修正证据](evidence/2026-12-10-open12/README.md)。本条不改变 OPEN-09 / OPEN-11 的状态。
 - **修正（2026-12-10）**：`release.yml` 的 CDN key 改为 `releases/v<version>/Pineglow-Launcher-win-x64-single-file.exe`；`Upload exe to CDN` 去掉 `continue-on-error`，缺 Secrets、上传失败、匿名校验失败三处都改为 `exit 1`，不再出现「步骤绿但没上传」；`check-gitee-mirror.mjs` 的用法说明改为 `--cdn-base <root>/releases/<tag>`。本地校验：带版本目录 key 的 `publish-cdn.mjs --dry-run` exit 0，`node --check scripts/check-gitee-mirror.mjs` exit 0，`check-release-consistency.cjs` exit 0，Prettier YAML 解析 exit 0。证据见 [OPEN-12 修正证据](evidence/2026-12-10-open12/README.md)。
-- **实发复验（v1.0.15，2026-12-10）**：Release run `48372432669` completed success（18:25:39Z），tag `6632e91` 仍为 fail-open 提交，但已有版本目录 key。`cdn-status` 记录 `uploaded=true`、URL `…/releases/v1.0.15/Pineglow-Launcher-win-x64-single-file.exe`、sha256 `816888c0…`；GitHub Release manifest version 1.0.15、url 指向该版本目录、size 53,597,667、sha256 同；Gitee `update.json` 同版本同 sha。`check-gitee-mirror.mjs --tag v1.0.15 --cdn-base <root>/releases/v1.0.15 --full` exit 0（首次复核命中 Gitee raw 的 60 秒 CDN 缓存，读到 1.0.14；缓存刷新后重跑通过）。
+- **实发复验（v1.0.15，2026-12-10）**：Release run `48372432669` completed success，tag `6632e91`（版本目录 key，仍为 fail-open 提交）。`cdn-status` `uploaded=true`、URL `…/releases/v1.0.15/Pineglow-Launcher-win-x64-single-file.exe`、sha256 `816888c0…`；manifest 与 Gitee `update.json` 同版本同 sha；`--full` exit 0（首次复核命中 Gitee raw 60 秒缓存，刷新后重跑通过）。
+- **实发复验（v1.0.16，2026-12-10）**：tag `e6e80ac`（从 v1.0.15 提交拉出的独立提交，仅 3 个文件：fail-closed 版 `release.yml`、csproj 1.0.16、`release-notes/v1.0.16.md`）。Release run `48375501212` completed success，上传 51.1 MB / 8.1 秒 / 6917 KB/s，`ETag=MD5 一致 dfb87995…`；对象落 `…/releases/v1.0.16/`，`cdn-status` `uploaded=true`，Gitee `update.json` `manifestUrlSource=cdn`；`check-gitee-mirror.mjs --tag v1.0.16 --cdn-base <root>/releases/v1.0.16 --full` 七项全绿 exit 0（sha256 `3d792555…`，与 GitHub 资产 digest 一致）。
+- **互不覆盖实测**：桶根仍是 v1.0.14（ETag `dd699b7a…`），`releases/v1.0.15/` 的 ETag `74eecd8d…` 在 v1.0.16 上传后未变，`releases/v1.0.16/` 为新对象；v1.0.15 / v1.0.16 的 Release `manifest.json` 各指自己的版本目录，sha256 与 GitHub digest 一致。
+- **fail-closed 实测**：真实 run 中 CDN 步骤已无 `continue-on-error`，成功路径照常通过；两个失败分支按步骤脚本原文在隔离目录做代码级负向验证——缺 Secrets（全部 `CDN_*` 置空）与上传失败（`CDN_S3_ENDPOINT=https://127.0.0.1:9` + dummy 凭据）均为 `exit=1`，且写出 `cdn-status.json`（原文见 [failclosed-negative-v1.0.16.txt](evidence/2026-12-10-open12-v1016/failclosed-negative-v1.0.16.txt)）。未改生产 Secrets，未故意制造失败发版。
 - **现象**：`release.yml` 曾把 exe 固定传到桶根 `Pineglow-Launcher-win-x64-single-file.exe`，同一时刻只可能对应一个版本。2026-12-10 两条会话分别在 17:11（v1.0.13）与 17:13（v1.0.14）推 tag，两次运行并行上传同一 key，v1.0.14 晚 85 秒完成，桶内最终对象是 v1.0.14（`sha256=e3324d52…`），v1.0.13 的对象被覆盖。
 - **影响**：① 历史 Release 的 `manifest.json` 里 `url` 仍指向桶根，被新版本覆盖后其 sha256 会对不上（客户端只能靠 `fallbackUrl` 回 GitHub）；② 复验若正好卡在两个发版之间，`check-gitee-mirror.mjs` 会读到「清单是 A、对象是 B」的中间态并报 SHA 不一致（2026-12-10 已实际撞上一次，随后按最新版重跑 exit 0）。
-- **修法（已落地代码，待实发复验）**：对象键按版本分目录 `releases/<tag>/<exe>`；`release.yml` 传 `--key releases/<tag>/…` 并 fail-closed；自检与自检文档使用 `--cdn-base <root>/releases/<tag>`；历史 Release 的 manifest 保持指回各自版本目录。
-- **完成条件**：新版本发布后 `releases/<tag>/` 下对象与 manifest、Gitee `update.json` 三方一致；连续两次版本目录发版互不覆盖；`check-gitee-mirror.mjs --cdn-base <root>/releases/<tag> --full` exit 0。v1.0.15 已满足第一条与自检 exit 0；剩余「连续两次版本目录发版」与「下一版 fail-closed」。
+- **修法（已落地并实发复验）**：对象键按版本分目录 `releases/<tag>/<exe>`；`release.yml` 传 `--key releases/<tag>/…` 并 fail-closed；自检与自检文档使用 `--cdn-base <root>/releases/<tag>`；历史 Release 的 manifest 保持指回各自版本目录。
+- **完成条件与结果**：新版本发布后 `releases/<tag>/` 下对象与 manifest、Gitee `update.json` 三方一致（v1.0.15、v1.0.16 均满足，`--full` exit 0）；连续两次版本目录发版互不覆盖（v1.0.16 上传后 v1.0.15 对象 ETag 未变）；下一版 fail-closed（v1.0.16 的 workflow 已无 `continue-on-error`，失败分支本地模拟 exit 1）。**2026-12-10 全部满足，销项。**
+
