@@ -83,7 +83,7 @@
 
 > 完成一项勾一项；勾选状态只用于人工跟踪，不要把 SecretId / SecretKey 的真实值写进本文件。
 
-- [ ] **1. 创建最小权限密钥**：腾讯云控制台 → 访问管理（CAM）→ API 密钥管理，新建子账号或专用 API 密钥；授予 COS 最小权限 `CreateBucket`、`PutBucketACL`、`PutBucketPolicy`、`PutObject`、`GetObject`、`DeleteObject`。建桶完成后回收建桶 / 策略权限，运行密钥只保留 `PutObject` / `GetObject`。
+- [ ] **1. 创建最小权限密钥**：腾讯云控制台 → 访问管理（CAM）→ API 密钥管理，新建子账号或专用 API 密钥；建桶期权限用下方「第 1 步 CAM 策略片段（建桶期）」，建桶完成后换成「运行期」片段，只保留 `PutObject` / `GetObject`。
 - [ ] **2. 记录 APPID**：腾讯云账号 ID（APPID）用于桶名 `pineglow-launcher-<APPID>`；桶名全小写，地域 `ap-guangzhou`（备选 `ap-shanghai`）。**不要使用文档示例 `1250000000`；必须从控制台「存储桶列表」复制完整桶名。**
 - [ ] **3. 配置本地环境变量**（只配进程 / 用户级，不写入仓库，不提交 `.env`）：
   - `CDN_S3_ACCESS_KEY=<SecretId>`
@@ -99,6 +99,57 @@
 - [ ] **7. 安全边界**：SecretId / SecretKey 不进仓库、不进聊天、不进构建日志；如泄露立即在 CAM 禁用并轮换；建桶用的临时密钥在完成后回收。
 
 > 7 项全部勾选后，按下方「验收条件」做发版验证；通过后再改 OPEN-10 状态并销项。
+
+#### 第 1 步 CAM 策略片段
+
+> `APPID` 与桶名按实际值替换；CAM 用户策略的资源用 `appid/<APPID>`，第 5 步桶策略用 `uid/<APPID>`，两者不要混用。标准 COS 创建桶的 CAM Action 是 `cos:PutBucket`，不要写成 `cos:CreateBucket`。
+
+**建桶期（临时密钥，建桶完成后回收）**
+
+```json
+{
+  "version": "2.0",
+  "statement": [
+    {
+      "effect": "allow",
+      "action": [
+        "cos:PutBucket",
+        "cos:PutBucketACL",
+        "cos:PutBucketPolicy",
+        "cos:HeadBucket",
+        "cos:PutObject",
+        "cos:GetObject",
+        "cos:DeleteObject"
+      ],
+      "resource": [
+        "qcs::cos:ap-guangzhou:appid/<APPID>:pineglow-launcher-<APPID>/*"
+      ]
+    }
+  ]
+}
+```
+
+**运行期（建桶完成后替换，最小权限）**
+
+```json
+{
+  "version": "2.0",
+  "statement": [
+    {
+      "effect": "allow",
+      "action": [
+        "cos:PutObject",
+        "cos:GetObject"
+      ],
+      "resource": [
+        "qcs::cos:ap-guangzhou:appid/<APPID>:pineglow-launcher-<APPID>/*"
+      ]
+    }
+  ]
+}
+```
+
+> 第 4 步若用 `GetBucket` 而非 `HeadBucket` 验证，建桶期策略需临时加 `cos:GetBucket`；只做 `HeadBucket` 时无需列桶权限。
 
 ### 预研进度（2026-12-09，分支 `feat/v1.0.12-stage1`）
 
