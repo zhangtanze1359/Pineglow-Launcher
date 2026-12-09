@@ -15,13 +15,13 @@
 | L5 门禁 / 证据 | e66525e9 | Carlos 门禁、回归、baseline、证据归档 | 不改业务代码 |
 | L6 缺陷修复 / 主干守护 | 0fba6308 | 启动失败类缺陷、版本一致性、worktree 清理 | 不做新功能、不发布 |
 
-worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理的会话工作树目录，已在 `.git/info/exclude` 忽略）；`l3/l5` 是 `bypassPermissions` 会话，可直接写 `D:/Projects/_worktrees/`，其目录正被自身进程占用、无需移动，保持在原路径。基线均为 `main@7fd101d`：
+worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理的会话工作树目录，已在 `.git/info/exclude` 忽略）；`l3` 已随构建进程释放后移到 `.cindy-worktrees/l3-20261210`（证据文件随迁）；`l5` 是 `bypassPermissions` 会话，可直接写 `D:/Projects/_worktrees/pg-l5-20261210`，保留原路径。基线均为 `main@7fd101d`：
 
 | 线 | 路径 | 分支 |
 |---|---|---|
 | L1 | `D:/Projects/松光启动器/.cindy-worktrees/l1-20261210` | `docs/l1-roadmap-20261210` |
 | L2 | `D:/Projects/松光启动器/.cindy-worktrees/l2-20261210` | `feat/l2-20261210` |
-| L3 | `D:/Projects/_worktrees/pg-l3-20261210` | `test/l3-20261210` |
+| L3 | `D:/Projects/松光启动器/.cindy-worktrees/l3-20261210` | `test/l3-20261210` |
 | L4 | `D:/Projects/松光启动器/.cindy-worktrees/l4-20261210` | `release/l4-20261210` |
 | L5 | `D:/Projects/_worktrees/pg-l5-20261210` | `docs/l5-gates-20261210` |
 | L6 | `D:/Projects/松光启动器/.cindy-worktrees/l6-20261210` | `fix/l6-20261210` |
@@ -133,6 +133,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 
 | 时间（UTC+8） | 谁 | 改了什么 |
 |---|---|---|
+| 2026-12-10 04:30 | L0 | L3 关闭 build server 后，工作树成功移到 `.cindy-worktrees/l3-20261210`；T-16 证据随迁 |
 | 2026-12-10 04:26 | L3 | T-16 PASS（C# 24/24、路由/守卫 32/32、前端 34/34、inventory 550/550），附 3 个覆盖缺口；T-05 blocked（仓库全部 refs 无 ThemeStudio 源码）、T-06 blocked（仍进程级静态 _host，未实现多宿主） |
 | 2026-12-10 04:20 | L1 | T-15/T-07/T-08 完成并提交 `2f717dc`；L0 已合并为 `4c4179e`，卡号重排为 T-24～T-29，并清理重复的 l1 worktree |
 | 2026-12-10 04:18 | L2 | 确认新工作树 `.cindy-worktrees/l2-20261210` 可写，从 T-01 开工 |
