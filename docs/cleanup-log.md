@@ -30,3 +30,12 @@
 - 删除 `C:/Users/Administrator/AppData/Local/Temp` 下全部 331 个 `pineglow-*` 条目（`log-*`、`deps-*`、`step3-*`、`boundary-*`、`closure-*`、`newsimg-*`、`rbr-*`、`hostdeps-*`、`conc-stale-worker-*.exe` 等）。
 - 删除成功 331 个，失败 0 个；复查剩余 0 个。
 - `git status -sb` 为 `## main...origin/main`，仓库未改动。
+
+## 2026-12-09 · 第三次扫描 pineglow-closure-* 残留（UTC+08）
+
+**背景**：再次扫描 `C:/Users/Administrator/AppData/Local/Temp`，发现 9 个 `pineglow-closure-*` 目录（`closure-extra`、`closure-json-out`、`closure-json`、`closure-real`、`closure-red-css/js/svg`、`closure-unicode`），约 19.5 MB，是 UI 资源闭包测试新生成的夹具；扫描时无 testhost 进程在跑。
+
+**清理结果**：
+
+- 删除 9 个目录，成功 9 个，失败 0 个；复查剩余 0 个。
+- 仓库文件未改动。
