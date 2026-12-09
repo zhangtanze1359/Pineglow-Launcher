@@ -48,6 +48,21 @@
 3. 平台新增删除/吊销入口
 4. 项目用户规模显著增长
 
+### 2026-12-10 四条件复评（L1）
+
+**结论：四个触发条件均未触发，维持「风险已接受」，状态不变。** 本次复评只做公开信息与仓库数据核对，未登录 CurseForge console、未调用旧 Key。
+
+1. **配额异常消耗 — 未触发。** 没有 console 凭据，无法直接读取用量统计；仓库 issue 中没有 CurseForge 403 / 配额相关反馈。既没有「异常消耗」的证据，也没有「已核实正常」的证据，只能记为「无异常信号」。
+2. **旧 Key 被平台封禁 — 未触发。** 用户侧没有「CurseForge 全部失败 / 缺 Key」类反馈；未主动用旧 Key 探测，避免额外消耗配额。若旧版本用户开始集中报告 401 / 403，立即重评。
+3. **平台新增删除/吊销入口 — 未触发。** 2026-12-10 核对官方 3rd Party API 文档与支持文章：仍只有申请 Key、Regenerate 与账号删除，没有单独的 API Key 删除/吊销入口。
+   - <https://support.curseforge.com/en/support/solutions/articles/9000208346-about-the-curseforge-api-and-how-to-apply-for-a-key>
+   - <https://support.curseforge.com/en/support/solutions/articles/9000207405-curseforge-3rd-party-api-terms-and-conditions>
+   旁证：平台于 2026-06-10 公告「CurseForge CDN 文件下载需 API Key，2026-07-16 起强制」，说明 Key 在收紧使用而不是提供删除入口；该变更影响下载链，不改变本条判断。
+   - <https://blog.curseforge.com/introducing-api-key-authentication-for-curseforge-file-downloads/>
+4. **用户规模显著增长 — 未触发。** 2026-12-10 读取 GitHub：1 star、0 fork；16 个 Release 的资产累计下载 379 次。仍属小规模，不构成「显著增长」。
+
+**下次复评**：任一触发条件出现时，由 L1 重评并交 L0 / L4；不设固定周期，不做无触发条件的反复检查。
+
 ### 记录边界
 
 **这是「风险已接受」，不是「风险已消除」。** 引用时说「已知泄露、经评估接受」，不要写成「已修复」。
