@@ -2,8 +2,8 @@
 
 <!-- 由 node scripts/gates.cjs --baseline 生成；手改会在下次生成时被覆盖。 -->
 
-- 分支：`chore/s102-baseline-20261209` @ `cf16ea3`
-- 生成时间：2026-12-09T05:27:12.759Z
+- 分支：`chore/s1-closeout-20261209` @ `b1db039`
+- 生成时间：2026-12-09T05:32:40.784Z
 - 命令：`node scripts/gates.cjs --baseline`
 
 | 门槛 | 结果 |
