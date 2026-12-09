@@ -1,6 +1,6 @@
 # 遗留开放项
 
-本页是项目唯一的遗留事项清单，当前保留 **2 项**（OPEN-09 旧 Key 风险、OPEN-10 Gitee 发布镜像上传超时）；OPEN-02、OPEN-03、OPEN-04、OPEN-05、OPEN-07、OPEN-08 均已销项并移出。文档整理日期：**2026-12-09（UTC+08）**。
+本页是项目唯一的遗留事项清单，当前保留 **3 项**（OPEN-09 旧 Key 风险、OPEN-10 Gitee 发布镜像上传超时、OPEN-11 Carlos 门禁缺已合并改动负对照支持）；OPEN-02、OPEN-03、OPEN-04、OPEN-05、OPEN-07、OPEN-08 均已销项并移出。文档整理日期：**2026-12-09（UTC+08）**。
 
 > **证据边界**：OPEN-05 已于 2026-11-23 完成技术复验、合入、目标分支参数行为确认与销项复核（技术 41/41），其「合入早于批准」的顺序偏差经编排方[正式决定追认](handoff/DECISION-2026-11-23-open05-approval-order.md)后销项，证据见 [OPEN-05 执行证据](evidence/2026-11-22-open05/README.md)。OPEN-02 已于 2026-11-22 经 Codex 第 4 轮独立复验通过后合入 `main@8827b71`，按规则移出，证据见 [OPEN-02 执行证据](evidence/2026-11-22-open02/README.md)。**OPEN-04 已于 2026-11-23 经编排方签定销项**：技术复跑未复现，7 轮独立复核均未推翻该结论，接受其覆盖与风险说明，证据见 [OPEN-04 销项决定](handoff/DECISION-2026-11-23-open04-closeout.md) 与 [OPEN-04 复跑证据](evidence/2026-11-23-open04/README.md)。**OPEN-03 已于 2026-11-23 销项并已实际发布**：v1.0.6 已打 tag 并创建 Release，独立复核经编排方授权豁免（非独立复核结论），见 [OPEN-03 销项签定](handoff/DECISION-2026-11-23-open03-closeout.md) 与 [发布后验证](evidence/2026-11-23-v106-release/README.md)。**OPEN-08 已于 2026-11-24 销项**：内嵌 Key 改为构建期注入，源码树零字面量；3 轮复核累计 7 条问题全部修复并实测，**三轮均未给 PASS，由编排方裁定接受**，见 [OPEN-08 销项决定](handoff/DECISION-2026-11-24-open08-closeout.md)。**OPEN-07 已于 2026-11-24 销项**：Gitee 主源从 404 修复为 200（旧 token 失效所致，非「未做」），产品经默认链成功取到清单且 `usedFallback=False`，见 [OPEN-07 修复记录](evidence/2026-11-24-open07/README.md)。**OPEN-09 已于 2026-11-24 登记**：旧 CurseForge Key 经评估**编排方决定接受其继续有效**（CurseForge 后台不提供删除入口），见 [决定记录](handoff/DECISION-2026-11-24-old-key-accepted.md)。
 >
@@ -381,3 +381,11 @@ node scripts/check-release-consistency.cjs
 3. 满足对应事项的销项条件后，确认变更已在目标分支，再从本页移除。提交信息记录销项依据；历史交接和原始证据保留，不删除日志。
 4. 清单整理后已获授权按 OPEN-02 → OPEN-05 → OPEN-04 → OPEN-03 推进实际工作；后续又处理了 OPEN-08（CurseForge Key 构建期注入）与 OPEN-07（Gitee 更新主源修复）。**上述六项均已完成并移出；2026-12-09 新增 OPEN-10（Gitee 发布镜像），为当前唯一未关闭的技术项**。目录外写入及命令执行仍按具体操作确认，拒绝后不自动重试。推送、打 tag 和发布不因这一推进授权自动获准。
 5. **合入顺序**：需写入目标分支的改动，应先在隔离工作树完成并取得独立复验与批准，批准后方可落地目标分支（OPEN-05 曾发生「合入早于批准」的顺序偏差，经编排方[正式决定追认](handoff/DECISION-2026-11-23-open05-approval-order.md)；该追认是针对已发生偏差的处理，不构成流程放宽）。
+
+## OPEN-11 · Carlos 门禁缺「已合并改动」负对照支持（2026-12-09）
+
+- **状态**：已复现待修（本条为 2026-12-09 在 auditor 会话 `5ae116ba-…` 实测登记；不改变 OPEN-09 / OPEN-10 的状态）。
+- **影响**：改动已合入 `main` 后再做独立审计时，Carlos 自动负对照（`flow_falsify`）以派发快照为「改动前」状态，快照与工作区逐字节一致，必然返回 `vacuous`，门禁随即硬拦 `verdict=PASS`；手工负对照证明 `verify.cmd` 有判别力，门禁却不认手工证据形态。结果是已合并改动无法按正常流程落裁定，只能在「伪造派发基线」（不可取）与「bypass」（需授权）之间二选一；文档卡路径亦被拒（`AGENTS.md` 属提示指令 / 构建依赖文件，不能按文档处理）。
+- **证据**（会话 `5ae116ba-…`、本会话审计卡 `card_ts=1796805230424`，工作目录 `D:/Projects/松光启动器`）：`carlos_verify run` exitCode=0、输出 `44aecadc…` + `VERIFY_OK`；手工负对照删 `AGENTS.md:115` 整行 → exit 1 `Error: AGENTS.md missing entry`，`cp` 还原 → exit 0，md5 `32eafca69babeca013dc281a3ba5337e` 与基线一致且 `git diff -- AGENTS.md` 无输出；自动 `falsify` 返回 `verdict=vacuous`（before/after 均 exit 0、hash 同为 `6879d29f…`，`restore checked=4 mismatched=[]`）；`verdict PASS` 被拒原文「负对照未通过（vacuous）…不能记录 PASS 裁定」。双轴 standards/spec 已 PASS 并绑定该 `card_ts`，但 `verdict=null`。另：跨会话 `claim` 双向实测均为 `SESSION_MISMATCH`（卡片 per-session），外部 auditor 会话无法直接给 owner 卡落裁定。
+- **下一步**：二选一，由编排方 / 门禁侧定夺——① **门禁侧改**：`flow_falsify` 增加已合并改动模式，以目标提交父链的改动前内容为 baseline（如 `9eae578^` 无 AGENTS 条目、`44aecad^` 无三份工件），或认可附还原证明（前后退出码 + md5 + `git diff` 为空）的手工负对照记录；② **授权 bypass**：编排方明确授权对本类已合并纯文档改动免检落裁定，并留痕。未获上述任一处理前，不通过回改工作区文件制造基线的方式凑 `falsify` 通过。
+- **完成条件**：对已合并 main 的改动，在不伪造派发基线的前提下，负对照能得出「改动前失败（exit 1）、改动后通过（exit 0）」的可审计回执并据此记录 `verdict`；或 bypass 授权留痕后裁定落版。销项时附实测会话 id、card_ts 与回执字段。
