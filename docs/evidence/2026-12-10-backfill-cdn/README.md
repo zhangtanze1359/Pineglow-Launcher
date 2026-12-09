@@ -54,7 +54,7 @@ releases/v1.0.13/…exe                                    HTTP 200 · 53597667 
 releases/v1.0.14/…exe                                    HTTP 200 · 53597667 · ETag dd699b7a…（回补，与桶根字节相同）
 releases/v1.0.15/…exe                                    HTTP 200 · 53597667 · ETag 74eecd8d…
 releases/v1.0.16/…exe                                    HTTP 200 · 53597667 · ETag dfb87995…
-releases/v1.0.17/…exe                                    HTTP 200 · 53597667 · ETag 61decb23…（Release/tag 已撤下，对象保留）
+releases/v1.0.17/…exe                                    HTTP 200 · 53597667 · ETag 61decb23…（Release/tag 已恢复，见第六节）
 ```
 
 ## 四、v1.0.12 及更早可获取版本的回补（2026-12-10）
@@ -100,6 +100,27 @@ v1.0.0  清单 size=43989943 sha=6130db19bb…  HEAD 200 · 43989943 · ETag f1b
 60 秒后本地 `check-gitee-mirror.mjs --tag v1.0.17 --full` 七项全绿 exit 0（Gitee raw 有 `max-age=60` 缓存，复验要避开刚写入的窗口）。
 
 **注**：镜像作业 run `48382535774`（修复后的首次）completed success，且没有再改写 update.json（之后的全链自检仍为 1.0.17）。
+
+## 六、v1.0.17 tag / Release 补建与复验（2026-12-10）
+
+**背景**：v1.0.17 首次发版成功后，Release 与远端 tag 被撤下（Release API 404、`ls-remote` 无 tag），而 Gitee `update.json` 仍指向 1.0.17，GitHub 回退链断开。
+
+**补建**：
+- 按原发布提交 `642159c` 重建 annotated tag `v1.0.17` 并推送（远端 tag 对象 `18b56e3…`）。
+- 触发 release run `48386145946`：attempt 1 被取消；`gh run rerun` 后 attempt 2 于 `2026-12-09T19:38:34Z` `completed / success`，Release `v1.0.17` 于 `19:38:29Z` 重新发布（HTTP 200）。
+
+**复验**（避开 Gitee raw 60 秒缓存，2026-12-10 03:42 +08 重跑）：
+
+```text
+node scripts/check-gitee-mirror.mjs --tag v1.0.17 --cdn-base <root>/releases/v1.0.17 --full
+✔ 版本 1.0.17 / ✔ 大小 53,597,667 / ✔ SHA256 9ae788b1… / ✔ 下载地址走 CDN
+✔ 附件可下载 HTTP 200 / ✔ 附件大小 / ✔ 全文 SHA256
+OK：更新源与 GitHub v1.0.17 一致。exit=0
+```
+
+原文见 [selfcheck-v1.0.17-recheck-full.txt](selfcheck-v1.0.17-recheck-full.txt)。
+
+**结论**：Gitee 清单、GitHub Release、CDN 对象三方重新一致，tag / Release 缺失状态已解除。
 
 ## 边界
 
