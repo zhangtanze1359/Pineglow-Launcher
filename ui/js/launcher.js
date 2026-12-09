@@ -3182,6 +3182,8 @@ let exitWatchHorizonSet = false;  // 历史分界是否已采纳（本会话只�
 let exitWatchTimer = null;
 let exitWatchFastUntil = 0;
 let exitWatchGen = 0;  // 观察窗口纪元：每次启动开窗/收摊都递增，在途查询按纪元判断归属
+// 退出备份状态同样按 updateId 去重；首次拿到状态只采纳基线，避免把上次启动的旧结果弹出来。
+let autoBackupBaselineId = null;
 // 2026-11-30（实机验证 D3）：游戏运行态。>0 表示"本会话看到有游戏在跑"，
 // 此时首页同一个按钮变成「结束游戏」。0 表示没有（退出观察窗口收摊时归零）。
 let gameRunningPid = 0;
@@ -3272,6 +3274,16 @@ function openCrashActions(exit) {
 }
 
 function handleGameExitStatus(status) {
+	const autoBackup = planAutoBackupNotice(status ? status.lastAutoBackup : null);
+	if (autoBackup) {
+		// 备份失败/超时的提示带「点击重试」；成功只报一声，不打扰。
+		if (autoBackup.retryable) {
+			toast(autoBackup.text + ' ' + t('launch.autoBackupRetry'), EXIT_NOTICE_MS,
+				() => retryExitAutoBackup(autoBackup.instanceId));
+		} else {
+			toast(autoBackup.text, 5000);
+		}
+	}
 	const { notices, baseline } = planGameExitNotices(status, exitWatchBaselineId);
 	const advanced = baseline > Number(exitWatchBaselineId || 0);
 	exitWatchBaselineId = baseline;
@@ -3279,6 +3291,45 @@ function handleGameExitStatus(status) {
 	for (const notice of notices) exitNoticeQueue.push(notice);
 	pumpExitNotices();
 	return 'notified';
+}
+
+// 纯判定：退出备份状态 → 是否提示。updateId 只推进基线，旧结果（上次启动）不弹。
+function planAutoBackupNotice(backup) {
+	if (!backup || !Number(backup.updateId)) return null;
+	const updateId = Number(backup.updateId);
+	if (autoBackupBaselineId === null) {
+		autoBackupBaselineId = updateId;
+		return null;
+	}
+	if (updateId <= autoBackupBaselineId) return null;
+	autoBackupBaselineId = updateId;
+	const state = String(backup.state || '');
+	if (state === 'ok') {
+		return { text: t('launch.autoBackupDone', { count: Number(backup.backedUpCount) || 0 }), retryable: false, instanceId: backup.instanceId };
+	}
+	if (state === 'partial' || state === 'timeout' || state === 'error') {
+		return {
+			text: t('launch.autoBackupFailed', { message: backup.message || state }),
+			retryable: true,
+			instanceId: backup.instanceId,
+		};
+	}
+	// skipped / disabled：没有需要备份的内容，或用户关掉了开关，不打扰。
+	return null;
+}
+
+async function retryExitAutoBackup(instanceId) {
+	if (!instanceId) return;
+	try {
+		const res = await SG.api.retryAutoBackup(instanceId);
+		if (Number(res.updateId)) autoBackupBaselineId = Math.max(Number(autoBackupBaselineId || 0), Number(res.updateId));
+		if (res.ok) toast(t('launch.autoBackupDone', { count: res.backedUpCount || 0 }));
+		else toast(t('launch.autoBackupFailed', { message: res.message || t('common.unknownError') }), EXIT_NOTICE_MS,
+			() => retryExitAutoBackup(instanceId));
+	} catch (e) {
+		toast(t('launch.autoBackupFailed', { message: (e && e.message) || t('common.unknownError') }), EXIT_NOTICE_MS,
+			() => retryExitAutoBackup(instanceId));
+	}
 }
 
 // 文案（纯函数）：退出码 + 运行时长，并把用户引到日志入口。

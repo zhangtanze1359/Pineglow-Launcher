@@ -23,6 +23,57 @@ namespace Pineglow.Launcher.Services;
 /// </summary>
 public static partial class LocalApiService
 {
+	private static async Task HandleRetryAutoBackupAsync(HttpListenerResponse response, string instanceId)
+	{
+		// 重试只读存档并写备份目录，不启动游戏，因此只用只读作用域；
+		// 游戏仍在运行时也允许补做备份（这是用户明确点下的动作）。
+		RequestScope scope = BeginReadScope(instanceId);
+		AppConfig config = scope.Config;
+		GameInstance instance = scope.Instance!;
+		string gameDir = scope.GameDirectory;
+
+		AutoBackupOutcome outcome = await Task.Run(() => AutoBackupService.TryBackupOnExit(
+			config, instanceId, gameDir, DateTimeOffset.Now, message => Debug.WriteLine(message)));
+
+		int backedUp = outcome.BackedUpPaths.Count;
+		int failed = outcome.FailedFolders.Count;
+		string state;
+		string message;
+		bool retryable;
+		if (failed > 0)
+		{
+			state = AutoBackupStatus.StatePartial;
+			message = "自动备份有 " + failed + " 个存档失败：" + string.Join(", ", outcome.FailedFolders.Take(3));
+			retryable = true;
+		}
+		else if (outcome.Ran)
+		{
+			state = AutoBackupStatus.StateOk;
+			message = "备份完成（" + backedUp + " 个存档）";
+			retryable = false;
+		}
+		else
+		{
+			state = outcome.Reason == "disabled" ? "disabled" : AutoBackupStatus.StateSkipped;
+			message = outcome.Reason == "no-saves" || outcome.Reason == "no-non-empty-saves"
+				? "没有可备份的非空存档"
+				: "本次未执行备份：" + outcome.Reason;
+			retryable = false;
+		}
+
+		AutoBackupStatus status = AutoBackupStatusRegistry.Record(0, instanceId, state, message, retryable, backedUp, failed);
+		await WriteJsonAsync(response, 200, new
+		{
+			ok = state == AutoBackupStatus.StateOk,
+			state = status.State,
+			message = status.Message,
+			retryable = status.Retryable,
+			backedUpCount = status.BackedUpCount,
+			failedCount = status.FailedCount,
+			updateId = status.UpdateId
+		});
+	}
+
 	private static async Task HandleListSavesAsync(HttpListenerResponse response, string instanceId)
 	{
 		// 2026-11-30 实机验证 D2：这是**只读列举**，原先误用了 BeginWriteScope，

@@ -103,6 +103,9 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("GET", 5, "诊断历史", (ctx, s) => HandleDiagnoseHistoryAsync(ctx.Response, s[2]), (1, "instances"), (3, "diagnose"), (4, "history")));
 		r.Add(ApiRoute.Exact("GET", 5, "诊断报告导出", (ctx, s) => HandleDiagnoseExportAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "diagnose"), (4, "export")));
 
+		// 退出后自动备份：重试入口（失败/超时后用户可手动再备份一次）。
+		r.Add(ApiRoute.Exact("POST", 5, "重试退出后自动备份", (ctx, s) => HandleRetryAutoBackupAsync(ctx.Response, s[2]), (1, "instances"), (3, "auto-backup"), (4, "retry")));
+
 		// 存档：备份 / 删除 / 打开目录 / 备份列表（长度 6）
 		r.Add(ApiRoute.Exact("POST", 6, "创建存档备份", (ctx, s) => HandleCreateSaveBackupAsync(ctx.Response, s[2], s[4]), (1, "instances"), (3, "saves"), (5, "backup")));
 		r.Add(ApiRoute.Exact("POST", 6, "删除存档", (ctx, s) => HandleDeleteSaveAsync(ctx.Response, s[2], s[4]), (1, "instances"), (3, "saves"), (5, "delete")));

@@ -360,8 +360,19 @@ SG.api = (() => {
 			});
 			const exits = Array.isArray(data.exits) ? data.exits.map(mapExit) : [];
 			const e = data && data.lastGameExit;
+			const b = data && data.lastAutoBackup;
 			return {
 				lastGameExit: e ? mapExit(e) : null,
+				lastAutoBackup: b ? {
+					updateId: Number(b.updateId) || 0,
+					exitEventId: Number(b.exitEventId) || 0,
+					instanceId: b.instanceId || '',
+					state: b.state || '',
+					message: b.message || '',
+					retryable: !!b.retryable,
+					backedUpCount: Number(b.backedUpCount) || 0,
+					failedCount: Number(b.failedCount) || 0,
+				} : null,
 				exits,
 				lastEventId: Number(data.lastEventId) || 0,
 				runningCount: (data.runningCount === null || data.runningCount === undefined) ? null : Number(data.runningCount),
@@ -817,6 +828,19 @@ SG.api = (() => {
 		async createSaveBackup(instanceId, folderName) {
 			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/saves/' + encodeURIComponent(folderName) + '/backup', {});
 			return { ok: !!res.ok, path: res.path || '', folderName: res.folderName || '' };
+		},
+		/** 退出后自动备份失败/超时后的手动重试（只备份，不启动游戏）。 */
+		async retryAutoBackup(instanceId) {
+			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/auto-backup/retry', {});
+			return {
+				ok: !!res.ok,
+				state: res.state || '',
+				message: res.message || '',
+				retryable: res.retryable === true,
+				backedUpCount: Number(res.backedUpCount) || 0,
+				failedCount: Number(res.failedCount) || 0,
+				updateId: Number(res.updateId) || 0,
+			};
 		},
 		async listSaveBackups(instanceId, folderName) {
 			const data = await _req('/api/instances/' + encodeURIComponent(instanceId) + '/saves/' + encodeURIComponent(folderName) + '/backups');
