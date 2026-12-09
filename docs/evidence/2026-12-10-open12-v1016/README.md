@@ -55,6 +55,6 @@ node scripts/check-gitee-mirror.mjs --tag v1.0.16 \
 
 ## 边界（不影响销项）
 
-- 桶根对象仍是 v1.0.14；`v1.0.13` / `v1.0.14` 的 Release `manifest.json` 仍指桶根，客户端按 CDN 下载会 sha 不符后回退 GitHub。
-  这是历史事实，不改写已发布的 Release；如需自洽可另做回补（未做，不需要）。
+- 桶根对象仍是 v1.0.14，属历史遗留，保留不动。
+  2026-12-10 已回补：v1.0.13 / v1.0.14 的 exe 上传到 `releases/v1.0.13/`（ETag `9184c478…`）与 `releases/v1.0.14/`（ETag `dd699b7a…`），回补工作流 run `48378941539` success；两个 Release 的 `manifest.json` 已改指各自版本目录（sha256 / size 未变）。
 - 本版 tag 从 `6632e91` 拉出，不含 main 上的存档修复；main（`1083fb0`）仍领先已发布内容。下一版 tag 应从 main 切出。

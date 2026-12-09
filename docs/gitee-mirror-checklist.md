@@ -97,7 +97,7 @@ CDN_PUBLIC_BASE=https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.c
 - **自检加 token**：`check-gitee-mirror.mjs` 支持 `GITHUB_TOKEN` / `GH_TOKEN`（只加在 `api.github.com` 请求上）。匿名是 60 次/小时，连续复验很容易 403（`X-RateLimit-Remaining: 0`），别误判成数据不一致。
 - **验收命令（按版本目录）**：`node scripts/check-gitee-mirror.mjs --cdn-base https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com/releases/v1.0.15 --full`；通用写法 `--cdn-base <root>/releases/<tag>`，脚本会在后面拼 `Pineglow-Launcher-win-x64-single-file.exe`，不要只传桶根。
 - **版本目录的边界与状态**：同一版本目录只对应一个 tag，正常发版不再互相覆盖；`release.yml` 的 key 已改 `releases/<tag>/`，CDN 步骤已 fail-closed。v1.0.15（run `48372432669`，tag `6632e91`，fail-open）与 v1.0.16（run `48375501212`，tag `e6e80ac`，fail-closed）连续两次按版本目录实发成功：两版对象各异且互不覆盖（v1.0.16 上传后 `releases/v1.0.15/` 的 ETag `74eecd8d…` 未变），各自 manifest / Gitee `update.json` 三方一致，`--full` exit 0；缺 Secrets 分支由本地按步骤原文模拟得到 `exit 1` 与 `cdn-status.json`。OPEN-12 已于 2026-12-10 销项，证据见 `docs/evidence/2026-12-10-open12-v1016/README.md`。
-- **桶根的历史对象**：桶根 `Pineglow-Launcher-win-x64-single-file.exe` 仍是 v1.0.14（ETag `dd699b7a…`），v1.0.13 / v1.0.14 的 Release `manifest.json` 也仍指桶根；依赖 `fallbackUrl` 回 GitHub，属历史遗留，不回改已发布 Release。
+- **桶根的历史对象**：桶根 `Pineglow-Launcher-win-x64-single-file.exe` 仍是 v1.0.14（ETag `dd699b7a…`），仅作历史遗留保留。v1.0.13 / v1.0.14 的 exe 已于 2026-12-10 回补到 `releases/v1.0.13/`（ETag `9184c478…`）与 `releases/v1.0.14/`（ETag `dd699b7a…`），回补工作流 run `48378941539` success；两个 Release 的 `manifest.json` 已改指各自版本目录，sha256 / size 未变。
 
 **建桶参数（备查，重建时用）**
 
