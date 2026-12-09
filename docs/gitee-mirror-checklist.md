@@ -83,7 +83,7 @@ CDN_PUBLIC_BASE=https://<bucket>-<appid>.cos.ap-guangzhou.myqcloud.com
 - 桶策略：`Deny`、`Principal: qcs::cam::anyone:anyone`、`Action: name/cos:GetBucket + name/cos:GetBucketObjectVersions`、`Resource: qcs::cos:ap-guangzhou:uid/<APPID>:<bucket>/*`。
 - 默认域名：`https://<bucket>.cos.ap-guangzhou.myqcloud.com`。
 - 验证：上传 `healthcheck/ping.txt` → 匿名 GET 200；匿名 `?list-type=2` 返回 403；删除测试对象。
-- 状态：**凭证未就绪，待配置**；缺腾讯云 SecretId / SecretKey 与 APPID，建桶参数已定，待凭证就绪后执行。
+- 状态：**凭证未就绪，待配置**；缺腾讯云 SecretId / SecretKey 与 APPID，建桶参数已定，待凭证就绪后执行。凭证配置的可勾选清单见 `docs/open-items.md` §凭证配置步骤。
 
 **上传与校验（本地先跑通，发版轮次再进 workflow）**
 

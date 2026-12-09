@@ -13,7 +13,7 @@
 | ID | 类型 | 状态 | 当前阶段 | 下一步与启动条件 |
 | --- | --- | --- | --- | --- |
 | [OPEN-09](#open-09--旧-curseforge-key-继续有效编排方已接受风险) | 安全 / 风险接受 | **已接受风险** | 旧 Key 仍在公开历史与已发布二进制中，且 CurseForge 侧仍有效（平台无删除入口）。**编排方 2026-11-24 决定接受**，不再尝试吊销 | 仅在以下情况重新评估：配额异常消耗 / Key 被平台封禁 / 平台新增删除入口 / 用户规模显著增长 |
-| [OPEN-10](#open-10--gitee-发布镜像附件上传超时issue-3) | 发布基础设施 / 更新链 | **凭证未就绪，待配置** | 根因已定位（GitHub runner → Gitee 跨国链路）；v1.0.10 / v1.0.11 已本机补传止血；结构预研与 provider 选型完成；缺腾讯云 SecretId / SecretKey 与 APPID，建桶 / 真实上传 / CI 接入未开始 | 先配腾讯云 SecretId / SecretKey 与 APPID（步骤见 §凭证配置步骤）；随后随下一个发版轮次落地：首选 v1.1.0；若 26.4 未上线且有必须发版的修复，则 v1.0.12 维护版 |
+| [OPEN-10](#open-10--gitee-发布镜像附件上传超时issue-3) | 发布基础设施 / 更新链 | **凭证未就绪，待配置** | 根因已定位（GitHub runner → Gitee 跨国链路）；v1.0.10 / v1.0.11 已本机补传止血；结构预研与 provider 选型完成；缺腾讯云 SecretId / SecretKey 与 APPID，建桶 / 真实上传 / CI 接入未开始 | 先配腾讯云 SecretId / SecretKey 与 APPID（可勾选清单见 §凭证配置步骤）；随后随下一个发版轮次落地：首选 v1.1.0；若 26.4 未上线且有必须发版的修复，则 v1.0.12 维护版 |
 
 ## 二、逐项执行与验收
 
@@ -79,22 +79,26 @@
 3. **发版轮次**（需授权）：配置 GitHub Secrets（AccessKey / SecretKey / bucket / 基础 URL）；新增 CDN 上传步骤；manifest 两处 `url` 改为 CDN、`fallbackUrl` 保持 GitHub；`update.json` 仍写 Gitee；`check-gitee-mirror.mjs` 改为按 CDN 校验；上传失败回退 GitHub 并明确降级。
 4. **收尾**：更新 `docs/gitee-mirror-checklist.md` 为 CDN 版；一次真实发版走通后销项。
 
-### 凭证配置步骤（待执行）
+### 凭证配置步骤（可勾选清单）
 
-1. **创建最小权限密钥**：腾讯云控制台 → 访问管理（CAM）→ API 密钥管理，新建子账号或专用 API 密钥；授予 COS 最小权限 `CreateBucket`、`PutBucketACL`、`PutBucketPolicy`、`PutObject`、`GetObject`、`DeleteObject`。建桶完成后回收建桶 / 策略权限，运行密钥只保留 `PutObject` / `GetObject`。
-2. **记录 APPID**：腾讯云账号 ID（APPID）用于桶名 `pineglow-launcher-<APPID>`；桶名全小写，地域 `ap-guangzhou`（备选 `ap-shanghai`）。
-3. **配置本地环境变量**（只配进程 / 用户级，不写入仓库，不提交 `.env`）：
-   - `CDN_S3_ACCESS_KEY=<SecretId>`
-   - `CDN_S3_SECRET_KEY=<SecretKey>`
-   - `CDN_S3_REGION=ap-guangzhou`
-   - `CDN_S3_ADDRESSING=virtual`
-   - `CDN_S3_BUCKET=pineglow-launcher-<APPID>`
-   - `CDN_S3_ENDPOINT=https://pineglow-launcher-<APPID>.cos.ap-guangzhou.myqcloud.com`
-   - `CDN_PUBLIC_BASE=https://pineglow-launcher-<APPID>.cos.ap-guangzhou.myqcloud.com`
-4. **验证凭证（只读）**：用 `coscli` 或 `cos-nodejs-sdk-v5` 做一次 `HeadBucket` / `GetBucket` 只读调用；`publish-cdn.mjs --dry-run` 只校验环境变量是否齐全，不能代替鉴权验证。
-5. **建桶与策略**：按 `docs/gitee-mirror-checklist.md` 第 6 节执行：建桶 → 公有读私有写 → 桶策略显式 Deny 匿名 `GetBucket` / `GetBucketObjectVersions` → 上传 `healthcheck/ping.txt` 验证匿名 GET 200、`?list-type=2` 403 → 删除测试对象。
-6. **发版轮次再接 CI**：把运行密钥写入 GitHub Secrets（至少 `CDN_S3_ACCESS_KEY` / `CDN_S3_SECRET_KEY` / `CDN_S3_BUCKET` / `CDN_S3_ENDPOINT` / `CDN_PUBLIC_BASE`）；非发版轮次不改 `.github/workflows/*`。
-7. **安全边界**：SecretId / SecretKey 不进仓库、不进聊天、不进构建日志；如泄露立即在 CAM 禁用并轮换；建桶用的临时密钥在完成后回收。
+> 完成一项勾一项；勾选状态只用于人工跟踪，不要把 SecretId / SecretKey 的真实值写进本文件。
+
+- [ ] **1. 创建最小权限密钥**：腾讯云控制台 → 访问管理（CAM）→ API 密钥管理，新建子账号或专用 API 密钥；授予 COS 最小权限 `CreateBucket`、`PutBucketACL`、`PutBucketPolicy`、`PutObject`、`GetObject`、`DeleteObject`。建桶完成后回收建桶 / 策略权限，运行密钥只保留 `PutObject` / `GetObject`。
+- [ ] **2. 记录 APPID**：腾讯云账号 ID（APPID）用于桶名 `pineglow-launcher-<APPID>`；桶名全小写，地域 `ap-guangzhou`（备选 `ap-shanghai`）。**不要使用文档示例 `1250000000`；必须从控制台「存储桶列表」复制完整桶名。**
+- [ ] **3. 配置本地环境变量**（只配进程 / 用户级，不写入仓库，不提交 `.env`）：
+  - `CDN_S3_ACCESS_KEY=<SecretId>`
+  - `CDN_S3_SECRET_KEY=<SecretKey>`
+  - `CDN_S3_REGION=ap-guangzhou`
+  - `CDN_S3_ADDRESSING=virtual`
+  - `CDN_S3_BUCKET=pineglow-launcher-<APPID>`
+  - `CDN_S3_ENDPOINT=https://pineglow-launcher-<APPID>.cos.ap-guangzhou.myqcloud.com`
+  - `CDN_PUBLIC_BASE=https://pineglow-launcher-<APPID>.cos.ap-guangzhou.myqcloud.com`
+- [ ] **4. 验证凭证（只读）**：用 `coscli` 或 `cos-nodejs-sdk-v5` 做一次 `HeadBucket` / `GetBucket` 只读调用；`publish-cdn.mjs --dry-run` 只校验环境变量是否齐全，不能代替鉴权验证。
+- [ ] **5. 建桶与策略**：按 `docs/gitee-mirror-checklist.md` 第 6 节执行：建桶 → 公有读私有写 → 桶策略显式 Deny 匿名 `GetBucket` / `GetBucketObjectVersions` → 上传 `healthcheck/ping.txt` 验证匿名 GET 200、`?list-type=2` 403 → 删除测试对象。
+- [ ] **6. 发版轮次再接 CI**：把运行密钥写入 GitHub Secrets（至少 `CDN_S3_ACCESS_KEY` / `CDN_S3_SECRET_KEY` / `CDN_S3_BUCKET` / `CDN_S3_ENDPOINT` / `CDN_PUBLIC_BASE`）；非发版轮次不改 `.github/workflows/*`。
+- [ ] **7. 安全边界**：SecretId / SecretKey 不进仓库、不进聊天、不进构建日志；如泄露立即在 CAM 禁用并轮换；建桶用的临时密钥在完成后回收。
+
+> 7 项全部勾选后，按下方「验收条件」做发版验证；通过后再改 OPEN-10 状态并销项。
 
 ### 预研进度（2026-12-09，分支 `feat/v1.0.12-stage1`）
 
