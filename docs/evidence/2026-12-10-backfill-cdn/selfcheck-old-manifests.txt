@@ -1,0 +1,37 @@
+# 旧版清单回补复核（2026-12-10，UTC+08）
+
+> 生成方式：gh release download <tag> -p manifest.json --clobber → Invoke-WebRequest 下载清单里的 url → Get-FileHash SHA256 → 与清单 sha256/size 比对。
+
+== v1.0.12 ==
+manifest.url   = https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com/releases/v1.0.12/Pineglow-Launcher-win-x64-single-file.exe
+manifest.size  = 53597667
+manifest.sha256= e35d1b7cdae3243f61d312b43935ea8cf9e53ed22d481bd0bad1724cf19ba77f
+HEAD           = HTTP 200 · Content-Length 53597667 · ETag "7f3b0c74b03dd2fa597fb4900a49c58e"
+download       = size 53597667 · sha256 e35d1b7cdae3243f61d312b43935ea8cf9e53ed22d481bd0bad1724cf19ba77f
+match          = True
+
+== v1.0.3 ==
+manifest.url   = https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com/releases/v1.0.3/Pineglow-Launcher-win-x64-single-file.exe
+manifest.size  = 51676641
+manifest.sha256= 685da0ee2733009b46a445c41c8f47454c84155b02f9f77279d81e8f9bf0400d
+HEAD           = HTTP 200 · Content-Length 51676641 · ETag "d7e3cec00bd81fe559d42b3694abb281"
+download       = size 51676641 · sha256 685da0ee2733009b46a445c41c8f47454c84155b02f9f77279d81e8f9bf0400d
+match          = True
+
+== v1.0.0 ==
+manifest.url   = https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com/releases/v1.0.0/Pineglow-Launcher-win-x64-single-file.exe
+manifest.size  = 43989943
+manifest.sha256= 6130db19bbcc8b4d6b606bc1825d824a99a19c72ef2ef7af3ac874515953a999
+HEAD           = HTTP 200 · Content-Length 43989943 · ETag "f1b45c86bc1a4f116451e644559efbd4"
+download       = size 43989943 · sha256 6130db19bbcc8b4d6b606bc1825d824a99a19c72ef2ef7af3ac874515953a999
+match          = True
+
+== 无 exe 资产的版本（无法回补）==
+v1.0.4 assets=LICENSE,manifest.json exeHEAD=404
+v1.0.5 assets=LICENSE,manifest.json exeHEAD=404
+v1.0.6 assets=LICENSE,manifest.json exeHEAD=404
+v1.0.7 assets=LICENSE,manifest.json exeHEAD=404
+v1.0.8 assets=LICENSE,manifest.json exeHEAD=404
+v1.0.9 assets=LICENSE,manifest.json exeHEAD=404
+v1.0.10 assets=LICENSE,manifest.json exeHEAD=404
+v1.0.11 assets=LICENSE,manifest.json exeHEAD=404

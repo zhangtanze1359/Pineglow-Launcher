@@ -1,4 +1,4 @@
-# 历史版本对象回补 + v1.0.17 发版证据（2026-12-10）
+# 历史版本对象回补 + v1.0.17 发版（已撤下）证据（2026-12-10）
 
 ## 一、v1.0.13 / v1.0.14 回补到版本目录
 
@@ -32,6 +32,8 @@ v1.0.14 下载对象 sha256=e3324d52428377b888326eb9fe9e505d07152420f32d41b968a4
 
 ## 二、v1.0.17 从 main 切出实发
 
+> **后续状态（补记）**：该版随后被回退——提交 `18b56e3` 把版本号改回 1.0.16，`release-notes/v1.0.17.md` 由 `c2b24a9` 并入 v1.0.16 说明，GitHub Release 与 tag `v1.0.17` 均已删除；CDN 对象 `releases/v1.0.17/` 仍在桶内。本节保留撤下前的发布事实。
+
 - tag `v1.0.17` → `642159c`（main 的提交，含 `d09f112` 存档恢复修复、v1.0.16 的 fail-closed 发布链、回补工作流、v1.0.17 说明）。
 - Release run `48379727726`：verify / release 两个作业 completed success；上传 51.1 MB / 8.1 秒 / 6898 KB/s，
   `ETag=MD5 一致 61decb2398b3836b…`，对象 `…/releases/v1.0.17/Pineglow-Launcher-win-x64-single-file.exe`。
@@ -41,24 +43,46 @@ v1.0.14 下载对象 sha256=e3324d52428377b888326eb9fe9e505d07152420f32d41b968a4
 - `node scripts/check-gitee-mirror.mjs --tag v1.0.17 --cdn-base <root>/releases/v1.0.17 --full` 七项全绿 exit 0
   （原文见 [selfcheck-v1.0.17-full.txt](selfcheck-v1.0.17-full.txt)）。
 
-## 三、桶内六处对象现状（互不覆盖）
+## 三、桶内对象现状（互不覆盖）
 
 ```text
 桶根 …/Pineglow-Launcher-win-x64-single-file.exe         HTTP 200 · 53597667 · ETag dd699b7a…（v1.0.14 的历史副本，保留）
+releases/v1.0.0/…exe                                     HTTP 200 · 43989943 · ETag f1b45c86…（回补）
+releases/v1.0.3/…exe                                     HTTP 200 · 51676641 · ETag d7e3cec0…（回补）
+releases/v1.0.12/…exe                                    HTTP 200 · 53597667 · ETag 7f3b0c74…（回补）
 releases/v1.0.13/…exe                                    HTTP 200 · 53597667 · ETag 9184c478…（回补）
 releases/v1.0.14/…exe                                    HTTP 200 · 53597667 · ETag dd699b7a…（回补，与桶根字节相同）
 releases/v1.0.15/…exe                                    HTTP 200 · 53597667 · ETag 74eecd8d…
 releases/v1.0.16/…exe                                    HTTP 200 · 53597667 · ETag dfb87995…
-releases/v1.0.17/…exe                                    HTTP 200 · 53597667 · ETag 61decb23…
+releases/v1.0.17/…exe                                    HTTP 200 · 53597667 · ETag 61decb23…（Release/tag 已撤下，对象保留）
 ```
 
-## 边界
+## 四、v1.0.12 及更早可获取版本的回补（2026-12-10）
 
-- 桶根对象保留不删（无 DeleteObject 权限，也不影响任何清单：v1.0.13 / v1.0.14 的清单已改指版本目录）。
-- v1.0.12 及更早的 Release 清单若指桶根，仍会走 `fallbackUrl` 回 GitHub；本次只回补用户会实际用到的最近两版。
-- `backfill-cdn.yml` 是手动触发工具，不参与 `push` / tag 的常规流水线。
+**范围**：按 `gh release list` + `gh api .../releases` 枚举，v1.0.12 及更早**确实挂了 exe 资产**的只有 `v1.0.12`（53,597,667 B）、`v1.0.3`（51,676,641 B）、`v1.0.0`（43,989,943 B）；这三版此前的 `manifest.json` 全部指 GitHub 直链（从未走过 CDN）。
 
-## 四、update.json 被打回的竞态与修复（2026-12-10）
+**上传**（`backfill-cdn.yml`，run `48385635215`，completed success；日志见 [backfill-run-48385635215.log](backfill-run-48385635215.log)）：
+
+```text
+v1.0.12  sha256=e35d1b7cdae3243f… size=53597667  完成 7.2 秒  ETag=MD5 一致 7f3b0c74b03dd2fa…
+v1.0.3   sha256=685da0ee2733009b… size=51676641  完成 6.7 秒  ETag=MD5 一致 d7e3cec00bd81fe5…
+v1.0.0   sha256=6130db19bbcc8b4d… size=43989943  完成 6.2 秒  ETag=MD5 一致 f1b45c86bc1a4f11…
+报告：三对象均 HTTP 200 · 大小一致 · ETag 分别为 7f3b0c74… / d7e3cec0… / f1b45c86…
+```
+
+**清单回写**：分别下载三版 `manifest.json`，只替换 `url` 为 `…/releases/<tag>/Pineglow-Launcher-win-x64-single-file.exe`（`sha256` / `size` / `notes` / `fallbackUrl` 未动），`gh release upload <tag> manifest.json --clobber` 替换资产。留档：[manifest-v1.0.12-new.json](manifest-v1.0.12-new.json)、[manifest-v1.0.3-new.json](manifest-v1.0.3-new.json)、[manifest-v1.0.0-new.json](manifest-v1.0.0-new.json)。
+
+**复核**（重新下载远端清单 → 按清单 url 下载对象 → 全文 SHA-256；原文见 [selfcheck-old-manifests.txt](selfcheck-old-manifests.txt)）：
+
+```text
+v1.0.12 清单 size=53597667 sha=e35d1b7cda…  HEAD 200 · 53597667 · ETag 7f3b0c74…  全文 sha256=e35d1b7cda…  一致=True
+v1.0.3  清单 size=51676641 sha=685da0ee27…  HEAD 200 · 51676641 · ETag d7e3cec0…  全文 sha256=685da0ee27…  一致=True
+v1.0.0  清单 size=43989943 sha=6130db19bb…  HEAD 200 · 43989943 · ETag f1b45c86…  全文 sha256=6130db19bb…  一致=True
+```
+
+**无法回补：v1.0.4 ～ v1.0.11（8 个版本）**——这些 Release 只有 `LICENSE` + `manifest.json`，exe 资产从未上传（`releases/download/<tag>/Pineglow-Launcher-win-x64-single-file.exe` 实测 404）；Gitee 对应 Release 也只有 `vX.zip` / `vX.tar.gz` 源码包，仓库内没有对应二进制。没有原始二进制就不能凭空造一个去满足旧清单的 `sha256` / `size`，因此这八版清单仍指已失效的 GitHub 直链（这是历史遗留，不是本次回补能解决的）。仓库里 `docs/evidence/2026-11-26-n09-r8-recovered/candidate-v109-1.0.9.exe` 只有 53,429,554 B，与 v1.0.9 清单的 53,495,265 B / `fe5a20c2d4…` 不符，属候选构建，未当作发布产物使用。
+
+## 五、update.json 被打回的竞态与修复（2026-12-10）
 
 **现象**：v1.0.17 release 作业在 19:00 左右已写入 update.json（manifestUrlSource=cdn），随后 Gitee 侧出现提交
 `0d940d8  mirror: restore update.json`（19:07:49Z），默认更新源被打回 1.0.16，1.0.16 用户再也看不到 1.0.17。
@@ -76,3 +100,9 @@ releases/v1.0.17/…exe                                    HTTP 200 · 53597667 
 60 秒后本地 `check-gitee-mirror.mjs --tag v1.0.17 --full` 七项全绿 exit 0（Gitee raw 有 `max-age=60` 缓存，复验要避开刚写入的窗口）。
 
 **注**：镜像作业 run `48382535774`（修复后的首次）completed success，且没有再改写 update.json（之后的全链自检仍为 1.0.17）。
+
+## 边界
+
+- 桶根对象保留不删（无 DeleteObject 权限，也不影响任何清单：v1.0.13 / v1.0.14 的清单已改指版本目录）。
+- v1.0.12 / v1.0.3 / v1.0.0 的清单已改指各自版本目录，按 CDN 下载不再触发 `fallbackUrl`；v1.0.4 ～ v1.0.11 因两边都没有 exe 资产，仍只能指向失效的 GitHub 直链（见第四节）。
+- `backfill-cdn.yml` 是手动触发工具，不参与 `push` / tag 的常规流水线。
