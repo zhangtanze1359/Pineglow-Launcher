@@ -12,10 +12,12 @@
  *   node scripts/publish-cdn.mjs --file <exe> --key <key> --dry-run
  *   node scripts/publish-cdn.mjs --verify-only --url <公共读 URL> --expect-sha256 <hex> [--expect-size <bytes>]
  *
- * 环境变量（S3 兼容：AWS S3 / Cloudflare R2 / MinIO；阿里云 OSS、腾讯云 COS 需要其 S3 兼容网关）：
- *   CDN_S3_ENDPOINT     https://s3.amazonaws.com 或 https://<account>.r2.cloudflarestorage.com
- *   CDN_S3_REGION       us-east-1 / auto（R2）
+ * 环境变量（S3 兼容：AWS S3 / Cloudflare R2 / MinIO；腾讯云 COS 用 S3 兼容 + virtual-hosted）：
+ *   CDN_S3_ENDPOINT     https://s3.amazonaws.com、https://<account>.r2.cloudflarestorage.com
+ *                       或 https://<bucket>-<appid>.cos.<region>.myqcloud.com（COS）
+ *   CDN_S3_REGION       us-east-1 / auto（R2）/ ap-guangzhou（COS）
  *   CDN_S3_BUCKET       bucket 名（公共读、禁止列举）
+ *   CDN_S3_ADDRESSING   path（默认，AWS S3 / R2 / MinIO）| virtual（腾讯云 COS / 阿里云 OSS）
  *   CDN_S3_ACCESS_KEY
  *   CDN_S3_SECRET_KEY
  *   CDN_S3_SESSION_TOKEN  可选（临时凭证）
@@ -59,9 +61,12 @@ function hmac(key, data) {
 }
 
 /** AWS SigV4（PUT 对象）。返回可直接用于 fetch 的 headers。 */
-function signPut({ endpoint, region, bucket, key, accessKey, secretKey, sessionToken, payloadHash, now = new Date() }) {
+function signPut({ endpoint, region, bucket, key, accessKey, secretKey, sessionToken, payloadHash, addressing = 'path', now = new Date() }) {
   const url = new URL(endpoint);
-  const canonicalUri = '/' + encodeRfc3986(bucket) + '/' + key.split('/').map(encodeRfc3986).join('/');
+  const encodedKey = key.split('/').map(encodeRfc3986).join('/');
+  // path-style: /<bucket>/<key>（AWS S3 / R2 / MinIO）
+  // virtual-hosted: /<key>，bucket 已在 endpoint 的 Host 里（腾讯云 COS / 阿里云 OSS）
+  const canonicalUri = addressing === 'virtual' ? `/${encodedKey}` : `/${encodeRfc3986(bucket)}/${encodedKey}`;
   const amzDate = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); // YYYYMMDDTHHMMSSZ
   const dateStamp = amzDate.slice(0, 8);
 
@@ -161,10 +166,14 @@ async function main() {
   const secretKey = process.env.CDN_S3_SECRET_KEY || '';
   const sessionToken = process.env.CDN_S3_SESSION_TOKEN || '';
   const publicBase = (process.env.CDN_PUBLIC_BASE || '').replace(/\/$/, '');
+  const addressing = process.env.CDN_S3_ADDRESSING || 'path';
+  if (addressing !== 'path' && addressing !== 'virtual') {
+    fail(`CDN_S3_ADDRESSING 只能是 path 或 virtual，当前为 ${addressing}`, 2);
+  }
 
   if (dryRun) {
-    const signed = signPut({ endpoint: endpoint || 'https://s3.amazonaws.com', region, bucket: bucket || 'bucket', key, accessKey: accessKey || 'AKIA…', secretKey: secretKey || 'secret', sessionToken, payloadHash: sha256 });
-    log(`[dry-run] PUT ${signed.url}`);
+    const signed = signPut({ endpoint: endpoint || 'https://s3.amazonaws.com', region, bucket: bucket || 'bucket', key, accessKey: accessKey || 'AKIA…', secretKey: secretKey || 'secret', sessionToken, addressing, payloadHash: sha256 });
+    log(`[dry-run] PUT ${signed.url}（${addressing} 寻址）`);
     log(`[dry-run] 公共读地址 ${publicBase ? `${publicBase}/${key}` : '(未设置 CDN_PUBLIC_BASE)'}`);
     if (wantJson) console.log(JSON.stringify({ ok: true, dryRun: true, size, sha256, key }, null, 2));
     return;
@@ -175,8 +184,8 @@ async function main() {
   }
   if (!publicBase) fail('缺少 CDN_PUBLIC_BASE（公共读域名）', 2);
 
-  const signed = signPut({ endpoint, region, bucket, key, accessKey, secretKey, sessionToken, payloadHash: sha256 });
-  log(`[1/2] 上传 ${signed.url}`);
+  const signed = signPut({ endpoint, region, bucket, key, accessKey, secretKey, sessionToken, addressing, payloadHash: sha256 });
+  log(`[1/2] 上传 ${signed.url}（${addressing} 寻址）`);
   const started = Date.now();
   const res = await fetch(signed.url, {
     method: 'PUT',

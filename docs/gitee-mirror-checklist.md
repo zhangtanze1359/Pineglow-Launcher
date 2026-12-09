@@ -54,11 +54,31 @@ curl -sL https://gitee.com/ztz1359/pineglow-launcher/raw/master/update.json
 
 目标：exe 走对象存储 / CDN，Gitee 仓库根只保留轻量 `update.json`，绕开 runner → Gitee 的大文件跨国上传。
 
+**选型结论（2026-12-09）：腾讯云 COS，中国大陆地域（广州 / 上海优先），先用默认域名**
+
+- 2024-01-01 后新建的 COS 桶只支持 virtual-hosted style，不支持 path-style；脚本用 `CDN_S3_ADDRESSING=virtual`。
+- 默认域名对任意类型文件不预览、直接下载；exe 可正常分发，只有 apk/ipa 被禁止。更新链下载 exe 不受影响。
+- 默认域名由腾讯云提供，不要求自有域名 / 备案；后续要自定义域名或 CDN 时再备案。
+- 国内用户直连大陆节点，速度优于 R2 / AWS S3；按 55 MB/版本、100 次下载估算，外网下行约 5.5 GB，按 0.5–0.6 元/GB 约 2.75–3.3 元，存储每月不到 1 分钱。
+- 不用阿里云 OSS 大陆桶做首发：2025-03-20 起新用户默认公网域名不能调用大陆桶数据 API，必须绑定已备案 CNAME；适配与备案成本都更高。
+- R2 / AWS S3 保留为海外或应急源，不作国内主源。
+
+**环境变量（腾讯云 COS）**
+
+```bash
+CDN_S3_ENDPOINT=https://<bucket>-<appid>.cos.ap-guangzhou.myqcloud.com
+CDN_S3_REGION=ap-guangzhou
+CDN_S3_BUCKET=<bucket>-<appid>
+CDN_S3_ADDRESSING=virtual
+CDN_S3_ACCESS_KEY=<SecretId>
+CDN_S3_SECRET_KEY=<SecretKey>
+CDN_PUBLIC_BASE=https://<bucket>-<appid>.cos.ap-guangzhou.myqcloud.com
+```
+
 **上传与校验（本地先跑通，发版轮次再进 workflow）**
 
 ```bash
-# 需要 S3 兼容凭证：CDN_S3_ENDPOINT / CDN_S3_REGION / CDN_S3_BUCKET /
-# CDN_S3_ACCESS_KEY / CDN_S3_SECRET_KEY / CDN_PUBLIC_BASE
+# 需要上面的 S3 兼容凭证
 node scripts/publish-cdn.mjs --file <exe> --key releases/vX.Y.Z/Pineglow-Launcher-win-x64-single-file.exe
 
 # 只验证已有地址（不上传）
@@ -76,4 +96,5 @@ node scripts/publish-cdn.mjs --verify-only --url <公共读 URL> --expect-sha256
 **边界**
 
 - 非发版轮次不改 `.github/workflows/*`；CI 接入与 Secrets 配置留到下一个发版轮次。
-- 选型未定（OSS / COS / R2 / S3）；`publish-cdn.mjs` 实现的是 S3 兼容签名，OSS/COS 需确认其 S3 兼容网关或另写适配。
+- `publish-cdn.mjs` 已支持 `path`（AWS S3 / R2 / MinIO，默认）与 `virtual`（COS）两种寻址；阿里云 OSS 还需要 `x-oss-s3-compat` 与 `x-oss-content-sha256`，本轮未接。
+- provider 选定不等于 OPEN-10 销项；还要建 bucket、配凭证、真实上传、国内测速、CI 接入，一次真实发版后才销项。
