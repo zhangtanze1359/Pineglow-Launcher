@@ -57,8 +57,9 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-28 | 手选 Java（W3） | L2 | backlog |
 | T-29 | 日志查看器（W3） | L2 | backlog |
 | T-30 | 多宿主域隔离实施（域注册表/下载任务按 host 实例化） | L2 | backlog |
-| T-31 | T-16 覆盖缺口补测（version_downloading 409、中文 filename*、删除与下载并发） | L3 | backlog |
-| T-32 | 独立复核 L6 的 T-11/T-12/T-17 | L5 | backlog | 只删已合并或明确的过期分支，保留 tag 与 bundle 备份 | `317bd618` 回执 |
+| T-31 | T-16 覆盖缺口补测（2/3：409 与中文 filename* 已完成，并发竞态待 seam） | L3 | in_progress |
+| T-32 | 独立复核 L6 的 T-11/T-12/T-17 | L5 | backlog |
+| T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`） | L2 | backlog | 只删已合并或明确的过期分支，保留 tag 与 bundle 备份 | `317bd618` 回执 |
 
 统计：17 张卡；`backlog` 13、`claimed` 2（T-09、T-14）、`blocked` 1（T-10）、`review` 1（T-16）、其余 0。按车道：L1 3、L2 4、L3 3、L4 2、L5 2、L6 3。
 
@@ -134,6 +135,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 
 | 时间（UTC+8） | 谁 | 改了什么 |
 |---|---|---|
+| 2026-12-10 04:36 | L3 | T-31 2/3：409 三状态 10/10、中文 filename* 2/2、相关类合计 27/27 exit 0（`b35b2ef`）；并发竞态缺测试缝，待 T-33 |
 | 2026-12-10 04:34 | L6 | T-11/T-12/T-17 完成到 review（`e4f583c` 代码、`ebcac64` 证据）；L0 核过提交、工作树、分支 50、tag 18、bundle 330,121,455 B |
 | 2026-12-10 04:30 | L0 | L3 关闭 build server 后，工作树成功移到 `.cindy-worktrees/l3-20261210`；T-16 证据随迁 |
 | 2026-12-10 04:26 | L3 | T-16 PASS（C# 24/24、路由/守卫 32/32、前端 34/34、inventory 550/550），附 3 个覆盖缺口；T-05 blocked（仓库全部 refs 无 ThemeStudio 源码）、T-06 blocked（仍进程级静态 _host，未实现多宿主） |
