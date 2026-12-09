@@ -251,8 +251,9 @@ jobs:
       # runner（westus）→ 广州上行传不完 51 MB，会在传得正欢时被误判失败。
       # 校验用 --verify etag：COS 单段 PUT 的 ETag 就是对象 MD5，等价于全文校验但零下载（跨国链路下省十几分钟）。
       # 密钥走 GitHub Secrets，不进命令行/日志。
-      # 对象名固定在桶根：check-gitee-mirror.mjs --cdn-base 自检把 assetUrl 拼成 ${cdnBase}/${EXE_NAME}，
-      # 两边必须一致；历史版本仍由 GitHub/Gitee Release 归档，COS 只作当前分发缓存。
+      # 对象按版本分目录（OPEN-12）：releases/<版本>/<EXE_NAME>。此前固定在桶根，同一时刻只能对应
+      # 一个版本——2026-12-10 两条会话并行发 v1.0.13 / v1.0.14，后完成者把先完成者覆盖，历史版本的
+      # manifest 里 url 还指着桶根，sha256 就对不上了。自检时传 --cdn-base <桶根>/releases/<tag> 即可。
       # 失败不阻断 GitHub Release（manifest 保持 GitHub 直链），但用 ::error:: 标红，不静默。
       - name: Upload exe to CDN (OPEN-10)
         continue-on-error: true
@@ -267,7 +268,7 @@ jobs:
           CDN_S3_SECRET_KEY: ${{ secrets.CDN_S3_SECRET_KEY }}
           CDN_PUBLIC_BASE: ${{ secrets.CDN_PUBLIC_BASE }}
         run: |
-          $key = 'Pineglow-Launcher-win-x64-single-file.exe'
+          $key = "releases/v${{ steps.version.outputs.version }}/Pineglow-Launcher-win-x64-single-file.exe"
           $exe = 'dist/Pineglow-Launcher-win-x64-single-file.exe'
           $status = [ordered]@{
             secretsPresent = $false
