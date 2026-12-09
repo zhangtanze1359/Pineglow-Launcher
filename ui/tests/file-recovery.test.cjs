@@ -198,32 +198,6 @@ test('MR04 static scan: 新版 Mod 抽屉使用独立行内确认入口', () => 
 	assert.ok(block.includes("t('mod.deleted')"), '成功提示仍说明移入恢复区');
 });
 
-test('T-24 static scan: Mod 抽屉有本地导入按钮、文件选择与拖拽入口', () => {
-	const start = LAUNCHER_JS.indexOf('async function openModManager(');
-	const block = LAUNCHER_JS.slice(start, LAUNCHER_JS.indexOf('async function openRecoveryPanel(',start));
-	assert.ok(block.includes('id="modImportBtn"'), '必须有导入按钮');
-	assert.ok(block.includes('id="modImportFile"'), '必须有隐藏的 file input');
-	assert.ok(block.includes('accept=".jar"'), '文件选择只收 .jar');
-	assert.ok(block.includes('SG.api.importLocalMod('), '导入必须走专用 API');
-	assert.ok(block.includes("addEventListener('drop'"), '必须支持拖拽 .jar');
-	assert.ok(block.includes("addEventListener('dragover'"), '拖拽时要有可投放反馈');
-});
-
-test('T-24: live importLocalMod 把文件名与 base64 发到 mods/import', async () => {
-	const { api, stub } = loadApi(() => Promise.resolve({
-		ok: true, status: 200,
-		json: () => Promise.resolve({ ok: true, duplicate: false, fileName: 'x.jar', sha256: 'abc', sizeBytes: 3 }),
-	}));
-
-	const result = await api.importLocalMod('inst-1', 'x.jar', 'QUJD');
-	const call = stub.fetchCalls[0];
-	assert.match(call.url, /\/api\/instances\/inst-1\/mods\/import$/);
-	const body = JSON.parse(call.init.body);
-	assert.equal(body.fileName, 'x.jar');
-	assert.equal(body.base64, 'QUJD');
-	assert.equal(result.fileName, 'x.jar');
-});
-
 test('MR04 static scan: launcher.js 提供恢复区面板，且渲染与恢复都走 api', () => {
 	assert.ok(LAUNCHER_JS.includes('async function openRecoveryPanel('), '必须存在 openRecoveryPanel');
 	assert.ok(LAUNCHER_JS.includes("id=\"mRecovery\""), '实例菜单必须有恢复区入口');

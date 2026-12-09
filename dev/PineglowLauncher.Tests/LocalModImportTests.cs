@@ -46,6 +46,25 @@ public sealed class LocalModImportTests
 		return ms.ToArray();
 	}
 
+	private static byte[] BuildJarWithEntryName(string entryName)
+	{
+		using MemoryStream ms = new();
+		using (ZipArchive zip = new(ms, ZipArchiveMode.Create, leaveOpen: true))
+		{
+			ZipArchiveEntry meta = zip.CreateEntry("fabric.mod.json");
+			using (Stream writer = meta.Open())
+			{
+				writer.Write(Encoding.UTF8.GetBytes("{\"id\":\"path-test\"}"));
+			}
+			ZipArchiveEntry evil = zip.CreateEntry(entryName);
+			using (Stream writer = evil.Open())
+			{
+				writer.Write(Encoding.UTF8.GetBytes("evil"));
+			}
+		}
+		return ms.ToArray();
+	}
+
 	private static byte[] BuildJarWithBomb()
 	{
 		using MemoryStream ms = new();
@@ -221,6 +240,31 @@ public sealed class LocalModImportTests
 			Assert.NotEqual(200, status);
 			using JsonDocument json = JsonDocument.Parse(body);
 			Assert.Contains("压缩炸弹", json.RootElement.GetProperty("error").GetString());
+			Assert.False(Directory.Exists(Path.Combine(Root, "mods")) && Directory.EnumerateFiles(Path.Combine(Root, "mods")).Any());
+		}
+		finally
+		{
+			try { Directory.Delete(Root, recursive: true); } catch { }
+		}
+	}
+
+	[Theory]
+	[InlineData("../evil.txt")]
+	[InlineData("/evil.txt")]
+	public async Task Import_JarEntryWithIllegalPath_Rejected(string entryName)
+	{
+		Directory.CreateDirectory(Root);
+		try
+		{
+			GameInstance instance = NewInstance();
+			AppConfig config = new() { GameDirectory = Root, Instances = new() { instance }, SelectedInstanceId = instance.Id };
+			await using LocalApiTestHarness harness = await LocalApiTestHarness.StartAsync(config);
+
+			var (status, body) = await ImportAsync(harness, "path-entry.jar", BuildJarWithEntryName(entryName));
+
+			Assert.NotEqual(200, status);
+			using JsonDocument json = JsonDocument.Parse(body);
+			Assert.Contains("非法路径", json.RootElement.GetProperty("error").GetString());
 			Assert.False(Directory.Exists(Path.Combine(Root, "mods")) && Directory.EnumerateFiles(Path.Combine(Root, "mods")).Any());
 		}
 		finally

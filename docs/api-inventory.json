@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-09T19:29:16.455Z",
+  "generated": "2026-12-09T21:13:38.006Z",
   "source": "dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs",
   "routes": [
     {
@@ -149,6 +149,12 @@
     {
       "kind": "Exact",
       "method": "POST",
+      "segments": "5",
+      "label": "重试退出后自动备份"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
       "segments": "6",
       "label": "创建存档备份"
     },
@@ -217,6 +223,12 @@
       "method": "POST",
       "segments": "5",
       "label": "恢复未完成的二分定位"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "5",
+      "label": "导入本地 Mod"
     },
     {
       "kind": "Exact",
