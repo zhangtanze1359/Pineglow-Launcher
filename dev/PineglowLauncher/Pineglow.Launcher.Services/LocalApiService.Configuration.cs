@@ -149,7 +149,7 @@ public static partial class LocalApiService
 		return RequestScope.Write(config, instance, gameDir, wording, requireNoBisect);
 	}
 
-	private static string ResolveGameDirectory(AppConfig config, GameInstance instance)
+	private static string ResolveGameDirectory(AppConfig config, GameInstance? instance)
 	{
 		string dir = instance?.GameDirectory;
 		if (string.IsNullOrWhiteSpace(dir))

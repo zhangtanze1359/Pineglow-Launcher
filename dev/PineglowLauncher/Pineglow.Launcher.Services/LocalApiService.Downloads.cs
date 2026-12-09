@@ -56,7 +56,6 @@ public static partial class LocalApiService
 		}
 
 		AppConfig config = LoadConfig();
-		string gameDir = ResolveGameDirectory(config, null);
 
 		// N10-01：可选 instanceId。给出时下载完成后自动把该实例关联到新版本——
 		// 用户反馈「下载页下载的版本启动不了」的根因就是下载只落文件、从不与实例关联，
@@ -67,6 +66,10 @@ public static partial class LocalApiService
 			// 提前校验实例存在，错误在排队前就报给用户，而不是下载完成后才失败。
 			RequireInstance(config, linkInstanceId);
 		}
+
+		// issue #5（2026-12-09）：下载落点必须跟「要关联的实例」用同一个游戏目录。
+		// 旧实现恒取全局目录，独立目录实例会得到「下载完成已关联，但实例目录里没有版本」的死胡同。
+		string gameDir = ResolveDownloadGameDirectory(config, linkInstanceId);
 
 		DownloadTaskEntry entry;
 		lock (DownloadGate)
@@ -79,6 +82,7 @@ public static partial class LocalApiService
 				Message = "排队中",
 				StartedAt = DateTimeOffset.Now,
 				InstanceId = linkInstanceId,
+				GameDirectory = gameDir,
 				Cancellation = new CancellationTokenSource()
 			};
 			DownloadTasks.Add(entry);
@@ -86,6 +90,18 @@ public static partial class LocalApiService
 
 		_ = Task.Run(() => RunDownloadTaskAsync(entry, gameDir, entry.Cancellation!.Token));
 		await WriteJsonAsync(response, 200, new { ok = true, id = entry.Id, versionId, status = "queued", instanceId = entry.InstanceId });
+	}
+
+	/// <summary>
+	/// 下载落点唯一解析口：给了实例就用实例目录，没给（或实例已被删除）用全局目录。
+	/// 抽成可测方法是为了锁住 issue #5 的不变量——「关联哪个实例，就下载到那个实例的目录」。
+	/// </summary>
+	internal static string ResolveDownloadGameDirectory(AppConfig config, string? instanceId)
+	{
+		GameInstance? instance = string.IsNullOrWhiteSpace(instanceId)
+			? null
+			: config.Instances.FirstOrDefault(x => x.Id == instanceId);
+		return ResolveGameDirectory(config, instance);
 	}
 
 	private static async Task RunDownloadTaskAsync(DownloadTaskEntry entry, string gameDir, CancellationToken ct)
@@ -312,7 +328,20 @@ public static partial class LocalApiService
 			return;
 		}
 		RemoveQueuedDownload(entry.Id);
-		string gameDir = ResolveGameDirectory(LoadConfig(), null);
+		// issue #5：续传沿用任务创建时确定的目标目录；内存任务丢失后从队列重建时，
+		// 按 instanceId 重新解析（实例已删除则回退全局目录，不把任务卡死）。
+		AppConfig resumeConfig = LoadConfig();
+		if (string.IsNullOrWhiteSpace(entry.GameDirectory))
+		{
+			GameInstance? targetInstance = null;
+			if (!string.IsNullOrWhiteSpace(entry.InstanceId))
+			{
+				try { targetInstance = RequireInstance(resumeConfig, entry.InstanceId); }
+				catch (InvalidOperationException) { /* 实例已删除：回退全局目录 */ }
+			}
+			entry.GameDirectory = ResolveGameDirectory(resumeConfig, targetInstance);
+		}
+		string gameDir = entry.GameDirectory;
 		CancellationTokenSource cts = entry.Cancellation!;
 		_ = Task.Run(() => RunDownloadTaskAsync(entry, gameDir, cts.Token));
 		await WriteJsonAsync(response, 200, new { ok = true, id = entry.Id, status = "queued" });
