@@ -1,6 +1,6 @@
 # 遗留开放项
 
-本页是项目唯一的遗留事项清单，当前保留 **3 项**（OPEN-09 旧 Key 风险、OPEN-10 Gitee 发布镜像上传超时、OPEN-11 Carlos 门禁缺已合并改动负对照支持）；OPEN-02、OPEN-03、OPEN-04、OPEN-05、OPEN-07、OPEN-08 均已销项并移出。文档整理日期：**2026-12-09（UTC+08）**。
+本页是项目唯一的遗留事项清单，当前保留 **3 项**（OPEN-09 旧 Key 风险、OPEN-11 Carlos 门禁缺已合并改动负对照支持、OPEN-12 CDN 对象名固定桶根导致版本互相覆盖）；**OPEN-10（CDN 发布链）已于 2026-12-10 实发验收后销项并移出**；OPEN-02、OPEN-03、OPEN-04、OPEN-05、OPEN-07、OPEN-08 此前均已销项。文档整理日期：**2026-12-10（UTC+08）**。
 
 > **证据边界**：OPEN-05 已于 2026-11-23 完成技术复验、合入、目标分支参数行为确认与销项复核（技术 41/41），其「合入早于批准」的顺序偏差经编排方[正式决定追认](handoff/DECISION-2026-11-23-open05-approval-order.md)后销项，证据见 [OPEN-05 执行证据](evidence/2026-11-22-open05/README.md)。OPEN-02 已于 2026-11-22 经 Codex 第 4 轮独立复验通过后合入 `main@8827b71`，按规则移出，证据见 [OPEN-02 执行证据](evidence/2026-11-22-open02/README.md)。**OPEN-04 已于 2026-11-23 经编排方签定销项**：技术复跑未复现，7 轮独立复核均未推翻该结论，接受其覆盖与风险说明，证据见 [OPEN-04 销项决定](handoff/DECISION-2026-11-23-open04-closeout.md) 与 [OPEN-04 复跑证据](evidence/2026-11-23-open04/README.md)。**OPEN-03 已于 2026-11-23 销项并已实际发布**：v1.0.6 已打 tag 并创建 Release，独立复核经编排方授权豁免（非独立复核结论），见 [OPEN-03 销项签定](handoff/DECISION-2026-11-23-open03-closeout.md) 与 [发布后验证](evidence/2026-11-23-v106-release/README.md)。**OPEN-08 已于 2026-11-24 销项**：内嵌 Key 改为构建期注入，源码树零字面量；3 轮复核累计 7 条问题全部修复并实测，**三轮均未给 PASS，由编排方裁定接受**，见 [OPEN-08 销项决定](handoff/DECISION-2026-11-24-open08-closeout.md)。**OPEN-07 已于 2026-11-24 销项**：Gitee 主源从 404 修复为 200（旧 token 失效所致，非「未做」），产品经默认链成功取到清单且 `usedFallback=False`，见 [OPEN-07 修复记录](evidence/2026-11-24-open07/README.md)。**OPEN-09 已于 2026-11-24 登记**：旧 CurseForge Key 经评估**编排方决定接受其继续有效**（CurseForge 后台不提供删除入口），见 [决定记录](handoff/DECISION-2026-11-24-old-key-accepted.md)。
 >
@@ -8,12 +8,13 @@
 
 ## 一、优先级与执行总览
 
-建议顺序：**OPEN-10**（随下一个发版轮次落地）→ **OPEN-09**（风险接受型，无立即动作）。
+建议顺序：**OPEN-12**（下一轮发版随版本分目录修正）→ **OPEN-11**（门禁侧定夺）→ **OPEN-09**（风险接受型，无立即动作）。
 
 | ID | 类型 | 状态 | 当前阶段 | 下一步与启动条件 |
 | --- | --- | --- | --- | --- |
 | [OPEN-09](#open-09--旧-curseforge-key-继续有效编排方已接受风险) | 安全 / 风险接受 | **已接受风险** | 旧 Key 仍在公开历史与已发布二进制中，且 CurseForge 侧仍有效（平台无删除入口）。**编排方 2026-11-24 决定接受**，不再尝试吊销 | 仅在以下情况重新评估：配额异常消耗 / Key 被平台封禁 / 平台新增删除入口 / 用户规模显著增长 |
-| [OPEN-10](#open-10--gitee-发布镜像附件上传超时issue-3) | 发布基础设施 / 更新链 | **建桶完成，待凭证与发版接入** | 根因已定位（GitHub runner → Gitee 跨国链路）；v1.0.10 / v1.0.11 已本机补传止血；provider 选型完成；**2026-12-09 已在控制台建桶 `pineglow-launcher-1555369029`（广州、公有读私有写、单 AZ、版本控制关闭），匿名列举 403 / 匿名读对象 404 NoSuchKey 验证通过**；真实上传与 CI 接入待 SecretId / SecretKey | 先配腾讯云 SecretId / SecretKey（可勾选清单见 §凭证配置步骤），用 `publish-cdn.mjs` 真实上传并复算 SHA-256；随后随下一个发版轮次落地：首选 v1.1.0；若 26.4 未上线且有必须发版的修复，则 v1.0.12 维护版 |
+| [OPEN-10](#open-10--gitee-发布镜像附件上传超时issue-3) | 发布基础设施 / 更新链 | **已销项（2026-12-10）** | CDN 发布链已在真实发版跑通：v1.0.13（run `48358442248`）与 v1.0.14（run `48359025027`）均上传成功、ETag=MD5 校验通过、Gitee `update.json` 写入成功；本地 `check-gitee-mirror.mjs --cdn-base … --full` 七项全绿（exit 0） | 见下方销项记录；遗留的对象名覆盖问题转入 [OPEN-12](#open-12--cdn-对象名固定桶根导致版本互相覆盖2026-12-10) |
+| [OPEN-12](#open-12--cdn-对象名固定桶根导致版本互相覆盖2026-12-10) | 发布基础设施 / 更新链 | **已登记，待下一轮发版修正** | 桶根对象名固定为 `Pineglow-Launcher-win-x64-single-file.exe`，同时只能对应一个版本；并行发版时后完成者覆盖先完成者，历史 Release 的 `manifest.json` 会与新对象对不上 | 下一轮发版改为按版本分目录 `releases/<tag>/<exe>`，同步改 `publish-cdn.mjs` 的 `--key`、`release.yml` 与 `check-gitee-mirror.mjs --cdn-base` 口径 |
 
 ## 二、逐项执行与验收
 
@@ -55,7 +56,20 @@
 
 ### 状态与影响
 
-- 状态：**建桶完成，凭证配通，CI 已接入，待一次真实发版销项**。根因已定位，止血已完成；provider 选型与预研脚本完成；2026-12-09 控制台建桶并匿名验证；2026-12-10 子账号 `zane` 的 CAM 策略 `PineglowReleaseCOS` resource 修正为 `uid/<APPID>` 后 `healthcheck/ping.txt` 真实 PUT / GET 均 200；同日 GitHub Secrets 配齐 7 项、`release.yml` 接入 CDN 上传（exe 走 COS，Gitee 仅写轻量 update.json），本地校验 YAML / manifest 改写 / 匿名 SHA-256 均通过。**OPEN-10 仍不销项——须等一次真实发版跑通 CDN 链路。**
+- 状态：**已销项（2026-12-10，实发验收通过）**。根因已定位，止血已完成；provider 选型与预研脚本完成；2026-12-09 控制台建桶并匿名验证；2026-12-10 子账号 `zane` 的 CAM 策略 `PineglowReleaseCOS` resource 修正为 `uid/<APPID>` 后 `healthcheck/ping.txt` 真实 PUT / GET 均 200；同日 GitHub Secrets 配齐 7 项、`release.yml` 接入 CDN 上传（exe 走 COS，Gitee 仅写轻量 update.json）。**真实发版跑通：v1.0.13（run `48358442248`）与 v1.0.14（run `48359025027`）均 `uploaded=true`、ETag=MD5 一致、Gitee `update.json` 写入成功；本地 `check-gitee-mirror.mjs --cdn-base … --full` 七项全绿 exit 0。** 证据见 [OPEN-10 实发验收证据](evidence/2026-12-10-open10/README.md)。
+
+#### 销项记录（2026-12-10）
+
+| 环节 | 证据 |
+| --- | --- |
+| 第一次运行 | run `48349082557` `release` 失败：缺 `release-notes/v1.0.13.md`，`get-release-notes.ps1` 抛错（verify 通过） |
+| 第二次运行 | run `48354615270` 作业成功但 CDN 未上传：`cdn-status.json` = `uploaded:false`、`node exit 2`、`fetch failed` at `publish-cdn.mjs:194` |
+| 修复 | `publish-cdn.mjs` PUT 改 `node:https` 流式（120 秒无进展才中止，每 10 MB 打速率）；CI 改 `--verify etag`（COS ETag=MD5，零下载全文校验）；`release.yml` 加 `timeout-minutes: 45` |
+| 第三次运行（v1.0.13） | run `48358442248`：`verify` 3m58s/成功，`release` 全绿；上传 **875.1 秒、60 KB/s**，`ETag=MD5 一致 9184c478…`；Gitee `update.json` 写入成功 |
+| 并行发版（v1.0.14） | run `48359025027` 全绿；上传 **870.8 秒、60 KB/s**，`ETag=MD5 一致 dd699b7a…`；桶内最终对象与清单均为 1.0.14 |
+| 独立复验 | `check-gitee-mirror.mjs --cdn-base https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com --full` → 版本/大小/SHA256/CDN 归属/可达/全文 SHA256 七项全绿，exit 0 |
+| 根因（传输层） | undici `fetch` 默认 `headersTimeout=300s`；实测 runner→COS 上行 58–60 KB/s，51.1 MB 需 ~870 秒，300 秒必被中止。同一带宽下 53 MB 需 ~890 秒，也正是 v1.0.10/v1.0.11 撞 Gitee 900 秒超时的原因 |
+
 - 桶信息（2026-12-09 创建）：`pineglow-launcher-1555369029`，`ap-guangzhou`，默认域名 `https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com`；访问权限公有读私有写、单 AZ、版本控制关闭。匿名 `GET /` → `403 AccessDenied`；匿名 `GET /__cindy_probe_does_not_exist__.txt` → `404 NoSuchKey`（桶不存在会返回 `NoSuchBucket`，故同时证明桶存在且匿名可读对象）。
 - 现象：`release.yml` 的 `Mirror to Gitee (optional)` 步骤在 GitHub runner 上传 53 MB exe 时两次各 900 秒超时（0 字节）；该步为 optional，整条 run 仍记 `success`，只有一行 `::error::`。
 - 影响：附件未上传 → manifest 未改写 → Gitee 仓库根 `update.json` 未更新。客户端更新链「配置源 → Gitee `update.json` → GitHub `manifest.json`」**首个成功即停**，所以 1.0.9 及更早的用户曾静默收不到 1.0.10 / 1.0.11，界面显示「已是最新」而不是报错。
@@ -89,7 +103,7 @@
 - [ ] **3. 配置本地环境变量**：按下方「第 3 步 .env 示例模板」创建本地 `.env`（放在仓库外），或直接设进程 / 用户级变量；**不要把 `.env` 放进仓库或提交**。
 - [ ] **4. 验证凭证与发布链路**：2026-12-10 已跑通 `healthcheck/ping.txt` 签名 PUT（200）与带签名 GET 读回（200，内容 `ping`），证明凭证与最小权限策略生效。剩余：真实 exe 上传 + `--verify-only` + `check-gitee-mirror --cdn-base … --full` 待发版轮次验收；`--dry-run` 不能代替鉴权验证。
 - [x] **5. 建桶与策略**：建桶完成（2026-12-09）：公有读私有写、单 AZ、版本控制关闭；匿名 `GET /` 返回 `403 AccessDenied`（列举已禁止），匿名 `GET /__cindy_probe_does_not_exist__.txt` 返回 `404 NoSuchKey`（匿名可读对象）。未单独加 Deny 策略——控制台预设已实测禁止匿名列举；若后续调整权限需复查。`healthcheck/ping.txt` 上传（PUT 200）与读回（GET 200）已于 2026-12-10 补做通过。失败回滚见下方「第 5 步 失败回滚方案」。
-- [x] **6. CI 接入（2026-12-10 完成）**：7 项 Secrets（`CDN_S3_ENDPOINT` / `CDN_S3_REGION` / `CDN_S3_BUCKET` / `CDN_S3_ADDRESSING` / `CDN_S3_ACCESS_KEY` / `CDN_S3_SECRET_KEY` / `CDN_PUBLIC_BASE`）已写入 GitHub 仓库（值不进仓库/日志）；`release.yml` 新增「Upload exe to CDN」步骤（失败用 `::error::` 标红但不阻断 Release），Gitee 镜像改为只写轻量 update.json（不再传 53MB exe）。本地验证：YAML 语法、manifest 改写+fallbackUrl、匿名 SHA-256 校验通过。**待一次真实发版按下方「第 6 步 验收勾选清单」独立复验后才可销项 OPEN-10。**
+- [x] **6. CI 接入（2026-12-10 完成，同日实发验收）**：7 项 Secrets（`CDN_S3_ENDPOINT` / `CDN_S3_REGION` / `CDN_S3_BUCKET` / `CDN_S3_ADDRESSING` / `CDN_S3_ACCESS_KEY` / `CDN_S3_SECRET_KEY` / `CDN_PUBLIC_BASE`）已写入 GitHub 仓库（值不进仓库/日志）；`release.yml` 新增「Upload exe to CDN」步骤（失败用 `::error::` 标红但不阻断 Release），Gitee 镜像改为只写轻量 update.json（不再传 53MB exe）。**真实发版按「第 6 步 验收勾选清单」复验通过**：v1.0.13 / v1.0.14 两次运行 `uploaded=true`、ETag=MD5 一致；本地 `--full` 七项全绿。
 - [ ] **7. 安全边界**：SecretId / SecretKey 不进仓库、不进聊天、不进构建日志；如泄露立即在 CAM 禁用并轮换；建桶用的临时密钥在完成后回收。
 
 > 7 项全部勾选后，按下方「验收条件」做发版验证；通过后再改 OPEN-10 状态并销项。
@@ -298,9 +312,9 @@ curl.exe -s -o NUL -w "missing=%{http_code}\n" "$Base/__open10_missing__.txt"
 - 已升级 `scripts/check-gitee-mirror.mjs`：新增 `--cdn-base`（校验清单 `url` 前缀 + CDN 附件可达 + 字节数）与 `--full`（全文 SHA-256）。
 - 已更新 `docs/gitee-mirror-checklist.md` 第 6 节：CDN 上传/自检命令与边界。
 - **provider 选型已定（2026-12-09）**：腾讯云 COS 中国大陆 + 默认域名；`publish-cdn.mjs` 新增 `CDN_S3_ADDRESSING=virtual`，按 virtual-hosted 签名。
-- **CI 接入（2026-12-10 完成）**：7 项 Secrets 配齐；`release.yml` 新增 CDN 上传步骤 + Gitee 仅写轻量 update.json；`publish-cdn.mjs` 修掉 Node 24 `process.exit()` 与 keep-alive 竞争导致的退出码 127 误判。本地校验通过，待真实发版销项。桶参数与匿名验证见 `docs/gitee-mirror-checklist.md` 第 6 节。
+- **CI 接入（2026-12-10 完成）**：7 项 Secrets 配齐；`release.yml` 新增 CDN 上传步骤 + Gitee 仅写轻量 update.json；`publish-cdn.mjs` 修掉 Node 24 `process.exit()` 与 keep-alive 竞争导致的退出码 127 误判；**同日再修传输层**：`fetch`（undici）默认 300 秒响应头超时，runner→COS 实测只有 58–60 KB/s，51.1 MB 需 ~870 秒，改为 `node:https` 流式上传 + 120 秒无进展才中止，CI 校验改用 `--verify etag`（COS ETag=MD5）。桶参数与匿名验证见 `docs/gitee-mirror-checklist.md` 第 6 节。
 - **建桶核验（2026-12-09）**：早期对口头提供的 `pineglow-launcher-1250000000`、`pineglow-launcher-1318456789`、`pineglow-launcher-1318000001` 三个桶名做匿名探测，广州 / 上海 / 北京 / 成都 / 南京 / 重庆均返回 `NoSuchBucket`；随后控制台确认实际桶 `pineglow-launcher-1555369029`，匿名列举 403 / 匿名读对象通过，详见「状态与影响」。
-- **状态**：**建桶完成、凭证配通、CI 已接入、本地校验通过，待一次真实发版销项**；结构预研 + provider 选型 + CI 接入均完成；OPEN-10 暂不销项，等真实 CDN 链路跑通。
+- **状态**：**已销项（2026-12-10 实发验收通过）**；结构预研 + provider 选型 + CI 接入 + 真实发版全部完成。遗留的对象名覆盖问题转入 [OPEN-12](#open-12--cdn-对象名固定桶根导致版本互相覆盖2026-12-10)。
 
 ### 验收条件
 
@@ -380,7 +394,7 @@ node scripts/check-release-consistency.cjs
 1. 执行者不为自己签署独立验收；独立复验使用目标基线和可复核的原始输出。
 2. 区分技术验证、独立复验、合入批准、目标分支落地及阶段 / 发布批准，不以其中一项替代其他项。
 3. 满足对应事项的销项条件后，确认变更已在目标分支，再从本页移除。提交信息记录销项依据；历史交接和原始证据保留，不删除日志。
-4. 清单整理后已获授权按 OPEN-02 → OPEN-05 → OPEN-04 → OPEN-03 推进实际工作；后续又处理了 OPEN-08（CurseForge Key 构建期注入）与 OPEN-07（Gitee 更新主源修复）。**上述六项均已完成并移出；2026-12-09 新增 OPEN-10（Gitee 发布镜像），为当前唯一未关闭的技术项**。目录外写入及命令执行仍按具体操作确认，拒绝后不自动重试。推送、打 tag 和发布不因这一推进授权自动获准。
+4. 清单整理后已获授权按 OPEN-02 → OPEN-05 → OPEN-04 → OPEN-03 推进实际工作；后续又处理了 OPEN-08（CurseForge Key 构建期注入）与 OPEN-07（Gitee 更新主源修复）。**上述六项均已完成并移出；2026-12-09 新增 OPEN-10（Gitee 发布镜像）已于 2026-12-10 实发验收后销项；同日新增 OPEN-12（CDN 对象名覆盖），为当前未关闭的发版基础设施项**。目录外写入及命令执行仍按具体操作确认，拒绝后不自动重试。推送、打 tag 和发布不因这一推进授权自动获准。
 5. **合入顺序**：需写入目标分支的改动，应先在隔离工作树完成并取得独立复验与批准，批准后方可落地目标分支（OPEN-05 曾发生「合入早于批准」的顺序偏差，经编排方[正式决定追认](handoff/DECISION-2026-11-23-open05-approval-order.md)；该追认是针对已发生偏差的处理，不构成流程放宽）。
 
 ## OPEN-11 · Carlos 门禁缺「已合并改动」负对照支持（2026-12-09）
@@ -390,3 +404,11 @@ node scripts/check-release-consistency.cjs
 - **证据**（会话 `5ae116ba-…`、本会话审计卡 `card_ts=1796805230424`，工作目录 `D:/Projects/松光启动器`）：`carlos_verify run` exitCode=0、输出 `44aecadc…` + `VERIFY_OK`；手工负对照删 `AGENTS.md:115` 整行 → exit 1 `Error: AGENTS.md missing entry`，`cp` 还原 → exit 0，md5 `32eafca69babeca013dc281a3ba5337e` 与基线一致且 `git diff -- AGENTS.md` 无输出；自动 `falsify` 返回 `verdict=vacuous`（before/after 均 exit 0、hash 同为 `6879d29f…`，`restore checked=4 mismatched=[]`）；`verdict PASS` 被拒原文「负对照未通过（vacuous）…不能记录 PASS 裁定」。双轴 standards/spec 已 PASS 并绑定该 `card_ts`，但 `verdict=null`。另：跨会话 `claim` 双向实测均为 `SESSION_MISMATCH`（卡片 per-session），外部 auditor 会话无法直接给 owner 卡落裁定。
 - **下一步**：二选一，由编排方 / 门禁侧定夺——① **门禁侧改**：`flow_falsify` 增加已合并改动模式，以目标提交父链的改动前内容为 baseline（如 `9eae578^` 无 AGENTS 条目、`44aecad^` 无三份工件），或认可附还原证明（前后退出码 + md5 + `git diff` 为空）的手工负对照记录；② **授权 bypass**：编排方明确授权对本类已合并纯文档改动免检落裁定，并留痕。未获上述任一处理前，不通过回改工作区文件制造基线的方式凑 `falsify` 通过。
 - **完成条件**：对已合并 main 的改动，在不伪造派发基线的前提下，负对照能得出「改动前失败（exit 1）、改动后通过（exit 0）」的可审计回执并据此记录 `verdict`；或 bypass 授权留痕后裁定落版。销项时附实测会话 id、card_ts 与回执字段。
+
+## OPEN-12 · CDN 对象名固定桶根导致版本互相覆盖（2026-12-10）
+
+- **状态**：已登记，待下一轮发版修正（本条为 2026-12-10 实发验收时实测暴露；不改变 OPEN-09 / OPEN-11 的状态）。
+- **现象**：`release.yml` 把 exe 固定传到桶根 `Pineglow-Launcher-win-x64-single-file.exe`，同一时刻只可能对应一个版本。2026-12-10 两条会话分别在 17:11（v1.0.13）与 17:13（v1.0.14）推 tag，两次运行并行上传同一 key，v1.0.14 晚 85 秒完成，桶内最终对象是 v1.0.14（`sha256=e3324d52…`），v1.0.13 的对象被覆盖。
+- **影响**：① 历史 Release 的 `manifest.json` 里 `url` 仍指向桶根，被新版本覆盖后其 sha256 会对不上（客户端只能靠 `fallbackUrl` 回 GitHub）；② 复验若正好卡在两个发版之间，`check-gitee-mirror.mjs` 会读到「清单是 A、对象是 B」的中间态并报 SHA 不一致（2026-12-10 已实际撞上一次，随后按最新版重跑 exit 0）。
+- **建议修法（下一轮发版）**：对象键改为按版本分目录 `releases/<tag>/<exe>`；`release.yml` 传 `--key releases/${tag}/…`；自检与自检文档改用 `--cdn-base <root>/releases/<tag>`；历史 Release 的 manifest 保持指回各自版本目录。
+- **完成条件**：新版本发布后 `releases/<tag>/` 下对象与 manifest、Gitee `update.json` 三方一致；连续两次发版互不覆盖；`check-gitee-mirror.mjs --cdn-base <root>/releases/<tag> --full` exit 0。

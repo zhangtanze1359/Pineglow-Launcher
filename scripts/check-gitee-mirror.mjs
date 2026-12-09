@@ -29,6 +29,10 @@
 import { createHash } from 'node:crypto';
 
 const GH_API = 'https://api.github.com/repos/zhangtanze1359/Pineglow-Launcher';
+// 匿名调 GitHub API 是 60 次/小时的额度，连续复验很容易撞 403（X-RateLimit-Remaining: 0）。
+// 给了 token 就用（只加在 api.github.com 请求上），不给仍按匿名跑。
+const GITHUB_TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
+const githubAuth = GITHUB_TOKEN ? { Authorization: `Bearer ${GITHUB_TOKEN}` } : {};
 const GITEE_REPO = 'https://gitee.com/ztz1359/pineglow-launcher';
 const GITEE_UPDATE = `${GITEE_REPO}/raw/master/update.json`;
 const EXE_NAME = 'Pineglow-Launcher-win-x64-single-file.exe';
@@ -50,9 +54,10 @@ function record(name, ok, detail) {
 async function fetchJson(url, { headers = {}, timeoutMs = 30000 } = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const auth = url.startsWith('https://api.github.com') ? githubAuth : {};
   try {
     const res = await fetch(url, {
-      headers: { 'User-Agent': 'pineglow-mirror-check', Accept: 'application/vnd.github+json', ...headers },
+      headers: { 'User-Agent': 'pineglow-mirror-check', Accept: 'application/vnd.github+json', ...auth, ...headers },
       signal: controller.signal,
       redirect: 'follow',
     });

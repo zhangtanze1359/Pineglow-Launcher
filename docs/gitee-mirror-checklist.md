@@ -86,8 +86,17 @@ CDN_PUBLIC_BASE=https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.c
   - `GET /__cindy_probe_does_not_exist__.txt` → **404 NoSuchKey**；若桶不存在会返回 `NoSuchBucket`，因此该结果同时证明桶存在且匿名可读对象（公有读生效）。
 - 桶策略显式 Deny：控制台预设已实测禁止匿名列举，暂未单独加，后续若调整权限需复查。
 - 真实上传与 SHA-256 复核：2026-12-10 已完成（`healthcheck/ping.txt` + `sigv4-probe.txt` 签名 PUT 200、匿名 GET 200、SHA-256 一致）。
-- GitHub Secrets 与 workflow 接入（2026-12-10 完成）：7 项 CDN Secrets 已配齐；`release.yml` 新增「Upload exe to CDN」步骤（exe 上传 COS，key 固定为桶根 `Pineglow-Launcher-win-x64-single-file.exe`，上传后脚本匿名复算 SHA-256），并把 manifest.url 改写为 CDN 直链、fallbackUrl 保留 GitHub；Gitee 镜像步骤改为只写轻量 update.json、不再上传 53MB exe。待一次真实发版按下方口径验收后才销项 OPEN-10。
+- GitHub Secrets 与 workflow 接入（2026-12-10 完成，同日实发验收通过）：7 项 CDN Secrets 已配齐；`release.yml` 新增「Upload exe to CDN」步骤（exe 上传 COS，key 固定为桶根 `Pineglow-Launcher-win-x64-single-file.exe`，上传后用 `--verify etag` 校验），并把 manifest.url 改写为 CDN 直链、fallbackUrl 保留 GitHub；Gitee 镜像步骤改为只写轻量 update.json、不再上传 53MB exe。验收结果见 `docs/open-items.md` 的 OPEN-10 销项记录。
 - 凭证配置的可勾选清单见 `docs/open-items.md` §凭证配置步骤。
+
+**6.1 传输层实测与口径（2026-12-10）**
+
+- **不要在 CI 里用 `fetch` 传大文件**：Node 的 `fetch`（undici）默认 `headersTimeout = 300s`（发出请求 → 收到响应头）。GitHub runner（westus）→ 广州 COS 实测上行 **58–60 KB/s**，51.1 MB 需要 **~870 秒**，300 秒必被中止并抛 `TypeError: fetch failed`，看起来像「上传失败」，其实只传到一半。`publish-cdn.mjs` 已改为 `node:https` 流式 PUT，只在 `--idle-timeout`（默认 120 秒）内**完全无进展**时才中止，每 10 MB 打印一次 KB/s。
+  - 同一带宽也能解释旧问题：53 MB 需要 ~890 秒，正好卡在 Gitee 那步的 900 秒超时线上。
+- **CI 校验用 `--verify etag`**：COS 单段 PUT 的 `ETag` 就是对象 MD5（`healthcheck/ping.txt`、`healthcheck/selftest.txt` 均实测一致）。比 Content-Length + ETag 等价于全文校验，且**不用把 51 MB 再从广州下载回 runner**（那又是十几分钟）；国内链路上复核仍用 `--full` 做全文 SHA-256。
+- **自检加 token**：`check-gitee-mirror.mjs` 支持 `GITHUB_TOKEN` / `GH_TOKEN`（只加在 `api.github.com` 请求上）。匿名是 60 次/小时，连续复验很容易 403（`X-RateLimit-Remaining: 0`），别误判成数据不一致。
+- **验收命令（对象名固定在桶根时）**：`node scripts/check-gitee-mirror.mjs --cdn-base https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com --full`；改成按版本分目录后（见 OPEN-12）用 `--cdn-base <root>/releases/<tag>`。
+- **固定桶根的边界**：同一时刻只能对应一个版本，并行发版会互相覆盖，历史 Release 的 manifest 会与新对象对不上——已登记 OPEN-12，下一轮发版改 `releases/<tag>/`。
 
 **建桶参数（备查，重建时用）**
 
