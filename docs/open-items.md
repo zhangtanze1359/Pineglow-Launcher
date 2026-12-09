@@ -103,6 +103,7 @@
 - 已更新 `docs/gitee-mirror-checklist.md` 第 6 节：CDN 上传/自检命令与边界。
 - **provider 选型已定（2026-12-09）**：腾讯云 COS 中国大陆 + 默认域名；`publish-cdn.mjs` 新增 `CDN_S3_ADDRESSING=virtual`，按 virtual-hosted 签名。
 - **未做**：bucket 与凭证、真实上传、CI 接入（非发版轮次不动 workflow）。建桶参数已写入 `docs/gitee-mirror-checklist.md` 第 6 节，待腾讯云 SecretId / SecretKey 与 APPID 后执行。
+- **建桶核验（2026-12-09）**：对口头提供的 `pineglow-launcher-1250000000`、`pineglow-launcher-1318456789`、`pineglow-launcher-1318000001` 三个桶名做匿名探测，广州 / 上海 / 北京 / 成都 / 南京 / 重庆均返回 `NoSuchBucket`；未登记任何实际桶名，待控制台截图或 SecretId / SecretKey 后重试。
 - **状态**：**凭证未就绪，待配置**；结构预研 + provider 选型完成，建桶 / 真实上传 / CI 接入未开始，待腾讯云 SecretId / SecretKey 与 APPID 配齐后随下一个发版轮次落地销项。
 
 ### 验收条件
