@@ -155,10 +155,28 @@ internal sealed class LocalApiTestHarness : IAsyncDisposable
 	}
 
 	/// <summary>
+	/// 只在个别用例里替换出站客户端等宿主依赖；配置存储与三个存储根仍由夹具统一重定向。
+	/// </summary>
+	public static async Task<LocalApiTestHarness> StartAsync(
+		AppConfig initial,
+		Func<HostDependencies, HostDependencies>? mutateHostDependencies)
+	{
+		return await StartAsync(new RouteTestMemoryConfigStore(initial), initial, mutateHostDependencies).ConfigureAwait(false);
+	}
+
+	/// <summary>
 	/// MR03 补测新增重载：允许调用方传入自己的 IConfigStore，
 	/// 用于对照「夹具存储 vs 生产语义存储」的差异。既有调用方一律走上面的重载，行为不变。
 	/// </summary>
 	public static async Task<LocalApiTestHarness> StartAsync(IConfigStore store, AppConfig initial)
+	{
+		return await StartAsync(store, initial, mutateHostDependencies: null).ConfigureAwait(false);
+	}
+
+	public static async Task<LocalApiTestHarness> StartAsync(
+		IConfigStore store,
+		AppConfig initial,
+		Func<HostDependencies, HostDependencies>? mutateHostDependencies)
 	{
 		RealConfigGuard pre = RealConfigGuard.Capture();
 
@@ -174,7 +192,10 @@ internal sealed class LocalApiTestHarness : IAsyncDisposable
 
 		StorageRoots roots = new StorageRoots(recoveryRoot, bisectRoot, diagnosticRoot);
 		IDisposable scope = LocalApiService.OverrideHostDependenciesForTest(dependencies =>
-			dependencies.WithStore(store).WithRoots(roots));
+		{
+			HostDependencies next = dependencies.WithStore(store).WithRoots(roots);
+			return mutateHostDependencies == null ? next : mutateHostDependencies(next);
+		});
 		Assert.NotNull(scope);
 
 		if (LocalApiService.IsRunning)
