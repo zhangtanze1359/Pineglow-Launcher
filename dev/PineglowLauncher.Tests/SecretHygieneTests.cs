@@ -93,7 +93,7 @@ public sealed class SecretHygieneTests
 	/// CurseForge Key 的**完整形态**正则：`$2a$10$` + 50 个以上合法字符（真值共 60）。
 	///
 	/// 与 <see cref="KeyLiteralPrefix"/> 分开的原因（2026-11-24 审计发现）：
-	/// 前缀只说明"这里提到了 Key"，而文档里`$2a$10$G3lIsq…WjOCrG`这类**截断引用**是允许的；
+	/// 前缀只说明"这里提到了 Key"，而文档里`$2a$10$…`这类**截断引用**是允许的；
 	/// 真正的泄露是完整值。守卫必须按完整形态判定，否则会把合规的说明文字也判红。
 	/// </summary>
 	private static readonly Regex FullKeyPattern =
@@ -201,7 +201,7 @@ public sealed class SecretHygieneTests
 		//   - docs/evidence/2026-11-16-s9/验收.md
 		// 那些一个都没被覆盖 —— 守卫给了虚假的安全感。
 		// 本测试改为扫**仓库内全部文本文件**，判定条件是**完整 60 字符值**（见 FullKeyPattern），
-		// 因此文档里的 `$2a$10$G3lIsq…WjOCrG` 这类截断引用不会被误判。
+		// 因此文档里的 `$2a$10$…` 这类截断引用不会被误判。
 		List<string> offenders = AllTextFiles()
 			.Where(path =>
 			{
