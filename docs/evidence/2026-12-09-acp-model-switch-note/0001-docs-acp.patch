@@ -1,0 +1,32 @@
+From 9eae5784eba1075aa61d3c8ffae21554c43e11b3 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=E6=9D=BE=E5=85=89=E5=90=AF=E5=8A=A8=E5=99=A8?=
+ <launcher@pineglow.local>
+Date: Wed, 9 Dec 2026 13:45:28 +0800
+Subject: [PATCH] =?UTF-8?q?docs:=20=E8=AE=B0=E5=BD=95=20acp=20=E6=8F=92?=
+ =?UTF-8?q?=E4=BB=B6=E5=BC=95=E6=93=8E=E4=BB=BB=E5=8A=A1=E6=97=A0=E6=B3=95?=
+ =?UTF-8?q?=E7=BB=8F=E6=8E=A5=E5=8F=A3=E5=9B=9E=E6=BB=9A=E6=A8=A1=E5=9E=8B?=
+ =?UTF-8?q?=E9=80=89=E6=8B=A9?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+「环境陷阱」新增一条：Cindy 任务从插件引擎（acp，如豆包）切到内置引擎后，没有接口路径
+切回——set_session_runtime 的 harness 只接受 claude-code / codex / pi，插件引擎只在
+list_available_models.plugin_engines[] 里可见。需要「先切走再切回」的排查或临时验证不要在
+acp 任务上做，否则任务会停在错误模型上，只能人工在模型选择器改回。
+
+规避方式记在文档里：换一条同路径（同供应商同引擎）的会话验证。
+实测时间 2026-12-09，来源 cindy issue #17084 的评论。
+
+diff --git a/AGENTS.md b/AGENTS.md
+index a3c7a53..ee4a661 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -112,6 +112,7 @@ dotnet 门槛需要把 `C:\Windows\System32;C:\Windows` 前置于 PATH（否则
+ - 中文路径下 `fs.cpSync` 会另建乱码目录且**不报错**（祖先目录含非 ASCII 时目标 0 文件）→ 先 `mkdirSync` 再逐文件复制。
+ - 原生 `git`/`node`/`dotnet` 不认 `/d/...` 路径，用 `D:/...` 形式。
+ - 桌面版 agent 的「工作区」就是会话 cwd：新建会话前先选中项目工作区，否则相对路径会写到别处。
++- Cindy 任务切模型：从**插件引擎**（`acp`，如豆包）切到内置引擎后**没有接口路径切回**——`set_session_runtime` 的 `harness` 只接受 `claude-code` / `codex` / `pi`，插件引擎只在 `list_available_models.plugin_engines[]` 里可见。要「先切走再切回」的排查或临时验证，别在 `acp` 任务上做：换一条同路径（同供应商同引擎）的会话验证，否则任务会停在错误的模型上，只能人工在模型选择器改回（2026-12-09 实测，已记入 cindy issue #17084 评论）。
+ 
+ 
+ ## 团队角色与协作入口（2026-11-30）

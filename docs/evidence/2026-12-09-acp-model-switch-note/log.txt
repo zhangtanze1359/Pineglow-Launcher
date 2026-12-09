@@ -1,0 +1,65 @@
+# Log excerpt — Pi model switch rejected with target-window-unverified
+#
+# Source: <Cindy data dir>/logs/main-2026-12-09.log  (Cindy desktop, Windows, host <host>)
+# Task:   cindy://session/516dd608-…
+# Origin: model selection came from a mobile client on the same account (device-link, owner origin)
+# Masked: mobile clientId -> <mobile-client>; host name -> <host>; session id -> 516dd608-…
+#         Everything else (timestamps, field names/order, reason values, error strings) is verbatim.
+#         Two attempts are shown: the first send and the retry ~3s later, both rejected identically.
+
+[2026-12-09T03:41:08.091+08:00] [WARN ] [maker-ipc] set-model: model window gate refused the runtime selection {
+   sessionId: '516dd608-…',
+   category: 'target-window-unverified',
+   detail: 'target model open-design/hy4-flash has no verified context window',
+   model: 'hy4-flash',
+   targetRouteProviderId: 'open-design',
+   contextTokens: 152173,
+   verifiedCurrentWindow: 1048576,
+   targetContextWindow: undefined,
+   piPreviewAction: 'hot'
+ }
+[2026-12-09T03:41:08.093+08:00] [WARN ] [maker-ipc] agent-switch: pending apply failed; intent retained for next send {
+   sessionId: '516dd608-…',
+   targetAgentKind: 'pi',
+   err: '[PRECONDITION_FAILED] Pi final context window could not be verified (target-window-unverified: target model open-design/hy4-flash has no verified context window); runtime selection was not changed. Switch back to the previous model or switch models on the computer running this task.'
+ }
+[2026-12-09T03:41:08.094+08:00] [WARN ] [maker-input-coordinator] pre-accept send failed; restored queue head {
+   sessionId: '516dd608-…',
+   clientId: '<mobile-client>',
+   reason: 'enqueue-immediate',
+   error: '[PRECONDITION_FAILED] Pi final context window could not be verified (target-window-unverified: target model open-design/hy4-flash has no verified context window); runtime selection was not changed. Switch back to the previous model or switch models on the computer running this task.'
+ }
+
+# --- retry, ~3 seconds later, identical outcome ---
+
+[2026-12-09T03:41:11.361+08:00] [WARN ] [maker-ipc] set-model: model window gate refused the runtime selection {
+   sessionId: '516dd608-…',
+   category: 'target-window-unverified',
+   detail: 'target model open-design/hy4-flash has no verified context window',
+   model: 'hy4-flash',
+   targetRouteProviderId: 'open-design',
+   contextTokens: 152173,
+   verifiedCurrentWindow: 1048576,
+   targetContextWindow: undefined,
+   piPreviewAction: 'hot'
+ }
+[2026-12-09T03:41:11.362+08:00] [WARN ] [maker-ipc] agent-switch: pending apply failed; intent retained for next send {
+   sessionId: '516dd608-…',
+   targetAgentKind: 'pi',
+   err: '[PRECONDITION_FAILED] Pi final context window could not be verified (target-window-unverified: target model open-design/hy4-flash has no verified context window); runtime selection was not changed. Switch back to the previous model or switch models on the computer running this task.'
+ }
+[2026-12-09T03:41:11.362+08:00] [WARN ] [maker-input-coordinator] pre-accept send failed; restored queue head {
+   sessionId: '516dd608-…',
+   clientId: '<mobile-client>',
+   reason: 'retry',
+   error: '[PRECONDITION_FAILED] Pi final context window could not be verified (target-window-unverified: target model open-design/hy4-flash has no verified context window); runtime selection was not changed. Switch back to the previous model or switch models on the computer running this task.'
+ }
+
+# --- context for the numbers above ---
+#
+# contextTokens: 152173        -> the session already held ~152k tokens when the switch was attempted
+# verifiedCurrentWindow: 1048576 -> current model's window is known and verified
+# targetContextWindow: undefined -> the target model has no verified window, so the check cannot decide
+#                                   whether a hot switch / rebuild / compaction is needed
+# No error appears on the provider side: the request never reached Open Design.
+# The runtime stayed on the previous model; the user's message was restored to the queue head.
