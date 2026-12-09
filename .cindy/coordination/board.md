@@ -15,7 +15,7 @@
 | L5 门禁 / 证据 | e66525e9 | Carlos 门禁、回归、baseline、证据归档 | 不改业务代码 |
 | L6 缺陷修复 / 主干守护 | 0fba6308 | 启动失败类缺陷、版本一致性、worktree 清理 | 不做新功能、不发布 |
 
-worktree 路径：已移到仓库内 `.cindy-worktrees/`（host 管理的会话工作树目录，已在 `.git/info/exclude` 忽略）。`pg-l3` / `pg-l5` 因目录被运行中的会话占用暂未移动，仍为 `D:/Projects/_worktrees/`。基线均为 `main@7fd101d`：
+worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理的会话工作树目录，已在 `.git/info/exclude` 忽略）；`l3/l5` 是 `bypassPermissions` 会话，可直接写 `D:/Projects/_worktrees/`，其目录正被自身进程占用、无需移动，保持在原路径。基线均为 `main@7fd101d`：
 
 | 线 | 路径 | 分支 |
 |---|---|---|
@@ -90,7 +90,7 @@ worktree 路径：已移到仓库内 `.cindy-worktrees/`（host 管理的会话�
 
 | 时间（UTC+8） | 谁 | 改了什么 |
 |---|---|---|
-| 2026-12-10 04:02 | L0 | L2 反馈 `_worktrees/` 写入被目录授权拒绝；已把 l1/l2/l4/l6 移到仓库内 `.cindy-worktrees/`，l3/l5 待占用解除后移动 |
+| 2026-12-10 04:02 | L0 | L2 反馈 `_worktrees/` 写入被目录授权拒绝（其权限模式为 `auto`）；已把 l1/l2/l4/l6 移到仓库内 `.cindy-worktrees/`。l3/l5 为 `bypassPermissions`，可写原路径且目录被自身占用，保留不动 |
 | 2026-12-10 03:50 | L0 | 建立本看板；建 6 条车道 worktree（`main@7fd101d`）；初版 17 张任务卡 |
 | 2026-12-10 03:52 | L0 | 第一轮六条分工卡已下发（均返 `queued`，但队列清空、历史无记录，判定未落库） |
 | 2026-12-10 03:55–03:57 | L0 | 逐条重发并核对落库；六条会话均已进入 `running`（L2 03:55:38，其余 03:56:51）；12 份回执原文存 `.cindy/coordination/receipts/` |
