@@ -32,10 +32,10 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 
 | ID | 目标 | owner | 状态 | 验收条件 | 来源 |
 |---|---|---|---|---|---|
-| T-01 | P0 存档可恢复删除：跨卷、占用、空间不足、中断恢复复验 | L2 | review | 合成存档覆盖四类场景；失败时至少保留一份完整存档且界面能定位恢复状态 | `.cindy/todos.md` 三 |
-| T-02 | P0 退出后备份：真实退出链、可见结果、超时/取消、共享目录与大体量边界 | L2 | review | 真宿主跑退出链；成功/失败/超时/取消四种结果可见且可重试 | `.cindy/todos.md` 三 |
-| T-03 | P1 Mod 批量更新与撤销：检查、替换、取消、撤销与侧车一致性 | L2 | review | 从已有 Modrinth 真机证据复验全流程 | `.cindy/todos.md` 三 |
-| T-04 | P1 启动前检查：Java 缺失、版本不符、文件修复、回到同一实例重试 | L2 | review | 真宿主串起四种情况并正常启动 | `.cindy/todos.md` 三 |
+| T-01 | P0 存档可恢复删除：跨卷、占用、空间不足、中断恢复复验 | L2 | done | 合成存档覆盖四类场景；失败时至少保留一份完整存档且界面能定位恢复状态 | `.cindy/todos.md` 三 |
+| T-02 | P0 退出后备份：真实退出链、可见结果、超时/取消、共享目录与大体量边界（T-34 FAIL：缺真宿主退出链与取消入口） | L2 | in_progress | 真宿主跑退出链；成功/失败/超时/取消四种结果可见且可重试 | `.cindy/todos.md` 三 |
+| T-03 | P1 Mod 批量更新与撤销：检查、替换、取消、撤销与侧车一致性（T-34 FAIL：未重跑 Modrinth 真机流程） | L2 | in_progress | 从已有 Modrinth 真机证据复验全流程 | `.cindy/todos.md` 三 |
+| T-04 | P1 启动前检查：Java 缺失、版本不符、文件修复、回到同一实例重试（T-34 FAIL：缺文件修复与真实启动） | L2 | in_progress | 真宿主串起四种情况并正常启动 | `.cindy/todos.md` 三 |
 | T-05 | 主题工作室真宿主验收（缺源码/补丁，待提供） | L3 | blocked | 拿到原补丁后再验：自定义名称/颜色/本地图保存、新 PID 冷启恢复 | `.cindy/todos.md` 三 |
 | T-06 | 多宿主域状态隔离与测试集并行排期（未实现，转 T-30） | L3 | blocked | 同一 instanceId 在不同 host 隔离且结果等价 | `.cindy/todos.md` 三 |
 | T-07 | v1.1.0 候选冻结与 `release-notes/v1.1.0.md` | L1→L4 | done | 写明升级路径与已知限制，经独立复核后进阶段审批 | `.cindy/todos.md` 三 |
@@ -49,7 +49,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-15 | 功能缺口复核（`3d2d052`）中仍成立的 10 条分派 | L1 | done | 每条给出处置：进 T-0x 或明确不做 | `docs/review` 复核 |
 | T-16 | 复核 L2 已提交的 `1cffd71`（导出实例 .mcm）与 `02221c0`（删除本地版本） | L3 | done | 独立工作树重跑相关测试并给 PASS/FAIL | 本轮 |
 | T-17 | refs 已备份后的历史分支清理 | L6 | done | 只删已合并或明确的过期分支，保留 tag 与 bundle 备份 | `317bd618` 回执 |
-| T-18 | 独立复核 v1.0.17 A2 重建后的三方一致 | L5 | in_progress | tag 树/Release/CDN/Gitee 四方一致，consistency 与 --full 均 exit 0 | T-09 |
+| T-18 | 独立复核 v1.0.17 A2 重建后的三方一致 | L5 | done | PASS：tag 树 1.0.17、Release exe 9ae788b1…、CDN 全文 9ae788b1…、Gitee 六字段 same=True；consistency 与 --full 均 exit 0；证据 `0331857` | T-09 |
 | T-24 | 本地 Mod 导入（W2） | L2 | backlog | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-25 | 资源包 / 光影管理（W2） | L2 | backlog | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-26 | 导出启动脚本（W1） | L2 | backlog | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
@@ -59,10 +59,10 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-30 | 多宿主域隔离实施（域注册表/下载任务按 host 实例化） | L2 | backlog | 拆掉进程级静态 `_host`/`Routes`，同一 instanceId 在不同 host 隔离 | T-06 |
 | T-31 | T-16 覆盖缺口补测（2/3：409 与中文 filename* 已完成，并发竞态待 seam） | L3 | done | 三处缺口均有确定性断言；并发项等 T-33 的 seam | T-16 |
 | T-32 | 独立复核 L6 的 T-11/T-12/T-17 | L5 | done | PASS：定向 29/29、全量 1582/1582；T-17 50 分支、18 tag、bundle 330,121,455 B；复核提交 `e200127` | L5 回执 |
-| T-34 | 独立复核 L2 的 T-01~T-04（含 T-02/T-04 的部分交付边界） | L3 | backlog | 按各自验收条件给 PASS/FAIL，单测不当真机证据 | T-01~T-04 |
+| T-34 | 独立复核 L2 的 T-01~T-04（含 T-02/T-04 的部分交付边界） | L3 | done | 按各自验收条件给 PASS/FAIL，单测不当真机证据（结论：T-01 PASS 附注；T-02/T-03/T-04 FAIL） | T-01~T-04 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：29 张卡；`done` 12、`in_progress` 1、`review` 5、`blocked` 3、`backlog` 8。按车道：L1 3、L2 12、L3 5、L4 2、L5 4、L6 3。
+统计：29 张卡；`done` 13、`in_progress` 4、`review` 1、`blocked` 3、`backlog` 8。按车道：L1 3、L2 12、L3 5、L4 2、L5 4、L6 3。
 
 ## 三、阻塞与待决策
 
@@ -147,6 +147,9 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 
 | 时间（UTC+8） | 谁 | 改了什么 |
 |---|---|---|
+| 2026-12-10 05:20 | L5 | T-18 PASS：tag 本地/远端均 `642159c`（轻量 tag），tag 树 csproj 1.0.17、`release-notes/v1.0.17.md` 存在；A2 run `48394074325` headSha `642159c`、verify/release 均 success；Release exe 53,597,667 B / sha256 `9ae788b1…`；CDN 全文同 sha、ETag `61decb23…`；Gitee update.json 六字段与 Release manifest 全同；`check-release-consistency` exit 0、`check-gitee-mirror --full` exit 0；证据 `0331857`（`verify/t18-20261210`） |
+| 2026-12-10 05:15 | L3 | T-34 复核 `feat/l2-20261210@dd492ff`：定向 86/86、前端 8/8、四门 1593/551/133/closure exit 0。T-01 PASS（附浏览器点击级未验）；T-02 FAIL（取消入口/真退出链未做）；T-03 FAIL（未复验 Modrinth 真机全流程）；T-04 FAIL（无真宿主启动与文件修复场景）。证据 `docs/evidence/T-34-20261210-*` |
+| 2026-12-10 05:16 | L3 | T-34 结论：T-01 PASS（附注：缺浏览器点击级验证）；T-02/T-03/T-04 FAIL（缺真宿主退出链/取消入口、未重跑 Modrinth 真机、缺文件修复与真实启动）。L0 将 T-01 转 done，其余三张退回 L2 补交付 |
 | 2026-12-10 05:10 | L0 | T-31 3/3 收口：`8113633` 用 seam 做 `Delete_ConcurrentDownloadAfterGateRelease_LeavesNoActiveTaskOrFiles`，1/1 通过；相关类 28/28、前端 550/550，exit 0；T-31/T-33 置 done |
 | 2026-12-10 05:05 | L2 | T-01~T-04 完成到 review（`a3eb7fd`/`49808a5`/`48660a9`/`dd492ff`，分支 feat/l2-20261210@dd492ff；四门 C# 1593/前端 551/CSS 133/closure；T-02 取消入口与真游戏退出链未做、T-04 真游戏启动未验）；T-33 seam 已在 `4d71a16` |
 | 2026-12-10 04:50 | 用户 | 依据 L5 独立复核 PASS，T-11/T-12/T-17 三张全部转 done；T-11 保留「testhost 令牌末环未捕获」残余注明 |
