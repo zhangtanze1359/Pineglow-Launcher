@@ -36,8 +36,8 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-02 | P0 退出后备份：真实退出链、可见结果、超时/取消、共享目录与大体量边界 | L2 | backlog | 真宿主跑退出链；成功/失败/超时/取消四种结果可见且可重试 | `.cindy/todos.md` 三 |
 | T-03 | P1 Mod 批量更新与撤销：检查、替换、取消、撤销与侧车一致性 | L2 | backlog | 从已有 Modrinth 真机证据复验全流程 | `.cindy/todos.md` 三 |
 | T-04 | P1 启动前检查：Java 缺失、版本不符、文件修复、回到同一实例重试 | L2 | backlog | 真宿主串起四种情况并正常启动 | `.cindy/todos.md` 三 |
-| T-05 | 主题工作室真宿主验收（自定义名称/颜色/本地图、新 PID 冷启恢复） | L3 | backlog | 有交互桌面环境实跑并留证据 | `.cindy/todos.md` 三 |
-| T-06 | 多宿主域状态隔离与测试集并行排期 | L3 | backlog | 同一 instanceId 在不同 host 隔离且结果等价 | `.cindy/todos.md` 三 |
+| T-05 | 主题工作室真宿主验收（缺源码/补丁，待提供） | L3 | blocked | 有交互桌面环境实跑并留证据 | `.cindy/todos.md` 三 |
+| T-06 | 多宿主域状态隔离与测试集并行排期（未实现，转 T-30） | L3 | blocked | 同一 instanceId 在不同 host 隔离且结果等价 | `.cindy/todos.md` 三 |
 | T-07 | v1.1.0 候选冻结与 `release-notes/v1.1.0.md` | L1→L4 | done | 写明升级路径与已知限制，经独立复核后进阶段审批 | `.cindy/todos.md` 三 |
 | T-08 | OPEN-09 旧 CurseForge Key 风险复评 | L1 | done | 仅按四个触发条件复评，结论写回 `docs/open-items.md` | `docs/open-items.md` |
 | T-09 | v1.0.17 tag / Release 一致性修复（A2：tag 重指 642159c，接受重建） | L4 | in_progress | tag 树与发布产物版本一致，`release-notes/v1.0.17.md` 在 tag 树里，`check-release-consistency` 退出 0 | 本轮实测 |
@@ -47,7 +47,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-13 | 平台口径守卫：README 与发布说明不得写成三平台可用 | L5 | done | 有自动检查或人工证据 | `.cindy/todos.md` 六 |
 | T-14 | baseline 刷新到当前 HEAD | L5 | done | 在 `_worktrees/` 跑 `gates.cjs --baseline`，四门全绿 | `docs/baseline.md` |
 | T-15 | 功能缺口复核（`3d2d052`）中仍成立的 10 条分派 | L1 | done | 每条给出处置：进 T-0x 或明确不做 | `docs/review` 复核 |
-| T-16 | 复核 L2 已提交的 `1cffd71`（导出实例 .mcm）与 `02221c0`（删除本地版本） | L3 | review | 独立工作树重跑相关测试并给 PASS/FAIL | 本轮 |
+| T-16 | 复核 L2 已提交的 `1cffd71`（导出实例 .mcm）与 `02221c0`（删除本地版本） | L3 | done | 独立工作树重跑相关测试并给 PASS/FAIL | 本轮 |
 | T-17 | refs 已备份后的历史分支清理 | L6 | backlog |
 | T-18 | 独立复核 v1.0.17 A2 重建后的三方一致 | L5 | blocked |
 | T-24 | 本地 Mod 导入（W2） | L2 | backlog |
@@ -55,7 +55,9 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-26 | 导出启动脚本（W1） | L2 | backlog |
 | T-27 | 披风预览（W2） | L2 | backlog |
 | T-28 | 手选 Java（W3） | L2 | backlog |
-| T-29 | 日志查看器（W3） | L2 | backlog | 只删已合并或明确的过期分支，保留 tag 与 bundle 备份 | `317bd618` 回执 |
+| T-29 | 日志查看器（W3） | L2 | backlog |
+| T-30 | 多宿主域隔离实施（域注册表/下载任务按 host 实例化） | L2 | backlog |
+| T-31 | T-16 覆盖缺口补测（version_downloading 409、中文 filename*、删除与下载并发） | L3 | backlog | 只删已合并或明确的过期分支，保留 tag 与 bundle 备份 | `317bd618` 回执 |
 
 统计：17 张卡；`backlog` 13、`claimed` 2（T-09、T-14）、`blocked` 1（T-10）、`review` 1（T-16）、其余 0。按车道：L1 3、L2 4、L3 3、L4 2、L5 2、L6 3。
 
@@ -131,6 +133,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 
 | 时间（UTC+8） | 谁 | 改了什么 |
 |---|---|---|
+| 2026-12-10 04:26 | L3 | T-16 PASS（C# 24/24、路由/守卫 32/32、前端 34/34、inventory 550/550），附 3 个覆盖缺口；T-05 blocked（仓库全部 refs 无 ThemeStudio 源码）、T-06 blocked（仍进程级静态 _host，未实现多宿主） |
 | 2026-12-10 04:20 | L1 | T-15/T-07/T-08 完成并提交 `2f717dc`；L0 已合并为 `4c4179e`，卡号重排为 T-24～T-29，并清理重复的 l1 worktree |
 | 2026-12-10 04:18 | L2 | 确认新工作树 `.cindy-worktrees/l2-20261210` 可写，从 T-01 开工 |
 | 2026-12-10 04:16 | L5 | T-14 PASS（`cebaa2c`：C# 1582/0、前端 550、CSS 133、closure PASS，baseline 刷到 7fd101d）；T-13 PASS（人工核对三平台口径）。证据 `docs/evidence/2026-12-10-l5-gates.md` |
