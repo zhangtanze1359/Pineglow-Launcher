@@ -469,6 +469,58 @@ public sealed class BatchUpdateTests : IDisposable
 		Assert.False(undo.Single().Ok);
 		Assert.Equal("target-modified", undo.Single().Reason);
 		Assert.Equal("EXTERNAL", File.ReadAllText(Path.Combine(_modsDir, "a.jar")));
+	}
+
+	/// <summary>
+	/// 侧车一致性：替换时旧 jar 与 `.mcmini.json` 一起进恢复区，新版本写新侧车；撤销后两者都回旧版本。
+	/// 之前只断言 jar，侧车被漏掉时测试仍会绿——这条专门守住它。
+	/// </summary>
+	[Fact]
+	public async Task BatchReplace_AndUndo_KeepSidecarConsistent()
+	{
+		WriteMod("a.jar", "OLD-A");
+		string sidecarPath = Path.Combine(_modsDir, "a.jar.mcmini.json");
+		const string oldMetadata = "{\"VersionNumber\":\"1.0.0\",\"VersionId\":\"old\"}";
+		File.WriteAllText(sidecarPath, oldMetadata);
+
+		BatchUpdateJob job = NewJob("a.jar");
+		ModVersion version = new() { VersionId = "new", VersionNumber = "2.0.0" };
+		BatchUpdateInput input = new("a.jar", Encoding.UTF8.GetBytes("NEW-A"), Sha256Of("NEW-A"), version);
+
+		await BatchUpdateRunner.RunAsync(job, new List<BatchUpdateInput> { input }, _instance, _mods, _recovery);
+
 		Assert.Equal(BatchItemStatus.Applied, job.Statuses[0]);
+		Assert.Equal("NEW-A", File.ReadAllText(Path.Combine(_modsDir, "a.jar")));
+		Assert.True(File.Exists(sidecarPath), "替换后应写新侧车");
+		Assert.Contains("2.0.0", File.ReadAllText(sidecarPath));
+		Assert.False(File.ReadAllText(sidecarPath).Contains("1.0.0", StringComparison.Ordinal));
+
+		IReadOnlyList<BatchUndoResult> undo = await BatchUpdateRunner.UndoAsync(job, _instance, _mods, _recovery, _gameDir);
+
+		Assert.True(undo.Single().Ok);
+		Assert.Equal("OLD-A", File.ReadAllText(Path.Combine(_modsDir, "a.jar")));
+		Assert.True(File.ReadAllText(sidecarPath) == oldMetadata, "撤销必须把旧侧车原样恢复");
+	}
+
+	/// <summary>取消发生在开始前：jar 与侧车都一个字节不动。</summary>
+	[Fact]
+	public async Task CancelBeforeStart_LeavesJarAndSidecarUntouched()
+	{
+		WriteMod("a.jar", "OLD-A");
+		string sidecarPath = Path.Combine(_modsDir, "a.jar.mcmini.json");
+		const string oldMetadata = "{\"VersionNumber\":\"1.0.0\"}";
+		File.WriteAllText(sidecarPath, oldMetadata);
+		byte[] jarBefore = File.ReadAllBytes(Path.Combine(_modsDir, "a.jar"));
+
+		BatchUpdateJob job = NewJob("a.jar");
+		job.CancelRequested = true;
+		await BatchUpdateRunner.RunAsync(job, new List<BatchUpdateInput>
+		{
+			new("a.jar", Encoding.UTF8.GetBytes("NEW-A"), Sha256Of("NEW-A"), new ModVersion { VersionId = "new", VersionNumber = "2.0.0" })
+		}, _instance, _mods, _recovery);
+
+		Assert.Equal(BatchItemStatus.Skipped, job.Statuses[0]);
+		Assert.Equal(jarBefore, File.ReadAllBytes(Path.Combine(_modsDir, "a.jar")));
+		Assert.Equal(oldMetadata, File.ReadAllText(sidecarPath));
 	}
 }
