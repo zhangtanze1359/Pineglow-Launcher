@@ -126,15 +126,25 @@ if ($Mode -eq 'restore') {
   $probe = Invoke-GiteeGet "$RepoApi/contents/update.json?ref=master&access_token=$Token"
   $existsNow = $probe.Ok -and ($probe.Body -match '"sha"')
 
+  # 2026-12-10 实测事故：镜像作业（18:55 起）先备份了旧清单（1.0.16），
+  # release 作业（19:00）随后写入新清单（1.0.17），镜像作业 19:07 恢复旧备份，
+  # 把默认更新源打回 1.0.16。根因是「恢复」无条件覆盖。
+  # 现在的规则：push 之后只要文件还在（说明没被删，也就不需要恢复），
+  # 就一律不写——哪怕备份还在。只有在文件确实被推送删掉时才用 POST 重建。
   if ($existsNow) {
     $cur = $probe.Body | ConvertFrom-Json
-    $body['sha'] = $cur.sha
-    $method = 'PUT'
-    Write-Host "  目标仍存在（sha=$($cur.sha.Substring(0, [Math]::Min(12, $cur.sha.Length)))），用 PUT 更新"
-  } else {
-    $method = 'POST'
-    Write-Host '  目标已被推送删除，用 POST 重建'
+    $curText = [System.Text.Encoding]::UTF8.GetString(
+      [System.Convert]::FromBase64String(($cur.content -replace '\s', '')))
+    if ($curText -eq $content) {
+      Write-Host "  update.json 仍存在且与备份一致（sha=$($cur.sha.Substring(0, [Math]::Min(12, $cur.sha.Length)))），无需恢复"
+    } else {
+      Write-Host "  update.json 仍存在但内容已变（可能是 release 作业写过新清单），保留现值、跳过恢复"
+    }
+    exit 0
   }
+
+  Write-Host '  目标已被推送删除，用 POST 重建'
+  $method = 'POST'
 
   $res = Invoke-GiteeWrite "$RepoApi/contents/update.json" $method ($body | ConvertTo-Json -Compress)
   if (-not $res.Ok) {

@@ -1,0 +1,68 @@
+name: Sync update.json (Gitee)
+
+# 手动触发：把某个 GitHub Release 的 manifest.json 原样写入 Gitee 仓库根的 update.json。
+# 用途：release 作业写完后被其它流程覆盖（2026-12-10 镜像恢复竞态），或需要补写默认更新源时。
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '发布 tag（从该 Release 取 manifest.json）'
+        required: true
+        default: 'v1.0.17'
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Write manifest to Gitee
+        shell: pwsh
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ([string]::IsNullOrWhiteSpace($env:GITEE_TOKEN)) {
+            Write-Host '::error::GITEE_TOKEN 未配置，无法写入 update.json'
+            exit 1
+          }
+          $tag = $env:TAG.Trim()
+          $url = "https://github.com/zhangtanze1359/Pineglow-Launcher/releases/download/$tag/manifest.json"
+          $resp = Invoke-WebRequest -UseBasicParsing $url
+          $text = [System.Text.Encoding]::UTF8.GetString($resp.RawContentStream.ToArray())
+          $m = $text | ConvertFrom-Json
+          if ($m.version -ne $tag.Substring(1)) {
+            Write-Host "::error::清单 version=$($m.version) 与 tag $tag 不一致，拒绝写入"
+            exit 1
+          }
+          $b64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($text))
+          $api = 'https://gitee.com/api/v5/repos/ztz1359/pineglow-launcher/contents/update.json'
+          $cur = $null
+          try { $cur = Invoke-RestMethod "$api`?ref=master&access_token=$($env:GITEE_TOKEN)" } catch { }
+          if ($cur -and $cur.sha) {
+            $body = @{ access_token = $env:GITEE_TOKEN; content = $b64; sha = $cur.sha; message = "release: $tag (sync update.json)" }
+            Invoke-RestMethod -Method Put -Uri $api -Body ($body | ConvertTo-Json -Compress) -ContentType 'application/json' | Out-Null
+            Write-Host "update.json 已更新 -> $tag（PUT，旧 sha=$($cur.sha.Substring(0,7)))"
+          } else {
+            $body = @{ access_token = $env:GITEE_TOKEN; content = $b64; message = "release: $tag (sync update.json)" }
+            Invoke-RestMethod -Method Post -Uri $api -Body ($body | ConvertTo-Json -Compress) -ContentType 'application/json' | Out-Null
+            Write-Host "update.json 已创建 -> $tag（POST）"
+          }
+          Write-Host "version=$($m.version) size=$($m.size) sha256=$($m.sha256.Substring(0,12))… url=$($m.url)"
+
+      - name: Read back (Gitee contents API, 无缓存)
+        shell: pwsh
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          $tag = $env:TAG.Trim()
+          $api = 'https://gitee.com/api/v5/repos/ztz1359/pineglow-launcher/contents/update.json'
+          $meta = Invoke-RestMethod "$api`?ref=master&access_token=$($env:GITEE_TOKEN)"
+          $text = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(($meta.content -replace '\s', '')))
+          $m = $text | ConvertFrom-Json
+          Write-Host "读回：version=$($m.version) sha256=$($m.sha256.Substring(0,12))… url=$($m.url)"
+          if ($m.version -ne $tag.Substring(1)) {
+            Write-Host "::error::读回版本 $($m.version) 与 $tag 不一致"
+            exit 1
+          }
