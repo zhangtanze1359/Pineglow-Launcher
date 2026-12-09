@@ -32,7 +32,7 @@ v1.0.14 下载对象 sha256=e3324d52428377b888326eb9fe9e505d07152420f32d41b968a4
 
 ## 二、v1.0.17 从 main 切出实发
 
-> **后续状态（补记）**：该版随后被回退——提交 `18b56e3` 把版本号改回 1.0.16，`release-notes/v1.0.17.md` 由 `c2b24a9` 并入 v1.0.16 说明，GitHub Release 与 tag `v1.0.17` 均已删除；CDN 对象 `releases/v1.0.17/` 仍在桶内。本节保留撤下前的发布事实。
+> **后续状态（补记）**：该版曾在 19:28Z 前后被撤下（提交 `18b56e3` 把版本号改回 1.0.16，`release-notes/v1.0.17.md` 并入 v1.0.16 说明）；随后 Release 于 19:38Z 重新生成、tag 被重建（现状与核对见第六节）。CDN 对象 `releases/v1.0.17/` 始终保留。本节保留首次发布事实。
 
 - tag `v1.0.17` → `642159c`（main 的提交，含 `d09f112` 存档恢复修复、v1.0.16 的 fail-closed 发布链、回补工作流、v1.0.17 说明）。
 - Release run `48379727726`：verify / release 两个作业 completed success；上传 51.1 MB / 8.1 秒 / 6898 KB/s，
@@ -106,7 +106,7 @@ v1.0.0  清单 size=43989943 sha=6130db19bb…  HEAD 200 · 43989943 · ETag f1b
 **背景**：v1.0.17 首次发版成功后，Release 与远端 tag 被撤下（Release API 404、`ls-remote` 无 tag），而 Gitee `update.json` 仍指向 1.0.17，GitHub 回退链断开。
 
 **补建**：
-- 按原发布提交 `642159c` 重建 annotated tag `v1.0.17` 并推送（远端 tag 对象 `18b56e3…`）。
+- 重建 tag `v1.0.17` 并推送；**远端当前是轻量 tag、直接指向提交 `18b56e3`（版本号 1.0.16），并非 `642159c`**（核对见下方注记）。
 - 触发 release run `48386145946`：attempt 1 被取消；`gh run rerun` 后 attempt 2 于 `2026-12-09T19:38:34Z` `completed / success`，Release `v1.0.17` 于 `19:38:29Z` 重新发布（HTTP 200）。
 
 **复验**（避开 Gitee raw 60 秒缓存，2026-12-10 03:42 +08 重跑）：
@@ -121,6 +121,8 @@ OK：更新源与 GitHub v1.0.17 一致。exit=0
 原文见 [selfcheck-v1.0.17-recheck-full.txt](selfcheck-v1.0.17-recheck-full.txt)。
 
 **结论**：Gitee 清单、GitHub Release、CDN 对象三方重新一致，tag / Release 缺失状态已解除。
+
+**核对注记（2026-12-10 03:47 +08）**：`gh api repos/zhangtanze1359/Pineglow-Launcher/git/ref/tags/v1.0.17` 返回 `object.type=commit`、`object.sha=18b56e3`，`git ls-remote --tags` 没有 `^{}` 行 → 这是**轻量 tag**，且指向已把版本号回退到 1.0.16 的提交；`gh run view 48386145946` 显示 `headSha=642159c`、`createdAt=19:27:40Z`，Release 资产 exe digest 仍是 `9ae788b1…`（与原 v1.0.17 构建一致）。即：**Release 内容来自 642159c，但 tag 指向 18b56e3，按 tag 取源码会得到 1.0.16 的 csproj**。若要保留 v1.0.17，需要把 tag 重打到 `642159c` 后再核对；本次未改动 tag / Release（改 tag 属发布动作，需单独授权）。
 
 ## 边界
 
