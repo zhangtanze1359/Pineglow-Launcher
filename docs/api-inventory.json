@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-08T19:46:10.552Z",
+  "generated": "2026-12-09T05:33:09.306Z",
   "source": "dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs",
   "routes": [
     {
@@ -95,25 +95,25 @@
     {
       "kind": "Exact",
       "method": "POST",
-      "segments": "3",
+      "segments": "4",
       "label": "更新实例设置"
     },
     {
       "kind": "Exact",
       "method": "POST",
-      "segments": "3",
+      "segments": "4",
       "label": "复制实例配置"
     },
     {
       "kind": "Exact",
       "method": "POST",
-      "segments": "3",
+      "segments": "4",
       "label": "打开实例游戏目录"
     },
     {
       "kind": "Exact",
       "method": "POST",
-      "segments": "3",
+      "segments": "4",
       "label": "补齐实例运行文件"
     },
     {

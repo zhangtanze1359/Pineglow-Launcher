@@ -105,6 +105,9 @@ public static partial class LocalApiService
 		// 自动把该实例关联到新版本，用户从下载页一条路径即可「下载 → 启动」。
 		public string InstanceId = string.Empty;
 		public string ResultInstanceId = string.Empty;
+		// issue #5（2026-12-09）：任务自己记住下载落点。创建时按实例目录解析一次，
+		// 暂停/续传不再重新猜目录；否则独立目录实例的文件会漂到全局 .minecraft。
+		public string GameDirectory = string.Empty;
 		// P0-3：速度 / 剩余时间 / 暂停续传
 		public long DownloadedBytes;
 		public long TotalBytes;

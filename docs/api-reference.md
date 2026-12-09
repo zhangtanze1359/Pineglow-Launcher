@@ -35,7 +35,7 @@
 ### 系统
 <!-- API-TABLE-BEGIN -->
 > 口径说明：下表由 `scripts/gen-api-reference.cjs` 从
-> `LocalApiService.Routing.cs` 的 `ApiRoute` 登记逐条派生（2026-11-30 实测 101 条），"用途"列沿用旧文档可匹配行的描述、新端点暂用代码里的业务意图。
+> `LocalApiService.Routing.cs` 的 `ApiRoute` 登记逐条派生（2026-12-09 实测 101 条），"用途"列沿用旧文档可匹配行的描述、新端点暂用代码里的业务意图。
 > 参数段按位置标注（`{p2}` = 第 2 段，handlers 里即 `s[2]`）；以 `/…` 结尾的是区间兜底路由。
 >
 ### 系统
@@ -55,16 +55,12 @@
 |---|---|---|
 | `/api/instances` | GET | 实例列表 / 新建 |
 | `/api/instances` | POST | 实例列表 / 新建 |
-| `/api/instances/duplicate` | POST | 复制实例配置 |
 | `/api/instances/import` | POST | 拖拽/选文件导入实例包 |
 | `/api/instances/import/cancel` | POST | 取消导入 |
 | `/api/instances/import/upload-begin` | POST | 开始分块导入 |
 | `/api/instances/import/upload-chunk` | POST | 追加分块 |
 | `/api/instances/import/upload-finish` | POST | 完成分块导入 |
-| `/api/instances/open-directory` | POST | 打开实例游戏目录 |
 | `/api/instances/register` | POST | 把已存在的游戏目录挂回实例列表（MR03）。只新增配置记录，**不创建/移动/删除任何文件**；目录不存在或已在列表中返回 400 |
-| `/api/instances/repair` | POST | 补齐实例运行文件 |
-| `/api/instances/settings` | POST | 更新实例设置 |
 | `/api/instances/{p2}` | GET | 实例详情 |
 | `/api/instances/{p2}/bisect` | GET | **MR07**：查询是否有未完成的二分定位会话（只读）。返回 `pending/sessionId/status/step/rounds/conflicts[]/canRestore/canContinue`；`conflicts` 是磁盘与落盘记录的逐项差异，不靠文件名猜 |
 | `/api/instances/{p2}/bisect/giveup` | POST | 放弃定位：恢复启用时全部 Mod，结束会话。**MR06**：**只有恢复逐项核对通过才移除会话**；恢复失败返回 409 并保留会话（`needsRecovery=true`），修好磁盘后可重试 |
@@ -76,6 +72,7 @@
 | `/api/instances/{p2}/diagnose/cancel` | POST | 取消 AI 诊断 |
 | `/api/instances/{p2}/diagnose/export` | GET | **MR08**：导出报告。查询参数 `reportId`、`format=md\|json`、`includeEvidence=0\|1`。导出物已脱敏（token/API Key/authorization/session/地址/用户路径/provider URL），保留类名与 Mod 名；证据摘录默认不含，需 `includeEvidence=1` 且诊断时开启 `DiagnosticKeepEvidence` 才有内容 |
 | `/api/instances/{p2}/diagnose/history` | GET | **MR08**：诊断历史列表（只读本地）。返回 `limit/retentionDays/overLimitCount/olderThanRetentionCount/notice` 与逐条摘要；**超量/超期只提示、不自动删除**，避免静默丢掉待恢复证据 |
+| `/api/instances/{p2}/duplicate` | POST | 复制实例配置 |
 | `/api/instances/{p2}/install-loader` | POST | 给实例安装加载器 |
 | `/api/instances/{p2}/launch` | POST | 启动游戏 |
 | `/api/instances/{p2}/mods` | GET | Mod 列表 |
@@ -87,9 +84,11 @@
 | `/api/instances/{p2}/mods/{p4}/delete` | POST | 删除 Mod |
 | `/api/instances/{p2}/mods/{p4}/replace` | POST | **事务化替换/更新（MR05）**：body `{ newFileBase64, expectedSha256? }`。新包先落 staging 并核对 SHA256，通过后才隔离旧包 → 写新包 → 写元数据；任一步失败回滚到旧版本并返回 400（`hash_mismatch`/`commit_failed`/`metadata_failed`/`replace_in_progress` 等）。旧文件是禁用态时新版本保持禁用；成功返回 `operationId` 作为撤销句柄 |
 | `/api/instances/{p2}/mods/{p4}/toggle` | POST | 启用/禁用 Mod |
+| `/api/instances/{p2}/open-directory` | POST | 打开实例游戏目录 |
 | `/api/instances/{p2}/prelaunch-check` | GET | 启动前环境检查 |
 | `/api/instances/{p2}/recovery` | GET | 恢复区列表（MR04）：逐条给出 `operationId/status/createdAt/expiresAt/totalBytes` 与每个文件的 `relativePath/state/sha256`；只读，不触碰游戏文件 |
 | `/api/instances/{p2}/recovery/{p4}/restore` | POST | 把一次隔离操作的文件恢复到原位置（MR04）。默认**不覆盖**同名现有文件（报 `conflict`）；重复恢复幂等（`already_restored`）。**MR05 撤销**：body 传 `{"overwrite":true}` 才会覆盖回旧版本（"撤销本次更新"） |
+| `/api/instances/{p2}/repair` | POST | 补齐实例运行文件 |
 | `/api/instances/{p2}/resourcepacks` | GET | 资源包列表 |
 | `/api/instances/{p2}/saves` | GET | 存档列表 / 操作 |
 | `/api/instances/{p2}/saves/recoveries` | GET | 已删除存档（可恢复）列表 |
@@ -100,6 +99,7 @@
 | `/api/instances/{p2}/saves/{p4}/backups/{p6}/restore` | POST | 恢复备份 |
 | `/api/instances/{p2}/saves/{p4}/delete` | POST | 删除存档（**不是** `DELETE`） |
 | `/api/instances/{p2}/saves/{p4}/open` | POST | 打开存档目录（explorer/xdg-open） |
+| `/api/instances/{p2}/settings` | POST | 更新实例设置 |
 | `/api/instances/{p2}/shaderpacks` | GET | 光影列表 |
 | `/api/instances/{p2}/stop` | POST | 结束游戏 |
 
