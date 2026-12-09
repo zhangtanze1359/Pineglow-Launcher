@@ -252,6 +252,45 @@ curl.exe -s -o NUL -w "missing=%{http_code}\n" "$Base/__open10_missing__.txt"
 - 在 `docs/open-items.md` 的 OPEN-10 段落记录：失败类型、实际命令、HTTP 状态 / 响应 Code、涉及桶与对象、处置动作、是否回退旧链、时间。
 - 回退旧链后必须重跑 `check-gitee-mirror.mjs` 四项全绿，才能认为恢复到可用状态。
 
+#### 第 6 步 验收勾选清单
+
+> 适用：下一个发版轮次完成真实发布时逐项验收（首选 v1.1.0；若 26.4 未上线且有必须发版的修复，则 v1.0.12 维护版）。本清单只记录是否达标，不代表本轮已执行；全部勾选并经独立复验后，才可把 OPEN-10 状态改为销项并移出本清单。任一项失败先按「第 5 步 失败回滚方案」处置，不得带病上线。
+
+**1. 前置与安全**
+
+- [ ] 发版轮次与目标版本已授权确认；本项不单独为 CDN 发一个没有用户可见内容的版本。
+- [ ] GitHub Secrets 已配置运行期值（至少 `CDN_S3_ACCESS_KEY` / `CDN_S3_SECRET_KEY` / `CDN_S3_BUCKET` / `CDN_S3_ENDPOINT` / `CDN_PUBLIC_BASE`）；若经环境变量传入，`CDN_S3_REGION=ap-guangzhou`、`CDN_S3_ADDRESSING=virtual` 亦已就绪且与桶 `pineglow-launcher-1555369029` 一致。密钥值不进仓库、不进聊天、不进构建日志，本地 `.env` 仍放在仓库外。
+- [ ] CAM 已换成运行期最小权限（只保留 `cos:PutObject` / `cos:GetObject`）；建桶期临时密钥已回收或禁用，无多余的列桶 / 删桶权限残留。
+- [ ] 发布前旧链基线已记录：当前 GitHub Release 资产、两个 `manifest.json` 的 `url` / `fallbackUrl`、Gitee `update.json` 的 `version`，确保失败时可回退且有据可查。
+- [ ] workflow 只在发版轮次改动，且不降低既有通过条件：不加 `continue-on-error`、不放宽超时、不删步骤来掩盖 CDN 失败；CDN 步骤失败必须在日志中明确可见并触发下方回滚 / 降级，不得静默记为成功。
+
+**2. 上传与内容一致性（对应第 4 步命令 1–5）**
+
+- [ ] 7 个环境键全部为 `OK`（`CDN_S3_ENDPOINT` / `CDN_S3_REGION` / `CDN_S3_BUCKET` / `CDN_S3_ADDRESSING` / `CDN_S3_ACCESS_KEY` / `CDN_S3_SECRET_KEY` / `CDN_PUBLIC_BASE`），输出不含密钥值。
+- [ ] `healthcheck/ping.txt` 上传后脚本匿名复算通过（`✔ HTTP 200 … sha256=…`），且验证后已在控制台删除该测试对象。
+- [ ] 真实 exe 已上传至 `releases/<tag>/Pineglow-Launcher-win-x64-single-file.exe`，脚本输出 `✔` 与公共读 URL，退出码为 0。
+- [ ] `--verify-only` 按同一 URL 单独复验通过，大小与 SHA-256 与上传时一致。
+- [ ] 匿名边界复测仍为列举 `403` / 已知对象 `200` / 缺失对象 `404`，公有读私有写与禁止匿名列举未被本轮改动破坏。
+
+**3. 更新链与清单（对应第 4 步命令 6）**
+
+- [ ] GitHub Release 的 `<tag>` 资产可读，exe 的 `size` 与 `digest`（或 `manifest.json` 的 `sha256` / `size`）已记录为基准值。
+- [ ] 两个 `manifest.json` 的 `url` 指向 CDN、`fallbackUrl` 保持 GitHub Release；Gitee `update.json`（仍写在 Gitee 仓库根）的 `version` 等于最新 tag（去 `v`），`size` / `sha256` 与 GitHub 基准一致，`url` 以 CDN 为前缀。
+- [ ] `node scripts/check-gitee-mirror.mjs --tag "<tag>" --cdn-base "<CDN_BASE>/releases/<tag>" --full` 退出码为 0，末行 `OK：更新源与 GitHub <tag> 一致。`（版本 / 大小 / SHA256 / 附件可达 / 全文 SHA-256 全绿）。
+- [ ] Gitee `update.json` 匿名可读（HTTP 200），且客户端默认链（Gitee 清单 → GitHub `manifest.json` → CDN 附件）能实际取到新版本清单、不再误报「已是最新」。
+
+**4. 速度与发布体验（对应第 4 步命令 7 与下方验收条件）**
+
+- [ ] 国内网络实测完整 exe 下载速度可接受，已记录 `time` / `speed` 原始输出（命令见第 4 步第 7 条）。
+- [ ] 本次发布全程不再出现 15 分钟级卡顿：CDN 上传在 workflow 步骤超时内完成，无 900 秒级超时重试；若 CI 仍失败并走本机 `scripts/mirror-gitee.mjs` 补传，已在发版记录中注明失败原因（见 `docs/gitee-mirror-checklist.md` 第 5 节），且不以放宽 workflow 绕过。
+
+**5. 清理、证据与销项**
+
+- [ ] `healthcheck/ping.txt` 与其他未被任何清单引用的测试对象已清理；被清单引用的发布对象与 GitHub Release 资产完整保留，未误删桶、未删 tag、未重打 tag。
+- [ ] 验收证据齐全：目标提交、工作目录、UTC+08 时间、前置条件、实际命令、预期与实际结果、退出码、通过 / 失败 / 跳过数、原始日志路径，并已回写本节与 `docs/gitee-mirror-checklist.md`（CDN 版）。
+- [ ] 独立复验已在隔离工作树（`D:/Projects/_worktrees/` 下）由非执行者重跑关键命令，数字不引用执行者日志；合并 / 发版批准状态已按 §三单独记录，技术通过不冒充发布批准。
+- [ ] 若任一项失败，已按第 5 步回滚到 Gitee + GitHub 旧链并重跑 `check-gitee-mirror.mjs`（不带 `--cdn-base`）四项全绿后，才关闭本轮；全部通过后才更新 OPEN-10 状态并销项。
+
 ### 预研进度（2026-12-09，分支 `feat/v1.0.12-stage1`）
 
 - 已写 `scripts/publish-cdn.mjs`：S3 兼容 SigV4 上传（AWS S3 / R2 / MinIO，腾讯云 COS virtual-hosted），支持 `--dry-run`、`--verify-only`，上传后匿名下载全文复算 SHA-256。
@@ -264,11 +303,13 @@ curl.exe -s -o NUL -w "missing=%{http_code}\n" "$Base/__open10_missing__.txt"
 
 ### 验收条件
 
-- `node scripts/check-gitee-mirror.mjs` 四项全绿：版本 / 大小 / SHA256 / 附件可下载（下载 URL 为 CDN）。
-- 发布过程不再出现 15 分钟级卡顿。
-- Gitee `update.json` 匿名可读（HTTP 200），`version` 等于最新 tag。
-- 国内实测下载速度可接受。
-- 独立复验在隔离工作树重跑，数字不引用执行者日志。
+> 逐项勾选见上方「第 6 步 验收勾选清单」；以下为销项前必须同时满足的五条总纲。
+
+- [ ] `node scripts/check-gitee-mirror.mjs --tag "<tag>" --cdn-base "<CDN_BASE>/releases/<tag>" --full` 退出码为 0：版本 / 大小 / SHA256 / 附件可达 / 全文 SHA-256 全绿（下载 URL 为 CDN）。
+- [ ] 发布过程不再出现 15 分钟级卡顿。
+- [ ] Gitee `update.json` 匿名可读（HTTP 200），`version` 等于最新 tag。
+- [ ] 国内实测下载速度可接受（原始输出已留存）。
+- [ ] 独立复验在隔离工作树重跑，数字不引用执行者日志。
 
 ### 证据与记录
 
