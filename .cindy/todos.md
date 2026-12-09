@@ -12,21 +12,21 @@
 - [x] 建桶：`pineglow-launcher-1555369029`（ap-guangzhou，公有读私有写），匿名列举 403 / 匿名读缺失对象 404 NoSuchKey 验证通过
 - [x] 升级 `scripts/check-gitee-mirror.mjs`：新增 `--cdn-base` 与 `--full`
 - [x] 止血：v1.0.10 / v1.0.11 用 `scripts/mirror-gitee.mjs` 本机补传，`update.json` 已到 1.0.11
-- [ ] 在腾讯云 CAM 创建专用密钥：建桶期用临时策略，建桶完成后换成运行期最小权限（只留 `PutObject` / `GetObject`）
-- [ ] 在仓库外创建本地 `.env`（含端点、地域、桶名、公网基址与密钥），并确认它不会进仓库
-- [ ] 跑通凭证连通性：上传 `healthcheck/ping.txt` 并匿名复算 SHA-256
-- [ ] 跑通真实产物上传：exe 上传到 `releases/<tag>/` 后用 `--verify-only` 单独复验大小与 SHA-256
-- [ ] 复测匿名边界：列举 403 / 已知对象 200 / 缺失对象 404
-- [ ] 验证完成后删除测试对象 `healthcheck/ping.txt`
-- [ ] 回收或禁用建桶期临时密钥
-- [ ] 发版轮次把运行期凭证写入仓库的 Actions 加密变量（至少 5 项），并把 CDN 上传步骤加入 `release.yml`（非发版轮次不动 workflow）
-- [ ] 两份 `manifest.json` 的 `url` 改为 CDN、`fallbackUrl` 保持 GitHub Release
-- [ ] `update.json` 仍写 Gitee 仓库根，`version` / `size` / `sha256` 与 GitHub 基准一致
-- [ ] `check-gitee-mirror.mjs` 改为按 CDN 校验；上传失败回退 GitHub 并在日志中明确降级
-- [ ] 国内网络实测完整 exe 下载速度并留存原始输出
-- [ ] 更新 `docs/gitee-mirror-checklist.md` 为 CDN 版
-- [ ] 独立复验在 `D:/Projects/_worktrees/` 的隔离工作树重跑关键命令，不引用执行者日志
-- [ ] 一次真实发版走通并满足五条验收条件后，把 OPEN-10 销项并从 `docs/open-items.md` 移出
+- [ ] 在腾讯云 CAM 创建专用密钥：建桶期用临时策略，建桶完成后换成运行期最小权限（只留 `PutObject` / `GetObject`）——已知存在专用子账号 `zane` + 策略 `PineglowReleaseCOS`（`C:\Users\Administrator\.cindy\cos-credentials.json`）；动作级最小权限未在本地留证，待控制台核对
+- [x] 在仓库外创建本地 `.env`（含端点、地域、桶名、公网基址与密钥），并确认它不会进仓库——实际文件为仓库外 `C:\Users\Administrator\.cindy\cos-credentials.json`（含 endpoint/region/bucket/publicBase/密钥），仓库 `.gitignore` 已拦 `.env`、`cdn.env`
+- [x] 跑通凭证连通性：上传 `healthcheck/ping.txt` 并匿名复算 SHA-256——2026-12-10 已完成（签名 PUT 200 / 匿名 GET 200 / SHA-256 一致，见 `docs/gitee-mirror-checklist.md` §6 建桶结果）
+- [x] 跑通真实产物上传：exe 上传到 `releases/<tag>/` 后用 `--verify-only` 单独复验大小与 SHA-256——实际对象 key 固定在桶根 `Pineglow-Launcher-win-x64-single-file.exe`（非 `releases/<tag>/`，分版本目录见 OPEN-12）；v1.0.14 由 CI 上传，本机 `check-gitee-mirror.mjs --full` 匿名下载复算与 GitHub digest 一致
+- [x] 复测匿名边界：列举 403 / 已知对象 200 / 缺失对象 404——2026-12-10 复测通过，见 `docs/evidence/2026-12-10-open10-independent/README.md`
+- [ ] 验证完成后删除测试对象 `healthcheck/ping.txt`——运行期凭证无 `DeleteObject`，需控制台或建桶期密钥删除；对象仍在
+- [ ] 回收或禁用建桶期临时密钥——控制台操作，本地无证据；当前使用的是子账号 `zane` 的密钥，待人工确认旧临时密钥已禁用
+- [x] 发版轮次把运行期凭证写入仓库的 Actions 加密变量（至少 5 项），并把 CDN 上传步骤加入 `release.yml`（非发版轮次不动 workflow）——2026-12-10 完成：7 项 CDN Secrets 与「Upload exe to CDN」步骤已上线，v1.0.13 / v1.0.14 实发均成功（`docs/gitee-mirror-checklist.md` §6）
+- [x] 两份 `manifest.json` 的 `url` 改为 CDN、`fallbackUrl` 保持 GitHub Release——`release.yml` 已改写，v1.0.14 产物核对一致
+- [x] `update.json` 仍写 Gitee 仓库根，`version` / `size` / `sha256` 与 GitHub 基准一致——v1.0.14 实读：version 1.0.14、size 53,597,667、sha256 与 GitHub digest 一致
+- [x] `check-gitee-mirror.mjs` 改为按 CDN 校验；上传失败回退 GitHub 并在日志中明确降级——`afac362` 已落地：新增 `--cdn-base` / `--full` 与 CDN 前缀、附件、字节数校验
+- [x] 国内网络实测完整 exe 下载速度并留存原始输出——2026-12-10 实测：53,597,667 B / 8.32 s ≈ 6.44 MB/s（`docs/evidence/2026-12-10-open10-independent/README.md`）
+- [x] 更新 `docs/gitee-mirror-checklist.md` 为 CDN 版——已含建桶结果、Secrets/workflow 接入、传输层实测与固定桶根边界（§6）
+- [x] 独立复验在 `D:/Projects/_worktrees/` 的隔离工作树重跑关键命令，不引用执行者日志——2026-12-10 由非执行方复跑 `check-gitee-mirror.mjs --tag v1.0.14 --cdn-base … --full` 等七项全绿，证据 `docs/evidence/2026-12-10-open10-independent/README.md`
+- [x] 一次真实发版走通并满足五条验收条件后，把 OPEN-10 销项并从 `docs/open-items.md` 移出——`afac362` 已销项，v1.0.13 / v1.0.14 两次实发均 success
 
 ## 二、门禁与安全
 
