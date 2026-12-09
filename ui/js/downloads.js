@@ -71,6 +71,12 @@ const dlPending = { versions: null, tasks: null };
 
 function versionRowHtml(v) {
 	const installed = v.installed;
+	const action = installed
+		? `<div class="version-actions" style="display:flex;align-items:center;gap:8px">
+			<button class="version-dl-btn installed" type="button" disabled>${esc(t('dl.installed'))}</button>
+			<button class="ui-button danger" type="button" data-delver="${esc(v.id)}">${esc(t('dl.delete'))}</button>
+		</div>`
+		: `<button class="version-dl-btn" type="button" data-dlver="${esc(v.id)}">${esc(t('dl.download'))}</button>`;
 	return `
 	<div class="version-row">
 		<div class="version-left">
@@ -78,7 +84,7 @@ function versionRowHtml(v) {
 			<span class="version-type ${v.type}">${v.type === 'snapshot' ? t('dl.snapshot') : t('dl.release')}</span>
 			<span class="version-date">${esc(v.releaseTime || '')}</span>
 		</div>
-		<button class="version-dl-btn ${installed ? 'installed' : ''}" ${installed ? '' : `data-dlver="${esc(v.id)}"`}>${installed ? t('dl.installed') : t('dl.download')}</button>
+		${action}
 	</div>`;
 }
 function fmtBytes(n) {
@@ -387,6 +393,9 @@ function bindVersionList(view, list) {
 	list.querySelectorAll('[data-dl-retry]').forEach(button => button.addEventListener('click', () => {
 		return reloadSection(view, 'versions', button);
 	}));
+	list.querySelectorAll('[data-delver]').forEach(button => button.addEventListener('click', () => {
+		return deleteLocalVersion(view, button);
+	}));
 	list.querySelectorAll('[data-dlver]').forEach(button => button.addEventListener('click', async () => {
 		if (button.disabled) return;
 		button.disabled = true;
@@ -417,6 +426,46 @@ function bindVersionList(view, list) {
 			setTimeout(() => { button.style.width = ''; }, 900);
 		}
 	}));
+}
+
+/* 删除本地版本：先按「无 force」问一次服务端。
+ * 只有服务端明确回 version_in_use 时才把实例名摆给用户二次确认；
+ * 被加载器档案继承（version_has_inheritors）与运行中（version_running）不做 force 绕过。 */
+async function deleteLocalVersion(view, button) {
+	const id = button.dataset.delver;
+	if (!id || button.disabled) return;
+	if (!confirm(t('dl.deleteVersionConfirm', { id }))) return;
+	button.disabled = true;
+	try {
+		let result;
+		try {
+			result = await SG.api.deleteVersion(id, false);
+		} catch (error) {
+			if (error && error.status === 409 && error.payload && error.payload.code === 'version_in_use') {
+				const names = (error.payload.instances || []).map(x => x.name || x.id).filter(Boolean).join('、');
+				if (!confirm(t('dl.deleteVersionInUse', { names }))) return;
+				result = await SG.api.deleteVersion(id, true);
+			} else {
+				throw error;
+			}
+		}
+		_toast(t('dl.deleteVersionDone', { id, size: fmtBytes(result.freedBytes) }));
+		await reloadSection(view, 'versions');
+		await _refreshState();
+	} catch (error) {
+		const payload = error && error.payload;
+		if (payload && payload.code === 'version_has_inheritors') {
+			_toast(t('dl.deleteVersionInherited', { names: (payload.inheritors || []).join('、') }));
+		} else if (payload && payload.code === 'version_running') {
+			_toast(t('dl.deleteVersionRunning'));
+		} else if (payload && payload.code === 'version_downloading') {
+			_toast(t('dl.deleteVersionDownloading'));
+		} else {
+			_toast(t('dl.deleteVersionFailed') + ((error && error.message) || t('common.unknownError')));
+		}
+	} finally {
+		button.disabled = false;
+	}
 }
 
 function bindTaskList(view, list) {

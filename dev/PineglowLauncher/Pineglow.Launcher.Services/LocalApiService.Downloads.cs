@@ -104,6 +104,172 @@ public static partial class LocalApiService
 		return ResolveGameDirectory(config, instance);
 	}
 
+	/// <summary>
+	/// 删除一个本地版本目录（`DELETE /api/versions/{id}`）。
+	/// <para>
+	/// 删除是不可逆的，所以这里先把三类占用说清楚再动手：
+	/// 运行中的实例、直接用这个版本启动的实例、以及 `inheritsFrom` 指向它的加载器档案。
+	/// 只有「被实例直接使用」允许 `?force=1` 二次确认；运行中与被档案继承的版本一律拒绝——
+	/// 删掉父版本会让 Fabric/Forge 档案变成半截，静默坏掉比报错更难查。
+	/// </para>
+	/// </summary>
+	private static async Task HandleDeleteVersionAsync(HttpListenerRequest request, HttpListenerResponse response, string rawVersionId)
+	{
+		string versionId = (rawVersionId ?? string.Empty).Trim();
+		if (!IsSafeVersionId(versionId))
+		{
+			await WriteJsonAsync(response, 400, new { ok = false, code = "invalid_version_id", error = "版本 id 非法：" + versionId });
+			return;
+		}
+
+		AppConfig config = LoadConfig();
+		string gameDir = ResolveGameDirectory(config, null);
+		string versionDir = Path.Combine(gameDir, "versions", versionId);
+		if (!Directory.Exists(versionDir))
+		{
+			await WriteJsonAsync(response, 404, new { ok = false, code = "version_not_found", error = "版本不存在：" + versionId });
+			return;
+		}
+
+		bool force = string.Equals(request.QueryString["force"], "1", StringComparison.Ordinal)
+			|| string.Equals(request.QueryString["force"], "true", StringComparison.OrdinalIgnoreCase);
+
+		List<GameInstance> directUsers = config.Instances
+			.Where(instance => PathSafetyGuard.PathsEqual(ResolveGameDirectory(config, instance), gameDir)
+				&& string.Equals(instance.MinecraftVersion, versionId, StringComparison.OrdinalIgnoreCase))
+			.ToList();
+		List<GameInstance> runningUsers = directUsers.Where(instance => RunningInstanceRegistry.IsRunning(instance.Id)).ToList();
+		if (runningUsers.Count > 0)
+		{
+			await WriteJsonAsync(response, 409, new
+			{
+				ok = false,
+				code = "version_running",
+				error = "该版本正在被运行中的实例使用：" + string.Join("、", runningUsers.Select(instance => instance.Name)),
+				running = runningUsers.Select(instance => new { id = instance.Id, name = instance.Name }).ToList()
+			});
+			return;
+		}
+
+		List<string> inheritors = CollectVersionInheritors(gameDir, versionId);
+		if (inheritors.Count > 0)
+		{
+			await WriteJsonAsync(response, 409, new
+			{
+				ok = false,
+				code = "version_has_inheritors",
+				error = "该版本被其他版本档案继承，不能直接删除：" + string.Join("、", inheritors),
+				inheritors
+			});
+			return;
+		}
+
+		bool downloading;
+		lock (DownloadGate)
+		{
+			downloading = DownloadTasks.Any(task => string.Equals(task.VersionId, versionId, StringComparison.OrdinalIgnoreCase)
+				&& PathSafetyGuard.PathsEqual(task.GameDirectory, gameDir)
+				&& (task.Status == "queued" || task.Status == "downloading" || task.Status == "paused"));
+		}
+		if (downloading)
+		{
+			await WriteJsonAsync(response, 409, new { ok = false, code = "version_downloading", error = "该版本正在下载中，不能删除" });
+			return;
+		}
+
+		if (directUsers.Count > 0 && !force)
+		{
+			await WriteJsonAsync(response, 409, new
+			{
+				ok = false,
+				code = "version_in_use",
+				error = "该版本仍被以下实例使用：" + string.Join("、", directUsers.Select(instance => instance.Name)),
+				instances = directUsers.Select(instance => new { id = instance.Id, name = instance.Name }).ToList()
+			});
+			return;
+		}
+
+		long freedBytes = GetDirectorySize(versionDir);
+		try
+		{
+			Directory.Delete(versionDir, true);
+		}
+		catch (Exception ex)
+		{
+			await WriteJsonAsync(response, 500, new { ok = false, code = "version_delete_failed", error = "删除版本失败：" + ex.Message });
+			return;
+		}
+
+		LauncherLog.Info("[versions] 已删除本地版本 " + versionId + "，释放 " + freedBytes + " 字节");
+		await WriteJsonAsync(response, 200, new { ok = true, id = versionId, freedBytes });
+	}
+
+	/// <summary>版本 id 只允许版本目录名里确实会出现的字符；拒绝分隔符与 `..`，把路径穿越挡在文件系统之前。</summary>
+	internal static bool IsSafeVersionId(string versionId)
+	{
+		if (string.IsNullOrWhiteSpace(versionId) || versionId.Length > 128) return false;
+		if (versionId == "." || versionId == "..") return false;
+		return Regex.IsMatch(versionId, "^[A-Za-z0-9._-]+$", RegexOptions.CultureInvariant);
+	}
+
+	private static string ReadInheritsFrom(string gameDir, string versionId)
+	{
+		string jsonPath = VersionResolver.GetVersionJsonPath(gameDir, versionId);
+		if (!File.Exists(jsonPath)) return string.Empty;
+		try
+		{
+			using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(jsonPath));
+			return (JsonUtil.GetString(doc.RootElement, "inheritsFrom") ?? string.Empty).Trim();
+		}
+		catch
+		{
+			// 损坏的版本文件由启动前的版本校验负责报错；这里不能因为它挡住别的版本删除。
+			return string.Empty;
+		}
+	}
+
+	/// <summary>找出所有 `inheritsFrom` 链上指向目标版本的档案（多级继承也覆盖）。</summary>
+	internal static List<string> CollectVersionInheritors(string gameDir, string versionId)
+	{
+		List<string> inheritors = new List<string>();
+		foreach (string candidate in VersionResolver.ListLocalVersions(gameDir))
+		{
+			if (string.Equals(candidate, versionId, StringComparison.OrdinalIgnoreCase)) continue;
+			HashSet<string> visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { candidate };
+			string current = candidate;
+			for (int depth = 0; depth < 8; depth++)
+			{
+				string parent = ReadInheritsFrom(gameDir, current);
+				if (string.IsNullOrWhiteSpace(parent)) break;
+				if (string.Equals(parent, versionId, StringComparison.OrdinalIgnoreCase))
+				{
+					inheritors.Add(candidate);
+					break;
+				}
+				if (!visited.Add(parent)) break;
+				current = parent;
+			}
+		}
+		return inheritors;
+	}
+
+	private static long GetDirectorySize(string directory)
+	{
+		long total = 0;
+		try
+		{
+			foreach (string file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
+			{
+				try { total += new FileInfo(file).Length; } catch { }
+			}
+		}
+		catch
+		{
+			// 尺寸只用于展示释放空间，算不出来不影响删除本身。
+		}
+		return total;
+	}
+
 	private static async Task RunDownloadTaskAsync(DownloadTaskEntry entry, string gameDir, CancellationToken ct)
 	{
 		try

@@ -347,3 +347,197 @@ public class RouteReachabilityTests
 			+ "2026-10-03 的 10 条恒 404 路由正是因为路由集合只存在于执行路径里。");
 	}
 }
+
+/// <summary>
+/// 2026-12-10 版本删除：`DELETE /api/versions/{id}` 的路由可达性与占用守卫。
+///
+/// 这条路由不可逆，所以测试必须同时证明三件事：
+///   1. 真的删掉了目录，而不是只回 200；
+///   2. 被实例占用时**没有**删，且给出结构化 code；
+///   3. 被加载器档案继承时，force 也不能绕过。
+/// </summary>
+[Collection("LocalApiService")]
+public class VersionDeleteRouteTests
+{
+	private readonly ITestOutputHelper _out;
+
+	public VersionDeleteRouteTests(ITestOutputHelper output) => _out = output;
+
+	private sealed class VersionDeleteFixture : IDisposable
+	{
+		public string Root { get; }
+		public string InstanceId { get; }
+		public AppConfig Config { get; }
+
+		public VersionDeleteFixture(bool withInheritor = false, bool withDirectUser = false)
+		{
+			Root = Path.Combine(Path.GetTempPath(), "pineglow-vdel-" + Guid.NewGuid().ToString("N"));
+			InstanceId = "vdel-" + Guid.NewGuid().ToString("N").Substring(0, 8);
+			WriteVersion("1.21.1", "{\"id\":\"1.21.1\"}", 2048);
+			WriteVersion("1.20.4", "{\"id\":\"1.20.4\"}", 0);
+			if (withInheritor)
+			{
+				const string loaderId = "fabric-loader-0.16.5-1.20.4";
+				WriteVersion(loaderId, "{\"id\":\"" + loaderId + "\",\"inheritsFrom\":\"1.20.4\"}", 0);
+			}
+
+			List<GameInstance> instances = new List<GameInstance>();
+			if (withDirectUser)
+			{
+				instances.Add(new GameInstance
+				{
+					Id = InstanceId,
+					Name = "占用实例",
+					GameDirectory = Root,
+					MinecraftVersion = "1.20.4"
+				});
+			}
+
+			Config = new AppConfig
+			{
+				GameDirectory = Root,
+				SelectedInstanceId = instances.Count > 0 ? InstanceId : string.Empty,
+				Instances = instances
+			};
+		}
+
+		private void WriteVersion(string id, string json, int jarBytes)
+		{
+			string dir = Path.Combine(Root, "versions", id);
+			Directory.CreateDirectory(dir);
+			File.WriteAllText(Path.Combine(dir, id + ".json"), json);
+			if (jarBytes > 0) File.WriteAllBytes(Path.Combine(dir, id + ".jar"), new byte[jarBytes]);
+		}
+
+		public string VersionDir(string id) => Path.Combine(Root, "versions", id);
+
+		public void Dispose()
+		{
+			try { if (Directory.Exists(Root)) Directory.Delete(Root, true); } catch { }
+		}
+	}
+
+	private static string? Code(string body)
+	{
+		try
+		{
+			using JsonDocument doc = JsonDocument.Parse(body);
+			return doc.RootElement.TryGetProperty("code", out JsonElement code) && code.ValueKind == JsonValueKind.String
+				? code.GetString()
+				: null;
+		}
+		catch
+		{
+			return null;
+		}
+	}
+
+	[Fact]
+	public async Task Delete_UnknownVersion_ReturnsStructured404()
+	{
+		using var fx = new VersionDeleteFixture();
+		await using var h = await LocalApiTestHarness.StartAsync(fx.Config);
+
+		(int status, string body) = await h.SendAsync(HttpMethod.Delete, "/api/versions/9.9.9");
+		_out.WriteLine($"[vdel] unknown -> {status} body={body}");
+
+		Assert.Equal(404, status);
+		Assert.Equal("version_not_found", Code(body));
+	}
+
+	[Fact]
+	public async Task Delete_UnusedVersion_RemovesDirectoryAndReportsFreedBytes()
+	{
+		using var fx = new VersionDeleteFixture();
+		await using var h = await LocalApiTestHarness.StartAsync(fx.Config);
+
+		(int status, string body) = await h.SendAsync(HttpMethod.Delete, "/api/versions/1.21.1");
+		_out.WriteLine($"[vdel] unused -> {status} body={body}");
+
+		Assert.Equal(200, status);
+		using JsonDocument doc = JsonDocument.Parse(body);
+		Assert.True(doc.RootElement.GetProperty("freedBytes").GetInt64() >= 2048, "freedBytes 应至少包含 2048 字节的 jar");
+		Assert.False(Directory.Exists(fx.VersionDir("1.21.1")), "成功响应后版本目录必须真的消失");
+	}
+
+	[Fact]
+	public async Task Delete_VersionInUse_WithoutForce_Returns409AndKeepsDirectory()
+	{
+		using var fx = new VersionDeleteFixture(withDirectUser: true);
+		await using var h = await LocalApiTestHarness.StartAsync(fx.Config);
+
+		(int status, string body) = await h.SendAsync(HttpMethod.Delete, "/api/versions/1.20.4");
+		_out.WriteLine($"[vdel] in-use -> {status} body={body}");
+
+		Assert.Equal(409, status);
+		Assert.Equal("version_in_use", Code(body));
+		using JsonDocument doc = JsonDocument.Parse(body);
+		JsonElement instances = doc.RootElement.GetProperty("instances");
+		Assert.Equal("占用实例", instances[0].GetProperty("name").GetString());
+		Assert.True(Directory.Exists(fx.VersionDir("1.20.4")), "未确认前不得删除被实例使用的版本");
+	}
+
+	[Fact]
+	public async Task Delete_VersionInUse_WithForce_RemovesDirectory()
+	{
+		using var fx = new VersionDeleteFixture(withDirectUser: true);
+		await using var h = await LocalApiTestHarness.StartAsync(fx.Config);
+
+		(int status, string body) = await h.SendAsync(HttpMethod.Delete, "/api/versions/1.20.4?force=1");
+		_out.WriteLine($"[vdel] forced -> {status} body={body}");
+
+		Assert.Equal(200, status);
+		Assert.False(Directory.Exists(fx.VersionDir("1.20.4")));
+	}
+
+	[Fact]
+	public async Task Delete_VersionInheritedByLoaderProfile_RefusesEvenWithForce()
+	{
+		using var fx = new VersionDeleteFixture(withInheritor: true);
+		await using var h = await LocalApiTestHarness.StartAsync(fx.Config);
+
+		(int status, string body) = await h.SendAsync(HttpMethod.Delete, "/api/versions/1.20.4?force=1");
+		_out.WriteLine($"[vdel] inherited -> {status} body={body}");
+
+		Assert.Equal(409, status);
+		Assert.Equal("version_has_inheritors", Code(body));
+		using JsonDocument doc = JsonDocument.Parse(body);
+		Assert.Contains("fabric-loader-0.16.5-1.20.4", doc.RootElement.GetProperty("inheritors").EnumerateArray().Select(x => x.GetString()).ToList());
+		Assert.True(Directory.Exists(fx.VersionDir("1.20.4")), "被档案继承的父版本不得删除");
+	}
+
+	[Fact]
+	public async Task Delete_VersionUsedByRunningInstance_Returns409AndKeepsDirectory()
+	{
+		using var fx = new VersionDeleteFixture(withDirectUser: true);
+		await using var h = await LocalApiTestHarness.StartAsync(fx.Config);
+
+		Assert.True(RunningInstanceRegistry.TryBeginLaunch(fx.InstanceId, out int existingPid), "测试前应能占住实例；existingPid=" + existingPid);
+		try
+		{
+			(int status, string body) = await h.SendAsync(HttpMethod.Delete, "/api/versions/1.20.4?force=1");
+			_out.WriteLine($"[vdel] running -> {status} body={body}");
+
+			Assert.Equal(409, status);
+			Assert.Equal("version_running", Code(body));
+			Assert.True(Directory.Exists(fx.VersionDir("1.20.4")), "运行中的版本不得删除");
+		}
+		finally
+		{
+			RunningInstanceRegistry.AbortLaunch(fx.InstanceId);
+		}
+	}
+
+	[Fact]
+	public async Task Delete_UnsafeVersionId_Returns400WithoutTouchingDisk()
+	{
+		using var fx = new VersionDeleteFixture();
+		await using var h = await LocalApiTestHarness.StartAsync(fx.Config);
+
+		(int status, string body) = await h.SendAsync(HttpMethod.Delete, "/api/versions/bad%20id");
+		_out.WriteLine($"[vdel] unsafe -> {status} body={body}");
+
+		Assert.Equal(400, status);
+		Assert.Equal("invalid_version_id", Code(body));
+	}
+}

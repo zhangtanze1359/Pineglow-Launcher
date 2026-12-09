@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-09T05:33:09.306Z",
+  "generated": "2026-12-09T19:04:31.387Z",
   "source": "dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs",
   "routes": [
     {
@@ -415,6 +415,12 @@
       "method": "POST",
       "segments": "3",
       "label": "下载版本"
+    },
+    {
+      "kind": "Exact",
+      "method": "DELETE",
+      "segments": "3",
+      "label": "删除本地版本"
     },
     {
       "kind": "Exact",

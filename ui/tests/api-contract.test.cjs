@@ -635,3 +635,50 @@ test('LANG-4 RED: api.diagnoseInstance with illegal SG.locale must default to sa
 	const parsed = JSON.parse(diagCall.init.body);
 	assert.equal(parsed.locale, 'zh', 'illegal SG.locale must default to safe "zh" (currently RED: not enforced)');
 });
+
+/* 2026-12-10 版本删除前端契约：
+ * 后端是 DELETE 而不是 POST；force 只能走 query，不能塞进 body。
+ * 这两点是 UI 和 C# 路由能对上的最小契约，写错了只会得到 404/405。 */
+test('deleteVersion: sends DELETE /api/versions/{id} and returns freedBytes', async () => {
+	const { api, stub } = loadApi(() => Promise.resolve({
+		ok: true,
+		status: 200,
+		json: () => Promise.resolve({ ok: true, id: '1.20.4', freedBytes: 4096 }),
+	}));
+
+	const result = await api.deleteVersion('1.20.4');
+	assert.equal(result.ok, true);
+	assert.equal(result.id, '1.20.4');
+	assert.equal(result.freedBytes, 4096);
+
+	const call = stub.fetchCalls[stub.fetchCalls.length - 1];
+	assert.equal(call.init.method, 'DELETE');
+	assert.equal(call.url, '/api/versions/1.20.4');
+});
+
+test('deleteVersion: force adds ?force=1 and keeps the structured 409 payload', async () => {
+	const { api, stub } = loadApi(() => Promise.resolve({
+		ok: false,
+		status: 409,
+		json: () => Promise.resolve({
+			ok: false,
+			code: 'version_in_use',
+			error: '该版本仍被以下实例使用：默认实例',
+			instances: [{ id: 'inst-1', name: '默认实例' }],
+		}),
+	}));
+
+	await assert.rejects(
+		api.deleteVersion('1.20.4', true),
+		(error) => {
+			assert.equal(error.status, 409);
+			assert.equal(error.payload.code, 'version_in_use');
+			assert.equal(error.payload.instances[0].name, '默认实例');
+			return true;
+		},
+	);
+
+	const call = stub.fetchCalls[stub.fetchCalls.length - 1];
+	assert.equal(call.init.method, 'DELETE');
+	assert.equal(call.url, '/api/versions/1.20.4?force=1');
+});

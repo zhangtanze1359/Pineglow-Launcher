@@ -702,6 +702,11 @@ SG.api = (() => {
 				statusLabel: '排队中',
 			};
 		},
+		async deleteVersion(versionId, force) {
+			const path = '/api/versions/' + encodeURIComponent(versionId) + (force ? '?force=1' : '');
+			const res = await _req(path, { method: 'DELETE' });
+			return { ok: !!res.ok, id: res.id || versionId, freedBytes: Number(res.freedBytes) || 0 };
+		},
 		async getDownloads() {
 			const data = await _req('/api/downloads');
 			return (data.tasks || []).map(mapTask);
