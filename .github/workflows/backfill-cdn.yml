@@ -1,0 +1,75 @@
+name: Backfill CDN (versioned keys)
+
+# 手动触发的一次性运维工具：把历史 Release 的 exe 补传到 `releases/<tag>/` 版本目录，
+# 让旧版本 manifest 也能指向自己的对象（OPEN-12 的历史回补）。
+# 只做上传与校验，不改 Release manifest；manifest 的改写由发布方另行 clobber 上传。
+on:
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: '要回补的 tag，逗号分隔（如 v1.0.13,v1.0.14）'
+        required: true
+        default: 'v1.0.13,v1.0.14'
+      verify:
+        description: '上传后用 --verify etag 做全文校验（默认 true）'
+        required: false
+        default: 'true'
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Download release assets and upload to versioned keys
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CDN_S3_ENDPOINT: ${{ secrets.CDN_S3_ENDPOINT }}
+          CDN_S3_REGION: ${{ secrets.CDN_S3_REGION }}
+          CDN_S3_BUCKET: ${{ secrets.CDN_S3_BUCKET }}
+          CDN_S3_ADDRESSING: ${{ secrets.CDN_S3_ADDRESSING }}
+          CDN_S3_ACCESS_KEY: ${{ secrets.CDN_S3_ACCESS_KEY }}
+          CDN_S3_SECRET_KEY: ${{ secrets.CDN_S3_SECRET_KEY }}
+          CDN_PUBLIC_BASE: ${{ secrets.CDN_PUBLIC_BASE }}
+          TAGS: ${{ inputs.tags }}
+          VERIFY: ${{ inputs.verify }}
+        run: |
+          set -euo pipefail
+          exe='Pineglow-Launcher-win-x64-single-file.exe'
+          for tag in $(echo "$TAGS" | tr ',' ' '); do
+            [ -z "$tag" ] && continue
+            echo "== $tag =="
+            mkdir -p "dl/$tag"
+            gh release download "$tag" -p "$exe" -D "dl/$tag" --clobber
+            sha256=$(sha256sum "dl/$tag/$exe" | cut -d' ' -f1)
+            echo "sha256=$sha256 size=$(stat -c%s "dl/$tag/$exe")"
+            if [ "$VERIFY" = "true" ]; then
+              node scripts/publish-cdn.mjs --file "dl/$tag/$exe" --key "releases/$tag/$exe" --verify etag
+            else
+              node scripts/publish-cdn.mjs --file "dl/$tag/$exe" --key "releases/$tag/$exe" --verify none
+            fi
+          done
+
+      - name: Report objects
+        if: always()
+        shell: bash
+        env:
+          CDN_PUBLIC_BASE: ${{ secrets.CDN_PUBLIC_BASE }}
+          TAGS: ${{ inputs.tags }}
+        run: |
+          exe='Pineglow-Launcher-win-x64-single-file.exe'
+          base=$(echo "$CDN_PUBLIC_BASE" | sed 's:/*$::')
+          for tag in $(echo "$TAGS" | tr ',' ' '); do
+            [ -z "$tag" ] && continue
+            url="$base/releases/$tag/$exe"
+            code=$(curl -s -o /dev/null -w '%{http_code}' -I "$url")
+            size=$(curl -sI "$url" | tr -d '\r' | awk 'tolower($1)=="content-length:"{print $2}')
+            etag=$(curl -sI "$url" | tr -d '\r' | awk 'tolower($1)=="etag:"{print $2}')
+            echo "$tag -> HTTP $code · $size bytes · ETag $etag · $url"
+          done
