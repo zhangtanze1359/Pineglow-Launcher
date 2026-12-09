@@ -55,7 +55,7 @@
 
 ### 状态与影响
 
-- 状态：**建桶完成，凭证已配通，待发版轮次接 CI**。根因已定位，止血已完成；provider 选型与预研脚本完成；2026-12-09 已在控制台建桶并完成匿名验证；2026-12-10 子账号 `zane` 的 CAM 策略 `PineglowReleaseCOS` 修正 resource 后，`healthcheck/ping.txt` 真实 PUT / GET 均 200；CI 接入待发版轮次。
+- 状态：**建桶完成，凭证配通，CI 已接入，待一次真实发版销项**。根因已定位，止血已完成；provider 选型与预研脚本完成；2026-12-09 控制台建桶并匿名验证；2026-12-10 子账号 `zane` 的 CAM 策略 `PineglowReleaseCOS` resource 修正为 `uid/<APPID>` 后 `healthcheck/ping.txt` 真实 PUT / GET 均 200；同日 GitHub Secrets 配齐 7 项、`release.yml` 接入 CDN 上传（exe 走 COS，Gitee 仅写轻量 update.json），本地校验 YAML / manifest 改写 / 匿名 SHA-256 均通过。**OPEN-10 仍不销项——须等一次真实发版跑通 CDN 链路。**
 - 桶信息（2026-12-09 创建）：`pineglow-launcher-1555369029`，`ap-guangzhou`，默认域名 `https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com`；访问权限公有读私有写、单 AZ、版本控制关闭。匿名 `GET /` → `403 AccessDenied`；匿名 `GET /__cindy_probe_does_not_exist__.txt` → `404 NoSuchKey`（桶不存在会返回 `NoSuchBucket`，故同时证明桶存在且匿名可读对象）。
 - 现象：`release.yml` 的 `Mirror to Gitee (optional)` 步骤在 GitHub runner 上传 53 MB exe 时两次各 900 秒超时（0 字节）；该步为 optional，整条 run 仍记 `success`，只有一行 `::error::`。
 - 影响：附件未上传 → manifest 未改写 → Gitee 仓库根 `update.json` 未更新。客户端更新链「配置源 → Gitee `update.json` → GitHub `manifest.json`」**首个成功即停**，所以 1.0.9 及更早的用户曾静默收不到 1.0.10 / 1.0.11，界面显示「已是最新」而不是报错。
@@ -89,7 +89,7 @@
 - [ ] **3. 配置本地环境变量**：按下方「第 3 步 .env 示例模板」创建本地 `.env`（放在仓库外），或直接设进程 / 用户级变量；**不要把 `.env` 放进仓库或提交**。
 - [ ] **4. 验证凭证与发布链路**：2026-12-10 已跑通 `healthcheck/ping.txt` 签名 PUT（200）与带签名 GET 读回（200，内容 `ping`），证明凭证与最小权限策略生效。剩余：真实 exe 上传 + `--verify-only` + `check-gitee-mirror --cdn-base … --full` 待发版轮次验收；`--dry-run` 不能代替鉴权验证。
 - [x] **5. 建桶与策略**：建桶完成（2026-12-09）：公有读私有写、单 AZ、版本控制关闭；匿名 `GET /` 返回 `403 AccessDenied`（列举已禁止），匿名 `GET /__cindy_probe_does_not_exist__.txt` 返回 `404 NoSuchKey`（匿名可读对象）。未单独加 Deny 策略——控制台预设已实测禁止匿名列举；若后续调整权限需复查。`healthcheck/ping.txt` 上传（PUT 200）与读回（GET 200）已于 2026-12-10 补做通过。失败回滚见下方「第 5 步 失败回滚方案」。
-- [ ] **6. 发版轮次再接 CI**：把运行密钥写入 GitHub Secrets（至少 `CDN_S3_ACCESS_KEY` / `CDN_S3_SECRET_KEY` / `CDN_S3_BUCKET` / `CDN_S3_ENDPOINT` / `CDN_PUBLIC_BASE`）；非发版轮次不改 `.github/workflows/*`。验收标准见下方「第 6 步 验收勾选清单」；全部勾选并经独立复验后，才可改 OPEN-10 状态并销项。
+- [x] **6. CI 接入（2026-12-10 完成）**：7 项 Secrets（`CDN_S3_ENDPOINT` / `CDN_S3_REGION` / `CDN_S3_BUCKET` / `CDN_S3_ADDRESSING` / `CDN_S3_ACCESS_KEY` / `CDN_S3_SECRET_KEY` / `CDN_PUBLIC_BASE`）已写入 GitHub 仓库（值不进仓库/日志）；`release.yml` 新增「Upload exe to CDN」步骤（失败用 `::error::` 标红但不阻断 Release），Gitee 镜像改为只写轻量 update.json（不再传 53MB exe）。本地验证：YAML 语法、manifest 改写+fallbackUrl、匿名 SHA-256 校验通过。**待一次真实发版按下方「第 6 步 验收勾选清单」独立复验后才可销项 OPEN-10。**
 - [ ] **7. 安全边界**：SecretId / SecretKey 不进仓库、不进聊天、不进构建日志；如泄露立即在 CAM 禁用并轮换；建桶用的临时密钥在完成后回收。
 
 > 7 项全部勾选后，按下方「验收条件」做发版验证；通过后再改 OPEN-10 状态并销项。
@@ -298,9 +298,9 @@ curl.exe -s -o NUL -w "missing=%{http_code}\n" "$Base/__open10_missing__.txt"
 - 已升级 `scripts/check-gitee-mirror.mjs`：新增 `--cdn-base`（校验清单 `url` 前缀 + CDN 附件可达 + 字节数）与 `--full`（全文 SHA-256）。
 - 已更新 `docs/gitee-mirror-checklist.md` 第 6 节：CDN 上传/自检命令与边界。
 - **provider 选型已定（2026-12-09）**：腾讯云 COS 中国大陆 + 默认域名；`publish-cdn.mjs` 新增 `CDN_S3_ADDRESSING=virtual`，按 virtual-hosted 签名。
-- **未做**：CI 接入（非发版轮次不动 workflow）。凭证已配通、真实上传已验证（2026-12-10 签名 PUT / GET 均 200）；桶参数与匿名验证见 `docs/gitee-mirror-checklist.md` 第 6 节。
+- **CI 接入（2026-12-10 完成）**：7 项 Secrets 配齐；`release.yml` 新增 CDN 上传步骤 + Gitee 仅写轻量 update.json；`publish-cdn.mjs` 修掉 Node 24 `process.exit()` 与 keep-alive 竞争导致的退出码 127 误判。本地校验通过，待真实发版销项。桶参数与匿名验证见 `docs/gitee-mirror-checklist.md` 第 6 节。
 - **建桶核验（2026-12-09）**：早期对口头提供的 `pineglow-launcher-1250000000`、`pineglow-launcher-1318456789`、`pineglow-launcher-1318000001` 三个桶名做匿名探测，广州 / 上海 / 北京 / 成都 / 南京 / 重庆均返回 `NoSuchBucket`；随后控制台确认实际桶 `pineglow-launcher-1555369029`，匿名列举 403 / 匿名读对象通过，详见「状态与影响」。
-- **状态**：**建桶完成、凭证配通、真实上传验证通过，待发版轮次接 CI**；结构预研 + provider 选型完成；剩余 CI 接入随下一个发版轮次落地销项。
+- **状态**：**建桶完成、凭证配通、CI 已接入、本地校验通过，待一次真实发版销项**；结构预研 + provider 选型 + CI 接入均完成；OPEN-10 暂不销项，等真实 CDN 链路跑通。
 
 ### 验收条件
 

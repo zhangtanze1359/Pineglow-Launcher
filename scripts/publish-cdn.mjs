@@ -138,7 +138,11 @@ async function main() {
     });
     log(`${result.ok ? '✔' : '✘'} ${result.detail}`);
     if (wantJson) console.log(JSON.stringify({ ok: result.ok, url, detail: result.detail }, null, 2));
-    process.exit(result.ok ? 0 : 1);
+    // 不用 process.exit()：Node 24 上 fetch 的 keep-alive 连接未关时
+    // 强制退出会触发 libuv assertion（src/win/async.c）并把退出码变成 127，
+    // 让 CI 把成功当失败。设 exitCode 让连接自然收尾，退出码才是真实的 0/1。
+    process.exitCode = result.ok ? 0 : 1;
+    return;
   }
 
   const file = readOption('--file');
@@ -206,11 +210,14 @@ async function main() {
   if (wantJson) {
     console.log(JSON.stringify({ ok: verify.ok, url: publicUrl, size, sha256, verify: verify.detail }, null, 2));
   }
-  if (!verify.ok) process.exit(1);
+  if (!verify.ok) {
+    process.exitCode = 1;
+    return;
+  }
   log(`\n完成：把 manifest 的 url 指向 ${publicUrl}，fallbackUrl 保持 GitHub Release。`);
 }
 
 main().catch((error) => {
   console.error(`✘ 未预期异常：${error.stack || error.message}`);
-  process.exit(2);
+  process.exitCode = 2;
 });

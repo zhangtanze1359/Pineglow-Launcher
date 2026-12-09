@@ -84,7 +84,9 @@ CDN_PUBLIC_BASE=https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.c
 - 匿名验证（2026-12-09）：
   - `GET /`（列举）→ **403 AccessDenied**，禁止匿名列举生效。
   - `GET /__cindy_probe_does_not_exist__.txt` → **404 NoSuchKey**；若桶不存在会返回 `NoSuchBucket`，因此该结果同时证明桶存在且匿名可读对象（公有读生效）。
-- 尚未做：桶策略显式 Deny（控制台预设已实测禁止匿名列举，暂未单独加，后续若调整权限需复查）；真实上传与 SHA-256 复核；GitHub Secrets 与 workflow 接入（留到发版轮次）。
+- 桶策略显式 Deny：控制台预设已实测禁止匿名列举，暂未单独加，后续若调整权限需复查。
+- 真实上传与 SHA-256 复核：2026-12-10 已完成（`healthcheck/ping.txt` + `sigv4-probe.txt` 签名 PUT 200、匿名 GET 200、SHA-256 一致）。
+- GitHub Secrets 与 workflow 接入（2026-12-10 完成）：7 项 CDN Secrets 已配齐；`release.yml` 新增「Upload exe to CDN」步骤（exe 上传 COS，key 固定为桶根 `Pineglow-Launcher-win-x64-single-file.exe`，上传后脚本匿名复算 SHA-256），并把 manifest.url 改写为 CDN 直链、fallbackUrl 保留 GitHub；Gitee 镜像步骤改为只写轻量 update.json、不再上传 53MB exe。待一次真实发版按下方口径验收后才销项 OPEN-10。
 - 凭证配置的可勾选清单见 `docs/open-items.md` §凭证配置步骤。
 
 **建桶参数（备查，重建时用）**
@@ -116,6 +118,6 @@ node scripts/publish-cdn.mjs --verify-only --url <公共读 URL> --expect-sha256
 
 **边界**
 
-- 非发版轮次不改 `.github/workflows/*`；CI 接入与 Secrets 配置留到下一个发版轮次。
+- 非发版轮次不改 `.github/workflows/*`；2026-12-10 用户明确授权本轮为 CI 接入轮次，已改 `release.yml` 并配套 Secrets，仅动这一个 workflow（build.yml / mirror-gitee.yml 未动）。
 - `publish-cdn.mjs` 已支持 `path`（AWS S3 / R2 / MinIO，默认）与 `virtual`（COS）两种寻址；阿里云 OSS 还需要 `x-oss-s3-compat` 与 `x-oss-content-sha256`，本轮未接。
 - provider 选定不等于 OPEN-10 销项；还要建 bucket、配凭证、真实上传、国内测速、CI 接入，一次真实发版后才销项。

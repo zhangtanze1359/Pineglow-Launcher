@@ -245,6 +245,80 @@ jobs:
           }
           ($manifest | ConvertTo-Json) | Set-Content -Path dist/manifest.json -Encoding utf8
 
+      # OPEN-10：把 exe 上传到腾讯云 COS（公共读、禁止列举），绕开 runner → Gitee 的跨国大文件超时。
+      # 用 S3 兼容 SigV4 + virtual-hosted 寻址（scripts/publish-cdn.mjs）；该脚本上传后会匿名
+      # 下载全文、复算 SHA-256 并比对大小，任一不符即 exit 1。密钥走 GitHub Secrets，不进命令行/日志。
+      # 对象名固定在桶根：check-gitee-mirror.mjs --cdn-base 自检把 assetUrl 拼成 ${cdnBase}/${EXE_NAME}，
+      # 两边必须一致；历史版本仍由 GitHub/Gitee Release 归档，COS 只作当前分发缓存。
+      # 失败不阻断 GitHub Release（manifest 保持 GitHub 直链），但用 ::error:: 标红，不静默。
+      - name: Upload exe to CDN (OPEN-10)
+        continue-on-error: true
+        shell: pwsh
+        env:
+          CDN_S3_ENDPOINT: ${{ secrets.CDN_S3_ENDPOINT }}
+          CDN_S3_REGION: ${{ secrets.CDN_S3_REGION }}
+          CDN_S3_BUCKET: ${{ secrets.CDN_S3_BUCKET }}
+          CDN_S3_ADDRESSING: ${{ secrets.CDN_S3_ADDRESSING }}
+          CDN_S3_ACCESS_KEY: ${{ secrets.CDN_S3_ACCESS_KEY }}
+          CDN_S3_SECRET_KEY: ${{ secrets.CDN_S3_SECRET_KEY }}
+          CDN_PUBLIC_BASE: ${{ secrets.CDN_PUBLIC_BASE }}
+        run: |
+          $key = 'Pineglow-Launcher-win-x64-single-file.exe'
+          $exe = 'dist/Pineglow-Launcher-win-x64-single-file.exe'
+          $status = [ordered]@{
+            secretsPresent = $false
+            uploaded       = $false
+            url            = ''
+            sha256         = ''
+            note           = ''
+          }
+          function Save-CdnStatus { ($status | ConvertTo-Json) | Set-Content -Path dist/cdn-status.json -Encoding utf8 }
+
+          # if 条件不能引用 secrets（Actions 限制），故在脚本内判断缺项。
+          $required = @('CDN_S3_ENDPOINT','CDN_S3_REGION','CDN_S3_BUCKET','CDN_S3_ACCESS_KEY','CDN_S3_SECRET_KEY','CDN_PUBLIC_BASE')
+          $missing = @($required | Where-Object { [string]::IsNullOrWhiteSpace((Get-Item "env:$_" -ErrorAction SilentlyContinue).Value) })
+          if ($missing.Count -gt 0) {
+            $status.note = "CDN Secrets 未配齐（$($missing -join ', ')）：未上传 exe，manifest 保持 GitHub 直链。"
+            Save-CdnStatus
+            Write-Host $status.note
+            Write-Host "::error::[CDN 上传失败] $($status.note)"
+            exit 0
+          }
+          $status.secretsPresent = $true
+
+          node scripts/publish-cdn.mjs --file $exe --key $key
+          if ($LASTEXITCODE -ne 0) {
+            $status.note = "CDN 上传/匿名校验失败（node exit $LASTEXITCODE）：manifest 保持 GitHub 直链。"
+            Save-CdnStatus
+            Write-Host "::error::[CDN 上传失败] $($status.note)"
+            exit 0
+          }
+
+          $publicBase = $env:CDN_PUBLIC_BASE.TrimEnd('/')
+          $publicUrl = "$publicBase/$key"
+          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+          $status.uploaded = $true
+          $status.url = $publicUrl
+          $status.sha256 = $hash
+          Save-CdnStatus
+
+          # 改写 manifest：主地址 CDN，备用 GitHub（客户端首个成功即停）。
+          $manifestPath = 'dist/manifest.json'
+          $m = Get-Content $manifestPath -Raw | ConvertFrom-Json
+          $ghUrl = $m.url
+          $m | Add-Member -NotePropertyName fallbackUrl -NotePropertyValue $ghUrl -Force
+          $m.url = $publicUrl
+          ($m | ConvertTo-Json) | Set-Content -Path $manifestPath -Encoding utf8
+          Write-Host "OK: CDN 上传成功，manifest.url -> $publicUrl；fallbackUrl -> $ghUrl"
+
+      - name: Upload CDN status
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cdn-status
+          path: dist/cdn-status.json
+          if-no-files-found: warn
+
       # R01 门槛：把「只复制这一个 EXE 到全新中文/空格目录再启动」变成发布前必过项。
       # 这正是 R01 原始 RED 的复现动作（当时直接以缺 Skia 原生库崩溃退出）。
       # runner 是无交互会话，故跳过主窗口标题判定；API/资源/解包/同版校验仍然硬判。
@@ -284,34 +358,23 @@ jobs:
           path: dist/live-update-stageA.json
           if-no-files-found: warn
 
-      # 国内中转：将 exe 上传到 Gitee 同名 release，并把 manifest.url 指向 Gitee 直链、fallbackUrl 保留 GitHub。
+      # 国内中转（OPEN-10 改造）：exe 已走 COS/CDN，Gitee 仓库根只保留轻量 update.json，
+      # 不再上传 53MB exe 附件（runner → Gitee 跨国大文件传 900s×2 始终 0 字节，是 OPEN-10 根因）。
+      # update.json 的 url 指向 CDN 直链（manifest 已被上面的 CDN 步骤改写），fallbackUrl 保留 GitHub。
       # 需在 GitHub 仓库 Secrets 配置 GITEE_TOKEN（Gitee 私人令牌，需 projects 权限）。
-      # 未配置 GITEE_TOKEN 时脚本内自动跳过，仅发布 GitHub（manifest.url 保持 GitHub 直链）。
-      # 注意：if 条件不能引用 secrets（Actions 限制），故在脚本内判断。
-      # continue-on-error：跨国上传大文件可能超时，Gitee 镜像失败不阻断 GitHub 发布
-      # （GitHub Release 仍会创建，manifest 保持 GitHub 直链可用）。
-      #
-      # 2026-11-24（OPEN-07 修源）：这个 continue-on-error 曾经把一条**长期失效**的链路
-      # 藏了三个月——v1.0.4/1.0.5/1.0.6 的 Gitee release 全都没创建成功（Gitee 上只有 v1.0.0），
-      # 而工作流每次都显示 success（token 早已失效）。实际原因是 secrets.GITEE_TOKEN 过期。
-      #
-      # 因此保留 continue-on-error（不阻断发布）的同时，把所有失败分支的注解
-      # 从 ::warning:: 升级为 ::error:: —— 在 Actions 里会标红，一眼能看见。
-      # 结构化结果仍写入 dist/mirror-status.json 并作为 artifact 上传。
-      # **发布后请检查该 artifact 的 attachmentUploaded / updateJsonUpdated 是否为 true。**
-      - name: Mirror to Gitee (optional)
+      # 未配置 GITEE_TOKEN 时脚本内判断跳过，客户端依赖 GitHub Release manifest.json（其 url 也指向 CDN）。
+      # if 条件不能引用 secrets（Actions 限制），故在脚本内判断。
+      # continue-on-error 保留：Gitee 失败不阻断 GitHub 发布，但失败分支用 ::error:: 标红。
+      # 结构化结果仍写入 dist/mirror-status.json 作为 artifact；发布后检查 updateJsonUpdated。
+      - name: Mirror to Gitee (update.json only)
         continue-on-error: true
         shell: pwsh
         env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          CDN_PUBLIC_BASE: ${{ secrets.CDN_PUBLIC_BASE }}
         run: |
-          # R03：镜像/清单写入的结果必须**如实**落盘，不能"跳过了却说更新了"。
-          # 缺 token、上传失败、update.json 写入失败三种情况都要写清楚后果。
           $status = [ordered]@{
             tokenPresent       = $false
-            releaseId          = $null
-            attachmentUploaded = $false
-            giteeUrl           = ''
             updateJsonUpdated  = $false
             updateJsonUrl      = ''
             manifestUrlSource  = 'github'
@@ -321,158 +384,63 @@ jobs:
 
           $token = $env:GITEE_TOKEN
           if ([string]::IsNullOrWhiteSpace($token)) {
-            $status.note = "GITEE_TOKEN 未配置：未上传 Gitee、未更新固定 update.json。客户端将依赖备用源（GitHub Release manifest.json）。"
+            $status.note = "GITEE_TOKEN 未配置：未更新 Gitee update.json。客户端将依赖备用源（GitHub Release manifest.json，其 url 指向 CDN）。"
             Save-MirrorStatus
             Write-Host $status.note
-            Write-Host "::error::[镜像失败] 默认更新源（Gitee raw update.json）本轮未更新，客户端检查更新将依赖备用源。"
+            Write-Host "::error::[镜像失败] 默认更新源（Gitee raw update.json）本轮未更新。"
             exit 0
           }
           $status.tokenPresent = $true
-          # Gitee 账号与 GitHub 账号不同（ztz1359 vs zhangtanze1359），此处硬编码 Gitee owner
+
+          # 读改写后的 manifest（CDN 上传成功则 url 已是 CDN 直链；失败则仍是 GitHub 直链）。
+          $manifestPath = 'dist/manifest.json'
+          if (-not (Test-Path $manifestPath)) {
+            $status.note = "缺少 dist/manifest.json，无法更新 update.json。"
+            Save-MirrorStatus
+            Write-Host "::error::[镜像失败] $($status.note)"
+            throw $status.note
+          }
+          $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+          $cdnBase = ($env:CDN_PUBLIC_BASE -replace '/+$','')
+          if ($manifest.url -and $cdnBase -and $manifest.url.StartsWith($cdnBase + '/')) {
+            $status.manifestUrlSource = 'cdn'
+          }
+          if ([string]::IsNullOrWhiteSpace($manifest.url) -or $manifest.url -notmatch '^https://') {
+            $status.note = "manifest.url 不是有效 HTTPS 地址：$($manifest.url)：拒绝写入 update.json。"
+            Save-MirrorStatus
+            Write-Host "::error::[镜像失败] $($status.note)"
+            throw $status.note
+          }
+
           $owner = "ztz1359"
           $repo  = "pineglow-launcher"
           $tag   = "${{ github.ref_name }}"
-          $ver   = "${{ steps.version.outputs.version }}"
-          $exePath = "dist/Pineglow-Launcher-win-x64-single-file.exe"
-          $ghUrl = "https://github.com/${{ github.repository }}/releases/download/$tag/Pineglow-Launcher-win-x64-single-file.exe"
           $api = "https://gitee.com/api/v5/repos/$owner/$repo"
 
-          # 1. 创建或复用 Gitee release
-          $headers = @{ "Content-Type" = "application/json" }
-          $body = @{ access_token = $token; tag_name = $tag; name = $tag; body = "Pineglow Launcher $ver"; target_commitish = "master" } | ConvertTo-Json
-          $release = $null
-          try {
-            $release = Invoke-RestMethod -Uri "$api/releases" -Method Post -Headers $headers -Body $body -TimeoutSec 30
-          } catch {
-            # 已存在（重复发版）则按 tag 查询
-            try { $release = Invoke-RestMethod -Uri "$api/releases/tags/$tag" -Method Get -Headers $headers -TimeoutSec 30 }
-            catch {
-              # R03：这条路径原来直接 throw，于是 mirror-status.json **根本不会产生**；
-              # 而下面「Upload mirror status」是 if: always() + if-no-files-found: warn，
-              # 结果就是"镜像失败了却没有任何结构化证据"，只剩一句控制台报错。
-              # 由本地干跑用例 G3（API 不可达故障注入）实测复现。修法：先如实落盘再抛，
-              # 保留"这一步算失败"的可见性（continue-on-error 仍不阻断发布）。
-              $status.note = "Gitee API 不可达或鉴权失败：未上传附件、未改写 manifest、未更新固定 update.json；客户端将依赖备用源。原因：$_"
-              Save-MirrorStatus
-              Write-Host $status.note
-              Write-Host "::error::[镜像失败] $($status.note)"
-              throw "Gitee release 创建/查询失败: $_"
-            }
-          }
-          Write-Host "Gitee release id: $($release.id)"
-
-          # 2. 上传 exe 附件（先清同名旧附件避免重复）
-          try {
-            $attachments = Invoke-RestMethod -Uri "$api/releases/$($release.id)/attach_files" -Method Get -Headers $headers -TimeoutSec 30
-            foreach ($a in $attachments) {
-              if ($a.name -eq "Pineglow-Launcher-win-x64-single-file.exe") {
-                Invoke-RestMethod -Uri "$api/releases/$($release.id)/attach_files/$($a.id)" -Method Delete -Headers $headers -TimeoutSec 30 | Out-Null
-              }
-            }
-          } catch { Write-Host "清理旧附件跳过: $_" }
-
-          # 用 curl 上传（runner 自带 curl.exe，大文件上传比 Invoke-RestMethod -Form 稳定）
-          # Gitee attach_files API：POST multipart，字段 access_token + file
-          # 跨国传输慢。超时历史：120s（从未够过）→ 300s（v1.0.8 实测 2×5 分钟仍传不完
-          # 53 MB，2026-11-24）→ 900s（2026-12-03～12-09，两次 15 分钟仍 0 字节）→ 120s（当前）。
-          # 2026-12-09 收紧为 120s 快速失败：900s 从未换来一次成功，只让每次发版白等 30 分钟。
-          # 失败仍走 ::error:: 并写 mirror-status.json；缺的附件用本机
-          # `node scripts/mirror-gitee.mjs <tag>` 补传，再用 `scripts/check-gitee-mirror.mjs` 自检。
-          # 这是收紧，不是放宽：不放宽通过条件、不删步骤、不改 continue-on-error。
-          # 本地实测同文件 46 秒传完——瓶颈是 runner 出口带宽，不是 Gitee。
-          $attempt = 0
-          $uploaded = $null
-          while ($attempt -lt 2 -and $null -eq $uploaded) {
-            $attempt++
-            Write-Host "上传附件尝试 #$attempt ..."
-            # 安全：token 不再出现在 curl 命令行（进程列表/CI 日志可捕获）。
-            # 写进临时 curl 配置文件，curl -K 读取，用完立即删除。
-            $curlCfg = Join-Path $env:RUNNER_TEMP ("gitee-curl-" + [guid]::NewGuid().ToString('N') + ".conf")
-            try {
-              # curl config 里转义反斜杠与双引号，避免 token 内容破坏配置语法。
-              # 注意：PowerShell 单引号字符串里 '\\' 就是两个反斜杠，对应 C# 的 "\\\\"。
-              # 此前误写成 Replace('', '\')（空字符串查找），会让 String.Replace 抛 ArgumentException，
-              # 表现为"上传附件尝试 #1"后 2 秒内 exit 1、镜像静默失败（2026-11-24 v1.0.7 实测）。
-              $escaped = $token.Replace('\', '\\').Replace('"', '\"')
-              Set-Content -Path $curlCfg -Value ('header = "Authorization: token ' + $escaped + '"') -Encoding ascii
-              $resp = & curl.exe -sS -K $curlCfg -X POST "$api/releases/$($release.id)/attach_files" -F "file=@$exePath" --max-time 120
-            } finally {
-              Remove-Item $curlCfg -Force -ErrorAction SilentlyContinue
-            }
-            if ($LASTEXITCODE -eq 0) {
-              try { $uploaded = $resp | ConvertFrom-Json } catch { Write-Host "响应解析失败，重试" }
-            } else {
-              Write-Host "curl 退出码 $LASTEXITCODE"
-            }
-            if ($null -eq $uploaded -and $attempt -lt 2) { Start-Sleep -Seconds 10 }
-          }
-          if ($null -eq $uploaded) {
-            $status.note = "Gitee 附件上传失败：未改写 manifest、未更新固定 update.json。manifest 保持 GitHub 直链。"
-            Save-MirrorStatus
-            Write-Host $status.note
-            Write-Host "::error::[镜像失败] $($status.note)"
-            exit 0
-          }
-          $giteeUrl = $uploaded.browser_download_url
-          if ([string]::IsNullOrWhiteSpace($giteeUrl) -or $giteeUrl -notmatch '^https://') {
-            $status.note = "Gitee 附件返回的下载地址无效（'$giteeUrl'）：拒绝把它写进 manifest。"
-            Save-MirrorStatus
-            Write-Host $status.note
-            Write-Host "::error::[镜像失败] $($status.note)"
-            exit 0
-          }
-          $status.attachmentUploaded = $true
-          $status.giteeUrl = $giteeUrl
-          $status.releaseId = $release.id
-          Write-Host "Gitee 附件: $giteeUrl"
-
-          # 3. 重写 manifest：主地址 Gitee，备用 GitHub
-          $releaseNotes = (Get-Content -LiteralPath dist/manifest.json -Raw | ConvertFrom-Json).notes
-          $manifest = @{
-            version   = $ver
-            url       = $giteeUrl
-            fallbackUrl = $ghUrl
-            size      = (Get-Item $exePath).Length
-            sha256    = (Get-FileHash $exePath -Algorithm SHA256).Hash.ToLower()
-            notes     = $releaseNotes
-            mandatory = $false
-          }
-          ($manifest | ConvertTo-Json) | Set-Content -Path dist/manifest.json -Encoding utf8
-          $status.manifestUrlSource = 'gitee'
-          Write-Host "manifest 已重写为 Gitee 主源 + GitHub 备用"
-
-          # 4. 更新 Gitee 仓库根 update.json（固定地址，用户 config 默认指向它）
-          #    Gitee contents API：文件不存在用 POST 创建；已存在用 PUT 更新（带 sha）
-          $contentB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($manifest | ConvertTo-Json)))
+          # update.json = manifest 全文（含 url=CDN 直链、fallbackUrl=GitHub），写 Gitee 仓库根。
+          $contentB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($manifest | ConvertTo-Json -Compress)))
           $updatePath = "update.json"
           $fileSha = $null
           try {
-            $existing = Invoke-RestMethod -Uri "$api/contents/$updatePath" -Method Get -Headers $headers -TimeoutSec 30
+            $existing = Invoke-RestMethod -Uri "$api/contents/$updatePath" -Method Get -TimeoutSec 30
             $fileSha = $existing.sha
             Write-Host "update.json 已存在 sha=$fileSha"
           } catch { Write-Host "update.json 尚不存在，将创建" }
-          $updateBody = @{ access_token = $token; content = $contentB64; message = "release: $tag" }
+          $updateBody = @{ access_token = $token; content = $contentB64; message = "release: $tag (url -> $($status.manifestUrlSource))" }
           $method = "PUT"
           if ($fileSha) { $updateBody.sha = $fileSha } else { $method = "POST" }
           try {
-            Invoke-RestMethod -Uri "$api/contents/$updatePath" -Method $method -Headers $headers -Body ($updateBody | ConvertTo-Json) -TimeoutSec 30 | Out-Null
+            Invoke-RestMethod -Uri "$api/contents/$updatePath" -Method $method -Headers @{ "Content-Type" = "application/json" } -Body ($updateBody | ConvertTo-Json) -TimeoutSec 30 | Out-Null
             $status.updateJsonUpdated = $true
             $status.updateJsonUrl = "$api/raw/master/$updatePath"
-            Write-Host "update.json 已更新: $($status.updateJsonUrl)"
+            Write-Host "update.json 已更新（manifest 源=$($status.manifestUrlSource)）: $($status.updateJsonUrl)"
           } catch {
-            $status.note = "update.json 更新失败（$($_.Exception.Message)）：默认更新源仍是旧内容或缺文件，客户端将依赖备用源。"
+            $status.note = "update.json 更新失败（$($_.Exception.Message)）：默认更新源仍是旧内容，客户端将依赖备用源。"
             Write-Host $status.note
             Write-Host "::error::[镜像失败] $($status.note)"
           }
           Save-MirrorStatus
 
-      # R03 门槛：清单必须与**最终附件**一致（版本/URL/size/SHA256），且 URL 指向本次 win-x64 资产。
-      # 放在 Gitee 镜像之后：镜像会把 manifest.url 改写成 Gitee 直链，这里校验改写后的结果仍然自洽。
-      # SHA256 大小写：下面用的 -match **默认大小写不敏感**，于是大写也放行 —— 这与客户端一致
-      # （UpdateService.IsValidSha256 用 Uri.IsHexDigit；Sha256Matches 用 OrdinalIgnoreCase 比较），
-      # 属有意为之；**不要**改成 -cmatch：那会让发布端比客户端更严，拒绝一份客户端本可正常校验的清单。
-      # （此行为由 release 作业本地干跑用例 V5-sha-uppercase-accepted 钉住，见
-      #   docs/release-remediation-evidence-2026-10-05/run-20261006-0110-releasejob-dryrun/。）
       - name: Validate update manifest against final artifact
         shell: pwsh
         run: |
