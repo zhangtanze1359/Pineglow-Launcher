@@ -3,7 +3,7 @@
 > 本文件供项目看板与人工跟踪使用，按行维护，不替代 [docs/open-items.md](../docs/open-items.md)（项目唯一遗留事项清单）与 [docs/baseline.md](../docs/baseline.md)。
 > 更新方式：新增事项追加一行；完成事项把 `[ ]` 改成 `[x]`，**不要删除**，保留历史。
 > 来源：`docs/open-items.md`、`docs/任务计划-2026-11-22.md`、`docs/架构改进执行计划-2026-11-25.md`、`release-notes/`、近期提交记录。
-> 本文件会进 git：不写密钥、令牌、账号或个人凭据。最后核对：2026-12-09（UTC+08），HEAD `67129b8`。
+> 本文件会进 git：不写密钥、令牌、账号或个人凭据。最后核对：2026-12-10（UTC+08），HEAD `d180195`。
 
 ## 一、发布与更新链（OPEN-10 · 腾讯云 COS）
 
@@ -68,7 +68,8 @@
 
 ## 五、文档、基线与门槛维护
 
-- [ ] `docs/baseline.md` 现记 `release/v1.0.12-20261209 @ 9062611`，而 `main` 已合并到 `bcaf6a8`；下次改动后跑 `node scripts/gates.cjs --baseline` 刷新
+- [x] `docs/baseline.md` 曾记 `release/v1.0.12-20261209 @ 9062611`；2026-12-10 已刷新为 `main @ 6610316`，并在 `_worktrees/pg-baseline-6610316-verify` 独立重跑证实四门全绿（C# 1572 / 前端 545 / CSS 133 / 闭包通过，原始日志 `gates-wt-baseline.out`），随后删除临时工作树
+- [ ] 等当前发版提交波次稳定后，把 `docs/baseline.md` 从 `6610316` 刷新到最新 HEAD（候选 `d180195`，v1.0.14 发版提交，动了 `release-notes/` 与版本号，属门槛敏感路径，故基线会被判过期）：必须在 `D:/Projects/_worktrees/` 临时工作树里跑 `node scripts/gates.cjs --baseline`（主工作区 testhost 仍被目录规则拦截），跑完删除工作树
 - [ ] 路线清单保持与代码一致：`node scripts/gen-api-inventory.cjs --check`（现为 101 条路由）
 - [x] 给 `.gitignore` 补 `.env` 忽略规则（已补：`.env` / `.env.*` 一律忽略，仅 `.env.example` / `.env.sample` / `.env.template` 模板例外；仓库根 `cdn.env` 同拦）
 - [ ] 发版前跑版本一致性检查：`node scripts/check-release-consistency.cjs`
