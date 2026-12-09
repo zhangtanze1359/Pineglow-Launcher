@@ -86,11 +86,15 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("POST", 4, "完成分块导入", (ctx, _) => HandleImportUploadFinishAsync(ctx.Request, ctx.Response), (1, "instances"), (2, "import"), (3, "upload-finish")));
 		r.Add(ApiRoute.Exact("POST", 3, "重新挂回磁盘上的游戏目录", (ctx, _) => HandleRegisterInstanceAsync(ctx.Request, ctx.Response), (1, "instances"), (2, "register")));
 		// 实例级设置：目录 / Java / 内存 / 窗口 / 退出后自动备份。
-		r.Add(ApiRoute.Exact("POST", 3, "更新实例设置", (ctx, s) => HandleUpdateInstanceSettingsAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (2, "settings")));
+		// 以下四条与 /delete、/launch 保持同一形状：4 段、实例 id 在第 2 段、动作名在第 3 段。
+		// 2026-12-09（issue #4）：它们曾被登记成 3 段 `/api/instances/<action>`，把字面动作名
+		// 当成了实例 id；前端 ui/js/api.js 一直调用 `/api/instances/{id}/<action>`，于是
+		// 保存设置 / 复制配置 / 打开目录 / 修复文件 四个按钮在真实界面里全部 404。
+		r.Add(ApiRoute.Exact("POST", 4, "更新实例设置", (ctx, s) => HandleUpdateInstanceSettingsAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "settings")));
 		// 复制配置：只复制配置项，不复制文件，共用原配置的游戏目录。
-		r.Add(ApiRoute.Exact("POST", 3, "复制实例配置", (ctx, s) => HandleDuplicateInstanceAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (2, "duplicate")));
-		r.Add(ApiRoute.Exact("POST", 3, "打开实例游戏目录", (ctx, s) => HandleOpenInstanceDirectoryAsync(ctx.Response, s[2]), (1, "instances"), (2, "open-directory")));
-		r.Add(ApiRoute.Exact("POST", 3, "补齐实例运行文件", (ctx, s) => HandleRepairInstanceAsync(ctx.Response, s[2]), (1, "instances"), (2, "repair")));
+		r.Add(ApiRoute.Exact("POST", 4, "复制实例配置", (ctx, s) => HandleDuplicateInstanceAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "duplicate")));
+		r.Add(ApiRoute.Exact("POST", 4, "打开实例游戏目录", (ctx, s) => HandleOpenInstanceDirectoryAsync(ctx.Response, s[2]), (1, "instances"), (3, "open-directory")));
+		r.Add(ApiRoute.Exact("POST", 4, "补齐实例运行文件", (ctx, s) => HandleRepairInstanceAsync(ctx.Response, s[2]), (1, "instances"), (3, "repair")));
 		r.Add(ApiRoute.Exact("POST", 4, "给实例安装加载器", (ctx, s) => HandleInstallLoaderAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "install-loader")));
 
 		// 诊断取消必须先于任何更宽松的 diagnose 匹配。
