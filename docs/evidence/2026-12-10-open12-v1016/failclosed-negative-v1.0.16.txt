@@ -1,0 +1,29 @@
+# CDN 上传 fail-closed 本地负向验证（2026-12-10）
+
+方法：从 `main@1083fb0` 的 `.github/workflows/release.yml` 提取 `Upload exe to CDN` 的 `run:` 原文，替换版本表达式为 `1.0.16`，在隔离临时目录中执行；不访问生产 CDN、不改生产 Secrets。
+
+## 用例 1：缺 Secrets
+
+环境：所有 `CDN_*` 变量置空。
+
+结果：
+exit=1
+secretsPresent=false
+uploaded=false
+note=CDN Secrets 未配齐（...）：未上传 exe，本次发布终止。
+
+## 用例 2：上传失败
+
+环境：CDN 变量齐全，但 `CDN_S3_ENDPOINT=https://127.0.0.1:9`（拒绝连接），使用 dummy 凭据与 dummy exe。
+
+结果：
+exit=1
+secretsPresent=true
+uploaded=false
+note=CDN 上传/匿名校验失败（node exit 2）：本次发布终止。
+
+## 工作流边界
+
+- 两个失败分支都在步骤内 `exit 1`，且该步骤已无 `continue-on-error`，GitHub Actions 会将 job 判为 failure。
+- `Create GitHub Release` 没有 `if: always()`，默认 `success()`；CDN 步骤失败后不会执行。
+- 本次是代码级负向控制，不是生产环境故意制造失败发版；生产 Secrets/CDN 未被改动。

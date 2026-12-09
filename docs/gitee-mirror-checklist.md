@@ -86,7 +86,7 @@ CDN_PUBLIC_BASE=https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.c
   - `GET /__cindy_probe_does_not_exist__.txt` → **404 NoSuchKey**；若桶不存在会返回 `NoSuchBucket`，因此该结果同时证明桶存在且匿名可读对象（公有读生效）。
 - 桶策略显式 Deny：控制台预设已实测禁止匿名列举，暂未单独加，后续若调整权限需复查。
 - 真实上传与 SHA-256 复核：2026-12-10 已完成（`healthcheck/ping.txt` + `sigv4-probe.txt` 签名 PUT 200、匿名 GET 200、SHA-256 一致）；复核后已用签名 DELETE 清理，复测匿名 GET 404。
-- GitHub Secrets 与 workflow 接入（2026-12-10 完成，同日实发验收通过）：7 项 CDN Secrets 已配齐；`release.yml` 新增「Upload exe to CDN」步骤（exe 上传 COS，key 按版本分目录 `releases/v<version>/Pineglow-Launcher-win-x64-single-file.exe`，上传后用 `--verify etag` 校验），并把 manifest.url 改写为 CDN 直链、fallbackUrl 保留 GitHub；Gitee 镜像步骤改为只写轻量 update.json、不再上传 53MB exe。CDN 步骤已去掉 `continue-on-error`，缺 Secrets / 上传失败 / 校验失败改为 `exit 1`（fail-closed）；v1.0.15 tag 仍是旧 fail-open 提交，该收紧从下一版起生效。验收结果见 `docs/open-items.md` 的 OPEN-10 销项记录与 OPEN-12 修正记录。
+- GitHub Secrets 与 workflow 接入（2026-12-10 完成，同日实发验收通过）：7 项 CDN Secrets 已配齐；`release.yml` 新增「Upload exe to CDN」步骤（exe 上传 COS，key 按版本分目录 `releases/v<version>/Pineglow-Launcher-win-x64-single-file.exe`，上传后用 `--verify etag` 校验），并把 manifest.url 改写为 CDN 直链、fallbackUrl 保留 GitHub；Gitee 镜像步骤改为只写轻量 update.json、不再上传 53MB exe。CDN 步骤已去掉 `continue-on-error`，缺 Secrets / 上传失败 / 校验失败改为 `exit 1`（fail-closed）；该收紧从 v1.0.16（tag `e6e80ac`，run `48375501212`）起实发生效。验收结果见 `docs/open-items.md` 的 OPEN-10 / OPEN-12 销项记录。
 - 凭证配置的可勾选清单见 `docs/open-items.md` §凭证配置步骤。
 
 **6.1 传输层实测与口径（2026-12-10）**
@@ -96,7 +96,8 @@ CDN_PUBLIC_BASE=https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.c
 - **CI 校验用 `--verify etag`**：COS 单段 PUT 的 `ETag` 就是对象 MD5（`healthcheck/ping.txt`、`healthcheck/selftest.txt` 均实测一致）。比 Content-Length + ETag 等价于全文校验，且**不用把 51 MB 再从广州下载回 runner**（那又是十几分钟）；国内链路上复核仍用 `--full` 做全文 SHA-256。
 - **自检加 token**：`check-gitee-mirror.mjs` 支持 `GITHUB_TOKEN` / `GH_TOKEN`（只加在 `api.github.com` 请求上）。匿名是 60 次/小时，连续复验很容易 403（`X-RateLimit-Remaining: 0`），别误判成数据不一致。
 - **验收命令（按版本目录）**：`node scripts/check-gitee-mirror.mjs --cdn-base https://pineglow-launcher-1555369029.cos.ap-guangzhou.myqcloud.com/releases/v1.0.15 --full`；通用写法 `--cdn-base <root>/releases/<tag>`，脚本会在后面拼 `Pineglow-Launcher-win-x64-single-file.exe`，不要只传桶根。
-- **版本目录的边界与状态**：同一版本目录只对应一个 tag，正常发版不再互相覆盖；`release.yml` 的 key 已改 `releases/<tag>/`，CDN 步骤已 fail-closed。v1.0.15（run `48372432669`）已验证 `releases/v1.0.15/` 对象 / GitHub Release manifest / Gitee `update.json` 三方一致，`--full` exit 0；但该 tag 未含 fail-closed，OPEN-12 保持开放，待下一版验证 fail-closed 与连续两次版本目录发版。
+- **版本目录的边界与状态**：同一版本目录只对应一个 tag，正常发版不再互相覆盖；`release.yml` 的 key 已改 `releases/<tag>/`，CDN 步骤已 fail-closed。v1.0.15（run `48372432669`，tag `6632e91`，fail-open）与 v1.0.16（run `48375501212`，tag `e6e80ac`，fail-closed）连续两次按版本目录实发成功：两版对象各异且互不覆盖（v1.0.16 上传后 `releases/v1.0.15/` 的 ETag `74eecd8d…` 未变），各自 manifest / Gitee `update.json` 三方一致，`--full` exit 0；缺 Secrets 分支由本地按步骤原文模拟得到 `exit 1` 与 `cdn-status.json`。OPEN-12 已于 2026-12-10 销项，证据见 `docs/evidence/2026-12-10-open12-v1016/README.md`。
+- **桶根的历史对象**：桶根 `Pineglow-Launcher-win-x64-single-file.exe` 仍是 v1.0.14（ETag `dd699b7a…`），v1.0.13 / v1.0.14 的 Release `manifest.json` 也仍指桶根；依赖 `fallbackUrl` 回 GitHub，属历史遗留，不回改已发布 Release。
 
 **建桶参数（备查，重建时用）**
 
@@ -130,3 +131,4 @@ node scripts/publish-cdn.mjs --verify-only --url <公共读 URL> --expect-sha256
 - 非发版轮次不改 `.github/workflows/*`；2026-12-10 用户明确授权本轮为 CI 接入轮次，已改 `release.yml` 并配套 Secrets，仅动这一个 workflow（build.yml / mirror-gitee.yml 未动）。
 - `publish-cdn.mjs` 已支持 `path`（AWS S3 / R2 / MinIO，默认）与 `virtual`（COS）两种寻址；阿里云 OSS 还需要 `x-oss-s3-compat` 与 `x-oss-content-sha256`，本轮未接。
 - provider 选定不等于 OPEN-10 销项；还要建 bucket、配凭证、真实上传、国内测速、CI 接入，一次真实发版后才销项。
+

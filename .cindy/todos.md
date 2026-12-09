@@ -27,7 +27,7 @@
 - [x] 更新 `docs/gitee-mirror-checklist.md` 为 CDN 版——已含建桶结果、Secrets/workflow 接入、传输层实测、版本目录验收与 fail-closed 边界（§6）
 - [x] 独立复验在 `D:/Projects/_worktrees/` 的隔离工作树重跑关键命令，不引用执行者日志——2026-12-10 由非执行方复跑 `check-gitee-mirror.mjs --tag v1.0.14 --cdn-base … --full` 等七项全绿，证据 `docs/evidence/2026-12-10-open10-independent/README.md`
 - [x] 一次真实发版走通并满足五条验收条件后，把 OPEN-10 销项并从 `docs/open-items.md` 移出——`afac362` 已销项，v1.0.13 / v1.0.14 两次实发均 success
-- [ ] OPEN-12：CDN 对象按版本目录 + CDN 上传步骤 fail-closed——代码已在 main 落地（`releases/<tag>/`、去掉 `continue-on-error`、`exit 1`）；v1.0.15（run `48372432669`）已验证版本目录对象 / manifest / Gitee `update.json` 三方一致且 `--full` exit 0；待下一版验证 fail-closed，连续两次版本目录发版互不覆盖后销项
+- [x] OPEN-12：CDN 对象按版本目录 + CDN 上传步骤 fail-closed——v1.0.15（run `48372432669`，tag `6632e91`）与 v1.0.16（run `48375501212`，tag `e6e80ac`）连续两次按版本目录实发成功，两版对象互不覆盖（v1.0.15 对象 ETag `74eecd8d…` 未变），各版 manifest / Gitee `update.json` 三方一致、`--full` exit 0；缺 Secrets 分支本地模拟 `exit 1`。2026-12-10 销项，证据 `docs/evidence/2026-12-10-open12-v1016/README.md`
 
 ## 二、门禁与安全
 
