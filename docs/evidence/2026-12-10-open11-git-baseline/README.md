@@ -83,6 +83,21 @@
 
 验证完成后已卸载 local 开发副本 `_ns__local__carlos-flow`，本地安装目录已删除；root 市场版、gate-state 与 PASS 记录保留，`carlos_manage status` 仍为 `stage=complete`。
 
+## local 卸载后的最终回归（2026-12-10 03:24）
+
+卸载 local 后只使用 root 市场版重跑全流程：
+
+- 单元回归 `node verify-open11.mjs`：`OPEN11 ALL PASS (4/4)`，exit 0；
+- `carlos_verify run`：exit 0，stdout `verify ok`；
+- `carlos_verify falsify baseRef=d09f112^`：`verdict=meaningful`，`base_sha=0fab349e9f3c`、`head_sha=712c3161f1a8`，`before.exitCode=1`、`after.exitCode=0`、`restore.ok=true`（checked 1 / mismatched []）；
+- 双轴 `batch-1796844230598-lppkzi`：standards=PASS、spec=PASS；
+- `carlos_review verdict=PASS`：`completed_ok=true`、`verdict_role=auditor`、`warn_count=0`；
+- `carlos_manage status`：`verdict=PASS`、`verify_passed=true`、`stale=false`、`wizard.stage=complete`；
+- 审计链校验：`ok=true`、`total=297`、`broken=0`；
+- 工作树 `D:/Projects/_worktrees/pg-open11-audit`：HEAD `712c316`，`git status --porcelain` 为空。
+
+回执字段见 `open11-final-regression-root.json`。
+
 ## 复跑命令
 
 ```powershell
@@ -110,3 +125,4 @@ node D:/Projects/松光启动器/docs/evidence/2026-12-10-open11-git-baseline/ve
 - `open11-verify-new.log` / `open11-verify-red.log`：新旧实现原始输出。
 - `open11-live-falsify.json` / `open11-live-verdict.json`：local 实例的 falsify 与 PASS 回执字段。
 - `open11-live-falsify-root.json` / `open11-live-verdict-root.json`：root 市场版的复验回执（03:17 完整重启后）。
+- `open11-final-regression-root.json`：local 卸载后的最终回归回执（单元 4/4 + root run/falsify + 双轴 + 审计链）。

@@ -1,0 +1,99 @@
+{
+  "generated_at": "2026-12-10T03:25:00+08:00",
+  "context": {
+    "reason": "local 开发副本卸载后的最终回归；仅 root 市场版参与",
+    "root_namespace": null,
+    "local_namespace": "uninstalled (GHOST_NAMESPACE_MISMATCH, local dir absent)",
+    "session_id": "e66525e9-fe6f-4a81-b2eb-cf55d1ea3573",
+    "card_ts": 1796841890457
+  },
+  "unit_regression": {
+    "command": "node verify-open11.mjs",
+    "cwd": "D:/Projects/_worktrees/pg-open11-verify",
+    "exit_code": 0,
+    "checks": [
+      "PASS 默认模式 vacuous（复现 OPEN-11）",
+      "PASS baseRef=HEAD^ 得到 meaningful",
+      "PASS 非祖先 baseRef 拒绝",
+      "PASS 脏工作区拒绝"
+    ],
+    "summary": "OPEN11 ALL PASS (4/4)"
+  },
+  "root_gate": {
+    "verify_run": {
+      "exitCode": 0,
+      "stdout": "verify ok\n",
+      "evidence_output_hash": "53b660f0014b5b67233526aaf212adb52a11dc56821ab00c350176ade44286fc",
+      "cwd": "D:/Projects/_worktrees/pg-open11-audit"
+    },
+    "falsify": {
+      "verdict": "meaningful",
+      "base_ref": "d09f112^",
+      "base_sha": "0fab349e9f3c0c07e16b056eda2b70f015432d6f",
+      "head_sha": "712c3161f1a8cae2a868253a782bd508ee02a96d",
+      "before": {
+        "exitCode": 1,
+        "hash": "fa157f6b0adccb957067dc945872328e377e4a4c19c4d9473d77cb2516ba5531",
+        "stderr": "missing RecoveryCopyUnverifiedException\n"
+      },
+      "after": {
+        "exitCode": 0,
+        "hash": "53b660f0014b5b67233526aaf212adb52a11dc56821ab00c350176ade44286fc",
+        "stdout": "verify ok\n"
+      },
+      "restore": {
+        "ok": true,
+        "checked": 1,
+        "mismatched": [],
+        "unreadable": []
+      },
+      "note": "负对照通过：测试有判别力，可以记 PASS。"
+    },
+    "check_scope": {
+      "violations": [],
+      "new_files": [],
+      "checked": []
+    },
+    "axes_batch": "batch-1796844230598-lppkzi",
+    "axes": {
+      "standards": {
+        "verdict": "PASS",
+        "findings_count": 0,
+        "evidence": "git diff -U0 d09f112^..HEAD -- SaveRecoveryService.cs：+42/-4；新增 RecoveryCopyUnverifiedException、AfterMoveBeforeVerifyForTest 注入点、保护性 catch 分支与类型化抛出；删除行为原位替换，未删除既有保护逻辑。"
+      },
+      "spec": {
+        "verdict": "PASS",
+        "findings_count": 0,
+        "evidence": "run exit=0；falsify meaningful（before=1 / after=0 / restore.ok=true）；base_sha/head_sha 齐全；git status 为空；check_scope violations=[]。"
+      }
+    },
+    "verdict": {
+      "verdict": "PASS",
+      "completed_ok": true,
+      "verdict_role": "auditor",
+      "warn_count": 0
+    },
+    "status": {
+      "verdict": "PASS",
+      "completed_ok": true,
+      "verified": true,
+      "verify_passed": true,
+      "stale": false,
+      "wizard_stage": "complete",
+      "card_ts": 1796841890457
+    },
+    "audit_chain": {
+      "ok": true,
+      "total": 297,
+      "broken": 0,
+      "restart": 1,
+      "complete": true
+    },
+    "worktree": {
+      "cwd": "D:/Projects/_worktrees/pg-open11-audit",
+      "head": "712c3161f1a8cae2a868253a782bd508ee02a96d",
+      "git_status": "",
+      "file": "dev/PineglowLauncher/Pineglow.Launcher.Services/SaveRecoveryService.cs"
+    }
+  }
+}
