@@ -239,3 +239,18 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | 2026-12-11 01:05 | L5 | T-46 复验：**四道门未全绿，按规则未刷基线、无提交**。C# 失败 1 / 通过 1617 / 跳过 0 / 总计 1618（1 m 30 s），失败用例 `InstanceExportRouteTests.Export_ExistingInstance_ReturnsReadableMcmArchive`（`InstancePackTests.cs:496`，`Assert.Equal` Collections differ：Expected `[]`、Actual 残留一个 `pineglow-export-*.mcm`）；前端 562 / CSS 133 / closure PASS。两次全量跑均复现同一行，单跑该用例 1/1 通过且 TEMP 无残留，判定为「断言快照早于服务端 finally 删除」的时序竞态，非永久泄漏。`docs/baseline.md` 仍停 `712c316`。证据 `_worktrees/pg-l5-baseline-ce711e8/docs/evidence/2026-12-11-t46*.{md,log}`。T-46 置 blocked（原卡要求置 review，但红线无交付可审，改记 blocked 待 L2 修测试时序） |
 | 2026-12-11 01:12 | L0 | 按 L5 的 T-46 结论开 T-48 交 L2（工作树 `.cindy-worktrees/l2-ci-red-20261211`，分支 `fix/l2-ci-red-20261211`，基线 `b46c8ad`）：导出用例改为有界轮询等文件消失（不删断言）、文件锁用例平台感知（Linux 换真正能阻止删除的手段或断言该平台真实行为）、确认 `catch {}` 是否需要日志；修完由 L5 在 `pg-l5-baseline-ce711e8` 重跑四道门并刷基线。更正：本会话 00:52 对导出残留的判断（“真实临时文件泄漏”）被 L5 证据推翻，实为断言快于服务端 `finally` 的时序竞态 |
 
+## 五、Orca 团队（2026-12-11 组建）
+
+Team id：`pv9p99ec1903fz4gijvlr76v`（session 级协同，Lead = b8c10456）。
+Worker 权限：`bypassPermissions`；每人独立 worktree，均从 `main` 切出。
+
+| 车道 | label | 角色 | worker_id | worktree |
+|---|---|---|---|---|
+| L1 | `product` | 产品/路线 | `ur9b2tqulvl3tk2pvj4x3jcv` | `.cindy-worktrees/tranquil-galileo` |
+| L2 | `build` | 功能实现 | `lj68yjpguanvbq83c1aneg1c` | `.cindy-worktrees/wise-edison` |
+| UI | `ui` | UI/前端 | `gyblgklh9p1af5g08w0o04mk` | `.cindy-worktrees/sturdy-kepler` |
+| L3 | `qa` | 质量/复核 | `vzsepljoiow8uw84ss7b8plf` | `.cindy-worktrees/witty-mendel` |
+| L4 | `release` | 发布/更新链 | `ivttpy3ctxwikr1gvtv3y4qo` | `.cindy-worktrees/humble-knuth` |
+| L5 | `gates` | 门禁/证据 | `kzk0d3n4exy0av3ywyrk9a52` | `.cindy-worktrees/elegant-hopper` |
+
+规则：首轮只做只读侦察/方案，不改代码；等 Lead 派卡。旧 6 条临时会话在 T-27 收尾后归档，不再新派活。
