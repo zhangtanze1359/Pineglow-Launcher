@@ -61,7 +61,8 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-32 | 独立复核 L6 的 T-11/T-12/T-17 | L5 | done | PASS：定向 29/29、全量 1582/1582；T-17 50 分支、18 tag、bundle 330,121,455 B；复核提交 `e200127` | L5 回执 |
 | T-34 | 独立复核 L2 的 T-01~T-04（含 T-02/T-04 的部分交付边界） | L3 | done | 按各自验收条件给 PASS/FAIL，单测不当真机证据（结论：T-01 PASS 附注；T-02/T-03/T-04 FAIL） | T-01~T-04 |
 | T-36 | 二次复核 T-24（df91c11：API 清单/zip 路径/拖拽 CSS/测试迁移） | L3 | done | 四项 PASS：API 105 路由、9/9 路径 Theory、CSS 只描边不改布局、file-recovery 11/11 + mod-manager 2/2 + inventory 553；真实浏览器拖拽仍未验 | T-35 |
-| T-40 | 复核 T-03 补充真机证据（取消 12 夹具 / jar+侧车哈希） | L3 | done | PASS（有边界）：取消三态 `T03c-cancel-visible/clicked/cancelled` 成立；初始/更新侧车 140B/8B821C 与 180B/A364 可复算；`T03-cancel-files.json` 24 条。原始夹具已清理，批量侧车只能核清单；`T03-hashes.md` 第 69 行有笔误。证据 `docs/evidence/T-40-20261210-*` | T-41 | 修正 `T03-hashes.md` 第 69 行：01–03 侧车是三个不同 180 B 哈希 | L2 | done | 与 `T03-cancel-files.json` 对齐 | T-40 |
+| T-40 | 复核 T-03 补充真机证据（取消 12 夹具 / jar+侧车哈希） | L3 | done | PASS（有边界）：取消三态 `T03c-cancel-visible/clicked/cancelled` 成立；初始/更新侧车 140B/8B821C 与 180B/A364 可复算；`T03-cancel-files.json` 24 条。原始夹具已清理，批量侧车只能核清单；`T03-hashes.md` 第 69 行有笔误。证据 `docs/evidence/T-40-20261210-*` | T-42 | 复核 T-02 退出链与 T-04 启动证据（未提交改动，HEAD 2fd2416） | L3 | in_progress | PASS/FAIL；证据 `T02-run`、`T04-*.png`（13:56–13:59） | T-02/T-04 |
+| T-41 | 修正 `T03-hashes.md` 第 69 行：01–03 侧车是三个不同 180 B 哈希 | L2 | done | 与 `T03-cancel-files.json` 对齐 | T-40 |
 | T-38 |
 | T-38 | 独立复核 T-03 真机重跑与 `4fce22a`（Modrinth 全流程/取消/侧车） | L3 | done | FAIL：检查/替换/撤销与决策层修复有真机证据；缺取消后状态、缺 `.mcmini.json` 侧车前后证据；单测 19/19 不当真机证据。证据 `docs/evidence/T-38-20261210-*` | T-03 |
 | T-39 | 独立复核 T-25 资源包/光影（`2fd2416`：校验/分目录/去重/真机 UI） | L3 | done | PASS：六条 POST/两 GET、校验/去重/分目录、真机导入/删除与 API 打开目录均通过；`PackManagerRoutesTests` 7/7、`pack-manager` 4/4、inventory 111。证据 `docs/evidence/T-39-20261210-*`；旧 open-dir 截图卫生问题已记录 | T-25 |
@@ -71,7 +72,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：36 张卡；`done` 26、`in_progress` 2、`review` 0、`blocked` 3、`backlog` 5。按车道：L1 3、L2 13、L3 10、L4 2、L5 4、L6 3。
+统计：37 张卡；`done` 26、`in_progress` 3、`review` 0、`blocked` 3、`backlog` 5。按车道：L1 3、L2 13、L3 10、L4 2、L5 4、L6 3。
 
 ## 三、阻塞与待决策
 
@@ -159,6 +160,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | 2026-12-10 10:55 | L3 | T-38 复核 `feat/l2-20261210@4fce22a` FAIL（真机证据不完整）：检查/替换/撤销和决策层修复有截图；缺“取消”后状态与 `.mcmini.json` 侧车前后证据。`BatchUpdateTests` 19/19、`mod-manager.test.cjs` 4/4 通过，但不替代真机。证据 `docs/evidence/T-38-20261210-*`；T-03 退回 L2 in_progress |
 | 2026-12-10 12:56 | L3 | T-40 复核 T-03 补证 PASS（有边界）：`T03c-cancel-visible/clicked/cancelled` 三态成立；初始/更新侧车 140 B `8B821C...`、180 B `A364CC...` 可复算；`T03-cancel-files.json` 24 条与截图一致。边界：原始 12 夹具已清理，批量侧车只能核清单；`T03-hashes.md` 第 69 行有笔误。测试 `BatchUpdateTests` 19/19、`mod-manager` 4/4；T-03 done |
 | 2026-12-10 11:35 | L3 | T-39 复核 `feat/l2-20261210@2fd2416` PASS：六条 POST/两个 GET、zip 校验/去重、资源包/光影分目录与真机 UI 均通过；`PackManagerRoutesTests` 7/7、`pack-manager` 4/4、API inventory 111。真机 API 导入/重复/非法/缺 mcmeta/坏 shader/删除/打开目录均复验；旧 `T25-open-dir.png` 停在 game 根，已用真实 open 端点补证。证据 `docs/evidence/T-39-20261210-*`；T-25 完成 |
+| 2026-12-10 14:02 | L0 | 按新证据触发 T-42：L2 未提交（HEAD 2fd2416，13 文件），证据 `T04-restart-home/file-crash/exit-suggestion`（13:56–13:59）；已短唤醒 L3 并派复核 |
 | 2026-12-10 13:08 | L2 | T-41 修正完成：`T03-hashes.md:69` 改为 01–03 三个独立侧车哈希，04–12 仍同哈希；L2 转 T-02/T-04 |
 | 2026-12-10 13:02 | L3 | T-40 PASS（附边界）：取消三态与 jar/侧车哈希链可复核；`T03-hashes.md:69` 把 01–03 侧车写成同一哈希，与 JSON 不符，属文档错误；开 T-41 给 L2 修正。T-03 与 T-40 置 done |
 | 2026-12-10 11:52 | L2 | T-03 补证完成：取消 12 夹具（已应用 3、其余未动）与 jar/侧车三段哈希（初始→更新→撤销逐字回初）；证据 T03c-*.png、T03-hashes.md、T03-cancel-files.json；开 T-40 复核 |
