@@ -34,7 +34,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 |---|---|---|---|---|---|
 | T-01 | P0 存档可恢复删除：跨卷、占用、空间不足、中断恢复复验 | L2 | done | 合成存档覆盖四类场景；失败时至少保留一份完整存档且界面能定位恢复状态 | `.cindy/todos.md` 三 |
 | T-02 | P0 退出后备份：真实退出链、可见结果、超时/取消、共享目录与大体量边界（T-34 FAIL：缺真宿主退出链与取消入口） | L2 | in_progress | 真宿主跑退出链；成功/失败/超时/取消四种结果可见且可重试 | `.cindy/todos.md` 三 |
-| T-03 | P1 Mod 批量更新与撤销：检查、替换、取消、撤销与侧车一致性（T-34 FAIL：未重跑 Modrinth 真机流程）（L2 真机重跑完成 `4fce22a`；T-38 FAIL：缺取消与侧车真机证据） | L2 | in_progress | 从已有 Modrinth 真机证据复验全流程 | `.cindy/todos.md` 三 |
+| T-03 | P1 Mod 批量更新与撤销：检查、替换、取消、撤销与侧车一致性（T-34 FAIL：未重跑 Modrinth 真机流程）（L2 真机重跑完成 `4fce22a`；T-38 FAIL：缺取消与侧车真机证据） | L2 | review | 从已有 Modrinth 真机证据复验全流程 | `.cindy/todos.md` 三 |
 | T-04 | P1 启动前检查：Java 缺失、版本不符、文件修复、回到同一实例重试（T-34 FAIL：缺文件修复与真实启动） | L2 | in_progress | 真宿主串起四种情况并正常启动 | `.cindy/todos.md` 三 |
 | T-05 | 主题工作室真宿主验收（缺源码/补丁，待提供） | L3 | blocked | 拿到原补丁后再验：自定义名称/颜色/本地图保存、新 PID 冷启恢复 | `.cindy/todos.md` 三 |
 | T-06 | 多宿主域状态隔离与测试集并行排期（未实现，转 T-30） | L3 | blocked | 同一 instanceId 在不同 host 隔离且结果等价 | `.cindy/todos.md` 三 |
@@ -69,7 +69,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：34 张卡；`done` 20、`in_progress` 5、`review` 1、`blocked` 3、`backlog` 5。按车道：L1 2、L2 12、L3 10、L4 2、L5 4、L6 3。
+统计：34 张卡；`done` 20、`in_progress` 4、`review` 2、`blocked` 3、`backlog` 5。按车道：L1 3、L2 12、L3 10、L4 2、L5 4、L6 3。
 
 ## 三、阻塞与待决策
 
