@@ -52,7 +52,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-18 | 独立复核 v1.0.17 A2 重建后的三方一致 | L5 | done | PASS：tag 树 1.0.17、Release exe 9ae788b1…、CDN 全文 9ae788b1…、Gitee 六字段 same=True；consistency 与 --full 均 exit 0；证据 `0331857` | T-09 |
 | T-24 | 本地 Mod 导入（W2）（T-35：后端 PASS，待补 API 清单/zip 路径测试/UI 验收）（df91c11 已补四项，T-36 PASS；3d1745f 真机文件选择/拖拽导入 PASS；5021ee8 拖拽描边/移出/导入 PASS，待 L0 裁定） | L2 | done | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-25 | 资源包 / 光影管理（W2）（`2fd2416` 已交；T-39 PASS，六条 POST/两 GET、校验/去重/分目录/真机 UI 通过；打开目录旧截图证据卫生已记录） | L2 | done | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
-| T-26 | 导出启动脚本（W1） | L2 | backlog | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
+| T-26 | 导出启动脚本（W1） | L3 | in_progress | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-27 | 披风预览（W2） | L2 | backlog | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-28 | 手选 Java（W3） | L2 | backlog | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-29 | 日志查看器（W3） | L2 | backlog | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
@@ -74,7 +74,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：39 张卡；`done` 31、`in_progress` 0、`review` 0、`blocked` 3、`backlog` 5。按车道：L1 3、L2 12、L3 12、L4 2、L5 4、L6 3。
+统计：39 张卡；`done` 31、`in_progress` 1、`review` 0、`blocked` 3、`backlog` 4。按车道：L1 3、L2 11、L3 13、L4 2、L5 4、L6 3。
 
 ## 三、阻塞与待决策
 
@@ -162,6 +162,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | 2026-12-10 10:55 | L3 | T-38 复核 `feat/l2-20261210@4fce22a` FAIL（真机证据不完整）：检查/替换/撤销和决策层修复有截图；缺“取消”后状态与 `.mcmini.json` 侧车前后证据。`BatchUpdateTests` 19/19、`mod-manager.test.cjs` 4/4 通过，但不替代真机。证据 `docs/evidence/T-38-20261210-*`；T-03 退回 L2 in_progress |
 | 2026-12-10 12:56 | L3 | T-40 复核 T-03 补证 PASS（有边界）：`T03c-cancel-visible/clicked/cancelled` 三态成立；初始/更新侧车 140 B `8B821C...`、180 B `A364CC...` 可复算；`T03-cancel-files.json` 24 条与截图一致。边界：原始 12 夹具已清理，批量侧车只能核清单；`T03-hashes.md` 第 69 行有笔误。测试 `BatchUpdateTests` 19/19、`mod-manager` 4/4；T-03 done |
 | 2026-12-10 11:35 | L3 | T-39 复核 `feat/l2-20261210@2fd2416` PASS：六条 POST/两个 GET、zip 校验/去重、资源包/光影分目录与真机 UI 均通过；`PackManagerRoutesTests` 7/7、`pack-manager` 4/4、API inventory 111。真机 API 导入/重复/非法/缺 mcmeta/坏 shader/删除/打开目录均复验；旧 `T25-open-dir.png` 停在 game 根，已用真实 open 端点补证。证据 `docs/evidence/T-39-20261210-*`；T-25 完成 |
+| 2026-12-10 16:28 | 用户 | T-26 导出启动脚本改交 L3，board 置 in_progress |
 | 2026-12-10 16:22 | L3 | T-44：T-02 PASS（有边界）四态/取消无半成品/重试/4.12 GB 同目录协调门均核；T-04 PASS 无回归。T-02、T-44 置 done。边界：共享目录仅 L2 README 转述、重试未复跑、二进制为源码推断 |
 | 2026-12-10 15:20 | L2 | T-02/T-04 提交 `e59ed2d`：四态可见可重试、取消无半成品、按实际游戏目录协调启动（4GB 备份中启动等待 50.04s；同目录另一实例等 17.53s）；T-04 修 fmtPlayTime 注释；门禁 C# 1618/前端 562/CSS 133/closure；开 T-44 复核 |
 | 2026-12-10 15:02 | L3 | T-43 PASS（有边界）：成功/取消/超时/partial 四态与 API/磁盘双向对得上；取消停在批次中途、重试确被执行；大体量 3.3 GB 触发 timeout 并保留窗口。缺 running 截图、error 态与共享目录证据，T-02 仍 in_progress；T-43 置 done |
