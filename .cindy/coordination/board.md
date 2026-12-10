@@ -34,7 +34,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 |---|---|---|---|---|---|
 | T-01 | P0 存档可恢复删除：跨卷、占用、空间不足、中断恢复复验 | L2 | done | 合成存档覆盖四类场景；失败时至少保留一份完整存档且界面能定位恢复状态 | `.cindy/todos.md` 三 |
 | T-02 | P0 退出后备份：真实退出链、可见结果、超时/取消、共享目录与大体量边界（T-34 FAIL：缺真宿主退出链与取消入口） | L2 | in_progress | 真宿主跑退出链；成功/失败/超时/取消四种结果可见且可重试 | `.cindy/todos.md` 三 |
-| T-03 | P1 Mod 批量更新与撤销：检查、替换、取消、撤销与侧车一致性（T-34 FAIL：未重跑 Modrinth 真机流程） | L2 | in_progress | 从已有 Modrinth 真机证据复验全流程 | `.cindy/todos.md` 三 |
+| T-03 | P1 Mod 批量更新与撤销：检查、替换、取消、撤销与侧车一致性（T-34 FAIL：未重跑 Modrinth 真机流程）（L2 真机重跑完成 `4fce22a`，待 T-38 复核） | L2 | review | 从已有 Modrinth 真机证据复验全流程 | `.cindy/todos.md` 三 |
 | T-04 | P1 启动前检查：Java 缺失、版本不符、文件修复、回到同一实例重试（T-34 FAIL：缺文件修复与真实启动） | L2 | in_progress | 真宿主串起四种情况并正常启动 | `.cindy/todos.md` 三 |
 | T-05 | 主题工作室真宿主验收（缺源码/补丁，待提供） | L3 | blocked | 拿到原补丁后再验：自定义名称/颜色/本地图保存、新 PID 冷启恢复 | `.cindy/todos.md` 三 |
 | T-06 | 多宿主域状态隔离与测试集并行排期（未实现，转 T-30） | L3 | blocked | 同一 instanceId 在不同 host 隔离且结果等价 | `.cindy/todos.md` 三 |
@@ -61,13 +61,14 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-32 | 独立复核 L6 的 T-11/T-12/T-17 | L5 | done | PASS：定向 29/29、全量 1582/1582；T-17 50 分支、18 tag、bundle 330,121,455 B；复核提交 `e200127` | L5 回执 |
 | T-34 | 独立复核 L2 的 T-01~T-04（含 T-02/T-04 的部分交付边界） | L3 | done | 按各自验收条件给 PASS/FAIL，单测不当真机证据（结论：T-01 PASS 附注；T-02/T-03/T-04 FAIL） | T-01~T-04 |
 | T-36 | 二次复核 T-24（df91c11：API 清单/zip 路径/拖拽 CSS/测试迁移） | L3 | done | 四项 PASS：API 105 路由、9/9 路径 Theory、CSS 只描边不改布局、file-recovery 11/11 + mod-manager 2/2 + inventory 553；真实浏览器拖拽仍未验 | T-35 |
+| T-38 | 独立复核 T-03 真机重跑与 `4fce22a`（Modrinth 全流程/取消/侧车） | L3 | in_progress | 核真机证据与提交，给 PASS/FAIL | T-03 |
 | T-37 | 真实 WebView2 UI 验收：Mod 导入按钮/文件选择/FileReader/拖拽 | L3 | done | FAIL：文件选择导入 PASS（按钮可见、弹系统选择器、1 Mod、API/落盘一致）；拖拽 .jar 被全局 `drop-overlay` 拦截，`mod-drop-active` 未出现、无新增 Mod。证据 `docs/evidence/T-37-20261210-*` | T-24 |
 | T-37b | 真宿主复核 `3d1745f`：Mod 抽屉 `.jar` 文件选择与拖拽 | L3 | done | 文件选择 PASS；拖拽导入 PASS（0→1、1→2 Mod，API/落盘一致）；但 `mod-drop-active` 描边未观察到，视觉项 FAIL。证据 `docs/evidence/T-37b-20261210-*` | T-37 |
 | T-37c | 真宿主复核 `5021ee8`：拖 .jar 进抽屉描边、移出消失、松手导入 | L3 | done | PASS：进入工作区出现绿色虚线描边；移出消失；再进入恢复；松手 `3→4 Mod`，新增 `T37c-drag-mod.jar`，API/落盘一致。证据 `docs/evidence/T-37c-20261210-*` | T-37b |
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：33 张卡；`done` 20、`in_progress` 3、`review` 0、`blocked` 3、`backlog` 7。按车道：L1 3、L2 12、L3 9、L4 2、L5 4、L6 3。
+统计：34 张卡；`done` 20、`in_progress` 3、`review` 1、`blocked` 3、`backlog` 7。按车道：L1 3、L2 12、L3 10、L4 2、L5 4、L6 3。
 
 ## 三、阻塞与待决策
 
@@ -152,6 +153,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 
 | 时间（UTC+8） | 谁 | 改了什么 |
 |---|---|---|
+| 2026-12-10 08:30 | L2 | T-03 真机重跑完成并修 UI 缺陷：`4fce22a`（3 文件 +39/-7，工作树 clean），WebView2 + Modrinth 实下载；开 T-38 给 L3 复核 |
 | 2026-12-10 08:20 | L3 | T-37c 真宿主复核 `5021ee8` PASS：真实 Windows/WebView2 中，拖 `.jar` 进入 `#modWorkspace` 出现绿色虚线描边；移出消失；再进入恢复；松手 `3→4 Mod`，新增 `T37c-drag-mod.jar`（260 B），API `modsCount=4`、落盘 SHA-256 与 fixture 一致。证据 `docs/evidence/T-37c-20261210-*`；未改 L2 分支 |
 | 2026-12-10 08:20 | L3 | T-37c PASS：`5021ee8` 真机 WebView2 下描边出现、拖出消失、再拖回重现，松手导入 3→4；证据 `T-37c-20261210-README.md`。T-37 置 done，T-24 的真实 UI 边界销项 |
 | 2026-12-10 08:02 | L2 | T-37c 修复提交 `5021ee8`（2 文件 +21/-5）：dragover 用 Files 兜底判 .jar 加 `mod-drop-active`，移出清除；真机 WebView2 已见描边出现/消失/导入成功（3 Mods）。C# 因 MSB4018 未重跑（仅改 UI JS，上一条 3d1745f 为 1602/0/0） |
