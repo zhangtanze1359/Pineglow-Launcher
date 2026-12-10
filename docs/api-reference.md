@@ -35,7 +35,7 @@
 ### 系统
 <!-- API-TABLE-BEGIN -->
 > 口径说明：下表由 `scripts/gen-api-reference.cjs` 从
-> `LocalApiService.Routing.cs` 的 `ApiRoute` 登记逐条派生（2026-12-09 实测 103 条），"用途"列沿用旧文档可匹配行的描述、新端点暂用代码里的业务意图。
+> `LocalApiService.Routing.cs` 的 `ApiRoute` 登记逐条派生（2026-12-10 实测 113 条），"用途"列沿用旧文档可匹配行的描述、新端点暂用代码里的业务意图。
 > 参数段按位置标注（`{p2}` = 第 2 段，handlers 里即 `s[2]`）；以 `/…` 结尾的是区间兜底路由。
 >
 ### 系统
@@ -62,6 +62,8 @@
 | `/api/instances/import/upload-finish` | POST | 完成分块导入 |
 | `/api/instances/register` | POST | 把已存在的游戏目录挂回实例列表（MR03）。只新增配置记录，**不创建/移动/删除任何文件**；目录不存在或已在列表中返回 400 |
 | `/api/instances/{p2}` | GET | 实例详情 |
+| `/api/instances/{p2}/auto-backup/cancel` | POST | 取消退出后自动备份 |
+| `/api/instances/{p2}/auto-backup/retry` | POST | 重试退出后自动备份 |
 | `/api/instances/{p2}/bisect` | GET | **MR07**：查询是否有未完成的二分定位会话（只读）。返回 `pending/sessionId/status/step/rounds/conflicts[]/canRestore/canContinue`；`conflicts` 是磁盘与落盘记录的逐项差异，不靠文件名猜 |
 | `/api/instances/{p2}/bisect/giveup` | POST | 放弃定位：恢复启用时全部 Mod，结束会话。**MR06**：**只有恢复逐项核对通过才移除会话**；恢复失败返回 409 并保留会话（`needsRecovery=true`），修好磁盘后可重试 |
 | `/api/instances/{p2}/bisect/resume` | POST | **MR07**：处理未完成会话。body `{"action":"restore"}` 只把本会话开始时启用的文件恢复为启用态（不启用用户原本禁用的 Mod、不删除后加入的文件）；`{"action":"continue"}` 仅在磁盘与记录逐项一致时按记录重建会话。有冲突时返回 409 并列出 `conflicts[]` |
@@ -81,18 +83,20 @@
 | `/api/instances/{p2}/mods/batch-update/{p5}` | GET | 批次状态快照：`state`（running/cancelling/ok/partial/cancelled/undone/empty）、每项状态、失败项与原因 |
 | `/api/instances/{p2}/mods/batch-update/{p5}/cancel` | POST | 取消：**当前项跑完即停**，其后 Pending 变 Skipped（不在项内部硬中断，避免半写文件） |
 | `/api/instances/{p2}/mods/batch-update/{p5}/undo` | POST | 逐项撤销：按恢复区 `operationId` 还原旧文件；**先校验目标仍是本批次写入的版本**，被外部改过则该项报 `target-modified` 并拒绝覆盖 |
+| `/api/instances/{p2}/mods/import` | POST | 导入本地 Mod |
 | `/api/instances/{p2}/mods/updates` | GET | **D3③ 更新检查**：逐项查最新兼容版本（Modrinth/CurseForge，按实例的 MC 版本与加载器），再用纯函数 `ModUpdatePlanner` 判定。返回 `candidates[]`（含 `latestVersionId/downloadUrl/sha1`）与三类跳过计数（`noMetadata/upToDate/noDownload`）。单个项目查询失败按跳过处理，不让整批 500 |
 | `/api/instances/{p2}/mods/{p4}/delete` | POST | 删除 Mod |
 | `/api/instances/{p2}/mods/{p4}/replace` | POST | **事务化替换/更新（MR05）**：body `{ newFileBase64, expectedSha256? }`。新包先落 staging 并核对 SHA256，通过后才隔离旧包 → 写新包 → 写元数据；任一步失败回滚到旧版本并返回 400（`hash_mismatch`/`commit_failed`/`metadata_failed`/`replace_in_progress` 等）。旧文件是禁用态时新版本保持禁用；成功返回 `operationId` 作为撤销句柄 |
 | `/api/instances/{p2}/mods/{p4}/toggle` | POST | 启用/禁用 Mod |
 | `/api/instances/{p2}/open-directory` | POST | 打开实例游戏目录 |
+| `/api/instances/{p2}/pick-java` | POST | 手选 Java（宿主对话框） |
 | `/api/instances/{p2}/prelaunch-check` | GET | 启动前环境检查 |
 | `/api/instances/{p2}/recovery` | GET | 恢复区列表（MR04）：逐条给出 `operationId/status/createdAt/expiresAt/totalBytes` 与每个文件的 `relativePath/state/sha256`；只读，不触碰游戏文件 |
 | `/api/instances/{p2}/recovery/{p4}/restore` | POST | 把一次隔离操作的文件恢复到原位置（MR04）。默认**不覆盖**同名现有文件（报 `conflict`）；重复恢复幂等（`already_restored`）。**MR05 撤销**：body 传 `{"overwrite":true}` 才会覆盖回旧版本（"撤销本次更新"） |
 | `/api/instances/{p2}/repair` | POST | 补齐实例运行文件 |
 | `/api/instances/{p2}/resourcepacks` | GET | 资源包列表 |
-| `/api/instances/{p2}/resourcepacks/import` | POST | 导入本地资源包（body `{ fileName, base64 }`；仅 .zip，根目录必须有 `pack.mcmeta`，落 `resourcepacks/`） |
 | `/api/instances/{p2}/resourcepacks/delete` | POST | 删除资源包（body `{ fileName }`；只删 `resourcepacks/` 内同名文件） |
+| `/api/instances/{p2}/resourcepacks/import` | POST | 导入本地资源包（body `{ fileName, base64 }`；仅 .zip，根目录必须有 `pack.mcmeta`，落 `resourcepacks/`） |
 | `/api/instances/{p2}/resourcepacks/open` | POST | 打开资源包目录 |
 | `/api/instances/{p2}/saves` | GET | 存档列表 / 操作 |
 | `/api/instances/{p2}/saves/recoveries` | GET | 已删除存档（可恢复）列表 |
@@ -105,8 +109,8 @@
 | `/api/instances/{p2}/saves/{p4}/open` | POST | 打开存档目录（explorer/xdg-open） |
 | `/api/instances/{p2}/settings` | POST | 更新实例设置 |
 | `/api/instances/{p2}/shaderpacks` | GET | 光影列表 |
-| `/api/instances/{p2}/shaderpacks/import` | POST | 导入本地光影包（body `{ fileName, base64 }`；仅 .zip，`shaders/` 下必须有着色器源码，落 `shaderpacks/`） |
 | `/api/instances/{p2}/shaderpacks/delete` | POST | 删除光影包（body `{ fileName }`；只删 `shaderpacks/` 内同名文件） |
+| `/api/instances/{p2}/shaderpacks/import` | POST | 导入本地光影包（body `{ fileName, base64 }`；仅 .zip，`shaders/` 下必须有着色器源码，落 `shaderpacks/`） |
 | `/api/instances/{p2}/shaderpacks/open` | POST | 打开光影目录 |
 | `/api/instances/{p2}/stop` | POST | 结束游戏 |
 

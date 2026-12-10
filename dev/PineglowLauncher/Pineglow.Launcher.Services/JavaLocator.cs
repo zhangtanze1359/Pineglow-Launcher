@@ -112,6 +112,66 @@ public static class JavaLocator
 		}
 	}
 
+	/// <summary>
+	/// T-28 手选 Java：把用户在宿主对话框里选的东西解析成一个可验证的 Java 可执行文件。
+	/// 文件直接用；目录按「标准 JDK / 绿色版 JDK / 非标准目录」的常见布局找：bin/ 与目录根。
+	/// 选中的是 javaw.exe 时沿用启动路径的做法：用兄弟 java.exe 探版本（javaw 无控制台输出），
+	/// 但返回给配置的仍是用户真正选中的路径。验证失败返回 null，原因由调用方组织文案。
+	/// </summary>
+	public static async Task<JavaInstallation?> ResolvePickedAsync(string pickedPath, Action<string>? log = null, CancellationToken cancellationToken = default)
+	{
+		if (string.IsNullOrWhiteSpace(pickedPath))
+		{
+			return null;
+		}
+		string full = Path.GetFullPath(pickedPath);
+		string? executable = null;
+		if (File.Exists(full))
+		{
+			executable = full;
+		}
+		else if (Directory.Exists(full))
+		{
+			foreach (string candidate in EnumerateExecutablesInDirectory(full))
+			{
+				if (File.Exists(candidate))
+				{
+					executable = candidate;
+					break;
+				}
+			}
+		}
+		if (executable == null)
+		{
+			return null;
+		}
+
+		string probePath = executable;
+		if (OperatingSystem.IsWindows()
+			&& Path.GetFileName(executable).Equals("javaw.exe", StringComparison.OrdinalIgnoreCase))
+		{
+			string consoleJava = Path.Combine(Path.GetDirectoryName(executable)!, "java.exe");
+			if (File.Exists(consoleJava)) probePath = consoleJava;
+		}
+		JavaInstallation? validated = await ValidateInstallationAsync(probePath, log, cancellationToken);
+		if (validated == null)
+		{
+			return null;
+		}
+		// 保存的是用户选中的路径（javaw 保留 javaw）；版本信息来自探针。
+		validated.JavaPath = executable;
+		return validated;
+	}
+
+	private static IEnumerable<string> EnumerateExecutablesInDirectory(string directory)
+	{
+		string exe = JavaExeName();
+		yield return Path.Combine(directory, "bin", exe);
+		yield return Path.Combine(directory, "bin", "javaw.exe");
+		yield return Path.Combine(directory, exe);
+		yield return Path.Combine(directory, "javaw.exe");
+	}
+
 	public static async Task<JavaInfo?> FindAsync(CancellationToken cancellationToken = default)
 	{
 		return await FindFromCandidatesAsync(EnumerateCandidatesCore(cancellationToken), cancellationToken);
