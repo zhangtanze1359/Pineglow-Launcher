@@ -154,6 +154,16 @@ SG.mock = {
 			{ fileName: 'continuity-3.0.0.jar', displayName: 'Continuity', version: '3.0.0', loader: 'Fabric', enabled: false, sizeText: '240 KB' },
 		],
 	},
+	resourcePacks: {
+		'a1': [
+			{ fileName: 'Faithful 32x.zip', displayName: 'Faithful 32x', description: '原版风格高清材质', packFormat: 34, sizeText: '10.4 MB', cover: '' },
+		],
+	},
+	shaderPacks: {
+		'a1': [
+			{ fileName: 'ComplementaryReimagined_r5.9.3.zip', displayName: 'ComplementaryReimagined_r5.9.3.zip', sizeText: '540 KB' },
+		],
+	},
 	news: {
 		items: [
 			{ id: 'n1', title: 'Minecraft 官方新闻示例', category: 'Minecraft', date: '2026-08-30T00:00:00Z', text: 'mock 模式示例内容。', imageId: null, link: 'https://www.minecraft.net/article', linkOk: true },
@@ -249,6 +259,33 @@ SG.createMockApi = function (delay) {
 				files: [{ relativePath: 'mods/' + fileName, state: 'quarantined', sizeBytes: 0, error: '' }],
 			});
 			return this._mock({ ok: true, operationId, recoverable: true });
+		},
+		async getResourcePacks(instanceId) {
+			const list = SG.mock.resourcePacks[instanceId] = SG.mock.resourcePacks[instanceId] || [];
+			return this._mock(list);
+		},
+		async getShaderPacks(instanceId) {
+			const list = SG.mock.shaderPacks[instanceId] = SG.mock.shaderPacks[instanceId] || [];
+			return this._mock(list);
+		},
+		async importPack(instanceId, kind, fileName) {
+			const list = kind === 'shader'
+				? (SG.mock.shaderPacks[instanceId] = SG.mock.shaderPacks[instanceId] || [])
+				: (SG.mock.resourcePacks[instanceId] = SG.mock.resourcePacks[instanceId] || []);
+			if (list.some(p => p.fileName === fileName)) {
+				return this._mock({ ok: true, duplicate: true, kind, fileName, sizeBytes: 0 });
+			}
+			list.push({ fileName, displayName: fileName, description: '', packFormat: 0, sizeText: '—', cover: '' });
+			return this._mock({ ok: true, duplicate: false, kind, fileName, sizeBytes: 0 });
+		},
+		async deletePack(instanceId, kind, fileName) {
+			const list = kind === 'shader' ? SG.mock.shaderPacks[instanceId] : SG.mock.resourcePacks[instanceId];
+			const idx = (list || []).findIndex(p => p.fileName === fileName);
+			if (idx >= 0) list.splice(idx, 1);
+			return this._mock({ ok: true, kind, fileName });
+		},
+		async openPackDirectory(instanceId, kind) {
+			return this._mock({ ok: true, kind });
 		},
 		async getModUpdates(instanceId) {
 			return this._mock({ checkedCount: 0, skipped: { noMetadata: 0, upToDate: 0, noDownload: 0, queryFailed: 0, noCompatibleVersion: 0, items: [] }, candidates: [] });

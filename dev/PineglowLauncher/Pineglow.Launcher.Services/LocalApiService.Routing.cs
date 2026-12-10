@@ -139,6 +139,14 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("POST", 7, "取消批量更新", (ctx, s) => HandleCancelBatchUpdateAsync(ctx.Response, s[2], s[5]), (1, "instances"), (3, "mods"), (4, "batch-update"), (6, "cancel")));
 		r.Add(ApiRoute.Exact("POST", 7, "撤销批量更新", (ctx, s) => HandleUndoBatchUpdateAsync(ctx.Response, s[2], s[5]), (1, "instances"), (3, "mods"), (4, "batch-update"), (6, "undo")));
 
+		// 资源包 / 光影：列表是 4 段，写动作是 5 段，两类目录各自独立。
+		r.Add(ApiRoute.Exact("POST", 5, "导入本地资源包", (ctx, s) => HandleImportResourcePackAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "resourcepacks"), (4, "import")));
+		r.Add(ApiRoute.Exact("POST", 5, "删除资源包", (ctx, s) => HandleDeleteResourcePackAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "resourcepacks"), (4, "delete")));
+		r.Add(ApiRoute.Exact("POST", 5, "打开资源包目录", (ctx, s) => HandleOpenResourcePacksDirectoryAsync(ctx.Response, s[2]), (1, "instances"), (3, "resourcepacks"), (4, "open")));
+		r.Add(ApiRoute.Exact("POST", 5, "导入本地光影包", (ctx, s) => HandleImportShaderPackAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "shaderpacks"), (4, "import")));
+		r.Add(ApiRoute.Exact("POST", 5, "删除光影包", (ctx, s) => HandleDeleteShaderPackAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "shaderpacks"), (4, "delete")));
+		r.Add(ApiRoute.Exact("POST", 5, "打开光影目录", (ctx, s) => HandleOpenShaderPacksDirectoryAsync(ctx.Response, s[2]), (1, "instances"), (3, "shaderpacks"), (4, "open")));
+
 		// 恢复区
 		r.Add(ApiRoute.Exact("POST", 6, "把隔离文件恢复到原位置", (ctx, s) => HandleRestoreRecoveryAsync(ctx.Request, ctx.Response, s[2], s[4]), (1, "instances"), (3, "recovery"), (5, "restore")));
 

@@ -928,6 +928,31 @@ svg { display: block; }
 }
 .mod-del:hover { color: var(--danger); background: rgba(224, 70, 60, 0.12); }
 .mod-del:disabled { opacity: 0.5; cursor: default; }
+
+/* T-25：资源包 / 光影列表与删除入口；结构与 Mod 行保持一致，便于抽屉内统一阅读。 */
+.pack-manage-list { display: flex; flex-direction: column; gap: 8px; max-height: 380px; overflow-y: auto; }
+.pack-row {
+	display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+	padding: 10px 14px; background: var(--base); border: 1px solid var(--border); border-radius: var(--r-btn);
+}
+.pack-row-left { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pack-row-name { font-family: var(--font-head); font-weight: 600; font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
+.pack-row-sub { font-size: 11px; color: var(--subtle); overflow-wrap: anywhere; }
+.pack-row-desc { font-size: 11px; color: var(--muted); line-height: 1.45; overflow-wrap: anywhere; }
+.pack-row-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.pack-del {
+	background: transparent; border: 0; color: var(--muted); cursor: pointer;
+	font-size: 14px; line-height: 1; padding: 4px 6px; border-radius: 6px;
+}
+.pack-del:hover { color: var(--danger); background: rgba(224, 70, 60, 0.12); }
+.pack-del:disabled { opacity: 0.5; cursor: default; }
+.pack-inline-confirm {
+	display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex: 1 1 100%;
+	margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border);
+	font-size: 12px; color: var(--muted);
+}
+.pack-inline-confirm p { flex: 1 1 100%; margin: 0; line-height: 1.5; }
+
 .rec-row { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
 .rec-row-head { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
 .rec-status { color: var(--text); font-weight: 600; }

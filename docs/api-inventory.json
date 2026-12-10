@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-09T21:13:38.006Z",
+  "generated": "2026-12-10T02:55:31.284Z",
   "source": "dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs",
   "routes": [
     {
@@ -277,6 +277,42 @@
       "method": "POST",
       "segments": "7",
       "label": "撤销批量更新"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "5",
+      "label": "导入本地资源包"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "5",
+      "label": "删除资源包"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "5",
+      "label": "打开资源包目录"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "5",
+      "label": "导入本地光影包"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "5",
+      "label": "删除光影包"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "5",
+      "label": "打开光影目录"
     },
     {
       "kind": "Exact",

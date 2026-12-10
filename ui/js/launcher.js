@@ -1024,6 +1024,7 @@ function openInstanceMenu(inst, anchor) {
 			<button class="menu-item" role="menuitem" id="mLoader">${esc(t('inst.installLoader'))}</button>
 			<button class="menu-item" role="menuitem" id="mRepair">${esc(t('inst.repair'))}</button>
 			<button class="menu-item" role="menuitem" id="mMods">${esc(t('inst.manageMods'))}</button>
+			<button class="menu-item" role="menuitem" id="mPacks">${esc(t('inst.managePacks'))}</button>
 			<button class="menu-item" role="menuitem" id="mDiagnose">${esc(t('diag.button'))}</button>
 			<button class="menu-item" role="menuitem" id="mBisect">${esc(t('bisec.button'))}</button>
 			<button class="menu-item" role="menuitem" id="mRecovery">${esc(t('recovery.menu'))}</button>
@@ -1094,6 +1095,7 @@ function openInstanceMenu(inst, anchor) {
 			}
 		};
 		document.getElementById('mMods').onclick = () => { closeMenuPanel(); openModManager(inst); };
+		document.getElementById('mPacks').onclick = () => { closeMenuPanel(); openPackManager(inst); };
 		document.getElementById('mDiagnose').onclick = () => { closeMenuPanel(); openAiDiagnose(inst); };
 		document.getElementById('mBisect').onclick = () => { closeMenuPanel(); openModBisect(inst); };
 		document.getElementById('mRecovery').onclick = () => { closeMenuPanel(); openRecoveryPanel(inst, true); };
@@ -1500,6 +1502,172 @@ async function openModManager(inst, options) {
  await load();
  if (options && options.autoCheck && alive()) upd.check.click();
  SG.api.listRecoveries(inst.id).then(data=>{if(alive())context.onCount((data.recoveries||[]).length);}).catch(()=>{});
+}
+
+/* T-25：资源包 / 光影包管理
+ * 两类包分开走各自的列表、导入、删除与打开目录；绝不把 .zip 写到另一类目录。 */
+async function openPackManager(inst) {
+ const host = openModal(`<div class="drawer-head"><div><div class="modal-title">${esc(t('pack.manageTitle', { name: inst.name }))}</div><p>${esc(inst.version||'—')} · ${esc(inst.loader||'Vanilla')} · ${esc(uiText('按类型分开管理','Separate by type'))}</p></div><button class="ui-button drawer-close" id="pCancel" aria-label="${esc(t('common.close'))}">${uiIcon('close')}</button></div><div class="drawer-tabs" role="group" aria-label="${esc(t('pack.manageTitle', { name: inst.name }))}"><button id="packTabResource" aria-pressed="true">${esc(t('pack.resourcePacks'))} (<span data-pack-count="resource">—</span>)</button><button id="packTabShader" aria-pressed="false">${esc(t('pack.shaders'))} (<span data-pack-count="shader">—</span>)</button></div><div id="packWorkspace" class="pack-workspace"><div class="drawer-tools"><div class="pack-toolbar"><button class="ui-button" id="packImportBtn" type="button"></button><input type="file" id="packImportFile" accept=".zip" hidden><button class="ui-button" id="packOpenBtn" type="button">${esc(t('pack.openDir'))}</button></div><div class="page-sub pack-kind-hint" data-pack-hint></div></div><div class="drawer-body pack-manage-list" id="packList"><div class="loading-state">${esc(t('common.loading'))}</div></div></div>`);
+ if (!host) return;
+ host.dataset.drawer = 'true';
+ const generation = host.dataset.modalGeneration;
+ const alive = () => !host.hidden && host.dataset.modalGeneration === generation && host.classList.contains('show');
+ document.getElementById('pCancel').onclick = closeModal;
+ const list = document.getElementById('packList');
+ const workspace = document.getElementById('packWorkspace');
+ const importBtn = document.getElementById('packImportBtn');
+ const importInput = document.getElementById('packImportFile');
+ const openBtn = document.getElementById('packOpenBtn');
+ const hint = host.querySelector('[data-pack-hint]');
+ let kind = 'resource';
+ let packs = null;
+ const counts = { resource: null, shader: null };
+ const emptyText = () => kind === 'shader' ? t('pack.emptyShader') : t('pack.emptyResource');
+ const syncChrome = () => {
+   const shader = kind === 'shader';
+   host.querySelector('#packTabResource').setAttribute('aria-pressed', String(!shader));
+   host.querySelector('#packTabShader').setAttribute('aria-pressed', String(shader));
+   importBtn.textContent = shader ? t('pack.importShader') : t('pack.importResourcePack');
+   hint.textContent = shader ? t('pack.shaderHint') : t('pack.resourceHint');
+   openBtn.textContent = t('pack.openDir');
+   for (const k of ['resource','shader']) {
+     const el = host.querySelector(`[data-pack-count="${k}"]`);
+     if (el) el.textContent = counts[k] == null ? '—' : String(counts[k]);
+   }
+ };
+ const draw = () => {
+   if (!alive()) return;
+   syncChrome();
+   if (!Array.isArray(packs)) { list.innerHTML = `<div class="loading-state">${esc(t('common.loading'))}</div>`; return; }
+   if (!packs.length) { list.innerHTML = `<div class="empty-state">${esc(emptyText())}</div>`; return; }
+   list.innerHTML = packs.map(p => `<div class="pack-row"><div class="pack-row-left"><span class="pack-row-name">${esc(p.displayName || p.fileName)}</span><span class="pack-row-sub">${esc(p.fileName)} · ${esc(p.sizeText || '')}${p.packFormat ? ' · pack_format ' + esc(String(p.packFormat)) : ''}</span>${p.description ? `<span class="pack-row-desc">${esc(String(p.description).slice(0, 160))}</span>` : ''}</div><div class="pack-row-actions"><button class="pack-del ui-button" aria-label="${esc(t('pack.delete'))}" data-pack-delete="${esc(p.fileName)}">×</button></div></div>`).join('');
+ };
+ const load = async (targetKind) => {
+   const requested = targetKind || kind;
+   try {
+     const result = requested === 'shader' ? await SG.api.getShaderPacks(inst.id) : await SG.api.getResourcePacks(inst.id);
+     if (!alive()) return;
+     counts[requested] = result.length;
+     if (requested === kind) { packs = result; draw(); }
+     else syncChrome();
+   } catch (err) {
+     if (!alive() || requested !== kind) return;
+     packs = null;
+     list.innerHTML = `<div class="content-error" role="alert"><div class="state-icon state-icon--danger" aria-hidden="true">!</div><div class="state-main"><div class="state-title">${esc(t('pack.queryFailed'))}</div><p class="state-desc">${esc(err.message)}</p><div class="state-actions"><button class="ui-button" data-pack-retry>${esc(t('content.retry'))}</button></div></div></div>`;
+   }
+ };
+ const switchKind = async (next) => {
+   if (next === kind) return;
+   kind = next;
+   packs = null;
+   syncChrome();
+   list.innerHTML = `<div class="loading-state">${esc(t('common.loading'))}</div>`;
+   await load(kind);
+ };
+ document.getElementById('packTabResource').onclick = () => { void switchKind('resource'); };
+ document.getElementById('packTabShader').onclick = () => { void switchKind('shader'); };
+ const readFileBase64 = file => new Promise((resolve, reject) => {
+   const reader = new FileReader();
+   reader.onload = () => { const result = String(reader.result || ''); resolve(result.slice(result.indexOf(',') + 1)); };
+   reader.onerror = () => reject(reader.error || new Error('读取文件失败'));
+   reader.readAsDataURL(file);
+ });
+ let importing = false;
+ const importPackFile = async file => {
+   if (importing) return;
+   if (!file || !/\.zip$/i.test(file.name)) { toast(t('pack.importOnlyZip')); return; }
+   if (file.size > 20 * 1024 * 1024) { toast(t('pack.importTooLarge')); return; }
+   const targetKind = kind;
+   importing = true;
+   importBtn.disabled = true;
+   try {
+     const base64 = await readFileBase64(file);
+     const res = await SG.api.importPack(inst.id, targetKind, file.name, base64);
+     if (!alive()) return;
+     if (res.duplicate) toast(t('pack.importDuplicate', { name: res.fileName }));
+     else toast(t('pack.imported', { name: res.fileName }));
+     await load(targetKind);
+   } catch (err) {
+     if (alive()) toast(t('pack.importFailed') + (err.message || ''));
+   } finally {
+     importing = false;
+     if (importBtn) importBtn.disabled = false;
+     if (importInput) importInput.value = '';
+   }
+ };
+ if (importBtn && importInput) {
+   importBtn.onclick = () => importInput.click();
+   importInput.onchange = () => { const file = importInput.files && importInput.files[0]; if (file) void importPackFile(file); };
+ }
+ openBtn.onclick = async () => {
+   if (openBtn.disabled) return;
+   openBtn.disabled = true;
+   try {
+     await SG.api.openPackDirectory(inst.id, kind);
+     if (alive()) toast(t('pack.opened'));
+   } catch (err) {
+     if (alive()) toast(t('pack.openFailed') + (err.message || ''));
+   } finally {
+     if (openBtn) openBtn.disabled = false;
+   }
+ };
+ if (workspace) {
+   // WebView2 拖拽时文件名可能拿不到；types 里有 Files 就先给可投放反馈，真正校验在 drop。
+   const isZipDrag = e => {
+     const dt = e.dataTransfer;
+     if (!dt) return false;
+     const items = Array.from(dt.items || []);
+     if (items.some(i => i.kind === 'file' && (/\.zip$/i.test((i.getAsFile && i.getAsFile() || {}).name || '') || i.type === 'application/zip' || i.type === 'application/x-zip-compressed'))) return true;
+     if (Array.from(dt.files || []).some(f => /\.zip$/i.test(f.name || ''))) return true;
+     return Array.from(dt.types || []).includes('Files');
+   };
+   let dragDepth = 0;
+   const clearDrop = () => { dragDepth = 0; workspace.classList.remove('pack-drop-active'); };
+   workspace.addEventListener('dragenter', e => { if (!isZipDrag(e)) return; e.preventDefault(); dragDepth++; workspace.classList.add('pack-drop-active'); });
+   workspace.addEventListener('dragover', e => { if (!isZipDrag(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; workspace.classList.add('pack-drop-active'); });
+   workspace.addEventListener('dragleave', e => { dragDepth = Math.max(0, dragDepth - 1); if (dragDepth === 0 || (e.relatedTarget && !workspace.contains(e.relatedTarget))) clearDrop(); });
+   workspace.addEventListener('drop', e => {
+     clearDrop();
+     const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+     if (!file) return;
+     e.preventDefault();
+     e.stopPropagation();
+     if (/\.zip$/i.test(file.name)) void importPackFile(file);
+     else toast(t('pack.importOnlyZip'));
+   });
+ }
+ list.onclick = async e => {
+   const b = e.target.closest('button');
+   if (!b || b.disabled) return;
+   if (b.hasAttribute('data-pack-retry')) { await load(kind); return; }
+   if (b.hasAttribute('data-pack-cancel')) { b.closest('.pack-inline-confirm')?.remove(); return; }
+   if (b.dataset.packDelete) {
+     list.querySelectorAll('.pack-inline-confirm').forEach(x => x.remove());
+     const row = b.closest('.pack-row');
+     if (!row) return;
+     const strip = document.createElement('div');
+     strip.className = 'pack-inline-confirm';
+     strip.innerHTML = `<p>${esc(t('pack.deleteConfirm', { name: inst.name, file: b.dataset.packDelete }))}</p><button class="ui-button" data-pack-cancel>${esc(t('common.cancel'))}</button><button class="ui-button confirm-remove" data-pack-confirm="${esc(b.dataset.packDelete)}">${esc(t('pack.delete'))}</button>`;
+     row.appendChild(strip);
+     strip.querySelector('[data-pack-cancel]').focus();
+     return;
+   }
+   if (b.dataset.packConfirm) {
+     b.disabled = true;
+     try {
+       await SG.api.deletePack(inst.id, kind, b.dataset.packConfirm);
+       if (!alive()) return;
+       toast(t('pack.deleted', { name: b.dataset.packConfirm }));
+       await load(kind);
+     } catch (err) {
+       if (alive()) toast(t('pack.deleteFailed') + (err.message || ''));
+       b.disabled = false;
+     }
+   }
+ };
+ syncChrome();
+ await load('resource');
+ await load('shader');
 }
 
 /* 顶栏「恢复区」：优先打开当前选中实例的恢复区；没有选中实例时给明确提示。 */
@@ -4242,7 +4410,15 @@ async function init() {
 /* ---------------- 拖拽导入整合包 ---------------- */
 function isModDrawerDropTarget(e) {
 	const target = e.target;
-	return !!(target && target.closest && target.closest('#modalHost[data-drawer="true"] #modWorkspace'));
+	if (!target || !target.closest) return false;
+	// Mod 抽屉和资源包/光影抽屉都自己接收文件；全局整合包遮罩必须给它们让路。
+	return !!(target.closest('#modalHost[data-drawer="true"] #modWorkspace')
+		|| target.closest('#modalHost[data-drawer="true"] #packWorkspace'));
+}
+
+function isPackDrawerDropTarget(e) {
+	const target = e.target;
+	return !!(target && target.closest && target.closest('#modalHost[data-drawer="true"] #packWorkspace'));
 }
 
 function wireDragImport() {
@@ -4268,6 +4444,7 @@ function wireDragImport() {
 		counter = 0;
 		hideDropOverlay();
 		const files = e.dataTransfer && e.dataTransfer.files;
+		if (isPackDrawerDropTarget(e)) return;
 		if (isModDrawerDropTarget(e) && (!files || !files.length || /\.jar$/i.test(files[0].name || ''))) return;
 		if (!files || !files.length) return;
 		handleImportFiles(files);

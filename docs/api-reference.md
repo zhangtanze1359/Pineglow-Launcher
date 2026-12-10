@@ -91,6 +91,9 @@
 | `/api/instances/{p2}/recovery/{p4}/restore` | POST | 把一次隔离操作的文件恢复到原位置（MR04）。默认**不覆盖**同名现有文件（报 `conflict`）；重复恢复幂等（`already_restored`）。**MR05 撤销**：body 传 `{"overwrite":true}` 才会覆盖回旧版本（"撤销本次更新"） |
 | `/api/instances/{p2}/repair` | POST | 补齐实例运行文件 |
 | `/api/instances/{p2}/resourcepacks` | GET | 资源包列表 |
+| `/api/instances/{p2}/resourcepacks/import` | POST | 导入本地资源包（body `{ fileName, base64 }`；仅 .zip，根目录必须有 `pack.mcmeta`，落 `resourcepacks/`） |
+| `/api/instances/{p2}/resourcepacks/delete` | POST | 删除资源包（body `{ fileName }`；只删 `resourcepacks/` 内同名文件） |
+| `/api/instances/{p2}/resourcepacks/open` | POST | 打开资源包目录 |
 | `/api/instances/{p2}/saves` | GET | 存档列表 / 操作 |
 | `/api/instances/{p2}/saves/recoveries` | GET | 已删除存档（可恢复）列表 |
 | `/api/instances/{p2}/saves/recoveries/{p5}/purge` | POST | 永久清理存档恢复副本 |
@@ -102,6 +105,9 @@
 | `/api/instances/{p2}/saves/{p4}/open` | POST | 打开存档目录（explorer/xdg-open） |
 | `/api/instances/{p2}/settings` | POST | 更新实例设置 |
 | `/api/instances/{p2}/shaderpacks` | GET | 光影列表 |
+| `/api/instances/{p2}/shaderpacks/import` | POST | 导入本地光影包（body `{ fileName, base64 }`；仅 .zip，`shaders/` 下必须有着色器源码，落 `shaderpacks/`） |
+| `/api/instances/{p2}/shaderpacks/delete` | POST | 删除光影包（body `{ fileName }`；只删 `shaderpacks/` 内同名文件） |
+| `/api/instances/{p2}/shaderpacks/open` | POST | 打开光影目录 |
 | `/api/instances/{p2}/stop` | POST | 结束游戏 |
 
 ### 账号（`/api/accounts`）

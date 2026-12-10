@@ -25,6 +25,7 @@ const READONLY_METHODS = new Set([
 	'getState', 'getGameStatus', 'getInstances', 'getWorlds', 'getServers',
 	'getNews', 'getNewsImage', 'getAccounts', 'getJava', 'getVersions',
 	'getRemoteVersions', 'getMods', 'getModUpdates', 'getBatchUpdate',
+	'getResourcePacks', 'getShaderPacks',
 	'getContentTasks', 'getSources', 'getStats', 'getDownloads',
 	'getUpdateStatus', 'searchContent', 'getOnboardingCandidates', 'getLoaders', 'getStorage',
 ]);
@@ -601,6 +602,48 @@ SG.api = (() => {
 				sha256: res.sha256 || '',
 				sizeBytes: Number(res.sizeBytes) || 0,
 			};
+		},
+		// T-25：资源包 / 光影包分目录管理
+		async getResourcePacks(instanceId) {
+			const data = await _req('/api/instances/' + encodeURIComponent(instanceId) + '/resourcepacks');
+			return (data.packs || []).map(p => ({
+				fileName: p.fileName,
+				displayName: p.displayName || p.fileName,
+				description: p.description || '',
+				packFormat: Number(p.packFormat) || 0,
+				sizeText: p.sizeText || '',
+				cover: p.cover || '',
+			}));
+		},
+		async getShaderPacks(instanceId) {
+			const data = await _req('/api/instances/' + encodeURIComponent(instanceId) + '/shaderpacks');
+			return (data.packs || []).map(p => ({
+				fileName: p.fileName,
+				displayName: p.fileName,
+				sizeText: p.sizeText || '',
+			}));
+		},
+		async importPack(instanceId, kind, fileName, base64) {
+			const seg = kind === 'shader' ? 'shaderpacks' : 'resourcepacks';
+			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/' + seg + '/import', { fileName, base64 });
+			return {
+				ok: !!res.ok,
+				duplicate: !!res.duplicate,
+				fileName: res.fileName || fileName,
+				kind: res.kind || kind,
+				sha256: res.sha256 || '',
+				sizeBytes: Number(res.sizeBytes) || 0,
+			};
+		},
+		async deletePack(instanceId, kind, fileName) {
+			const seg = kind === 'shader' ? 'shaderpacks' : 'resourcepacks';
+			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/' + seg + '/delete', { fileName });
+			return { ok: !!res.ok, fileName: res.fileName || fileName };
+		},
+		async openPackDirectory(instanceId, kind) {
+			const seg = kind === 'shader' ? 'shaderpacks' : 'resourcepacks';
+			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/' + seg + '/open', {});
+			return { ok: !!res.ok };
 		},
 		// D3③：更新检查 + 批量更新（任务式：建任务 → 轮询 → 撤销）
 		async getModUpdates(instanceId) {
