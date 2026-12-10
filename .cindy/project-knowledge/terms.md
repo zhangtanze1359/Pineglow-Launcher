@@ -15,4 +15,4 @@
 
 注：`ModService.DeleteMod` 是真删除且会连侧车一起删，但当前没有生产调用点（测试同名用例走的是 `/api/mods/{name}/delete` 的隔离接口）；判"删除"行为时认接口，不要认这个方法名。
 
-> 依据：`ModService.cs:137-152`（WriteOnlineMetadata）、`:206-227`（ApplyOnlineMetadata）、`:231-241`（MoveOnlineMetadata）；`LocalApiService.Mods.cs:94-121`（删除=恢复区隔离 jar+侧车）；`FileRecoveryTests.cs:140`；导入不写侧车见 `feat/l2-20261210@e59ed2d` 的 `LocalApiService.Mods.Import.cs`。
+> 依据（`main@c6c2522`）：`ModService.cs:137-152`（WriteOnlineMetadata）、`:206-227`（ApplyOnlineMetadata）、`:231-241`（MoveOnlineMetadata）；`LocalApiService.Mods.cs:94-121`（删除=恢复区隔离 jar+侧车）；`FileRecoveryTests.cs:140`；导入不写侧车见 `LocalApiService.Mods.Import.cs`。

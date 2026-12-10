@@ -1,6 +1,6 @@
 # 架构与系统知识
 
-> 跨需求有效的架构/系统知识。每条都在写入前与当前代码（`main@2723faa`，另标注分支来源）核对；依据写在各条末尾。
+> 跨需求有效的架构/系统知识。每条都在写入前与当前代码（`main@c6c2522`）核对；依据写在各条末尾。
 
 ## 自更新清单是「多源择优」，不是「主源优先」
 
@@ -49,9 +49,9 @@ UI 是 Web 前端，后端是进程内 `HttpListener`，只绑 `127.0.0.1`。端
 
 **pending 与启动门**：受理即 `MarkPending` 占住实际游戏目录，`running` 在真正开写前才登记（`disabled` / 无存档不留"备份中"）。启动链在 `TryBeginLaunch` **之前**等："该实例还有 pending" **或**"该实际目录上有备份"二者任一成立就不放行，最多等 60 秒，超时抛错而不是放行；放在预约之前是必须的，否则预约本身会把 `runningCount` 变成 1。目录条件按**实际游戏目录**而非实例 ID 比较，所以两个实例共享同目录时也会互相等。前端同时看 `autoBackupPending` 与 `running` / `cancelling`，都为空且 `runningCount=0` 才收摊观察窗口。
 
-**依据版本**：实现在 `feat/l2-20261210@e59ed2d`，截至 2026-12-10 未合入 `main`；`main` 上只有"先备份再关窗、失败/超时保留窗口"这一层。合入后须重核提交与行号。
+**依据版本**：该实现原在 `feat/l2-20261210@e59ed2d`，已于 2026-12-10 随整分支合入 `main`（合并提交 `c6c2522`）；上文的文件与行号均按 `main@c6c2522` 核过。
 
-> 依据：`AutoBackupStatusRegistry.cs`（八种状态、`updateId` 去重、pending 缝隙、`IsBackupActiveForDirectory`）；`LocalApiService.Instances.Launch.cs:45`（启动门）、`:76-88`（门条件）、`TryRunAutoBackupOnExitAsync`（仅 ok/skipped/disabled 关窗）；`AutoBackupService.cs`（存档间取消）；`AutoBackupStatusRegistryTests`、`AutoBackupRoutesTests`、`ui/tests/game-exit-notice.test.cjs` 四条 T-02 用例。以上均在 `feat/l2-20261210@e59ed2d`。
+> 依据（`main@c6c2522`）：`AutoBackupStatusRegistry.cs:24-31`（八种状态）、`:77`（MarkPending）、`:102`（IsBackupActiveForDirectory）、`:150`（BeginRunning 登记取消源）、`:199`（TryCancel 校验 updateId）；`LocalApiService.Instances.Launch.cs:45`（启动门，在 `:52 TryBeginLaunch` 之前）、`:76-80`（门条件：实例 pending 或该目录有备份）、`:387/405`（`/api/game-status` 返回 lastAutoBackup 与 autoBackupPending）、`:467`（20 秒上限）、`:525`（仅 ok/skipped/disabled 关窗）；`AutoBackupService.cs:74-77/100-103`（取消只在存档间生效）；`LocalApiService.Routing.cs:107-108`（cancel/retry）；`ui/js/launcher.js:3651-3655`（idle 判定）；测试 `AutoBackupStatusRegistryTests.cs`、`AutoBackupRoutesTests.cs`、`AutoBackupOnExitTests.Service_CancelledBetweenSaves_StopsRemainingAndKeepsCompletedBackup`、`ui/tests/game-exit-notice.test.cjs` 四条 T-02 用例。
 
 ## 存档删除是"隔离副本 + 恢复记录"，不是删
 
