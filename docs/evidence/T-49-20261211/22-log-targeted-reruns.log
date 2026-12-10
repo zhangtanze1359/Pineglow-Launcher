@@ -1,0 +1,13 @@
+﻿=== T-49 定向复跑 | 2026-12-11T02:28:16.7798360+08:00 ===
+--- T-28@f701ebb 新增用例 | filter=FullyQualifiedName~InstanceJavaPickRouteTests
+汇总: 已通过! - 失败:     0，通过:     9，已跳过:     0，总计:     9，持续时间: 1 s - Pineglow.Launcher.Tests.dll (net10.0)
+失败用例: 无
+--- T-28@f701ebb 全量红所在类 | filter=FullyQualifiedName~VersionDeleteRouteTests
+汇总: 已通过! - 失败:     0，通过:     7，已跳过:     0，总计:     7，持续时间: 440 ms - Pineglow.Launcher.Tests.dll (net10.0)
+失败用例: 无
+--- main@ebedac9 全量红所在类 | filter=FullyQualifiedName~VersionDeleteRouteTests
+汇总: 已通过! - 失败:     0，通过:     7，已跳过:     0，总计:     7，持续时间: 472 ms - Pineglow.Launcher.Tests.dll (net10.0)
+失败用例: 无
+--- main@ebedac9 导出类(T-46/T-48 已知红) | filter=FullyQualifiedName~InstanceExportRouteTests
+汇总: 已通过! - 失败:     0，通过:     2，已跳过:     0，总计:     2，持续时间: 346 ms - Pineglow.Launcher.Tests.dll (net10.0)
+失败用例: 无
