@@ -35,7 +35,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-01 | P0 存档可恢复删除：跨卷、占用、空间不足、中断恢复复验 | L2 | done | 合成存档覆盖四类场景；失败时至少保留一份完整存档且界面能定位恢复状态 | `.cindy/todos.md` 三 |
 | T-02 | P0 退出后备份：真实退出链、可见结果、超时/取消、共享目录与大体量边界（T-34 FAIL：缺真宿主退出链与取消入口） | L2 | in_progress | 真宿主跑退出链；成功/失败/超时/取消四种结果可见且可重试 | `.cindy/todos.md` 三 |
 | T-03 | P1 Mod 批量更新与撤销：检查、替换、取消、撤销与侧车一致性（T-34 FAIL：未重跑 Modrinth 真机流程）（L2 真机重跑完成 `4fce22a`；T-38 FAIL：缺取消与侧车真机证据；T-40 补证 PASS） | L2 | done | T03c 取消三态、jar/侧车哈希、24 文件清单已核；原始 12 夹具已清理，批量侧车只能核清单 | `.cindy/todos.md` 三 |
-| T-04 | P1 启动前检查：Java 缺失、版本不符、文件修复、回到同一实例重试（T-34 FAIL：缺文件修复与真实启动） | L2 | in_progress | 真宿主串起四种情况并正常启动 | `.cindy/todos.md` 三 |
+| T-04 | P1 启动前检查：Java 缺失、版本不符、文件修复、回到同一实例重试（T-34 FAIL：缺文件修复与真实启动） | L2 | done | 真宿主串起四种情况并正常启动 | `.cindy/todos.md` 三 |
 | T-05 | 主题工作室真宿主验收（缺源码/补丁，待提供） | L3 | blocked | 拿到原补丁后再验：自定义名称/颜色/本地图保存、新 PID 冷启恢复 | `.cindy/todos.md` 三 |
 | T-06 | 多宿主域状态隔离与测试集并行排期（未实现，转 T-30） | L3 | blocked | 同一 instanceId 在不同 host 隔离且结果等价 | `.cindy/todos.md` 三 |
 | T-07 | v1.1.0 候选冻结与 `release-notes/v1.1.0.md` | L1→L4 | done | 写明升级路径与已知限制，经独立复核后进阶段审批 | `.cindy/todos.md` 三 |
@@ -61,9 +61,9 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-32 | 独立复核 L6 的 T-11/T-12/T-17 | L5 | done | PASS：定向 29/29、全量 1582/1582；T-17 50 分支、18 tag、bundle 330,121,455 B；复核提交 `e200127` | L5 回执 |
 | T-34 | 独立复核 L2 的 T-01~T-04（含 T-02/T-04 的部分交付边界） | L3 | done | 按各自验收条件给 PASS/FAIL，单测不当真机证据（结论：T-01 PASS 附注；T-02/T-03/T-04 FAIL） | T-01~T-04 |
 | T-36 | 二次复核 T-24（df91c11：API 清单/zip 路径/拖拽 CSS/测试迁移） | L3 | done | 四项 PASS：API 105 路由、9/9 路径 Theory、CSS 只描边不改布局、file-recovery 11/11 + mod-manager 2/2 + inventory 553；真实浏览器拖拽仍未验 | T-35 |
-| T-40 | 复核 T-03 补充真机证据（取消 12 夹具 / jar+侧车哈希） | L3 | done | PASS（有边界）：取消三态 `T03c-cancel-visible/clicked/cancelled` 成立；初始/更新侧车 140B/8B821C 与 180B/A364 可复算；`T03-cancel-files.json` 24 条。原始夹具已清理，批量侧车只能核清单；`T03-hashes.md` 第 69 行有笔误。证据 `docs/evidence/T-40-20261210-*` | T-42 | 复核 T-02 退出链与 T-04 启动证据（未提交改动，HEAD 2fd2416） | L3 | in_progress | PASS/FAIL；证据 `T02-run`、`T04-*.png`（13:56–13:59） | T-02/T-04 |
+| T-40 | 复核 T-03 补充真机证据（取消 12 夹具 / jar+侧车哈希） | L3 | done | PASS（有边界）：取消三态 `T03c-cancel-visible/clicked/cancelled` 成立；初始/更新侧车 140B/8B821C 与 180B/A364 可复算；`T03-cancel-files.json` 24 条。原始夹具已清理，批量侧车只能核清单；`T03-hashes.md` 第 69 行有笔误。证据 `docs/evidence/T-40-20261210-*` | T-03 |
+| T-42 | 复核 T-02 退出链与 T-04 启动证据（未提交改动，HEAD 2fd2416） | L3 | done | T-02 **FAIL**：两实例 `autoBackupOnExit=False` 全程未开，无 running/取消/成功/失败/超时任何一种真机截图，取消与重试未跑（代码与 9/9 前端用例只证明实现）。T-04 **PASS（有边界）**：Java 缺失→选 Java 25、版本缺失→去安装、崩溃→重新下载运行文件、同实例重试到主菜单（latest.log 14:09:01 纹理图集→14:10:10 Stopping!）四段齐；边界=改动未提交无 sha、证据集混有 Cindy/桌面噪声截图、`PrelaunchIssueCodes` 无独立“版本不符”码（与 Java 缺失共用引导弹窗）。证据 `docs/evidence/T-42-20261210-*` | T-02/T-04 |
 | T-41 | 修正 `T03-hashes.md` 第 69 行：01–03 侧车是三个不同 180 B 哈希 | L2 | done | 与 `T03-cancel-files.json` 对齐 | T-40 |
-| T-38 |
 | T-38 | 独立复核 T-03 真机重跑与 `4fce22a`（Modrinth 全流程/取消/侧车） | L3 | done | FAIL：检查/替换/撤销与决策层修复有真机证据；缺取消后状态、缺 `.mcmini.json` 侧车前后证据；单测 19/19 不当真机证据。证据 `docs/evidence/T-38-20261210-*` | T-03 |
 | T-39 | 独立复核 T-25 资源包/光影（`2fd2416`：校验/分目录/去重/真机 UI） | L3 | done | PASS：六条 POST/两 GET、校验/去重/分目录、真机导入/删除与 API 打开目录均通过；`PackManagerRoutesTests` 7/7、`pack-manager` 4/4、inventory 111。证据 `docs/evidence/T-39-20261210-*`；旧 open-dir 截图卫生问题已记录 | T-25 |
 | T-37 | 真实 WebView2 UI 验收：Mod 导入按钮/文件选择/FileReader/拖拽 | L3 | done | FAIL：文件选择导入 PASS（按钮可见、弹系统选择器、1 Mod、API/落盘一致）；拖拽 .jar 被全局 `drop-overlay` 拦截，`mod-drop-active` 未出现、无新增 Mod。证据 `docs/evidence/T-37-20261210-*` | T-24 |
@@ -72,7 +72,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：37 张卡；`done` 26、`in_progress` 3、`review` 0、`blocked` 3、`backlog` 5。按车道：L1 3、L2 13、L3 10、L4 2、L5 4、L6 3。
+统计：37 张卡；`done` 28、`in_progress` 1、`review` 0、`blocked` 3、`backlog` 5。按车道：L1 3、L2 12、L3 11、L4 2、L5 4、L6 3。
 
 ## 三、阻塞与待决策
 
@@ -160,6 +160,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | 2026-12-10 10:55 | L3 | T-38 复核 `feat/l2-20261210@4fce22a` FAIL（真机证据不完整）：检查/替换/撤销和决策层修复有截图；缺“取消”后状态与 `.mcmini.json` 侧车前后证据。`BatchUpdateTests` 19/19、`mod-manager.test.cjs` 4/4 通过，但不替代真机。证据 `docs/evidence/T-38-20261210-*`；T-03 退回 L2 in_progress |
 | 2026-12-10 12:56 | L3 | T-40 复核 T-03 补证 PASS（有边界）：`T03c-cancel-visible/clicked/cancelled` 三态成立；初始/更新侧车 140 B `8B821C...`、180 B `A364CC...` 可复算；`T03-cancel-files.json` 24 条与截图一致。边界：原始 12 夹具已清理，批量侧车只能核清单；`T03-hashes.md` 第 69 行有笔误。测试 `BatchUpdateTests` 19/19、`mod-manager` 4/4；T-03 done |
 | 2026-12-10 11:35 | L3 | T-39 复核 `feat/l2-20261210@2fd2416` PASS：六条 POST/两个 GET、zip 校验/去重、资源包/光影分目录与真机 UI 均通过；`PackManagerRoutesTests` 7/7、`pack-manager` 4/4、API inventory 111。真机 API 导入/重复/非法/缺 mcmeta/坏 shader/删除/打开目录均复验；旧 `T25-open-dir.png` 停在 game 根，已用真实 open 端点补证。证据 `docs/evidence/T-39-20261210-*`；T-25 完成 |
+| 2026-12-10 14:22 | L3 | T-42：T-04 PASS（四种情况真机、修复后同实例重试至主菜单并正常退出，有边界）；T-02 FAIL（真机全程 autoBackupOnExit=False，四态零证据）。T-04/T-42 置 done，T-02 保持 in_progress |
 | 2026-12-10 14:02 | L0 | 按新证据触发 T-42：L2 未提交（HEAD 2fd2416，13 文件），证据 `T04-restart-home/file-crash/exit-suggestion`（13:56–13:59）；已短唤醒 L3 并派复核 |
 | 2026-12-10 13:08 | L2 | T-41 修正完成：`T03-hashes.md:69` 改为 01–03 三个独立侧车哈希，04–12 仍同哈希；L2 转 T-02/T-04 |
 | 2026-12-10 13:02 | L3 | T-40 PASS（附边界）：取消三态与 jar/侧车哈希链可复核；`T03-hashes.md:69` 把 01–03 侧车写成同一哈希，与 JSON 不符，属文档错误；开 T-41 给 L2 修正。T-03 与 T-40 置 done |
@@ -210,3 +211,4 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | 2026-12-10 03:58 | L4 | T-09 只读核对完成；修复方案 A/B/C 与影响面写入看板，等待用户批准（未执行 tag/Release 变更） |
 | 2026-12-10 04:00 | L4 | T-10 核对：竞态修复后仅 1 次发版，当前 update.json 与 v1.0.17 清单一致；标 `blocked`，待第二次发版 |
 | 2026-12-10 04:05 | L4 | 补 T-09 执行子路径 A1/A2、B/C 前置与回滚点（只读；未执行 tag/Release/版本号变更） |
+| 2026-12-10 14:16 | L3 | T-42 复核（快照 14:15）：T-02 FAIL（两实例 `autoBackupOnExit=False`，无四态/取消/重试真机证据；实现与前端 9/9 只证明代码路径）；T-04 PASS（有边界）：Java 缺失/版本缺失/文件修复/同实例重试到主菜单四段齐，latest.log 14:09:01→14:10:10 正常 Stopping；边界=改动未提交无 sha、噪声截图、`PrelaunchIssueCodes` 无独立“版本不符”码（与 Java 缺失共用引导弹窗）。证据 `docs/evidence/T-42-20261210-*`；顺带修复被合并的 T-40/T-42 行与多余空行 |
