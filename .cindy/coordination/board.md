@@ -51,7 +51,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-17 | refs 已备份后的历史分支清理 | L6 | done | 只删已合并或明确的过期分支，保留 tag 与 bundle 备份 | `317bd618` 回执 |
 | T-18 | 独立复核 v1.0.17 A2 重建后的三方一致 | L5 | done | PASS：tag 树 1.0.17、Release exe 9ae788b1…、CDN 全文 9ae788b1…、Gitee 六字段 same=True；consistency 与 --full 均 exit 0；证据 `0331857` | T-09 |
 | T-24 | 本地 Mod 导入（W2）（T-35：后端 PASS，待补 API 清单/zip 路径测试/UI 验收）（df91c11 已补四项，T-36 PASS；3d1745f 真机文件选择/拖拽导入 PASS；5021ee8 拖拽描边/移出/导入 PASS，待 L0 裁定） | L2 | in_progress | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
-| T-25 | 资源包 / 光影管理（W2） | L2 | backlog | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
+| T-25 | 资源包 / 光影管理（W2）（`2fd2416` 已交，待 T-39 复核） | L2 | review | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-26 | 导出启动脚本（W1） | L2 | backlog | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-27 | 披风预览（W2） | L2 | backlog | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-28 | 手选 Java（W3） | L2 | backlog | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
@@ -62,13 +62,14 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-34 | 独立复核 L2 的 T-01~T-04（含 T-02/T-04 的部分交付边界） | L3 | done | 按各自验收条件给 PASS/FAIL，单测不当真机证据（结论：T-01 PASS 附注；T-02/T-03/T-04 FAIL） | T-01~T-04 |
 | T-36 | 二次复核 T-24（df91c11：API 清单/zip 路径/拖拽 CSS/测试迁移） | L3 | done | 四项 PASS：API 105 路由、9/9 路径 Theory、CSS 只描边不改布局、file-recovery 11/11 + mod-manager 2/2 + inventory 553；真实浏览器拖拽仍未验 | T-35 |
 | T-38 | 独立复核 T-03 真机重跑与 `4fce22a`（Modrinth 全流程/取消/侧车） | L3 | done | FAIL：检查/替换/撤销与决策层修复有真机证据；缺取消后状态、缺 `.mcmini.json` 侧车前后证据；单测 19/19 不当真机证据。证据 `docs/evidence/T-38-20261210-*` | T-03 |
+| T-39 | 独立复核 T-25 资源包/光影（`2fd2416`：校验/分目录/去重/真机 UI） | L3 | in_progress | 按验收条件给 PASS/FAIL；真机 GIF/UI 边界照实 | T-25 |
 | T-37 | 真实 WebView2 UI 验收：Mod 导入按钮/文件选择/FileReader/拖拽 | L3 | done | FAIL：文件选择导入 PASS（按钮可见、弹系统选择器、1 Mod、API/落盘一致）；拖拽 .jar 被全局 `drop-overlay` 拦截，`mod-drop-active` 未出现、无新增 Mod。证据 `docs/evidence/T-37-20261210-*` | T-24 |
 | T-37b | 真宿主复核 `3d1745f`：Mod 抽屉 `.jar` 文件选择与拖拽 | L3 | done | 文件选择 PASS；拖拽导入 PASS（0→1、1→2 Mod，API/落盘一致）；但 `mod-drop-active` 描边未观察到，视觉项 FAIL。证据 `docs/evidence/T-37b-20261210-*` | T-37 |
 | T-37c | 真宿主复核 `5021ee8`：拖 .jar 进抽屉描边、移出消失、松手导入 | L3 | done | PASS：进入工作区出现绿色虚线描边；移出消失；再进入恢复；松手 `3→4 Mod`，新增 `T37c-drag-mod.jar`，API/落盘一致。证据 `docs/evidence/T-37c-20261210-*` | T-37b |
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：34 张卡；`done` 20、`in_progress` 3、`review` 1、`blocked` 3、`backlog` 7。按车道：L1 3、L2 12、L3 10、L4 2、L5 4、L6 3。
+统计：34 张卡；`done` 20、`in_progress` 5、`review` 1、`blocked` 3、`backlog` 5。按车道：L1 2、L2 12、L3 10、L4 2、L5 4、L6 3。
 
 ## 三、阻塞与待决策
 
@@ -154,6 +155,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | 时间（UTC+8） | 谁 | 改了什么 |
 |---|---|---|
 | 2026-12-10 10:55 | L3 | T-38 复核 `feat/l2-20261210@4fce22a` FAIL（真机证据不完整）：检查/替换/撤销和决策层修复有截图；缺“取消”后状态与 `.mcmini.json` 侧车前后证据。`BatchUpdateTests` 19/19、`mod-manager.test.cjs` 4/4 通过，但不替代真机。证据 `docs/evidence/T-38-20261210-*`；T-03 退回 L2 in_progress |
+| 2026-12-10 11:15 | L2 | T-25 完成到 review：`2fd2416`（14 文件 +1020/-11，工作树 clean），六条 POST + 两个 GET、zip 校验/去重/压缩炸弹防护，前端两分栏；真机 WebView2 导入/删除/打开目录已验；四门 C# 1609/前端 559/CSS 133/closure；新增 T-39 复核 |
 | 2026-12-10 11:02 | L3 | T-38 FAIL：`4fce22a` UI 修复有效，但 T-03 真机证据缺「取消」（开始前/首项中）与「侧车 `.mcmini.json` 与 jar 同步替换/撤销」；检查/替换/撤销已有真机证据。BatchUpdateTests 19/19、mod-manager 4/4 仅作支持 |
 | 2026-12-10 08:30 | L2 | T-03 真机重跑完成并修 UI 缺陷：`4fce22a`（3 文件 +39/-7，工作树 clean），WebView2 + Modrinth 实下载；开 T-38 给 L3 复核 |
 | 2026-12-10 08:20 | L3 | T-37c 真宿主复核 `5021ee8` PASS：真实 Windows/WebView2 中，拖 `.jar` 进入 `#modWorkspace` 出现绿色虚线描边；移出消失；再进入恢复；松手 `3→4 Mod`，新增 `T37c-drag-mod.jar`（260 B），API `modsCount=4`、落盘 SHA-256 与 fixture 一致。证据 `docs/evidence/T-37c-20261210-*`；未改 L2 分支 |
