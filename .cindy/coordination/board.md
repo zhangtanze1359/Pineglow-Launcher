@@ -50,7 +50,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-16 | 复核 L2 已提交的 `1cffd71`（导出实例 .mcm）与 `02221c0`（删除本地版本） | L3 | done | 独立工作树重跑相关测试并给 PASS/FAIL | 本轮 |
 | T-17 | refs 已备份后的历史分支清理 | L6 | done | 只删已合并或明确的过期分支，保留 tag 与 bundle 备份 | `317bd618` 回执 |
 | T-18 | 独立复核 v1.0.17 A2 重建后的三方一致 | L5 | done | PASS：tag 树 1.0.17、Release exe 9ae788b1…、CDN 全文 9ae788b1…、Gitee 六字段 same=True；consistency 与 --full 均 exit 0；证据 `0331857` | T-09 |
-| T-24 | 本地 Mod 导入（W2）（T-35：后端 PASS，待补 API 清单/zip 路径测试/UI 验收）（df91c11 已补四项，T-36 PASS；3d1745f 真机文件选择/拖拽导入 PASS；5021ee8 拖拽描边/移出/导入 PASS，待 L0 裁定） | L2 | in_progress | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
+| T-24 | 本地 Mod 导入（W2）（T-35：后端 PASS，待补 API 清单/zip 路径测试/UI 验收）（df91c11 已补四项，T-36 PASS；3d1745f 真机文件选择/拖拽导入 PASS；5021ee8 拖拽描边/移出/导入 PASS，待 L0 裁定） | L2 | done | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-25 | 资源包 / 光影管理（W2）（`2fd2416` 已交；T-39 PASS，六条 POST/两 GET、校验/去重/分目录/真机 UI 通过；打开目录旧截图证据卫生已记录） | L2 | done | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-26 | 导出启动脚本（W1） | L2 | backlog | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-27 | 披风预览（W2） | L2 | backlog | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
@@ -69,7 +69,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：34 张卡；`done` 22、`in_progress` 3、`review` 1、`blocked` 3、`backlog` 5。按车道：L1 3、L2 12、L3 10、L4 2、L5 4、L6 3。
+统计：34 张卡；`done` 23、`in_progress` 2、`review` 1、`blocked` 3、`backlog` 5。按车道：L1 3、L2 12、L3 10、L4 2、L5 4、L6 3。
 
 ## 三、阻塞与待决策
 
