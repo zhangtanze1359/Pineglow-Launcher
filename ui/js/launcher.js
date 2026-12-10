@@ -1440,7 +1440,10 @@ async function openModManager(inst, options) {
  };
  upd.all.onclick = () => {
    if (!alive() || !upd.candidates.length) return;
-   const host = openModal(`<div class="modal-title">${esc(t('mod.updateDecisionTitle', { n: upd.candidates.length }))}</div>
+   const overlay = document.createElement('div');
+   overlay.className = 'mod-decision-overlay';
+   overlay.innerHTML = `<div class="modal mod-decision-card" role="dialog" aria-modal="true" aria-label="${esc(t('mod.updateDecisionTitle', { n: upd.candidates.length }))}">
+     <div class="modal-title">${esc(t('mod.updateDecisionTitle', { n: upd.candidates.length }))}</div>
      <div class="page-sub">${esc(t('mod.updateDecisionDesc'))}</div>
      <div class="mod-update-decisions">${upd.candidates.map((c, i) => `
        <label class="mod-update-row">
@@ -1451,18 +1454,22 @@ async function openModManager(inst, options) {
          </span>
        </label>`).join('')}</div>
      <div class="modal-actions"><button class="modal-btn ghost" id="mudCancel" type="button">${esc(t('common.cancel'))}</button>
-       <button class="modal-btn primary" id="mudOk" type="button">${esc(t('mod.updateSelected'))}</button></div>`);
-   if (!host) return;
-   document.getElementById('mudCancel').onclick = closeModal;
-   document.getElementById('mudOk').onclick = () => {
-     const picks = [...host.querySelectorAll('[data-update-pick]')]
+       <button class="modal-btn primary" id="mudOk" type="button">${esc(t('mod.updateSelected'))}</button></div></div>`;
+   // 决策层必须叠在已打开的抽屉里；用 openModal 会替换 #modalHost 的抽屉 DOM，
+   // 点「更新选中项」后 closeModal() 会把进度、取消和撤销入口一起清掉。
+   host.appendChild(overlay);
+   const closeDecision = () => { overlay.remove(); };
+   overlay.querySelector('#mudCancel').onclick = closeDecision;
+   overlay.querySelector('#mudOk').onclick = () => {
+     const picks = [...overlay.querySelectorAll('[data-update-pick]')]
        .filter(x => x.checked)
        .map(x => upd.candidates[Number(x.dataset.updatePick)])
        .filter(Boolean)
        .map(c => ({ fileName: c.fileName, downloadUrl: c.downloadUrl, expectedSha1: c.sha1, version: c.version }));
-     closeModal();
+     closeDecision();
      void startBatch(picks);
    };
+   focusModalInitial(overlay);
  };
  upd.cancel.onclick = async () => {
    if (!upd.jobId) return;

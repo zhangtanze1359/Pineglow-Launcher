@@ -573,6 +573,18 @@ svg { display: block; }
 }
 .modal-host.show { opacity: 1; }
 .modal-host[hidden] { display: none; }
+/* 批量更新决策层叠在已打开的 Mod 抽屉上，不能替换抽屉 DOM。 */
+.mod-decision-overlay {
+	position: absolute; inset: 0; z-index: 2;
+	display: flex; align-items: center; justify-content: center;
+	background: var(--scrim); backdrop-filter: blur(8px);
+}
+/* 抽屉模式下的 `.modal` 默认铺满整高；内层确认卡要恢复成居中卡片。 */
+#modalHost[data-drawer="true"] .mod-decision-overlay .mod-decision-card {
+	width: min(490px, 92vw);
+	height: auto; max-height: 80vh;
+	overflow-y: auto;
+}
 .modal {
 	box-sizing: border-box;
 	width: 470px; max-width: calc(100vw - 64px);

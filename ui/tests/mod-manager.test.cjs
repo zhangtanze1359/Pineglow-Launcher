@@ -79,6 +79,19 @@ test('T-37 static scan: 全局拖拽遮罩给 Mod 抽屉让路，且遮罩不吞
 	assert.ok(active[0].includes('pointer-events: none'), '遮罩不得拦截拖放事件');
 });
 
+test('T-03 static scan: 批量更新决策层不替换已打开的 Mod 抽屉', () => {
+	const start = LAUNCHER_JS.indexOf('upd.all.onclick');
+	const block = LAUNCHER_JS.slice(start, LAUNCHER_JS.indexOf('upd.cancel.onclick', start));
+	assert.ok(block.includes('mod-decision-overlay'), '决策层要有独立的覆盖层类名');
+	assert.ok(block.includes('host.appendChild(overlay)'), '决策层必须叠在抽屉 host 内');
+	assert.ok(!block.includes('openModal('), '不能再用 openModal 替换抽屉 DOM');
+	assert.ok(block.includes("overlay.querySelector('#mudOk')"), '确认按钮必须落在决策层内');
+
+	const rule = FIGMA_CSS.match(/\.mod-decision-overlay\s*\{[^}]*\}/);
+	assert.ok(rule, '必须找到决策层样式');
+	assert.ok(rule[0].includes('position: absolute'), '决策层要绝对定位覆盖抽屉');
+});
+
 test('T-24: live importLocalMod 把文件名与 base64 发到 mods/import', async () => {
 	const { api, stub } = loadApi(() => Promise.resolve({
 		ok: true, status: 200,
