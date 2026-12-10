@@ -163,6 +163,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | 2026-12-10 10:55 | L3 | T-38 复核 `feat/l2-20261210@4fce22a` FAIL（真机证据不完整）：检查/替换/撤销和决策层修复有截图；缺“取消”后状态与 `.mcmini.json` 侧车前后证据。`BatchUpdateTests` 19/19、`mod-manager.test.cjs` 4/4 通过，但不替代真机。证据 `docs/evidence/T-38-20261210-*`；T-03 退回 L2 in_progress |
 | 2026-12-10 12:56 | L3 | T-40 复核 T-03 补证 PASS（有边界）：`T03c-cancel-visible/clicked/cancelled` 三态成立；初始/更新侧车 140 B `8B821C...`、180 B `A364CC...` 可复算；`T03-cancel-files.json` 24 条与截图一致。边界：原始 12 夹具已清理，批量侧车只能核清单；`T03-hashes.md` 第 69 行有笔误。测试 `BatchUpdateTests` 19/19、`mod-manager` 4/4；T-03 done |
 | 2026-12-10 11:35 | L3 | T-39 复核 `feat/l2-20261210@2fd2416` PASS：六条 POST/两个 GET、zip 校验/去重、资源包/光影分目录与真机 UI 均通过；`PackManagerRoutesTests` 7/7、`pack-manager` 4/4、API inventory 111。真机 API 导入/重复/非法/缺 mcmeta/坏 shader/删除/打开目录均复验；旧 `T25-open-dir.png` 停在 game 根，已用真实 open 端点补证。证据 `docs/evidence/T-39-20261210-*`；T-25 完成 |
+| 2026-12-11 00:40 | 用户 | T-27 拍板：提供带披风的 Microsoft 账号；只显示当前选中账号；同意新增只读 cape-image，api-reference 本轮同步。L0 审完方案，放行实现 |
 | 2026-12-10 17:34 | 用户 | T-27 披风预览开工，要求先出方案再动手 |
 | 2026-12-10 17:28 | L0 | T-45 复核：`96b05a5` 仅 doc，`gen-api-reference --check` = 104 routes carried 104 fresh 0 exit 0，inventory 104 exit 0；置 done |
 | 2026-12-10 17:20 | L0 | T-26 独立抽查：C# ExportScriptTests 4/4、node 6/6、inventory 104 exit 0、证据 bat sha 127B6D97 与回执一致；置 done。边界：WebView2 下载需手动保存、Unix chmod 未验、api-reference 未同步（开 T-45） |
