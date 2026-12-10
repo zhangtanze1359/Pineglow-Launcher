@@ -151,6 +151,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 
 | 时间（UTC+8） | 谁 | 改了什么 |
 |---|---|---|
+| 2026-12-10 08:02 | L2 | T-37c 修复提交 `5021ee8`（2 文件 +21/-5）：dragover 用 Files 兜底判 .jar 加 `mod-drop-active`，移出清除；真机 WebView2 已见描边出现/消失/导入成功（3 Mods）。C# 因 MSB4018 未重跑（仅改 UI JS，上一条 3d1745f 为 1602/0/0） |
 | 2026-12-10 07:35 | L3 | T-37b 真宿主复核 `3d1745f`：文件选择 PASS（`T37b-file-mod.jar` 0→1 Mod，API/落盘哈希一致）；拖拽导入 PASS（`T37b-drag-mod.jar` 1→2 Mod，出现导入提示，API/落盘一致，全局整合包遮罩不再拦截）；但真实拖拽悬停未观察到 `mod-drop-active` 描边，视觉项 FAIL。证据 `docs/evidence/T-37b-20261210-*`；未改 L2 分支 |
 | 2026-12-10 06:05 | L3 | T-37 真宿主验收 `df91c11`：文件选择导入 PASS（`T37-test-mod.jar` 0→1 Mod，API 返回 modId/418 B，落盘 SHA-256 与 fixture 一致）；拖拽 `.jar` FAIL（全局 `drop-overlay` 显示“松开以导入整合包”、抽屉被压暗、`mod-drop-active` 未出现、无新增 Mod；拖拽后 API 仍 1 Mod）。根因 `launcher.js:4225` 对所有拖拽显示 `drop-overlay`，`figma.css:782` `z-index:9999;pointer-events:all` 截走 `mod-workspace` 的 dragover/drop。T-37 done（FAIL），T-24 回退 in_progress；证据 `docs/evidence/T-37-20261210-*` |
 | 2026-12-10 07:35 | L3 | T-37b：功能 PASS（文件选择 0→1、拖拽 1→2，API/落盘哈希一致，全局遮罩不再拦截）；但真实拖拽悬停无 `mod-drop-active` 描边，视觉项 FAIL。证据 `T-37b-20261210-README.md`；待 L2 查 dragover 的 hasJar 与 dragleave 清 class |
