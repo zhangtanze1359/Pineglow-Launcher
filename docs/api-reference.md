@@ -35,7 +35,7 @@
 ### 系统
 <!-- API-TABLE-BEGIN -->
 > 口径说明：下表由 `scripts/gen-api-reference.cjs` 从
-> `LocalApiService.Routing.cs` 的 `ApiRoute` 登记逐条派生（2026-12-09 实测 103 条），"用途"列沿用旧文档可匹配行的描述、新端点暂用代码里的业务意图。
+> `LocalApiService.Routing.cs` 的 `ApiRoute` 登记逐条派生（2026-12-10 实测 104 条），"用途"列沿用旧文档可匹配行的描述、新端点暂用代码里的业务意图。
 > 参数段按位置标注（`{p2}` = 第 2 段，handlers 里即 `s[2]`）；以 `/…` 结尾的是区间兜底路由。
 >
 ### 系统
@@ -74,6 +74,7 @@
 | `/api/instances/{p2}/diagnose/history` | GET | **MR08**：诊断历史列表（只读本地）。返回 `limit/retentionDays/overLimitCount/olderThanRetentionCount/notice` 与逐条摘要；**超量/超期只提示、不自动删除**，避免静默丢掉待恢复证据 |
 | `/api/instances/{p2}/duplicate` | POST | 复制实例配置 |
 | `/api/instances/{p2}/export` | GET | 导出实例 |
+| `/api/instances/{p2}/export-script` | GET | **T-26/W1**：导出启动脚本（`.bat` 附件，仅离线账号）。在线账号 409 `online_account`、版本缺失 409 `version_missing`、Java 缺失 409 `java_unavailable`；构建失败不产生半截脚本 |
 | `/api/instances/{p2}/install-loader` | POST | 给实例安装加载器 |
 | `/api/instances/{p2}/launch` | POST | 启动游戏 |
 | `/api/instances/{p2}/mods` | GET | Mod 列表 |
@@ -220,7 +221,7 @@ seg = path.Trim('/').Split('/')   // ["api", "instances", "{id}", "launch", ...]
 - **顺序即优先级**：`ResolveRoute` 取第一个命中项，与原手工 `if` 链语义一致。
   典型约束：`instances/{id}/diagnose/cancel`（5 段）必须早于通用 `diagnose`（4 段）；
   `accounts/microsoft/device|poll` 必须早于 `accounts/microsoft` 的任意长度兜底。
-- 路由项 **101 条**（2026-12-09 实测 `node scripts/gen-api-inventory.cjs`；旧文记的 88 条是 2026-11-28 的值）。
+- 路由项 **104 条**（2026-12-10 实测 `node scripts/gen-api-inventory.cjs`；旧文记的 88 条是 2026-11-28 的值）。
 - 异常：`InvalidOperationException` → 400（业务错误）；其他 → 500。
 
 > **为什么改表**：2026-10-03 出过一次真实事故——要求段长 5/6/8 的 4 组守卫被嵌进
