@@ -61,6 +61,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-32 | 独立复核 L6 的 T-11/T-12/T-17 | L5 | done | PASS：定向 29/29、全量 1582/1582；T-17 50 分支、18 tag、bundle 330,121,455 B；复核提交 `e200127` | L5 回执 |
 | T-34 | 独立复核 L2 的 T-01~T-04（含 T-02/T-04 的部分交付边界） | L3 | done | 按各自验收条件给 PASS/FAIL，单测不当真机证据（结论：T-01 PASS 附注；T-02/T-03/T-04 FAIL） | T-01~T-04 |
 | T-36 | 二次复核 T-24（df91c11：API 清单/zip 路径/拖拽 CSS/测试迁移） | L3 | done | 四项 PASS：API 105 路由、9/9 路径 Theory、CSS 只描边不改布局、file-recovery 11/11 + mod-manager 2/2 + inventory 553；真实浏览器拖拽仍未验 | T-35 |
+| T-40 | 复核 T-03 补充真机证据（取消 12 夹具 / jar+侧车哈希） | L3 | in_progress | 核取消终态与逐文件 SHA-256，给 PASS/FAIL | T-38 |
 | T-38 | 独立复核 T-03 真机重跑与 `4fce22a`（Modrinth 全流程/取消/侧车） | L3 | done | FAIL：检查/替换/撤销与决策层修复有真机证据；缺取消后状态、缺 `.mcmini.json` 侧车前后证据；单测 19/19 不当真机证据。证据 `docs/evidence/T-38-20261210-*` | T-03 |
 | T-39 | 独立复核 T-25 资源包/光影（`2fd2416`：校验/分目录/去重/真机 UI） | L3 | done | PASS：六条 POST/两 GET、校验/去重/分目录、真机导入/删除与 API 打开目录均通过；`PackManagerRoutesTests` 7/7、`pack-manager` 4/4、inventory 111。证据 `docs/evidence/T-39-20261210-*`；旧 open-dir 截图卫生问题已记录 | T-25 |
 | T-37 | 真实 WebView2 UI 验收：Mod 导入按钮/文件选择/FileReader/拖拽 | L3 | done | FAIL：文件选择导入 PASS（按钮可见、弹系统选择器、1 Mod、API/落盘一致）；拖拽 .jar 被全局 `drop-overlay` 拦截，`mod-drop-active` 未出现、无新增 Mod。证据 `docs/evidence/T-37-20261210-*` | T-24 |
@@ -69,7 +70,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：34 张卡；`done` 23、`in_progress` 2、`review` 1、`blocked` 3、`backlog` 5。按车道：L1 3、L2 12、L3 10、L4 2、L5 4、L6 3。
+统计：35 张卡；`done` 23、`in_progress` 3、`review` 1、`blocked` 3、`backlog` 5。按车道：L1 3、L2 12、L3 10、L4 2、L5 4、L6 3。
 
 ## 三、阻塞与待决策
 
@@ -156,6 +157,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 |---|---|---|
 | 2026-12-10 10:55 | L3 | T-38 复核 `feat/l2-20261210@4fce22a` FAIL（真机证据不完整）：检查/替换/撤销和决策层修复有截图；缺“取消”后状态与 `.mcmini.json` 侧车前后证据。`BatchUpdateTests` 19/19、`mod-manager.test.cjs` 4/4 通过，但不替代真机。证据 `docs/evidence/T-38-20261210-*`；T-03 退回 L2 in_progress |
 | 2026-12-10 11:35 | L3 | T-39 复核 `feat/l2-20261210@2fd2416` PASS：六条 POST/两个 GET、zip 校验/去重、资源包/光影分目录与真机 UI 均通过；`PackManagerRoutesTests` 7/7、`pack-manager` 4/4、API inventory 111。真机 API 导入/重复/非法/缺 mcmeta/坏 shader/删除/打开目录均复验；旧 `T25-open-dir.png` 停在 game 根，已用真实 open 端点补证。证据 `docs/evidence/T-39-20261210-*`；T-25 完成 |
+| 2026-12-10 11:52 | L2 | T-03 补证完成：取消 12 夹具（已应用 3、其余未动）与 jar/侧车三段哈希（初始→更新→撤销逐字回初）；证据 T03c-*.png、T03-hashes.md、T03-cancel-files.json；开 T-40 复核 |
 | 2026-12-10 11:36 | L3 | T-39 PASS：111 路由、PackManagerRoutesTests 7/7、pack-manager 4/4、真机 import/delete/open 两端点均验；L2 的 open-dir 截图停在游戏根目录属证据卫生问题，已重验。T-25 置 done |
 | 2026-12-10 11:15 | L2 | T-25 完成到 review：`2fd2416`（14 文件 +1020/-11，工作树 clean），六条 POST + 两个 GET、zip 校验/去重/压缩炸弹防护，前端两分栏；真机 WebView2 导入/删除/打开目录已验；四门 C# 1609/前端 559/CSS 133/closure；新增 T-39 复核 |
 | 2026-12-10 11:02 | L3 | T-38 FAIL：`4fce22a` UI 修复有效，但 T-03 真机证据缺「取消」（开始前/首项中）与「侧车 `.mcmini.json` 与 jar 同步替换/撤销」；检查/替换/撤销已有真机证据。BatchUpdateTests 19/19、mod-manager 4/4 仅作支持 |
