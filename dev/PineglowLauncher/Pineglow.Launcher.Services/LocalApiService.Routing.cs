@@ -96,6 +96,8 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("POST", 4, "打开实例游戏目录", (ctx, s) => HandleOpenInstanceDirectoryAsync(ctx.Response, s[2]), (1, "instances"), (3, "open-directory")));
 		r.Add(ApiRoute.Exact("POST", 4, "补齐实例运行文件", (ctx, s) => HandleRepairInstanceAsync(ctx.Response, s[2]), (1, "instances"), (3, "repair")));
 		r.Add(ApiRoute.Exact("GET", 4, "导出实例", (ctx, s) => HandleExportInstanceAsync(ctx.Response, s[2]), (1, "instances"), (3, "export")));
+		// T-26：导出启动脚本（只允许离线账号；在线账号 409 + 明确原因）。
+		r.Add(ApiRoute.Exact("GET", 4, "导出启动脚本", (ctx, s) => HandleExportScriptAsync(ctx.Response, s[2]), (1, "instances"), (3, "export-script")));
 		r.Add(ApiRoute.Exact("POST", 4, "给实例安装加载器", (ctx, s) => HandleInstallLoaderAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "install-loader")));
 
 		// 诊断取消必须先于任何更宽松的 diagnose 匹配。

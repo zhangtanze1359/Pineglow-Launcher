@@ -423,6 +423,34 @@ SG.api = (() => {
 				sizeBytes: blob.size,
 			};
 		},
+		/** T-26：导出启动脚本（只允许离线账号）：返回 Blob 与后端给的文件名。 */
+		async exportScript(instanceId) {
+			const path = '/api/instances/' + encodeURIComponent(instanceId) + '/export-script';
+			const res = await fetch(BASE + path, {
+				headers: { 'X-Pineglow-Token': SG.apiToken },
+			});
+			if (!res.ok) {
+				let msg = 'HTTP ' + res.status;
+				let payload = null;
+				try {
+					const j = await res.json();
+					payload = j;
+					if (j && (j.error || j.message)) msg = j.error || j.message;
+				} catch (e) { /* 非 JSON 错误体 */ }
+				const err = new Error(msg + ' (' + path + ')');
+				err.status = res.status;
+				err.payload = payload;
+				throw err;
+			}
+			const blob = await res.blob();
+			const fallbackName = String(instanceId || 'instance') + '.bat';
+			return {
+				ok: true,
+				blob,
+				fileName: fileNameFromDisposition(res.headers.get('Content-Disposition')) || fallbackName,
+				sizeBytes: blob.size,
+			};
+		},
 		async getLoaders(type, minecraftVersion) {
 			const params = new URLSearchParams({ type: type || 'fabric', minecraftVersion: minecraftVersion || '' });
 			const data = await _req('/api/loaders?' + params.toString());
