@@ -1,0 +1,30 @@
+
+▶ C# 全量测试 (csharp)
+  失败!  - 失败:     1，通过:  1617，已跳过:     0，总计:  1618，持续时间: 1 m 30 s - Pineglow.Launcher.Tests.dll (net10.0)
+
+▶ 前端全量 + 清单双向断言 (inventory)
+  ℹ pass 562
+  ℹ fail 0
+  ℹ skipped 0
+
+▶ CSS token 审计 (css-tokens)
+  [token-audit] OK：133 个 token，三层 CSS 无字面色值，无未定义引用，无死回退
+
+▶ UI 资源闭包 (closure)
+  [closure]   css: preview-motion.html -> css/figma.css
+  [closure]   css: preview-motion.html -> css/pineglow.css
+  [closure]   css: preview-motion.html -> css/redesign.css
+
+────────────────────────────────────────────────────────────
+分支 HEAD @ e55fe98
+✘ csharp      FAIL     (101.9s)
+✔ inventory   PASS     (46.1s)
+✔ css-tokens  PASS     (0.1s)
+✔ closure     PASS     (0.1s)
+
+✘ 失败的用例（不用再去翻 trx）：
+  [csharp] Pineglow.Launcher.Tests.VersionDeleteRouteTests.Delete_VersionInUse_WithoutForce_Returns409AndKeepsDirectory
+
+⚠ docs/baseline.md 已过期：它记的是 712c316，当前 HEAD 是 e55fe98。（基线之后动过硬门槛的路径：dev/PineglowLauncher.Tests/AutoBackupOnExitTests.cs、dev/PineglowLauncher.Tests/AutoBackupRoutesTests.cs、dev/PineglowLauncher.Tests/AutoBackupStatusRegistryTests.cs、dev/PineglowLauncher.Tests/BatchUpdateTests.cs、dev/PineglowLauncher.Tests/InstancePackTests.cs 等 40 个）
+  里面的 1573 条通过 / 跳过 0 条 不是本分支的数字，不要拿它当判据。
+  要刷新：node scripts/gates.cjs --baseline（必须四道门全绿时才刷）
