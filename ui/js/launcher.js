@@ -1307,10 +1307,23 @@ async function openModManager(inst, options) {
    importInput.onchange=()=>{const file=importInput.files&&importInput.files[0];if(file)importLocalModFile(file);};
  }
  if(workspace){
-   const hasJar=e=>Array.from(e.dataTransfer&&e.dataTransfer.items||[]).some(i=>i.kind==='file'&&(/\.jar$/i.test(i.name||'')||i.type==='application/java-archive'))||Array.from(e.dataTransfer&&e.dataTransfer.files||[]).some(f=>/\.jar$/i.test(f.name));
-   workspace.addEventListener('dragover',e=>{if(hasJar(e)){e.preventDefault();e.dataTransfer.dropEffect='copy';workspace.classList.add('mod-drop-active');}});
-   workspace.addEventListener('dragleave',()=>workspace.classList.remove('mod-drop-active'));
-   workspace.addEventListener('drop',e=>{workspace.classList.remove('mod-drop-active');const file=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];if(file&&/\.jar$/i.test(file.name)){e.preventDefault();importLocalModFile(file);}});
+   // 拖拽期间 WebView2/Explorer 可能不暴露文件名；types 里有 Files 就先给出可投放反馈，
+   // 真正的 .jar 校验在 drop 和 importLocalModFile 里做。
+   const isFileDrag=e=>{
+     const dt=e.dataTransfer;
+     if(!dt)return false;
+     const items=Array.from(dt.items||[]);
+     if(items.some(i=>i.kind==='file'&&(/\.jar$/i.test((i.getAsFile&&i.getAsFile()||{}).name||'')||i.type==='application/java-archive'||i.type==='application/x-java-archive')))return true;
+     if(Array.from(dt.files||[]).some(f=>/\.jar$/i.test(f.name||'')))return true;
+     return Array.from(dt.types||[]).includes('Files');
+   };
+   let dragDepth=0;
+   const clearDrop=()=>{dragDepth=0;workspace.classList.remove('mod-drop-active');};
+   workspace.addEventListener('dragenter',e=>{if(!isFileDrag(e))return;e.preventDefault();dragDepth++;workspace.classList.add('mod-drop-active');});
+   workspace.addEventListener('dragover',e=>{if(!isFileDrag(e))return;e.preventDefault();e.dataTransfer.dropEffect='copy';workspace.classList.add('mod-drop-active');});
+   // dragleave 会从子元素冒泡；relatedTarget 仍在抽屉内时不能清掉描边。
+   workspace.addEventListener('dragleave',e=>{dragDepth=Math.max(0,dragDepth-1);if(dragDepth===0||(e.relatedTarget&&!workspace.contains(e.relatedTarget)))clearDrop();});
+   workspace.addEventListener('drop',e=>{clearDrop();const file=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];if(file&&/\.jar$/i.test(file.name)){e.preventDefault();importLocalModFile(file);}});
  }
  host.querySelectorAll('[data-mod-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.modFilter;host.querySelectorAll('[data-mod-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));draw();});
  list.onclick=async e=>{
@@ -4247,8 +4260,8 @@ function wireDragImport() {
 		e.preventDefault();
 		counter = 0;
 		hideDropOverlay();
-		if (isModDrawerDropTarget(e)) return;
 		const files = e.dataTransfer && e.dataTransfer.files;
+		if (isModDrawerDropTarget(e) && (!files || !files.length || /\.jar$/i.test(files[0].name || ''))) return;
 		if (!files || !files.length) return;
 		handleImportFiles(files);
 	});

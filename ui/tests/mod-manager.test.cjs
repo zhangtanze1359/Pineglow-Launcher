@@ -62,6 +62,9 @@ test('T-24 static scan: Mod 抽屉有本地导入按钮、文件选择与拖拽�
 	assert.ok(block.includes("addEventListener('drop'"), '必须支持拖拽 .jar');
 	assert.ok(block.includes("addEventListener('dragover'"), '拖拽时要有可投放反馈');
 	assert.ok(block.includes('application/java-archive'), 'dragover 必须按 MIME 识别 .jar');
+	assert.ok(block.includes("includes('Files')"), 'WebView2 不暴露文件名时要按 Files 类型给反馈');
+	assert.ok(block.includes('relatedTarget'), 'dragleave 不能因进入子元素就清掉描边');
+	assert.ok(block.includes('dragDepth'), 'dragleave 必须用计数抵消子元素冒泡');
 });
 
 test('T-37 static scan: 全局拖拽遮罩给 Mod 抽屉让路，且遮罩不吞掉事件', () => {
