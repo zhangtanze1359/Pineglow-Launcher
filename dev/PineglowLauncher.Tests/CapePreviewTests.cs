@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Pineglow.Launcher.Models;
+using Pineglow.Launcher.Services;
 using Xunit;
 
 namespace Pineglow.Launcher.Tests;
@@ -158,6 +159,22 @@ public sealed class CapePreviewTests
 
 		Assert.Equal(400, status);
 		Assert.Equal("披风纹理不可用", ErrorOf(body));
+	}
+
+	/* ===================== 官方纹理主机的协议升级（真机验收发现） ===================== */
+
+	[Theory]
+	[InlineData("http://textures.minecraft.net/texture/abc", "https://textures.minecraft.net/texture/abc")]
+	[InlineData("HTTP://TEXTURES.MINECRAFT.NET/texture/abc", "https://textures.minecraft.net/texture/abc")]
+	[InlineData("https://textures.minecraft.net/texture/abc", "https://textures.minecraft.net/texture/abc")]
+	[InlineData("http://textures.minecraft.net.evil.com/texture/abc", "http://textures.minecraft.net.evil.com/texture/abc")]
+	[InlineData("http://example.com/cape.png", "http://example.com/cape.png")]
+	[InlineData("", "")]
+	public void NormalizeCapeTextureUrl_OnlyUpgradesTheOfficialTextureHost(string input, string expected)
+	{
+		// Mojang profile 返回的是 http://textures.minecraft.net/…；代理只收 HTTPS。
+		// 升级必须按主机名精确匹配，不能让 textures.minecraft.net.evil.com 这类后缀域名搭便车。
+		Assert.Equal(expected, LocalApiService.NormalizeCapeTextureUrl(input));
 	}
 
 	/* ===================== 鉴权：<img src> 只能带查询参数 ===================== */

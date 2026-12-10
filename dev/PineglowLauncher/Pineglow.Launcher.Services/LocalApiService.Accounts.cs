@@ -149,7 +149,7 @@ public static partial class LocalApiService
 			return;
 		}
 
-		string capeUrl = capes[index].Url.Trim();
+		string capeUrl = NormalizeCapeTextureUrl(capes[index].Url.Trim());
 		try
 		{
 			using CancellationTokenSource cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
@@ -179,6 +179,19 @@ public static partial class LocalApiService
 		{
 			await WriteJsonAsync(response, 400, new { error = "披风纹理不可用" });
 		}
+	}
+
+	/// <summary>
+	/// Mojang 的 profile 接口给的是 <c>http://textures.minecraft.net/texture/…</c>，
+	/// 而皮肤图代理只接受 HTTPS。这里只对**这一个官方纹理主机**把协议升到 HTTPS，
+	/// 其它主机原样交给策略校验——不在校验面上开口子，也不改存储里的原始 URL。
+	/// </summary>
+	internal static string NormalizeCapeTextureUrl(string url)
+	{
+		const string insecure = "http://textures.minecraft.net/";
+		const string secure = "https://textures.minecraft.net/";
+		if (string.IsNullOrEmpty(url) || !url.StartsWith(insecure, StringComparison.OrdinalIgnoreCase)) return url;
+		return secure + url.Substring(insecure.Length);
 	}
 
 	private static async Task HandleRefreshSkinAsync(HttpListenerRequest request, HttpListenerResponse response)
