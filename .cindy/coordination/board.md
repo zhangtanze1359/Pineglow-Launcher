@@ -55,6 +55,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-26 | 导出启动脚本（W1）（L3 自实现自证：`ccf8cc5` 已提交 `test/l3-20261210`，未推送；API 离线 200/在线 409、菜单置灰+原因、点击下载字节一致；待 L0 或他人独立复核） | L3 | done | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-45 | 同步 `docs/api-reference.md` 到 104 路由（T-26 新增 export-script）（`96b05a5` 已交：§二表 104 条、§三口径 104；`gen-api-reference --check` 与 `gen-api-inventory --check` 均 exit 0） | L3 | done | `gen-api-inventory --check` 与文档一致 | T-26 |
 | T-27 | 披风预览（W2）（先出方案，未动手） | L2 | in_progress | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
+| T-46 | 合入 `feat/l2-20261210` 后四道门复验并刷新基线（`c6c2522` / `ce711e8`） | L5 | in_progress | 在 `_worktrees/pg-l5-baseline-ce711e8`（分支 `verify/l5-baseline-20261210`）四道门全绿后才 `--baseline`；`docs/baseline.md` 记 `ce711e8` 与新数字；四道门有红不许刷基线，回传失败用例名与日志路径 | `c6c2522` 合并 |
 | T-28 | 手选 Java（W3） | L2 | backlog | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-29 | 日志查看器（W3） | L2 | backlog | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-30 | 多宿主域隔离实施（域注册表/下载任务按 host 实例化） | L2 | backlog | 拆掉进程级静态 `_host`/`Routes`，同一 instanceId 在不同 host 隔离 | T-06 |
@@ -75,7 +76,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：40 张卡；`done` 33、`in_progress` 1、`review` 0、`blocked` 3、`backlog` 3。按车道：L1 3、L2 11、L3 14、L4 2、L5 4、L6 3。
+统计：41 张卡；`done` 33、`in_progress` 2、`review` 0、`blocked` 3、`backlog` 3。按车道：L1 3、L2 11、L3 14、L4 2、L5 5、L6 3。
 
 ## 三、阻塞与待决策
 
@@ -229,3 +230,4 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | 2026-12-10 22:05 | L3 | T-26 导出启动脚本（W1）实现完成，提交 `ccf8cc5`（`test/l3-20261210`，10 文件，未推送）：复用 `ExportScriptAsync` 并改 `.partial` 原子写；新路由 `GET /api/instances/{id}/export-script`（404/409 version_missing/409 online_account/409 java_unavailable/400 export_failed）；前端菜单项按账号模式置灰并给原因。验证：服务层+路由 7/7、路由守卫 29/29、全量 node 556/0、API 清单 104 exit 0；真机离线 200（427 B，`attachment; filename="a-…bat"`）在线 409；界面两张截图（置灰+原因 / 可点），真实点击后下载管道收到 427 B，SHA-256 与 API 产物一致。边界：WebView2 下载确认栏需用户点「保存」（与既有导出实例同路径）；Unix chmod 未验；`docs/api-reference.md` 未同步 104 条。属 L3 自实现自证，T-26 置 review，待 L0/他人独立复核。证据 `docs/evidence/T-26-20261210-*` |
 | 2026-12-10 22:26 | L3 | T-45 完成：`docs/api-reference.md` 由 `scripts/gen-api-reference.cjs` 重生成，§二端点表 104 条（新增 `GET /api/instances/{p2}/export-script`，用途写明离线限定与 409 码），§三口径 101→104；`gen-api-reference --check` 与 `gen-api-inventory --check` 均 exit 0。提交 `96b05a5`（`test/l3-20261210`，未推送）。T-45 置 review |
 | 2026-12-11 00:15 | L0 | T-45 抽查通过：\gen-api-reference --check\ 与 \gen-api-inventory --check\ 均 exit 0，文档口径 104 一致；T-45 置 done |
+| 2026-12-11 00:33 | L0 | 用户授权的本地集成：`feat/l2-20261210` → `main` 合并提交 `c6c2522`（32 文件 +3257/−54，未推送）；`.cindy/project-knowledge/architecture.md` 与 `terms.md` 依据改到 `main@c6c2522`（`ce711e8`）。开 T-46 交 L5：在 `_worktrees/pg-l5-baseline-ce711e8` 跑四道门并刷基线（旧基线 `712c316` 的 1573 条已失效）。inventory 562 / closure 已由本会话预跑通过，C# 全量待 L5 |
