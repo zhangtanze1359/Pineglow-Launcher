@@ -34,7 +34,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 |---|---|---|---|---|---|
 | T-01 | P0 存档可恢复删除：跨卷、占用、空间不足、中断恢复复验 | L2 | done | 合成存档覆盖四类场景；失败时至少保留一份完整存档且界面能定位恢复状态 | `.cindy/todos.md` 三 |
 | T-02 | P0 退出后备份：真实退出链、可见结果、超时/取消、共享目录与大体量边界（T-34 FAIL：缺真宿主退出链与取消入口） | L2 | in_progress | 真宿主跑退出链；成功/失败/超时/取消四种结果可见且可重试 | `.cindy/todos.md` 三 |
-| T-03 | P1 Mod 批量更新与撤销：检查、替换、取消、撤销与侧车一致性（T-34 FAIL：未重跑 Modrinth 真机流程）（L2 真机重跑完成 `4fce22a`，待 T-38 复核） | L2 | review | 从已有 Modrinth 真机证据复验全流程 | `.cindy/todos.md` 三 |
+| T-03 | P1 Mod 批量更新与撤销：检查、替换、取消、撤销与侧车一致性（T-34 FAIL：未重跑 Modrinth 真机流程）（L2 真机重跑完成 `4fce22a`；T-38 FAIL：缺取消与侧车真机证据） | L2 | in_progress | 从已有 Modrinth 真机证据复验全流程 | `.cindy/todos.md` 三 |
 | T-04 | P1 启动前检查：Java 缺失、版本不符、文件修复、回到同一实例重试（T-34 FAIL：缺文件修复与真实启动） | L2 | in_progress | 真宿主串起四种情况并正常启动 | `.cindy/todos.md` 三 |
 | T-05 | 主题工作室真宿主验收（缺源码/补丁，待提供） | L3 | blocked | 拿到原补丁后再验：自定义名称/颜色/本地图保存、新 PID 冷启恢复 | `.cindy/todos.md` 三 |
 | T-06 | 多宿主域状态隔离与测试集并行排期（未实现，转 T-30） | L3 | blocked | 同一 instanceId 在不同 host 隔离且结果等价 | `.cindy/todos.md` 三 |
@@ -61,7 +61,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-32 | 独立复核 L6 的 T-11/T-12/T-17 | L5 | done | PASS：定向 29/29、全量 1582/1582；T-17 50 分支、18 tag、bundle 330,121,455 B；复核提交 `e200127` | L5 回执 |
 | T-34 | 独立复核 L2 的 T-01~T-04（含 T-02/T-04 的部分交付边界） | L3 | done | 按各自验收条件给 PASS/FAIL，单测不当真机证据（结论：T-01 PASS 附注；T-02/T-03/T-04 FAIL） | T-01~T-04 |
 | T-36 | 二次复核 T-24（df91c11：API 清单/zip 路径/拖拽 CSS/测试迁移） | L3 | done | 四项 PASS：API 105 路由、9/9 路径 Theory、CSS 只描边不改布局、file-recovery 11/11 + mod-manager 2/2 + inventory 553；真实浏览器拖拽仍未验 | T-35 |
-| T-38 | 独立复核 T-03 真机重跑与 `4fce22a`（Modrinth 全流程/取消/侧车） | L3 | in_progress | 核真机证据与提交，给 PASS/FAIL | T-03 |
+| T-38 | 独立复核 T-03 真机重跑与 `4fce22a`（Modrinth 全流程/取消/侧车） | L3 | done | FAIL：检查/替换/撤销与决策层修复有真机证据；缺取消后状态、缺 `.mcmini.json` 侧车前后证据；单测 19/19 不当真机证据。证据 `docs/evidence/T-38-20261210-*` | T-03 |
 | T-37 | 真实 WebView2 UI 验收：Mod 导入按钮/文件选择/FileReader/拖拽 | L3 | done | FAIL：文件选择导入 PASS（按钮可见、弹系统选择器、1 Mod、API/落盘一致）；拖拽 .jar 被全局 `drop-overlay` 拦截，`mod-drop-active` 未出现、无新增 Mod。证据 `docs/evidence/T-37-20261210-*` | T-24 |
 | T-37b | 真宿主复核 `3d1745f`：Mod 抽屉 `.jar` 文件选择与拖拽 | L3 | done | 文件选择 PASS；拖拽导入 PASS（0→1、1→2 Mod，API/落盘一致）；但 `mod-drop-active` 描边未观察到，视觉项 FAIL。证据 `docs/evidence/T-37b-20261210-*` | T-37 |
 | T-37c | 真宿主复核 `5021ee8`：拖 .jar 进抽屉描边、移出消失、松手导入 | L3 | done | PASS：进入工作区出现绿色虚线描边；移出消失；再进入恢复；松手 `3→4 Mod`，新增 `T37c-drag-mod.jar`，API/落盘一致。证据 `docs/evidence/T-37c-20261210-*` | T-37b |
@@ -153,6 +153,8 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 
 | 时间（UTC+8） | 谁 | 改了什么 |
 |---|---|---|
+| 2026-12-10 10:55 | L3 | T-38 复核 `feat/l2-20261210@4fce22a` FAIL（真机证据不完整）：检查/替换/撤销和决策层修复有截图；缺“取消”后状态与 `.mcmini.json` 侧车前后证据。`BatchUpdateTests` 19/19、`mod-manager.test.cjs` 4/4 通过，但不替代真机。证据 `docs/evidence/T-38-20261210-*`；T-03 退回 L2 in_progress |
+| 2026-12-10 11:02 | L3 | T-38 FAIL：`4fce22a` UI 修复有效，但 T-03 真机证据缺「取消」（开始前/首项中）与「侧车 `.mcmini.json` 与 jar 同步替换/撤销」；检查/替换/撤销已有真机证据。BatchUpdateTests 19/19、mod-manager 4/4 仅作支持 |
 | 2026-12-10 08:30 | L2 | T-03 真机重跑完成并修 UI 缺陷：`4fce22a`（3 文件 +39/-7，工作树 clean），WebView2 + Modrinth 实下载；开 T-38 给 L3 复核 |
 | 2026-12-10 08:20 | L3 | T-37c 真宿主复核 `5021ee8` PASS：真实 Windows/WebView2 中，拖 `.jar` 进入 `#modWorkspace` 出现绿色虚线描边；移出消失；再进入恢复；松手 `3→4 Mod`，新增 `T37c-drag-mod.jar`（260 B），API `modsCount=4`、落盘 SHA-256 与 fixture 一致。证据 `docs/evidence/T-37c-20261210-*`；未改 L2 分支 |
 | 2026-12-10 08:20 | L3 | T-37c PASS：`5021ee8` 真机 WebView2 下描边出现、拖出消失、再拖回重现，松手导入 3→4；证据 `T-37c-20261210-README.md`。T-37 置 done，T-24 的真实 UI 边界销项 |
