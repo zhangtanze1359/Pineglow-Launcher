@@ -451,7 +451,16 @@ public static partial class LocalApiService
 		}
 		finally
 		{
-			try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+			try
+			{
+				if (File.Exists(tempPath)) File.Delete(tempPath);
+			}
+			catch (Exception ex)
+			{
+				// 清理失败不能遮住已经发出去的响应，但也不能静默：残留的 .mcm 会占着
+				// 临时目录，且这是「导出后残留」唯一能追的痕迹。
+				Debug.WriteLine("[LocalApi] export temp cleanup failed: " + tempPath + " — " + ex.Message);
+			}
 		}
 	}
 

@@ -463,6 +463,26 @@ public class InstanceExportRouteTests
 			: string.Empty;
 	}
 
+	private static bool SameFileSet(IEnumerable<string> left, IEnumerable<string> right) =>
+		left.OrderBy(x => x, StringComparer.Ordinal)
+			.SequenceEqual(right.OrderBy(x => x, StringComparer.Ordinal));
+
+	/// <summary>
+	/// 等临时包集合恢复原状：服务端在 finally 里删文件，客户端读完响应时删除可能还没执行；
+	/// 有界轮询（100ms × 20）避免断言抢在 finally 之前，超时后仍由断言判失败。
+	/// </summary>
+	private static async Task<string[]> WaitForExportTempFilesAsync(string[] expected, TimeSpan timeout)
+	{
+		DateTime deadline = DateTime.UtcNow + timeout;
+		string[] current = Directory.GetFiles(Path.GetTempPath(), "pineglow-export-*.mcm");
+		while (!SameFileSet(expected, current) && DateTime.UtcNow < deadline)
+		{
+			await Task.Delay(100);
+			current = Directory.GetFiles(Path.GetTempPath(), "pineglow-export-*.mcm");
+		}
+		return current;
+	}
+
 	[Fact]
 	public async Task Export_ExistingInstance_ReturnsReadableMcmArchive()
 	{
@@ -491,9 +511,13 @@ public class InstanceExportRouteTests
 		Assert.Equal(fx.Instance.Name, manifest["Name"]!.GetValue<string>());
 		Assert.Equal("1.20.4", manifest["MinecraftVersion"]!.GetValue<string>());
 
-		// 响应结束后临时包必须被清掉；只比较文件名，避免并行用例的临时目录干扰。
-		string[] after = Directory.GetFiles(Path.GetTempPath(), "pineglow-export-*.mcm");
-		Assert.Equal(before.OrderBy(x => x).ToArray(), after.OrderBy(x => x).ToArray());
+		// 响应结束后临时包必须被清掉。服务端在 finally 里删除，而客户端读完响应时
+		// 删除可能还没执行——有界轮询等它消失，不靠并行调度运气；超时仍按残留失败。
+		string[] after = await WaitForExportTempFilesAsync(before, TimeSpan.FromSeconds(2));
+		Assert.True(
+			SameFileSet(before, after),
+			"导出结束后临时包集合应恢复原状；before=[" + string.Join(", ", before.OrderBy(x => x, StringComparer.Ordinal))
+				+ "]，after=[" + string.Join(", ", after.OrderBy(x => x, StringComparer.Ordinal)) + "]");
 	}
 
 	[Fact]
