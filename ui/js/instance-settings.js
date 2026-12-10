@@ -70,6 +70,26 @@ function javaOptions(instance) {
 	return rows.join('');
 }
 
+/** T-28：把宿主对话框选中的 Java 注入下拉框并选中；不在扫描列表里就新增一个选项。 */
+function applyPickedJava(host, instance, java) {
+	const select = host.querySelector('#isetJava');
+	if (!select || !java || !java.path) return;
+	let option = null;
+	const options = select.options || [];
+	for (const o of options) {
+		if (o.value === java.path) { option = o; break; }
+	}
+	if (!option) {
+		option = document.createElement('option');
+		option.value = java.path;
+		if (typeof select.appendChild === 'function') select.appendChild(option);
+		else if (select.options) select.options.push(option);
+	}
+	option.textContent = javaLabel(java);
+	select.value = java.path;
+	instance.javaPath = java.path;
+}
+
 function sectionHtml(key, titleKey, inner, focus) {
 	return `<section class="iset-section${focus === key ? ' is-focus' : ''}" data-iset-section="${key}">
 		<h3 class="iset-section-title">${esc(t(titleKey))}</h3>
@@ -95,6 +115,10 @@ function renderForm(instance, focus) {
 			<input type="range" id="isetMemory" min="2048" max="16384" step="512" value="${Math.max(2048, Math.min(16384, mem))}"${autoMem ? ' disabled' : ''}></label>
 		<label class="iset-field"><span>${esc(t('iset.java'))}</span>
 			<select class="modal-select" id="isetJava">${java}</select></label>
+		<div class="iset-inline-actions">
+			<button class="modal-btn ghost" id="isetJavaBrowseFile" type="button">${D.uiIcon('folder')}${esc(t('iset.javaBrowseFile'))}</button>
+			<button class="modal-btn ghost" id="isetJavaBrowseDir" type="button">${D.uiIcon('folder')}${esc(t('iset.javaBrowseDir'))}</button>
+		</div>
 		<div class="iset-grid">
 			<label class="iset-field"><span>${esc(t('iset.width'))}</span><input class="modal-input" id="isetWidth" type="number" min="320" max="7680" value="${Number(instance.windowWidth) || 1280}"></label>
 			<label class="iset-field"><span>${esc(t('iset.height'))}</span><input class="modal-input" id="isetHeight" type="number" min="240" max="4320" value="${Number(instance.windowHeight) || 720}"></label>
@@ -225,6 +249,29 @@ function open(instanceOrId, focusOrOptions) {
 	const slider = host.querySelector('#isetMemory');
 	const out = host.querySelector('#isetMemValue');
 	if (slider && out) slider.addEventListener('input', () => { out.textContent = (Number(slider.value) / 1024).toFixed(1) + ' GB'; });
+	// T-28：宿主原生对话框手选 Java。成功后注入下拉框并选中；取消静默；失败弹后端给出的具体原因。
+	const pickBusy = { value: false };
+	async function pickJava(mode) {
+		if (pickBusy.value) return;
+		pickBusy.value = true;
+		try {
+			const res = await SG.api.pickInstanceJava(instance.id, mode);
+			if (res && res.ok && res.java) {
+				applyPickedJava(host, instance, res.java);
+				D.toast(t('iset.javaPicked', { major: res.java.versionMajor || '' }));
+			} else if (!(res && res.cancelled)) {
+				D.toast((res && res.message) || t('iset.javaPickFailed'));
+			}
+		} catch (e) {
+			D.toast(t('iset.javaPickFailed') + (e.message || ''));
+		} finally {
+			pickBusy.value = false;
+		}
+	}
+	const browseFile = host.querySelector('#isetJavaBrowseFile');
+	const browseDir = host.querySelector('#isetJavaBrowseDir');
+	if (browseFile) browseFile.onclick = () => pickJava('file');
+	if (browseDir) browseDir.onclick = () => pickJava('folder');
 	host.querySelector('#isetUseGlobalDir').onclick = () => {
 		const input = host.querySelector('#isetGameDir');
 		if (input) input.value = '';
@@ -250,7 +297,7 @@ SG.instanceSettings = {
 	open,
 	sectionForPrelaunchCode,
 	__wire: wire,
-	core: { sectionForPrelaunchCode, javaLabel },
+	core: { sectionForPrelaunchCode, javaLabel, applyPickedJava },
 };
 
 if (typeof module === 'object' && module.exports) module.exports = SG.instanceSettings.core;

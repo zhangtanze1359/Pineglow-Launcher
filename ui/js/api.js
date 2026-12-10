@@ -395,6 +395,24 @@ SG.api = (() => {
 				instance: res.instance ? mapInstance(res.instance, res.instance.id) : null,
 			};
 		},
+		/**
+		 * T-28 手选 Java：由宿主弹出原生对话框（mode='file' 选 java.exe/javaw.exe，
+		 * mode='folder' 选 JDK 目录），后端校验后按实例保存。用户取消时 ok=true 且 cancelled=true。
+		 */
+		async pickInstanceJava(instanceId, mode) {
+			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/pick-java', { mode: mode || 'file' });
+			return {
+				ok: !!res.ok,
+				cancelled: !!res.cancelled,
+				java: res.java ? {
+					path: res.java.path || '',
+					versionMajor: Number(res.java.versionMajor) || 0,
+					versionText: res.java.versionText || '',
+					vendor: res.java.vendor || '',
+				} : null,
+				message: res.message || '',
+			};
+		},
 		/** 复制配置：只复制配置项，共用原配置的游戏目录。 */
 		async duplicateInstance(instanceId, name) {
 			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/duplicate', { name: name || '' });

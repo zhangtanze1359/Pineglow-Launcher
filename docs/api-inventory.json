@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-10T05:12:27.183Z",
+  "generated": "2026-12-10T18:02:10.076Z",
   "source": "dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs",
   "routes": [
     {
@@ -97,6 +97,12 @@
       "method": "POST",
       "segments": "4",
       "label": "更新实例设置"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "4",
+      "label": "手选 Java（宿主对话框）"
     },
     {
       "kind": "Exact",

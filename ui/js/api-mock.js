@@ -203,6 +203,9 @@ SG.createMockApi = function (delay) {
 			if (inst && patch && Object.prototype.hasOwnProperty.call(patch, 'autoBackupOnExit')) inst.autoBackupOnExit = !!patch.autoBackupOnExit;
 			return this._mock({ ok: true, instanceId, autoBackupOnExit: !!(inst && inst.autoBackupOnExit) });
 		},
+		async pickInstanceJava(instanceId, mode) {
+			return this._mock({ ok: true, cancelled: false, java: { path: 'C:/mock/jdk-21/bin/java.exe', versionMajor: 21, versionText: 'openjdk version "21.0.8"', vendor: 'Eclipse Adoptium' } });
+		},
 		async scanJava() { return this._mock(SG.mock.java); },
 		async getOnboardingCandidates() {
 			return { defaultDirectory: '', candidates: [] };

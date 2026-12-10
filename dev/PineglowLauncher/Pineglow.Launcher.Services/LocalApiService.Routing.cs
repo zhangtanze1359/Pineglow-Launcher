@@ -91,6 +91,8 @@ public static partial class LocalApiService
 		// 当成了实例 id；前端 ui/js/api.js 一直调用 `/api/instances/{id}/<action>`，于是
 		// 保存设置 / 复制配置 / 打开目录 / 修复文件 四个按钮在真实界面里全部 404。
 		r.Add(ApiRoute.Exact("POST", 4, "更新实例设置", (ctx, s) => HandleUpdateInstanceSettingsAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "settings")));
+		// T-28 手选 Java：宿主原生对话框选 java.exe / JDK 目录，校验后按实例保存。
+		r.Add(ApiRoute.Exact("POST", 4, "手选 Java（宿主对话框）", (ctx, s) => HandlePickInstanceJavaAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "pick-java")));
 		// 复制配置：只复制配置项，不复制文件，共用原配置的游戏目录。
 		r.Add(ApiRoute.Exact("POST", 4, "复制实例配置", (ctx, s) => HandleDuplicateInstanceAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "duplicate")));
 		r.Add(ApiRoute.Exact("POST", 4, "打开实例游戏目录", (ctx, s) => HandleOpenInstanceDirectoryAsync(ctx.Response, s[2]), (1, "instances"), (3, "open-directory")));
