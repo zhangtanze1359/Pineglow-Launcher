@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-10T02:55:31.284Z",
+  "generated": "2026-12-10T05:12:27.183Z",
   "source": "dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs",
   "routes": [
     {
@@ -145,6 +145,12 @@
       "method": "GET",
       "segments": "5",
       "label": "诊断报告导出"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "5",
+      "label": "取消退出后自动备份"
     },
     {
       "kind": "Exact",

@@ -3356,6 +3356,7 @@ function doLaunchInternal(instanceId, label, javaInstallMajor, allowReauth = tru
 			if (r && r.ok) {
 				// 退出归属：先采纳服务端给的历史分界（只采纳一次），再开观察窗口
 				setLaunchExitHorizon(r.exitEventBase);
+				armAutoBackupNotice(r.exitEventBase);
 				toast(t('launch.sent'));
 				startGameExitWatch();
 				// D3：记下运行态，首页按钮切成「结束游戏」（pid 缺失时用 -1 表示"在跑但没拿到号"）
@@ -3403,7 +3404,20 @@ let exitWatchTimer = null;
 let exitWatchFastUntil = 0;
 let exitWatchGen = 0;  // 观察窗口纪元：每次启动开窗/收摊都递增，在途查询按纪元判断归属
 // 退出备份状态同样按 updateId 去重；首次拿到状态只采纳基线，避免把上次启动的旧结果弹出来。
+// 但“首次”不能无条件吞掉第一条状态：快速备份可能在观察窗口第一次轮询前就已完成，
+// 那样成功结果会被当成历史。启动成功时用服务端 exitEventBase 预先钉住本次启动的退出分界，
+// 之后只提示 exitEventId 大于该分界的备份结果（T-02 真机反例，2026-12-10）。
 let autoBackupBaselineId = null;
+let autoBackupExitBaselineId = 0;
+let autoBackupArmed = false;
+
+function armAutoBackupNotice(exitEventBase) {
+	const base = Number(exitEventBase);
+	if (!Number.isFinite(base)) return;
+	autoBackupExitBaselineId = Math.max(0, base);
+	autoBackupBaselineId = 0;
+	autoBackupArmed = true;
+}
 // 2026-11-30（实机验证 D3）：游戏运行态。>0 表示"本会话看到有游戏在跑"，
 // 此时首页同一个按钮变成「结束游戏」。0 表示没有（退出观察窗口收摊时归零）。
 let gameRunningPid = 0;
@@ -3496,8 +3510,11 @@ function openCrashActions(exit) {
 function handleGameExitStatus(status) {
 	const autoBackup = planAutoBackupNotice(status ? status.lastAutoBackup : null);
 	if (autoBackup) {
-		// 备份失败/超时的提示带「点击重试」；成功只报一声，不打扰。
-		if (autoBackup.retryable) {
+		// 运行中的取消入口、失败/超时/取消后的重试入口、成功只报一声。
+		if (autoBackup.cancelable) {
+			toast(autoBackup.text + ' ' + t('launch.autoBackupCancel'), EXIT_NOTICE_MS,
+				() => cancelExitAutoBackup(autoBackup.instanceId, autoBackup.updateId));
+		} else if (autoBackup.retryable) {
 			toast(autoBackup.text + ' ' + t('launch.autoBackupRetry'), EXIT_NOTICE_MS,
 				() => retryExitAutoBackup(autoBackup.instanceId));
 		} else {
@@ -3517,25 +3534,63 @@ function handleGameExitStatus(status) {
 function planAutoBackupNotice(backup) {
 	if (!backup || !Number(backup.updateId)) return null;
 	const updateId = Number(backup.updateId);
-	if (autoBackupBaselineId === null) {
+	const exitEventId = Number(backup.exitEventId) || 0;
+	if (!autoBackupArmed) {
+		// 页面加载后的第一条状态只采纳基线：不知道本次启动分界时不能把旧结果弹出来。
+		autoBackupExitBaselineId = Math.max(autoBackupExitBaselineId, exitEventId);
 		autoBackupBaselineId = updateId;
+		autoBackupArmed = true;
 		return null;
 	}
-	if (updateId <= autoBackupBaselineId) return null;
+	if (exitEventId <= autoBackupExitBaselineId) return null;
+	if (autoBackupBaselineId !== null && updateId <= autoBackupBaselineId) return null;
 	autoBackupBaselineId = updateId;
 	const state = String(backup.state || '');
-	if (state === 'ok') {
-		return { text: t('launch.autoBackupDone', { count: Number(backup.backedUpCount) || 0 }), retryable: false, instanceId: backup.instanceId };
+	const instanceId = backup.instanceId;
+	if (state === 'running') {
+		return { text: t('launch.autoBackupRunning'), cancelable: true, retryable: false, instanceId, updateId };
 	}
-	if (state === 'partial' || state === 'timeout' || state === 'error') {
+	if (state === 'cancelling') {
+		return { text: t('launch.autoBackupCancelling'), cancelable: false, retryable: false, instanceId, updateId };
+	}
+	if (state === 'ok') {
+		return { text: t('launch.autoBackupDone', { count: Number(backup.backedUpCount) || 0 }), cancelable: false, retryable: false, instanceId, updateId };
+	}
+	if (state === 'partial' || state === 'timeout' || state === 'error' || state === 'cancelled') {
+		if (state === 'cancelled') {
+			return {
+				text: t('launch.autoBackupCancelled', { count: Number(backup.backedUpCount) || 0 }),
+				cancelable: false,
+				retryable: true,
+				instanceId,
+				updateId,
+			};
+		}
 		return {
 			text: t('launch.autoBackupFailed', { message: backup.message || state }),
+			cancelable: false,
 			retryable: true,
-			instanceId: backup.instanceId,
+			instanceId,
+			updateId,
 		};
 	}
 	// skipped / disabled：没有需要备份的内容，或用户关掉了开关，不打扰。
 	return null;
+}
+
+async function cancelExitAutoBackup(instanceId, updateId) {
+	if (!instanceId || !updateId) return;
+	try {
+		const res = await SG.api.cancelAutoBackup(instanceId, updateId);
+		if (Number(res.updateId)) autoBackupBaselineId = Math.max(Number(autoBackupBaselineId || 0), Number(res.updateId));
+		if (res.ok) {
+			toast(t('launch.autoBackupCancelling'), EXIT_NOTICE_MS);
+		} else {
+			toast(res.message || t('launch.autoBackupCancelled', { count: 0 }), 5000);
+		}
+	} catch (e) {
+		toast((e && e.message) || t('common.unknownError'), 5000);
+	}
 }
 
 async function retryExitAutoBackup(instanceId) {
@@ -3592,7 +3647,12 @@ async function gameExitTick() {
 		// 旧实现一见任何退出（含正常退出）就停，第二个实例的退出永远没人读。
 		// 无 runningCount 字段（旧服务端/旧夹具）时退回旧语义：见过退出即收摊。
 		const rc = status ? status.runningCount : undefined;
-		const idle = (rc === null || rc === undefined) ? result !== 'none' : Number(rc) === 0;
+		const backupState = status && status.lastAutoBackup ? String(status.lastAutoBackup.state || '') : '';
+		const backupActive = backupState === 'running' || backupState === 'cancelling';
+		// 退出事件已登记但备份任务还没写出 running 状态的缝隙也要继续轮询：
+		// 快速备份可能在 runningCount 归零后的下一拍才落结果，提前收摊会把结果吞掉。
+		const backupPending = !!(status && status.autoBackupPending);
+		const idle = (rc === null || rc === undefined) ? result !== 'none' : (Number(rc) === 0 && !backupActive && !backupPending);
 		if (idle) { stopGameExitWatch(); return result; }
 	} catch (e) {
 		// 查询失败不打断观察窗口：下次轮询再试（纪元已更替则不接管排程）
@@ -3806,7 +3866,7 @@ function wireRedesignedShell() {
 	document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openCommandPalette();}});
 }
 
-/* ================================================================
+/* ================================================================ */
 function fmtPlayTime(seconds) {
 	seconds = Math.max(0, Math.floor(seconds || 0));
 	if (seconds < 60) return seconds + 's';
@@ -4791,6 +4851,7 @@ SG.__test__ = {
 	startGameExitWatch,
 	stopGameExitWatch,
 	setLaunchExitHorizon,
+	armAutoBackupNotice,
 	gameExitTick,
 	doLaunchInternal,
 	getExitWatchBaseline() { return exitWatchBaselineId; },

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using Pineglow.Launcher.Models;
 using Pineglow.Launcher.Services;
 using Xunit;
@@ -157,6 +158,41 @@ public sealed class AutoBackupOnExitTests : IDisposable
 		Assert.False(outcome.Ran);
 		Assert.Equal("disabled", outcome.Reason);
 		Assert.False(Directory.Exists(BackupsDir) && Directory.EnumerateFiles(BackupsDir, "*.zip", SearchOption.AllDirectories).Any());
+	}
+
+	/// <summary>
+	/// T-02 取消：取消点落在两个存档之间——当前 ZIP 写完、后续存档不再读取。
+	/// 断言结果 reason=cancelled、只产生 1 个 zip，源存档全部保持原样。
+	/// </summary>
+	[Fact]
+	public void Service_CancelledBetweenSaves_StopsRemainingAndKeepsCompletedBackup()
+	{
+		CreateSave("worldA", "level-a", extraFiles: 1);
+		CreateSave("worldB", "level-b", extraFiles: 1);
+		CreateSave("worldC", "level-c", extraFiles: 1);
+
+		using CancellationTokenSource cancellation = new CancellationTokenSource();
+			int logs = 0;
+			AutoBackupOutcome outcome = AutoBackupService.TryBackupOnExit(
+				ConfigWith(true), _instance.Id, _gameDir, DateTimeOffset.Now,
+				message =>
+				{
+					if (message.Contains("已备份", StringComparison.Ordinal) && ++logs == 1)
+					{
+						cancellation.Cancel();
+					}
+				},
+				cancellation.Token);
+
+			Assert.True(outcome.Ran);
+			Assert.Equal("cancelled", outcome.Reason);
+			Assert.Single(outcome.BackedUpPaths);
+			List<string> zips = Directory.Exists(BackupsDir)
+				? Directory.EnumerateFiles(BackupsDir, "*.zip", SearchOption.AllDirectories).ToList()
+				: new List<string>();
+			Assert.Single(zips);
+			Assert.True(File.Exists(Path.Combine(_gameDir, "saves", "worldB", "level.dat")));
+			Assert.True(File.Exists(Path.Combine(_gameDir, "saves", "worldC", "level.dat")));
 	}
 
 	/// <summary>

@@ -38,6 +38,12 @@ public static partial class LocalApiService
 		{
 			// 空 body / 非 JSON 不影响正常启动。
 		}
+		// 启动前的文件协调（T-02 完成标准）：退出备份还在写同一游戏目录时不能把游戏放进去。
+		// 先解析实际目录再等待，且等待发生在 TryBeginLaunch 之前——否则预约本身会让
+		// runningCount 变成 1，界面会误以为游戏已经在跑。
+		RequestScope launchScope = BeginReadScope(instanceId);
+		await WaitForAutoBackupGateAsync(instanceId, launchScope.GameDirectory, TimeSpan.FromSeconds(60));
+
 		// MR03 收尾之三（A7 剩余项：**严格原子性**）：
 		// 把「检查是否在运行」与「登记启动中占位」合并为一次原子预约（TryBeginLaunch 内部用 TryAdd）。
 		// 修复前是「先 IsRunning 再 MarkRunning」，两次并发请求之间存在窗口，可能**都**通过检查
@@ -52,7 +58,7 @@ public static partial class LocalApiService
 
 		try
 		{
-			await LaunchBodyAsync(response, instanceId, skipServer);
+			await LaunchBodyAsync(response, launchScope, skipServer);
 		}
 		finally
 		{
@@ -63,13 +69,31 @@ public static partial class LocalApiService
 		}
 	}
 
-	private static async Task LaunchBodyAsync(HttpListenerResponse response, string instanceId, bool skipServer = false)
+	/// <summary>
+	/// 等待同一实际游戏目录上的退出备份结束。pending 与 running 都算占用；
+	/// 超时后返回明确错误，而不是在备份写盘期间放行启动。
+	/// </summary>
+	internal static async Task WaitForAutoBackupGateAsync(string instanceId, string gameDirectory, TimeSpan timeout)
+	{
+		Stopwatch watch = Stopwatch.StartNew();
+		while (AutoBackupStatusRegistry.IsPendingForInstance(instanceId)
+			|| AutoBackupStatusRegistry.IsBackupActiveForDirectory(gameDirectory))
+		{
+			if (watch.Elapsed >= timeout)
+			{
+				throw new InvalidOperationException("该游戏目录的退出备份尚未完成，请稍后再启动。");
+			}
+			await Task.Delay(200);
+		}
+	}
+
+	private static async Task LaunchBodyAsync(HttpListenerResponse response, RequestScope scope, bool skipServer = false)
 	{
 		// N09-09（退出归属，第六轮修复）：在进程拉起之前先读一次退出事件号，
 		// 随成功响应回传给界面作为「历史分界」——分界之后的退出才可能属于本次启动。
 		// 归属由服务端时序决定，前端不做任何历史读取（第四~六轮的漏报都来自读取时序）。
 		long launchExitBase = RunningInstanceRegistry.CurrentExitEventSeq;
-		RequestScope scope = BeginReadScope(instanceId);
+		string instanceId = scope.InstanceId;
 		AppConfig config = scope.Config;
 		GameInstance instance = scope.Instance!;
 		string gameDir = scope.GameDirectory;
@@ -186,15 +210,7 @@ public static partial class LocalApiService
 				//
 				// 与"退出后自动关闭"的时序：**先备份，再关窗**，备份给 20 秒上限，超时放弃本次备份照常退出。
 				// 反过来（先关窗再备份）会被下面的 Environment.Exit(0) 直接截断，开关就等于形同虚设。
-				AutoBackupExitResult backup = await TryRunAutoBackupOnExitAsync(instanceId);
-				AutoBackupStatusRegistry.Record(
-					exitInfo.EventId,
-					instanceId,
-					backup.State,
-					backup.Summary,
-					backup.Retryable,
-					backup.BackedUpCount,
-					backup.FailedCount);
+				AutoBackupExitResult backup = await TryRunAutoBackupOnExitAsync(instanceId, exitInfo.EventId);
 				if (autoCloseOnExit)
 				{
 					if (!backup.ShouldClose)
@@ -386,6 +402,7 @@ public static partial class LocalApiService
 		{
 			lastGameExit,
 			lastAutoBackup,
+			autoBackupPending = AutoBackupStatusRegistry.IsPending,
 			exits,
 			lastEventId = RunningInstanceRegistry.CurrentExitEventSeq,
 			// 第九轮（架构审查反例）：观察窗口按「是否还有游戏在跑」收摊——
@@ -413,20 +430,39 @@ public static partial class LocalApiService
 	/// 现在：失败 / 部分失败 / 超时 / 扫描异常都会**保留窗口**并把原因写进日志，
 	/// 只有「备份成功」或「本来就没开启/没有存档」才按设置关窗。
 	/// </summary>
-	private static async Task<AutoBackupExitResult> TryRunAutoBackupOnExitAsync(string instanceId)
+	private static async Task<AutoBackupExitResult> TryRunAutoBackupOnExitAsync(string instanceId, long exitEventId)
 	{
+		AutoBackupStatus? running = null;
+		CancellationTokenSource cancellation = new CancellationTokenSource();
+		// 超时分支会先返回给界面，但后台 ZIP 仍在写；此时不能释放启动门。
+		// 该标志为 false 时，pending 由 run 的收尾续作清除。
+		bool clearPendingOnExit = true;
 		try
 		{
 			AppConfig latest = LoadConfig();
 			GameInstance? instance = latest.Instances.FirstOrDefault(x => x.Id == instanceId);
 			if (instance == null || !instance.AutoBackupOnExit)
 			{
-				return new AutoBackupExitResult(true, "备份未开启或实例不存在", "disabled", false, 0, 0);
+				AutoBackupStatus skipped = AutoBackupStatusRegistry.Record(
+					exitEventId, instanceId, AutoBackupStatus.StateSkipped, "备份未开启或实例不存在", false, 0, 0);
+				return new AutoBackupExitResult(true, skipped.Message, skipped.State, false, 0, 0);
 			}
 
 			string gameDirectory = ResolveGameDirectory(latest, instance);
+			// 只有确认会真正写 ZIP 才占住目录/实例；disabled/no-saves 不该让启动白等。
+			AutoBackupStatusRegistry.MarkPending(instanceId, gameDirectory);
 			Task<AutoBackupOutcome> run = Task.Run(() => AutoBackupService.TryBackupOnExit(
-				latest, instanceId, gameDirectory, DateTimeOffset.Now, message => Debug.WriteLine(message)));
+				latest,
+				instanceId,
+				gameDirectory,
+				DateTimeOffset.Now,
+				message => Debug.WriteLine(message),
+				cancellation.Token,
+				() =>
+				{
+					running = AutoBackupStatusRegistry.BeginRunning(
+						exitEventId, instanceId, "正在备份存档…", cancellation, gameDirectory);
+				}));
 
 			Task completed = await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(20)));
 			if (completed != run)
@@ -434,29 +470,79 @@ public static partial class LocalApiService
 				// 超时：**不能**确定备份已完成。关窗会截断仍在写的备份任务。
 				// 保留窗口，让后台任务自然收尾；用户可以看到并自行决定。
 				Debug.WriteLine("[auto-backup] 超过 20 秒未完成：保留窗口等待备份收尾（不再自动关窗）");
-				return new AutoBackupExitResult(false, "自动备份超过 20 秒未完成，已保留窗口等待其结束", "timeout", true, 0, 0);
+				if (running != null) AutoBackupStatusRegistry.Complete(running.UpdateId, instanceId);
+				AutoBackupStatus timeout = AutoBackupStatusRegistry.Record(
+					exitEventId, instanceId, AutoBackupStatus.StateTimeout,
+					"自动备份超过 20 秒未完成，已保留窗口等待其结束", true, running?.BackedUpCount ?? 0, 0);
+				clearPendingOnExit = false;
+				_ = run.ContinueWith(task =>
+				{
+					// 超时后后台任务自然结束（成功/失败/取消）才放开启动门。
+					AutoBackupStatusRegistry.ClearPending(instanceId);
+					Debug.WriteLine("[auto-backup] 超时后台任务已收尾，释放启动门：" + task.Status);
+				}, TaskScheduler.Default);
+				return new AutoBackupExitResult(false, timeout.Message, timeout.State, true, 0, 0);
 			}
 
 			AutoBackupOutcome outcome = await run;
-			if (outcome.FailedFolders.Count > 0)
+			if (running != null) AutoBackupStatusRegistry.Complete(running.UpdateId, instanceId);
+
+			int backedUp = outcome.BackedUpPaths.Count;
+			int failed = outcome.FailedFolders.Count;
+			string state;
+			string message;
+			bool retryable;
+			if (outcome.Reason == "cancelled")
 			{
-				Debug.WriteLine($"[auto-backup] 部分存档备份失败（{outcome.FailedFolders.Count} 个）：保留窗口");
-				return new AutoBackupExitResult(false,
-					"自动备份有 " + outcome.FailedFolders.Count + " 个存档失败，已保留窗口："
-					+ string.Join(", ", outcome.FailedFolders.Take(3)),
-					"partial", true, outcome.BackedUpPaths.Count, outcome.FailedFolders.Count);
+				state = AutoBackupStatus.StateCancelled;
+				message = "退出备份已取消（已备份 " + backedUp + " 个存档）";
+				retryable = true;
+			}
+			else if (failed > 0)
+			{
+				state = AutoBackupStatus.StatePartial;
+				message = "自动备份有 " + failed + " 个存档失败，已保留窗口："
+					+ string.Join(", ", outcome.FailedFolders.Take(3));
+				retryable = true;
+			}
+			else if (outcome.Ran)
+			{
+				state = AutoBackupStatus.StateOk;
+				message = "备份完成（" + backedUp + " 个存档）";
+				retryable = false;
+			}
+			else
+			{
+				state = outcome.Reason == "disabled" ? "disabled" : AutoBackupStatus.StateSkipped;
+				message = outcome.Reason == "no-saves" || outcome.Reason == "no-non-empty-saves"
+					? "没有可备份的非空存档"
+					: "本次未执行备份：" + outcome.Reason;
+				retryable = false;
 			}
 
-			string state = outcome.Ran ? "ok" : "skipped";
-			Debug.WriteLine("[auto-backup] 完成：已备份 " + outcome.BackedUpPaths.Count + " 个存档");
-			return new AutoBackupExitResult(true, "备份完成（" + outcome.BackedUpPaths.Count + " 个存档）",
-				state, false, outcome.BackedUpPaths.Count, 0);
+			AutoBackupStatus status = AutoBackupStatusRegistry.Record(
+				exitEventId, instanceId, state, message, retryable, backedUp, failed);
+			bool shouldClose = state == AutoBackupStatus.StateOk || state == AutoBackupStatus.StateSkipped || state == "disabled";
+			if (!shouldClose)
+			{
+				Debug.WriteLine("[auto-backup] " + state + "：保留窗口。" + message);
+			}
+			return new AutoBackupExitResult(shouldClose, status.Message, status.State, status.Retryable, backedUp, failed);
 		}
 		catch (Exception ex)
 		{
 			// 连"结果"都拿不到时，同样不能假装成功去关窗。
+			if (running != null) AutoBackupStatusRegistry.Complete(running.UpdateId, instanceId);
 			Debug.WriteLine("[auto-backup] 未预期异常：保留窗口。" + ex.Message);
-			return new AutoBackupExitResult(false, "自动备份出现未预期异常，已保留窗口：" + ex.Message, "error", true, 0, 0);
+			AutoBackupStatus error = AutoBackupStatusRegistry.Record(
+				exitEventId, instanceId, AutoBackupStatus.StateError,
+				"自动备份出现未预期异常，已保留窗口：" + ex.Message, true, 0, 0);
+			return new AutoBackupExitResult(false, error.Message, error.State, true, 0, 0);
+		}
+		finally
+		{
+			if (clearPendingOnExit) AutoBackupStatusRegistry.ClearPending(instanceId);
+			cancellation.Dispose();
 		}
 	}
 

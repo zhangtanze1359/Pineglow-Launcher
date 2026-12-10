@@ -375,6 +375,7 @@ SG.api = (() => {
 					failedCount: Number(b.failedCount) || 0,
 				} : null,
 				exits,
+				autoBackupPending: !!data.autoBackupPending,
 				lastEventId: Number(data.lastEventId) || 0,
 				runningCount: (data.runningCount === null || data.runningCount === undefined) ? null : Number(data.runningCount),
 			};
@@ -892,6 +893,16 @@ SG.api = (() => {
 				retryable: res.retryable === true,
 				backedUpCount: Number(res.backedUpCount) || 0,
 				failedCount: Number(res.failedCount) || 0,
+				updateId: Number(res.updateId) || 0,
+			};
+		},
+		/** 取消当前正在运行的退出后自动备份；updateId 必须来自同一条 running 状态。 */
+		async cancelAutoBackup(instanceId, updateId) {
+			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/auto-backup/cancel', { updateId: Number(updateId) || 0 });
+			return {
+				ok: !!res.ok,
+				state: res.state || '',
+				message: res.message || '',
 				updateId: Number(res.updateId) || 0,
 			};
 		},

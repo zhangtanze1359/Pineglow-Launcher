@@ -23,6 +23,41 @@ namespace Pineglow.Launcher.Services;
 /// </summary>
 public static partial class LocalApiService
 {
+	/// <summary>
+	/// T-02：取消**正在运行**的退出后备份。只接受当前实例 + 当前 updateId，
+	/// 避免界面上一条旧提示误取消用户刚点过重试的新任务。
+	/// </summary>
+	private static async Task HandleCancelAutoBackupAsync(HttpListenerRequest request, HttpListenerResponse response, string instanceId)
+	{
+		RequireInstance(LoadConfig(), instanceId);
+		using JsonDocument body = await ReadBodyAsync(request);
+		long updateId = JsonUtil.GetInt64(body.RootElement, "updateId") ?? 0;
+		if (updateId <= 0)
+		{
+			throw new InvalidOperationException("updateId 必须为正整数");
+		}
+
+		if (!AutoBackupStatusRegistry.TryCancel(instanceId, updateId, out AutoBackupStatus? status, out string message))
+		{
+			await WriteJsonAsync(response, 200, new
+			{
+				ok = false,
+				state = "none",
+				message,
+				updateId = 0
+			});
+			return;
+		}
+
+		await WriteJsonAsync(response, 200, new
+		{
+			ok = true,
+			state = status!.State,
+			message = status.Message,
+			updateId = status.UpdateId
+		});
+	}
+
 	private static async Task HandleRetryAutoBackupAsync(HttpListenerResponse response, string instanceId)
 	{
 		// 重试只读存档并写备份目录，不启动游戏，因此只用只读作用域；
@@ -32,8 +67,18 @@ public static partial class LocalApiService
 		GameInstance instance = scope.Instance!;
 		string gameDir = scope.GameDirectory;
 
-		AutoBackupOutcome outcome = await Task.Run(() => AutoBackupService.TryBackupOnExit(
-			config, instanceId, gameDir, DateTimeOffset.Now, message => Debug.WriteLine(message)));
+		AutoBackupOutcome outcome;
+		// 重试也会实际写 ZIP；占住同一游戏目录，启动链必须等它写完。
+		AutoBackupStatusRegistry.MarkPending(instanceId, gameDir);
+		try
+		{
+			outcome = await Task.Run(() => AutoBackupService.TryBackupOnExit(
+				config, instanceId, gameDir, DateTimeOffset.Now, message => Debug.WriteLine(message)));
+		}
+		finally
+		{
+			AutoBackupStatusRegistry.ClearPending(instanceId);
+		}
 
 		int backedUp = outcome.BackedUpPaths.Count;
 		int failed = outcome.FailedFolders.Count;
