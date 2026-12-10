@@ -82,6 +82,30 @@ public sealed class InstanceJavaPickRouteTests : IAsyncLifetime
 	}
 
 	[Fact]
+	public async Task PickJava_FileMode_JavawSelected_ProbesSiblingJavaButSavesJavawPath()
+	{
+		// javaw.exe 没有控制台输出，直接跑 -version 拿不到版本；启动路径的做法是用兄弟 java.exe 探版本。
+		// 这里钉住两件事：版本能识别，但**存的是用户选中的 javaw.exe**，不是探针路径。
+		string javaw = WriteProbe("probe-javaw", "javaw.exe");
+		string dir = Path.GetDirectoryName(javaw)!;
+		File.Copy(javaw, Path.Combine(dir, "java.exe"));
+		NativeJavaPicker.Host = _ => Task.FromResult<string?>(javaw);
+
+		var (status, body) = await _harness.SendAsync(HttpMethod.Post, $"/api/instances/{InstanceId}/pick-java", new { mode = "file" });
+
+		Assert.Equal(200, status);
+		using (JsonDocument json = JsonDocument.Parse(body))
+		{
+			Assert.True(json.RootElement.GetProperty("ok").GetBoolean(), body);
+			JsonElement java = json.RootElement.GetProperty("java");
+			Assert.Equal(javaw, java.GetProperty("path").GetString() ?? string.Empty);
+			Assert.Equal(21, java.GetProperty("versionMajor").GetInt32());
+		}
+		(int _, string listBody) = await _harness.SendAsync(HttpMethod.Get, "/api/instances");
+		Assert.Equal(javaw, SavedJavaPath(listBody, InstanceId));
+	}
+
+	[Fact]
 	public async Task PickJava_FileMode_ValidProbe_SavesPerInstanceAndReturnsMetadata()
 	{
 		string probe = WriteProbe("probe-a", "java.exe");
