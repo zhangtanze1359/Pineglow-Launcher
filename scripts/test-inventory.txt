@@ -28,6 +28,7 @@ node ui/tests/api-contract.test.cjs
 node ui/tests/api-live-contract.test.cjs
 node ui/tests/bisect-recovery.test.cjs
 node ui/tests/content-icon.test.cjs
+node ui/tests/cape-preview.test.cjs
 node ui/tests/current-version-errors.test.cjs
 node ui/tests/diagnostic-history.test.cjs
 node ui/tests/file-recovery.test.cjs

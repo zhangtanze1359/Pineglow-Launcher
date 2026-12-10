@@ -181,6 +181,8 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("POST", 3, "Authlib 登录", (ctx, _) => HandleAuthlibLoginAsync(ctx.Request, ctx.Response), (1, "accounts"), (2, "authlib")));
 		r.Add(ApiRoute.Exact("POST", 3, "上传皮肤", (ctx, _) => HandleUploadSkinAsync(ctx.Request, ctx.Response), (1, "accounts"), (2, "skin")));
 		r.Add(ApiRoute.Exact("GET", 4, "账号皮肤图", (ctx, s) => HandleAccountSkinImageAsync(ctx.Response, s[2]), (1, "accounts"), (3, "skin-image")));
+		// T-27：披风预览。只读、按账号索引取一张纹理，校验与皮肤图同源（64×32 PNG）。
+		r.Add(ApiRoute.Exact("GET", 4, "账号披风图", (ctx, s) => HandleAccountCapeImageAsync(ctx.Request, ctx.Response, s[2]), (1, "accounts"), (3, "cape-image")));
 
 		/* ---------- 版本 / 下载 ---------- */
 

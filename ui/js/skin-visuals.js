@@ -6,7 +6,7 @@ const SG = root.SG;
    skin-visuals.js —— 皮肤视觉辅助（M1-3 第三步后段）
    ================================================================
    为什么单独拆一层，而不是塞进 skins.js：
-     这 5 个 helper 里，`faceThumb` 同时被**设置页**（renderAccountCards）
+     这 6 个 helper 里，`faceThumb` 同时被**设置页**（renderAccountCards）
      和**侧栏**（refreshSidebarAccount）调用，`steveSvg`/`skinAvatar` 还被
      纯函数测试直接断言。它们不属于 skins 视图私有，属于跨视图共享的视觉层。
      硬塞进 skins.js 会让设置页依赖 skins 视图模块，是错的方向。
@@ -70,6 +70,16 @@ function faceThumb(scale, skin) {
 	if (skin && skin.url) return skinFace(scale, skin.url);
 	return `<svg viewBox="0 0 24 24" width="${scale}" height="${scale}" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.5"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg>`;
 }
+/* 披风缩略图（T-27）：64×32 纹理按 2 倍整数放大成 128×64，保持像素锐利。
+   src 为空 = 这张披风没有可用纹理（或图片已失败被换掉）→ 虚线占位块。
+   label 由调用方给出（alias 或「披风 N」），本函数不碰 i18n，保持纯字符串拼接。 */
+function capeThumb(opts) {
+	const o = opts || {};
+	const src = o.src || '';
+	const label = o.label || '';
+	if (!src) return `<div class="cape-thumb cape-fallback" role="img" aria-label="${esc(label)}"></div>`;
+	return `<img class="cape-thumb" src="${esc(src)}" alt="${esc(label)}" width="128" height="64" loading="lazy" decoding="async">`;
+}
 
 const SG_NS = SG;
 SG_NS.skinVisuals = {
@@ -78,8 +88,9 @@ SG_NS.skinVisuals = {
 	skinThumb,
 	skinFace,
 	faceThumb,
+	capeThumb,
 	// 纯函数区（无状态、无 DOM、无网络）：供 node:test 直接断言
-	core: { steveSvg, skinAvatar, skinThumb, skinFace, faceThumb },
+	core: { steveSvg, skinAvatar, skinThumb, skinFace, faceThumb, capeThumb },
 };
 
 if (typeof module === 'object' && module.exports) module.exports = SG_NS.skinVisuals.core;
