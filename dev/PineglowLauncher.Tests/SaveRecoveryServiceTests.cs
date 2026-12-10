@@ -426,6 +426,11 @@ public sealed class SaveRecoveryServiceTests : IDisposable
 		Assert.Equal(before.Sha256, SaveRecoveryService.ComputeManifest(record.StoredPath).Sha256);
 	}
 
+	/// <summary>
+	/// Windows：<c>FileShare.None</c> 不含 FILE_SHARE_DELETE，删除应失败、源存档完好、记录 failed。
+	/// POSIX：rename/unlink 不检查打开句柄，同一「占用」下删除会成功；本用例断言该平台的
+	/// 真实结果（quarantined + 副本哈希一致），不把平台差异写成跳过或恒真。
+	/// </summary>
 	[Fact]
 	public async Task Delete_WhenSourceFileIsLocked_LeavesSourceIntactAndRecordsFailure()
 	{
@@ -433,19 +438,36 @@ public sealed class SaveRecoveryServiceTests : IDisposable
 		SaveManifest before = SaveRecoveryService.ComputeManifest(saveDir);
 		string levelDat = Path.Combine(saveDir, "level.dat");
 
-		Exception? thrown;
 		using (FileStream hold = new FileStream(levelDat, FileMode.Open, FileAccess.Read, FileShare.None))
 		{
-			thrown = await Record.ExceptionAsync(() => Service().DeleteAsync("inst-1", _gameDir, "LockedWorld"));
+			if (OperatingSystem.IsWindows())
+			{
+				// Windows：共享模式不含 FILE_SHARE_DELETE，rename/unlink 会被内核拒绝，
+				// 这正是本用例要验证的「占用导致删除失败、源存档必须完好」。
+				Exception? thrown = await Record.ExceptionAsync(() => Service().DeleteAsync("inst-1", _gameDir, "LockedWorld"));
+
+				Assert.NotNull(thrown);
+				Assert.Equal(before.Sha256, SaveRecoveryService.ComputeManifest(saveDir).Sha256);
+				Assert.True(Directory.Exists(saveDir), "文件被占用时源存档必须保留");
+
+				SaveRecoveryRecord? record = (await Service().ListAsync("inst-1")).SingleOrDefault();
+				Assert.NotNull(record);
+				Assert.Equal("failed", record.Status);
+			}
+			else
+			{
+				// POSIX（CI 的 ubuntu）：FileShare.None 只是 .NET 托管层的共享声明，
+				// rename/unlink 不检查打开句柄，拦不住删除。xUnit 2.x 没有动态 skip，
+				// 这里不写 return 冒充通过，而是断言该平台的真实结果：删除确实成功、
+				// 记录为 quarantined、恢复区副本与删除前逐字节一致。
+				SaveRecoveryRecord record = await Service().DeleteAsync("inst-1", _gameDir, "LockedWorld");
+
+				Assert.Equal("quarantined", record.Status);
+				Assert.False(Directory.Exists(saveDir), "POSIX 下打开的文件句柄不应阻止目录被移入恢复区");
+				Assert.True(Directory.Exists(record.StoredPath), "恢复区副本必须存在");
+				Assert.Equal(before.Sha256, SaveRecoveryService.ComputeManifest(record.StoredPath).Sha256);
+			}
 		}
-
-		Assert.NotNull(thrown);
-		Assert.Equal(before.Sha256, SaveRecoveryService.ComputeManifest(saveDir).Sha256);
-		Assert.True(Directory.Exists(saveDir), "文件被占用时源存档必须保留");
-
-		SaveRecoveryRecord? record = (await Service().ListAsync("inst-1")).SingleOrDefault();
-		Assert.NotNull(record);
-		Assert.Equal("failed", record.Status);
 	}
 
 	[Fact]
