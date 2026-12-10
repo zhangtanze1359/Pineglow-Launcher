@@ -54,7 +54,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-25 | 资源包 / 光影管理（W2）（`2fd2416` 已交；T-39 PASS，六条 POST/两 GET、校验/去重/分目录/真机 UI 通过；打开目录旧截图证据卫生已记录） | L2 | done | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-26 | 导出启动脚本（W1）（L3 自实现自证：`ccf8cc5` 已提交 `test/l3-20261210`，未推送；API 离线 200/在线 409、菜单置灰+原因、点击下载字节一致；待 L0 或他人独立复核） | L3 | done | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-45 | 同步 `docs/api-reference.md` 到 104 路由（T-26 新增 export-script）（`96b05a5` 已交：§二表 104 条、§三口径 104；`gen-api-reference --check` 与 `gen-api-inventory --check` 均 exit 0） | L3 | done | `gen-api-inventory --check` 与文档一致 | T-26 |
-| T-27 | 披风预览（W2） | L2 | backlog | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
+| T-27 | 披风预览（W2）（先出方案，未动手） | L2 | in_progress | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-28 | 手选 Java（W3） | L2 | backlog | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-29 | 日志查看器（W3） | L2 | backlog | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-30 | 多宿主域隔离实施（域注册表/下载任务按 host 实例化） | L2 | backlog | 拆掉进程级静态 `_host`/`Routes`，同一 instanceId 在不同 host 隔离 | T-06 |
@@ -75,7 +75,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：40 张卡；`done` 33、`in_progress` 0、`review` 0、`blocked` 3、`backlog` 4。按车道：L1 3、L2 11、L3 14、L4 2、L5 4、L6 3。
+统计：40 张卡；`done` 33、`in_progress` 1、`review` 0、`blocked` 3、`backlog` 3。按车道：L1 3、L2 11、L3 14、L4 2、L5 4、L6 3。
 
 ## 三、阻塞与待决策
 
@@ -163,6 +163,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | 2026-12-10 10:55 | L3 | T-38 复核 `feat/l2-20261210@4fce22a` FAIL（真机证据不完整）：检查/替换/撤销和决策层修复有截图；缺“取消”后状态与 `.mcmini.json` 侧车前后证据。`BatchUpdateTests` 19/19、`mod-manager.test.cjs` 4/4 通过，但不替代真机。证据 `docs/evidence/T-38-20261210-*`；T-03 退回 L2 in_progress |
 | 2026-12-10 12:56 | L3 | T-40 复核 T-03 补证 PASS（有边界）：`T03c-cancel-visible/clicked/cancelled` 三态成立；初始/更新侧车 140 B `8B821C...`、180 B `A364CC...` 可复算；`T03-cancel-files.json` 24 条与截图一致。边界：原始 12 夹具已清理，批量侧车只能核清单；`T03-hashes.md` 第 69 行有笔误。测试 `BatchUpdateTests` 19/19、`mod-manager` 4/4；T-03 done |
 | 2026-12-10 11:35 | L3 | T-39 复核 `feat/l2-20261210@2fd2416` PASS：六条 POST/两个 GET、zip 校验/去重、资源包/光影分目录与真机 UI 均通过；`PackManagerRoutesTests` 7/7、`pack-manager` 4/4、API inventory 111。真机 API 导入/重复/非法/缺 mcmeta/坏 shader/删除/打开目录均复验；旧 `T25-open-dir.png` 停在 game 根，已用真实 open 端点补证。证据 `docs/evidence/T-39-20261210-*`；T-25 完成 |
+| 2026-12-10 17:34 | 用户 | T-27 披风预览开工，要求先出方案再动手 |
 | 2026-12-10 17:28 | L0 | T-45 复核：`96b05a5` 仅 doc，`gen-api-reference --check` = 104 routes carried 104 fresh 0 exit 0，inventory 104 exit 0；置 done |
 | 2026-12-10 17:20 | L0 | T-26 独立抽查：C# ExportScriptTests 4/4、node 6/6、inventory 104 exit 0、证据 bat sha 127B6D97 与回执一致；置 done。边界：WebView2 下载需手动保存、Unix chmod 未验、api-reference 未同步（开 T-45） |
 | 2026-12-10 16:28 | 用户 | T-26 导出启动脚本改交 L3，board 置 in_progress |
@@ -226,3 +227,4 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | 2026-12-10 16:13 | L3 | T-44 复核 PASS（有边界）：`e59ed2d` 的 T-02 四态文案与代码逐字一致、取消无半成品（`.partial`=0、150 个 zip 全部可读）、重试可用、4 GB 同目录门有独立时间线（15:03:32→15:04:24 写 4.12 GB，游戏 15:04:27 才起，晚于备份 3 秒）；单测 18/18 + 前端 11/11 在独立工作树重跑。T-04 PASS。边界：四态截图早于 15:02 二进制、共享目录 17.53s 与 50.04s 无原始输出（50.04s 靠时间线佐证）、无 running/error 态、全量门禁未重跑；另提醒清理 `backups` 26.78 GB 与 10×400 MB 夹具。证据 `docs/evidence/T-44-20261210-*` |
 | 2026-12-10 22:05 | L3 | T-26 导出启动脚本（W1）实现完成，提交 `ccf8cc5`（`test/l3-20261210`，10 文件，未推送）：复用 `ExportScriptAsync` 并改 `.partial` 原子写；新路由 `GET /api/instances/{id}/export-script`（404/409 version_missing/409 online_account/409 java_unavailable/400 export_failed）；前端菜单项按账号模式置灰并给原因。验证：服务层+路由 7/7、路由守卫 29/29、全量 node 556/0、API 清单 104 exit 0；真机离线 200（427 B，`attachment; filename="a-…bat"`）在线 409；界面两张截图（置灰+原因 / 可点），真实点击后下载管道收到 427 B，SHA-256 与 API 产物一致。边界：WebView2 下载确认栏需用户点「保存」（与既有导出实例同路径）；Unix chmod 未验；`docs/api-reference.md` 未同步 104 条。属 L3 自实现自证，T-26 置 review，待 L0/他人独立复核。证据 `docs/evidence/T-26-20261210-*` |
 | 2026-12-10 22:26 | L3 | T-45 完成：`docs/api-reference.md` 由 `scripts/gen-api-reference.cjs` 重生成，§二端点表 104 条（新增 `GET /api/instances/{p2}/export-script`，用途写明离线限定与 409 码），§三口径 101→104；`gen-api-reference --check` 与 `gen-api-inventory --check` 均 exit 0。提交 `96b05a5`（`test/l3-20261210`，未推送）。T-45 置 review |
+| 2026-12-11 00:15 | L0 | T-45 抽查通过：\gen-api-reference --check\ 与 \gen-api-inventory --check\ 均 exit 0，文档口径 104 一致；T-45 置 done |
