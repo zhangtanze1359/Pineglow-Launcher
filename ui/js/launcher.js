@@ -1024,6 +1024,7 @@ function openInstanceMenu(inst, anchor) {
 			<button class="menu-item" role="menuitem" id="mLoader">${esc(t('inst.installLoader'))}</button>
 			<button class="menu-item" role="menuitem" id="mRepair">${esc(t('inst.repair'))}</button>
 			<button class="menu-item" role="menuitem" id="mMods">${esc(t('inst.manageMods'))}</button>
+			<button class="menu-item" role="menuitem" id="mPacks">${esc(t('inst.managePacks'))}</button>
 			<button class="menu-item" role="menuitem" id="mDiagnose">${esc(t('diag.button'))}</button>
 			<button class="menu-item" role="menuitem" id="mBisect">${esc(t('bisec.button'))}</button>
 			<button class="menu-item" role="menuitem" id="mRecovery">${esc(t('recovery.menu'))}</button>
@@ -1094,6 +1095,7 @@ function openInstanceMenu(inst, anchor) {
 			}
 		};
 		document.getElementById('mMods').onclick = () => { closeMenuPanel(); openModManager(inst); };
+		document.getElementById('mPacks').onclick = () => { closeMenuPanel(); openPackManager(inst); };
 		document.getElementById('mDiagnose').onclick = () => { closeMenuPanel(); openAiDiagnose(inst); };
 		document.getElementById('mBisect').onclick = () => { closeMenuPanel(); openModBisect(inst); };
 		document.getElementById('mRecovery').onclick = () => { closeMenuPanel(); openRecoveryPanel(inst, true); };
@@ -1250,7 +1252,7 @@ async function openInstallLoaderDialog(inst) {
 
 /* Mod 管理弹窗 */
 async function openModManager(inst, options) {
- const host = openModal(`<div class="drawer-head"><div><div class="modal-title">${esc(t('mod.manageTitle', { name: inst.name }))}</div><p>${esc(inst.version||'—')} · ${esc(inst.loader||'Vanilla')} · <span data-mod-count>—</span> Mod · ${uiText('恢复区','Recovery')} <span data-recovery-count>—</span></p></div><button class="ui-button drawer-close" id="mCancel" aria-label="${esc(t('common.close'))}">${uiIcon('close')}</button></div><div class="drawer-tabs" role="group" aria-label="${uiText('管理视图','Manage view')}"><button id="modsListTab" aria-pressed="true">${uiText('模组列表','Mod list')} (<span data-mod-count>—</span>)</button><button id="modsRecovery" aria-pressed="false">${esc(t('mod.recoveryOpen'))} (<span data-recovery-count>—</span>)</button></div><div id="modWorkspace" class="mod-workspace"><div class="drawer-tools"><input type="search" id="modSearch" placeholder="${esc(t('mod.search'))}" aria-label="${esc(t('mod.search'))}"><div class="mod-filters" role="group" aria-label="${esc(t('mod.filter.all'))}">${['all','enabled','disabled'].map(k=>`<button data-mod-filter="${k}" aria-pressed="${k==='all'}">${esc(t('mod.filter.'+k))} <span data-mod-filter-count="${k}">—</span></button>`).join('')}</div>
+ const host = openModal(`<div class="drawer-head"><div><div class="modal-title">${esc(t('mod.manageTitle', { name: inst.name }))}</div><p>${esc(inst.version||'—')} · ${esc(inst.loader||'Vanilla')} · <span data-mod-count>—</span> Mod · ${uiText('恢复区','Recovery')} <span data-recovery-count>—</span></p></div><button class="ui-button drawer-close" id="mCancel" aria-label="${esc(t('common.close'))}">${uiIcon('close')}</button></div><div class="drawer-tabs" role="group" aria-label="${uiText('管理视图','Manage view')}"><button id="modsListTab" aria-pressed="true">${uiText('模组列表','Mod list')} (<span data-mod-count>—</span>)</button><button id="modsRecovery" aria-pressed="false">${esc(t('mod.recoveryOpen'))} (<span data-recovery-count>—</span>)</button></div><div id="modWorkspace" class="mod-workspace"><div class="drawer-tools"><input type="search" id="modSearch" placeholder="${esc(t('mod.search'))}" aria-label="${esc(t('mod.search'))}"><button class="ui-button" id="modImportBtn" type="button" title="${esc(t('mod.importLocalHint'))}">${esc(t('mod.importLocal'))}</button><input type="file" id="modImportFile" accept=".jar" hidden><div class="mod-filters" role="group" aria-label="${esc(t('mod.filter.all'))}">${['all','enabled','disabled'].map(k=>`<button data-mod-filter="${k}" aria-pressed="${k==='all'}">${esc(t('mod.filter.'+k))} <span data-mod-filter-count="${k}">—</span></button>`).join('')}</div>
 <div class="mod-updates" role="group" aria-label="${esc(t('mod.checkUpdates'))}"><button class="ui-button" id="modCheckUpdates">${esc(t('mod.checkUpdates'))}</button><button class="ui-button primary" id="modUpdateAll" hidden></button><button class="ui-button" id="modCancelUpdate" hidden>${esc(t('mod.cancelUpdate'))}</button><button class="ui-button" id="modUndoUpdates" hidden>${esc(t('mod.undoUpdates'))}</button><span class="mod-updates-status" data-updates-status></span></div></div><div class="drawer-body mod-manage-list" id="modList"><div class="loading-state">${esc(t('common.loading'))}</div></div></div><div class="drawer-body" id="modRecoveryBody" hidden></div>`);
  if (!host) return;
  host.dataset.drawer = 'true';
@@ -1280,6 +1282,51 @@ async function openModManager(inst, options) {
    catch(err){if(!alive())return;list.innerHTML=`<div class="content-error" role="alert"><div class="state-icon state-icon--danger" aria-hidden="true">!</div><div class="state-main"><div class="state-title">${esc(t('mod.queryFailed'))}</div><p class="state-desc">${esc(err.message)}</p><div class="state-actions"><button class="ui-button" data-mod-retry>${esc(t('content.retry'))}</button></div></div></div>`;}
  };
  document.getElementById('modSearch').oninput=e=>{query=e.target.value;draw();};
+ const importInput=document.getElementById('modImportFile'), importButton=document.getElementById('modImportBtn');
+ let importingMod=false;
+ const readFileBase64=file=>new Promise((resolve,reject)=>{
+   const reader=new FileReader();
+   reader.onload=()=>{const result=String(reader.result||'');resolve(result.slice(result.indexOf(',')+1));};
+   reader.onerror=()=>reject(reader.error||new Error('读取文件失败'));
+   reader.readAsDataURL(file);
+ });
+ const importLocalModFile=async file=>{
+   if(importingMod) return;
+   if(!file||!/\.jar$/i.test(file.name)){toast(t('mod.importOnlyJar'));return;}
+   if(file.size>20*1024*1024){toast(t('mod.importTooLarge'));return;}
+   importingMod=true; if(importButton) importButton.disabled=true;
+   try{
+     const base64=await readFileBase64(file);
+     const res=await SG.api.importLocalMod(inst.id,file.name,base64);
+     if(!alive())return;
+     if(res.duplicate) toast(t('mod.importDuplicate',{name:res.fileName}));
+     else { toast(t('mod.imported',{name:res.fileName})); await load(); }
+   }catch(err){ if(alive()) toast(t('mod.importFailed')+(err.message||'')); }
+   finally{ importingMod=false; if(importButton) importButton.disabled=false; if(importInput) importInput.value=''; }
+ };
+ if(importButton&&importInput){
+   importButton.onclick=()=>importInput.click();
+   importInput.onchange=()=>{const file=importInput.files&&importInput.files[0];if(file)importLocalModFile(file);};
+ }
+ if(workspace){
+   // 拖拽期间 WebView2/Explorer 可能不暴露文件名；types 里有 Files 就先给出可投放反馈，
+   // 真正的 .jar 校验在 drop 和 importLocalModFile 里做。
+   const isFileDrag=e=>{
+     const dt=e.dataTransfer;
+     if(!dt)return false;
+     const items=Array.from(dt.items||[]);
+     if(items.some(i=>i.kind==='file'&&(/\.jar$/i.test((i.getAsFile&&i.getAsFile()||{}).name||'')||i.type==='application/java-archive'||i.type==='application/x-java-archive')))return true;
+     if(Array.from(dt.files||[]).some(f=>/\.jar$/i.test(f.name||'')))return true;
+     return Array.from(dt.types||[]).includes('Files');
+   };
+   let dragDepth=0;
+   const clearDrop=()=>{dragDepth=0;workspace.classList.remove('mod-drop-active');};
+   workspace.addEventListener('dragenter',e=>{if(!isFileDrag(e))return;e.preventDefault();dragDepth++;workspace.classList.add('mod-drop-active');});
+   workspace.addEventListener('dragover',e=>{if(!isFileDrag(e))return;e.preventDefault();e.dataTransfer.dropEffect='copy';workspace.classList.add('mod-drop-active');});
+   // dragleave 会从子元素冒泡；relatedTarget 仍在抽屉内时不能清掉描边。
+   workspace.addEventListener('dragleave',e=>{dragDepth=Math.max(0,dragDepth-1);if(dragDepth===0||(e.relatedTarget&&!workspace.contains(e.relatedTarget)))clearDrop();});
+   workspace.addEventListener('drop',e=>{clearDrop();const file=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];if(file&&/\.jar$/i.test(file.name)){e.preventDefault();importLocalModFile(file);}});
+ }
  host.querySelectorAll('[data-mod-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.modFilter;host.querySelectorAll('[data-mod-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));draw();});
  list.onclick=async e=>{
    const b=e.target.closest('button');if(!b||b.disabled)return;
@@ -1395,7 +1442,10 @@ async function openModManager(inst, options) {
  };
  upd.all.onclick = () => {
    if (!alive() || !upd.candidates.length) return;
-   const host = openModal(`<div class="modal-title">${esc(t('mod.updateDecisionTitle', { n: upd.candidates.length }))}</div>
+   const overlay = document.createElement('div');
+   overlay.className = 'mod-decision-overlay';
+   overlay.innerHTML = `<div class="modal mod-decision-card" role="dialog" aria-modal="true" aria-label="${esc(t('mod.updateDecisionTitle', { n: upd.candidates.length }))}">
+     <div class="modal-title">${esc(t('mod.updateDecisionTitle', { n: upd.candidates.length }))}</div>
      <div class="page-sub">${esc(t('mod.updateDecisionDesc'))}</div>
      <div class="mod-update-decisions">${upd.candidates.map((c, i) => `
        <label class="mod-update-row">
@@ -1406,18 +1456,22 @@ async function openModManager(inst, options) {
          </span>
        </label>`).join('')}</div>
      <div class="modal-actions"><button class="modal-btn ghost" id="mudCancel" type="button">${esc(t('common.cancel'))}</button>
-       <button class="modal-btn primary" id="mudOk" type="button">${esc(t('mod.updateSelected'))}</button></div>`);
-   if (!host) return;
-   document.getElementById('mudCancel').onclick = closeModal;
-   document.getElementById('mudOk').onclick = () => {
-     const picks = [...host.querySelectorAll('[data-update-pick]')]
+       <button class="modal-btn primary" id="mudOk" type="button">${esc(t('mod.updateSelected'))}</button></div></div>`;
+   // 决策层必须叠在已打开的抽屉里；用 openModal 会替换 #modalHost 的抽屉 DOM，
+   // 点「更新选中项」后 closeModal() 会把进度、取消和撤销入口一起清掉。
+   host.appendChild(overlay);
+   const closeDecision = () => { overlay.remove(); };
+   overlay.querySelector('#mudCancel').onclick = closeDecision;
+   overlay.querySelector('#mudOk').onclick = () => {
+     const picks = [...overlay.querySelectorAll('[data-update-pick]')]
        .filter(x => x.checked)
        .map(x => upd.candidates[Number(x.dataset.updatePick)])
        .filter(Boolean)
        .map(c => ({ fileName: c.fileName, downloadUrl: c.downloadUrl, expectedSha1: c.sha1, version: c.version }));
-     closeModal();
+     closeDecision();
      void startBatch(picks);
    };
+   focusModalInitial(overlay);
  };
  upd.cancel.onclick = async () => {
    if (!upd.jobId) return;
@@ -1448,6 +1502,172 @@ async function openModManager(inst, options) {
  await load();
  if (options && options.autoCheck && alive()) upd.check.click();
  SG.api.listRecoveries(inst.id).then(data=>{if(alive())context.onCount((data.recoveries||[]).length);}).catch(()=>{});
+}
+
+/* T-25：资源包 / 光影包管理
+ * 两类包分开走各自的列表、导入、删除与打开目录；绝不把 .zip 写到另一类目录。 */
+async function openPackManager(inst) {
+ const host = openModal(`<div class="drawer-head"><div><div class="modal-title">${esc(t('pack.manageTitle', { name: inst.name }))}</div><p>${esc(inst.version||'—')} · ${esc(inst.loader||'Vanilla')} · ${esc(uiText('按类型分开管理','Separate by type'))}</p></div><button class="ui-button drawer-close" id="pCancel" aria-label="${esc(t('common.close'))}">${uiIcon('close')}</button></div><div class="drawer-tabs" role="group" aria-label="${esc(t('pack.manageTitle', { name: inst.name }))}"><button id="packTabResource" aria-pressed="true">${esc(t('pack.resourcePacks'))} (<span data-pack-count="resource">—</span>)</button><button id="packTabShader" aria-pressed="false">${esc(t('pack.shaders'))} (<span data-pack-count="shader">—</span>)</button></div><div id="packWorkspace" class="pack-workspace"><div class="drawer-tools"><div class="pack-toolbar"><button class="ui-button" id="packImportBtn" type="button"></button><input type="file" id="packImportFile" accept=".zip" hidden><button class="ui-button" id="packOpenBtn" type="button">${esc(t('pack.openDir'))}</button></div><div class="page-sub pack-kind-hint" data-pack-hint></div></div><div class="drawer-body pack-manage-list" id="packList"><div class="loading-state">${esc(t('common.loading'))}</div></div></div>`);
+ if (!host) return;
+ host.dataset.drawer = 'true';
+ const generation = host.dataset.modalGeneration;
+ const alive = () => !host.hidden && host.dataset.modalGeneration === generation && host.classList.contains('show');
+ document.getElementById('pCancel').onclick = closeModal;
+ const list = document.getElementById('packList');
+ const workspace = document.getElementById('packWorkspace');
+ const importBtn = document.getElementById('packImportBtn');
+ const importInput = document.getElementById('packImportFile');
+ const openBtn = document.getElementById('packOpenBtn');
+ const hint = host.querySelector('[data-pack-hint]');
+ let kind = 'resource';
+ let packs = null;
+ const counts = { resource: null, shader: null };
+ const emptyText = () => kind === 'shader' ? t('pack.emptyShader') : t('pack.emptyResource');
+ const syncChrome = () => {
+   const shader = kind === 'shader';
+   host.querySelector('#packTabResource').setAttribute('aria-pressed', String(!shader));
+   host.querySelector('#packTabShader').setAttribute('aria-pressed', String(shader));
+   importBtn.textContent = shader ? t('pack.importShader') : t('pack.importResourcePack');
+   hint.textContent = shader ? t('pack.shaderHint') : t('pack.resourceHint');
+   openBtn.textContent = t('pack.openDir');
+   for (const k of ['resource','shader']) {
+     const el = host.querySelector(`[data-pack-count="${k}"]`);
+     if (el) el.textContent = counts[k] == null ? '—' : String(counts[k]);
+   }
+ };
+ const draw = () => {
+   if (!alive()) return;
+   syncChrome();
+   if (!Array.isArray(packs)) { list.innerHTML = `<div class="loading-state">${esc(t('common.loading'))}</div>`; return; }
+   if (!packs.length) { list.innerHTML = `<div class="empty-state">${esc(emptyText())}</div>`; return; }
+   list.innerHTML = packs.map(p => `<div class="pack-row"><div class="pack-row-left"><span class="pack-row-name">${esc(p.displayName || p.fileName)}</span><span class="pack-row-sub">${esc(p.fileName)} · ${esc(p.sizeText || '')}${p.packFormat ? ' · pack_format ' + esc(String(p.packFormat)) : ''}</span>${p.description ? `<span class="pack-row-desc">${esc(String(p.description).slice(0, 160))}</span>` : ''}</div><div class="pack-row-actions"><button class="pack-del ui-button" aria-label="${esc(t('pack.delete'))}" data-pack-delete="${esc(p.fileName)}">×</button></div></div>`).join('');
+ };
+ const load = async (targetKind) => {
+   const requested = targetKind || kind;
+   try {
+     const result = requested === 'shader' ? await SG.api.getShaderPacks(inst.id) : await SG.api.getResourcePacks(inst.id);
+     if (!alive()) return;
+     counts[requested] = result.length;
+     if (requested === kind) { packs = result; draw(); }
+     else syncChrome();
+   } catch (err) {
+     if (!alive() || requested !== kind) return;
+     packs = null;
+     list.innerHTML = `<div class="content-error" role="alert"><div class="state-icon state-icon--danger" aria-hidden="true">!</div><div class="state-main"><div class="state-title">${esc(t('pack.queryFailed'))}</div><p class="state-desc">${esc(err.message)}</p><div class="state-actions"><button class="ui-button" data-pack-retry>${esc(t('content.retry'))}</button></div></div></div>`;
+   }
+ };
+ const switchKind = async (next) => {
+   if (next === kind) return;
+   kind = next;
+   packs = null;
+   syncChrome();
+   list.innerHTML = `<div class="loading-state">${esc(t('common.loading'))}</div>`;
+   await load(kind);
+ };
+ document.getElementById('packTabResource').onclick = () => { void switchKind('resource'); };
+ document.getElementById('packTabShader').onclick = () => { void switchKind('shader'); };
+ const readFileBase64 = file => new Promise((resolve, reject) => {
+   const reader = new FileReader();
+   reader.onload = () => { const result = String(reader.result || ''); resolve(result.slice(result.indexOf(',') + 1)); };
+   reader.onerror = () => reject(reader.error || new Error('读取文件失败'));
+   reader.readAsDataURL(file);
+ });
+ let importing = false;
+ const importPackFile = async file => {
+   if (importing) return;
+   if (!file || !/\.zip$/i.test(file.name)) { toast(t('pack.importOnlyZip')); return; }
+   if (file.size > 20 * 1024 * 1024) { toast(t('pack.importTooLarge')); return; }
+   const targetKind = kind;
+   importing = true;
+   importBtn.disabled = true;
+   try {
+     const base64 = await readFileBase64(file);
+     const res = await SG.api.importPack(inst.id, targetKind, file.name, base64);
+     if (!alive()) return;
+     if (res.duplicate) toast(t('pack.importDuplicate', { name: res.fileName }));
+     else toast(t('pack.imported', { name: res.fileName }));
+     await load(targetKind);
+   } catch (err) {
+     if (alive()) toast(t('pack.importFailed') + (err.message || ''));
+   } finally {
+     importing = false;
+     if (importBtn) importBtn.disabled = false;
+     if (importInput) importInput.value = '';
+   }
+ };
+ if (importBtn && importInput) {
+   importBtn.onclick = () => importInput.click();
+   importInput.onchange = () => { const file = importInput.files && importInput.files[0]; if (file) void importPackFile(file); };
+ }
+ openBtn.onclick = async () => {
+   if (openBtn.disabled) return;
+   openBtn.disabled = true;
+   try {
+     await SG.api.openPackDirectory(inst.id, kind);
+     if (alive()) toast(t('pack.opened'));
+   } catch (err) {
+     if (alive()) toast(t('pack.openFailed') + (err.message || ''));
+   } finally {
+     if (openBtn) openBtn.disabled = false;
+   }
+ };
+ if (workspace) {
+   // WebView2 拖拽时文件名可能拿不到；types 里有 Files 就先给可投放反馈，真正校验在 drop。
+   const isZipDrag = e => {
+     const dt = e.dataTransfer;
+     if (!dt) return false;
+     const items = Array.from(dt.items || []);
+     if (items.some(i => i.kind === 'file' && (/\.zip$/i.test((i.getAsFile && i.getAsFile() || {}).name || '') || i.type === 'application/zip' || i.type === 'application/x-zip-compressed'))) return true;
+     if (Array.from(dt.files || []).some(f => /\.zip$/i.test(f.name || ''))) return true;
+     return Array.from(dt.types || []).includes('Files');
+   };
+   let dragDepth = 0;
+   const clearDrop = () => { dragDepth = 0; workspace.classList.remove('pack-drop-active'); };
+   workspace.addEventListener('dragenter', e => { if (!isZipDrag(e)) return; e.preventDefault(); dragDepth++; workspace.classList.add('pack-drop-active'); });
+   workspace.addEventListener('dragover', e => { if (!isZipDrag(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; workspace.classList.add('pack-drop-active'); });
+   workspace.addEventListener('dragleave', e => { dragDepth = Math.max(0, dragDepth - 1); if (dragDepth === 0 || (e.relatedTarget && !workspace.contains(e.relatedTarget))) clearDrop(); });
+   workspace.addEventListener('drop', e => {
+     clearDrop();
+     const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+     if (!file) return;
+     e.preventDefault();
+     e.stopPropagation();
+     if (/\.zip$/i.test(file.name)) void importPackFile(file);
+     else toast(t('pack.importOnlyZip'));
+   });
+ }
+ list.onclick = async e => {
+   const b = e.target.closest('button');
+   if (!b || b.disabled) return;
+   if (b.hasAttribute('data-pack-retry')) { await load(kind); return; }
+   if (b.hasAttribute('data-pack-cancel')) { b.closest('.pack-inline-confirm')?.remove(); return; }
+   if (b.dataset.packDelete) {
+     list.querySelectorAll('.pack-inline-confirm').forEach(x => x.remove());
+     const row = b.closest('.pack-row');
+     if (!row) return;
+     const strip = document.createElement('div');
+     strip.className = 'pack-inline-confirm';
+     strip.innerHTML = `<p>${esc(t('pack.deleteConfirm', { name: inst.name, file: b.dataset.packDelete }))}</p><button class="ui-button" data-pack-cancel>${esc(t('common.cancel'))}</button><button class="ui-button confirm-remove" data-pack-confirm="${esc(b.dataset.packDelete)}">${esc(t('pack.delete'))}</button>`;
+     row.appendChild(strip);
+     strip.querySelector('[data-pack-cancel]').focus();
+     return;
+   }
+   if (b.dataset.packConfirm) {
+     b.disabled = true;
+     try {
+       await SG.api.deletePack(inst.id, kind, b.dataset.packConfirm);
+       if (!alive()) return;
+       toast(t('pack.deleted', { name: b.dataset.packConfirm }));
+       await load(kind);
+     } catch (err) {
+       if (alive()) toast(t('pack.deleteFailed') + (err.message || ''));
+       b.disabled = false;
+     }
+   }
+ };
+ syncChrome();
+ await load('resource');
+ await load('shader');
 }
 
 /* 顶栏「恢复区」：优先打开当前选中实例的恢复区；没有选中实例时给明确提示。 */
@@ -2352,13 +2572,21 @@ function renderSaveRecoveryList(recoveries, error) {
 			<p class="ui-muted">${esc(t('worlds.deletedEmpty'))}</p></div>`;
 	}
 	const days = recoveries[0].retentionDays || 30;
-	const rows = recoveries.map(r => `
-		<div class="recovery-row" data-op="${esc(r.operationId)}" data-inst="${esc(r.instanceId || '')}" data-name="${esc(r.saveFolderName)}">
-			<span class="recovery-name">${esc(r.saveFolderName)}</span>
-			<span class="recovery-meta">${esc(r.sizeText || '')}${r.fileCount ? ' · ' + r.fileCount + ' 个文件' : ''}</span>
-			<button class="world-btn" data-recovery-restore>${esc(t('restoreDeleted'))}</button>
-			<button class="world-btn danger" data-recovery-purge>${esc(t('purgeDeleted'))}</button>
-		</div>`).join('');
+	const rows = recoveries.map(r => {
+		const status = r.status || 'quarantined';
+		const canRestore = status === 'quarantined' || status === 'quarantining'
+			|| (status === 'failed' && !!r.protectedCopy);
+		const canPurge = status === 'quarantined' || (status === 'failed' && !r.protectedCopy);
+		const statusText = t('recovery.status.' + status);
+		return `
+			<div class="recovery-row" data-op="${esc(r.operationId)}" data-inst="${esc(r.instanceId || '')}" data-name="${esc(r.saveFolderName)}">
+				<span class="recovery-name">${esc(r.saveFolderName)}</span>
+				<span class="recovery-meta">${esc(r.sizeText || '')}${r.fileCount ? ' · ' + r.fileCount + ' 个文件' : ''}</span>
+				<span class="recovery-state">${esc(statusText)}${r.protectedCopy ? ' · ' + esc(t('recovery.protectedCopy')) : ''}</span>
+				<button class="world-btn" data-recovery-restore${canRestore ? '' : ' disabled'}>${esc(t('restoreDeleted'))}</button>
+				<button class="world-btn danger" data-recovery-purge${canPurge ? '' : ' disabled'}>${esc(t('purgeDeleted'))}</button>
+			</div>`;
+	}).join('');
 	return `<div class="recovery-panel"><div class="wb-label">${esc(t('worlds.deletedList'))}</div>
 		<p class="ui-muted">${esc(t('worlds.deletedHint', { days }))}</p>
 		<div class="recovery-list">${rows}</div></div>`;
@@ -3128,6 +3356,7 @@ function doLaunchInternal(instanceId, label, javaInstallMajor, allowReauth = tru
 			if (r && r.ok) {
 				// 退出归属：先采纳服务端给的历史分界（只采纳一次），再开观察窗口
 				setLaunchExitHorizon(r.exitEventBase);
+				armAutoBackupNotice(r.exitEventBase);
 				toast(t('launch.sent'));
 				startGameExitWatch();
 				// D3：记下运行态，首页按钮切成「结束游戏」（pid 缺失时用 -1 表示"在跑但没拿到号"）
@@ -3174,6 +3403,21 @@ let exitWatchHorizonSet = false;  // 历史分界是否已采纳（本会话只�
 let exitWatchTimer = null;
 let exitWatchFastUntil = 0;
 let exitWatchGen = 0;  // 观察窗口纪元：每次启动开窗/收摊都递增，在途查询按纪元判断归属
+// 退出备份状态同样按 updateId 去重；首次拿到状态只采纳基线，避免把上次启动的旧结果弹出来。
+// 但“首次”不能无条件吞掉第一条状态：快速备份可能在观察窗口第一次轮询前就已完成，
+// 那样成功结果会被当成历史。启动成功时用服务端 exitEventBase 预先钉住本次启动的退出分界，
+// 之后只提示 exitEventId 大于该分界的备份结果（T-02 真机反例，2026-12-10）。
+let autoBackupBaselineId = null;
+let autoBackupExitBaselineId = 0;
+let autoBackupArmed = false;
+
+function armAutoBackupNotice(exitEventBase) {
+	const base = Number(exitEventBase);
+	if (!Number.isFinite(base)) return;
+	autoBackupExitBaselineId = Math.max(0, base);
+	autoBackupBaselineId = 0;
+	autoBackupArmed = true;
+}
 // 2026-11-30（实机验证 D3）：游戏运行态。>0 表示"本会话看到有游戏在跑"，
 // 此时首页同一个按钮变成「结束游戏」。0 表示没有（退出观察窗口收摊时归零）。
 let gameRunningPid = 0;
@@ -3264,6 +3508,19 @@ function openCrashActions(exit) {
 }
 
 function handleGameExitStatus(status) {
+	const autoBackup = planAutoBackupNotice(status ? status.lastAutoBackup : null);
+	if (autoBackup) {
+		// 运行中的取消入口、失败/超时/取消后的重试入口、成功只报一声。
+		if (autoBackup.cancelable) {
+			toast(autoBackup.text + ' ' + t('launch.autoBackupCancel'), EXIT_NOTICE_MS,
+				() => cancelExitAutoBackup(autoBackup.instanceId, autoBackup.updateId));
+		} else if (autoBackup.retryable) {
+			toast(autoBackup.text + ' ' + t('launch.autoBackupRetry'), EXIT_NOTICE_MS,
+				() => retryExitAutoBackup(autoBackup.instanceId));
+		} else {
+			toast(autoBackup.text, 5000);
+		}
+	}
 	const { notices, baseline } = planGameExitNotices(status, exitWatchBaselineId);
 	const advanced = baseline > Number(exitWatchBaselineId || 0);
 	exitWatchBaselineId = baseline;
@@ -3271,6 +3528,83 @@ function handleGameExitStatus(status) {
 	for (const notice of notices) exitNoticeQueue.push(notice);
 	pumpExitNotices();
 	return 'notified';
+}
+
+// 纯判定：退出备份状态 → 是否提示。updateId 只推进基线，旧结果（上次启动）不弹。
+function planAutoBackupNotice(backup) {
+	if (!backup || !Number(backup.updateId)) return null;
+	const updateId = Number(backup.updateId);
+	const exitEventId = Number(backup.exitEventId) || 0;
+	if (!autoBackupArmed) {
+		// 页面加载后的第一条状态只采纳基线：不知道本次启动分界时不能把旧结果弹出来。
+		autoBackupExitBaselineId = Math.max(autoBackupExitBaselineId, exitEventId);
+		autoBackupBaselineId = updateId;
+		autoBackupArmed = true;
+		return null;
+	}
+	if (exitEventId <= autoBackupExitBaselineId) return null;
+	if (autoBackupBaselineId !== null && updateId <= autoBackupBaselineId) return null;
+	autoBackupBaselineId = updateId;
+	const state = String(backup.state || '');
+	const instanceId = backup.instanceId;
+	if (state === 'running') {
+		return { text: t('launch.autoBackupRunning'), cancelable: true, retryable: false, instanceId, updateId };
+	}
+	if (state === 'cancelling') {
+		return { text: t('launch.autoBackupCancelling'), cancelable: false, retryable: false, instanceId, updateId };
+	}
+	if (state === 'ok') {
+		return { text: t('launch.autoBackupDone', { count: Number(backup.backedUpCount) || 0 }), cancelable: false, retryable: false, instanceId, updateId };
+	}
+	if (state === 'partial' || state === 'timeout' || state === 'error' || state === 'cancelled') {
+		if (state === 'cancelled') {
+			return {
+				text: t('launch.autoBackupCancelled', { count: Number(backup.backedUpCount) || 0 }),
+				cancelable: false,
+				retryable: true,
+				instanceId,
+				updateId,
+			};
+		}
+		return {
+			text: t('launch.autoBackupFailed', { message: backup.message || state }),
+			cancelable: false,
+			retryable: true,
+			instanceId,
+			updateId,
+		};
+	}
+	// skipped / disabled：没有需要备份的内容，或用户关掉了开关，不打扰。
+	return null;
+}
+
+async function cancelExitAutoBackup(instanceId, updateId) {
+	if (!instanceId || !updateId) return;
+	try {
+		const res = await SG.api.cancelAutoBackup(instanceId, updateId);
+		if (Number(res.updateId)) autoBackupBaselineId = Math.max(Number(autoBackupBaselineId || 0), Number(res.updateId));
+		if (res.ok) {
+			toast(t('launch.autoBackupCancelling'), EXIT_NOTICE_MS);
+		} else {
+			toast(res.message || t('launch.autoBackupCancelled', { count: 0 }), 5000);
+		}
+	} catch (e) {
+		toast((e && e.message) || t('common.unknownError'), 5000);
+	}
+}
+
+async function retryExitAutoBackup(instanceId) {
+	if (!instanceId) return;
+	try {
+		const res = await SG.api.retryAutoBackup(instanceId);
+		if (Number(res.updateId)) autoBackupBaselineId = Math.max(Number(autoBackupBaselineId || 0), Number(res.updateId));
+		if (res.ok) toast(t('launch.autoBackupDone', { count: res.backedUpCount || 0 }));
+		else toast(t('launch.autoBackupFailed', { message: res.message || t('common.unknownError') }), EXIT_NOTICE_MS,
+			() => retryExitAutoBackup(instanceId));
+	} catch (e) {
+		toast(t('launch.autoBackupFailed', { message: (e && e.message) || t('common.unknownError') }), EXIT_NOTICE_MS,
+			() => retryExitAutoBackup(instanceId));
+	}
 }
 
 // 文案（纯函数）：退出码 + 运行时长，并把用户引到日志入口。
@@ -3313,7 +3647,12 @@ async function gameExitTick() {
 		// 旧实现一见任何退出（含正常退出）就停，第二个实例的退出永远没人读。
 		// 无 runningCount 字段（旧服务端/旧夹具）时退回旧语义：见过退出即收摊。
 		const rc = status ? status.runningCount : undefined;
-		const idle = (rc === null || rc === undefined) ? result !== 'none' : Number(rc) === 0;
+		const backupState = status && status.lastAutoBackup ? String(status.lastAutoBackup.state || '') : '';
+		const backupActive = backupState === 'running' || backupState === 'cancelling';
+		// 退出事件已登记但备份任务还没写出 running 状态的缝隙也要继续轮询：
+		// 快速备份可能在 runningCount 归零后的下一拍才落结果，提前收摊会把结果吞掉。
+		const backupPending = !!(status && status.autoBackupPending);
+		const idle = (rc === null || rc === undefined) ? result !== 'none' : (Number(rc) === 0 && !backupActive && !backupPending);
 		if (idle) { stopGameExitWatch(); return result; }
 	} catch (e) {
 		// 查询失败不打断观察窗口：下次轮询再试（纪元已更替则不接管排程）
@@ -3527,7 +3866,7 @@ function wireRedesignedShell() {
 	document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openCommandPalette();}});
 }
 
-/* ================================================================
+/* ================================================================ */
 function fmtPlayTime(seconds) {
 	seconds = Math.max(0, Math.floor(seconds || 0));
 	if (seconds < 60) return seconds + 's';
@@ -4129,14 +4468,33 @@ async function init() {
 }
 
 /* ---------------- 拖拽导入整合包 ---------------- */
+function isModDrawerDropTarget(e) {
+	const target = e.target;
+	if (!target || !target.closest) return false;
+	// Mod 抽屉和资源包/光影抽屉都自己接收文件；全局整合包遮罩必须给它们让路。
+	return !!(target.closest('#modalHost[data-drawer="true"] #modWorkspace')
+		|| target.closest('#modalHost[data-drawer="true"] #packWorkspace'));
+}
+
+function isPackDrawerDropTarget(e) {
+	const target = e.target;
+	return !!(target && target.closest && target.closest('#modalHost[data-drawer="true"] #packWorkspace'));
+}
+
 function wireDragImport() {
 	let counter = 0;
 	window.addEventListener('dragenter', (e) => {
 		e.preventDefault();
+		// Mod 抽屉自己接收 .jar；全局整合包遮罩此时不能抢事件，也不能显示。
+		if (isModDrawerDropTarget(e)) { counter = 0; hideDropOverlay(); return; }
 		counter++;
 		showDropOverlay();
 	});
-	window.addEventListener('dragover', (e) => { e.preventDefault(); });
+	window.addEventListener('dragover', (e) => {
+		e.preventDefault();
+		// 从抽屉外拖进来时遮罩可能已经显示；进入抽屉后立即让位。
+		if (isModDrawerDropTarget(e)) { counter = 0; hideDropOverlay(); }
+	});
 	window.addEventListener('dragleave', (e) => {
 		e.preventDefault();
 		if (--counter <= 0) { counter = 0; hideDropOverlay(); }
@@ -4146,6 +4504,8 @@ function wireDragImport() {
 		counter = 0;
 		hideDropOverlay();
 		const files = e.dataTransfer && e.dataTransfer.files;
+		if (isPackDrawerDropTarget(e)) return;
+		if (isModDrawerDropTarget(e) && (!files || !files.length || /\.jar$/i.test(files[0].name || ''))) return;
 		if (!files || !files.length) return;
 		handleImportFiles(files);
 	});
@@ -4491,6 +4851,7 @@ SG.__test__ = {
 	startGameExitWatch,
 	stopGameExitWatch,
 	setLaunchExitHorizon,
+	armAutoBackupNotice,
 	gameExitTick,
 	doLaunchInternal,
 	getExitWatchBaseline() { return exitWatchBaselineId; },

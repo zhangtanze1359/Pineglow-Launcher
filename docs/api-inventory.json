@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-09T19:29:16.455Z",
+  "generated": "2026-12-10T05:12:27.183Z",
   "source": "dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs",
   "routes": [
     {
@@ -149,6 +149,18 @@
     {
       "kind": "Exact",
       "method": "POST",
+      "segments": "5",
+      "label": "取消退出后自动备份"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "5",
+      "label": "重试退出后自动备份"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
       "segments": "6",
       "label": "创建存档备份"
     },
@@ -221,6 +233,12 @@
     {
       "kind": "Exact",
       "method": "POST",
+      "segments": "5",
+      "label": "导入本地 Mod"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
       "segments": "6",
       "label": "启用/禁用 Mod"
     },
@@ -265,6 +283,42 @@
       "method": "POST",
       "segments": "7",
       "label": "撤销批量更新"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "5",
+      "label": "导入本地资源包"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "5",
+      "label": "删除资源包"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "5",
+      "label": "打开资源包目录"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "5",
+      "label": "导入本地光影包"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "5",
+      "label": "删除光影包"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "5",
+      "label": "打开光影目录"
     },
     {
       "kind": "Exact",

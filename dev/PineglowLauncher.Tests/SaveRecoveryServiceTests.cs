@@ -407,6 +407,123 @@ public sealed class SaveRecoveryServiceTests : IDisposable
 		Assert.False(string.IsNullOrEmpty(expectedSizeText));
 	}
 
+	/* ===================== 跨卷 / 占用 / 空间不足 / 中断 ===================== */
+
+	[Fact]
+	public async Task Delete_CrossVolumeFallback_CopiesVerifiesThenDeletesSource()
+	{
+		string saveDir = CreateSave("CrossVolumeWorld", regionFiles: 2, payloadBytes: 2048);
+		SaveManifest before = SaveRecoveryService.ComputeManifest(saveDir);
+
+		SaveRecoveryService svc = Service();
+		svc.MoveOverrideForTest = _ => new IOException("injected: force cross-volume fallback");
+
+		SaveRecoveryRecord record = await svc.DeleteAsync("inst-1", _gameDir, "CrossVolumeWorld");
+
+		Assert.Equal("quarantined", record.Status);
+		Assert.False(Directory.Exists(saveDir), "跨卷复制并校验后应删除源目录");
+		Assert.True(Directory.Exists(record.StoredPath));
+		Assert.Equal(before.Sha256, SaveRecoveryService.ComputeManifest(record.StoredPath).Sha256);
+	}
+
+	[Fact]
+	public async Task Delete_WhenSourceFileIsLocked_LeavesSourceIntactAndRecordsFailure()
+	{
+		string saveDir = CreateSave("LockedWorld", regionFiles: 2);
+		SaveManifest before = SaveRecoveryService.ComputeManifest(saveDir);
+		string levelDat = Path.Combine(saveDir, "level.dat");
+
+		Exception? thrown;
+		using (FileStream hold = new FileStream(levelDat, FileMode.Open, FileAccess.Read, FileShare.None))
+		{
+			thrown = await Record.ExceptionAsync(() => Service().DeleteAsync("inst-1", _gameDir, "LockedWorld"));
+		}
+
+		Assert.NotNull(thrown);
+		Assert.Equal(before.Sha256, SaveRecoveryService.ComputeManifest(saveDir).Sha256);
+		Assert.True(Directory.Exists(saveDir), "文件被占用时源存档必须保留");
+
+		SaveRecoveryRecord? record = (await Service().ListAsync("inst-1")).SingleOrDefault();
+		Assert.NotNull(record);
+		Assert.Equal("failed", record.Status);
+	}
+
+	[Fact]
+	public async Task Delete_WhenRecoveryCopyFailsWithDiskFull_LeavesSourceIntactAndNoPartialData()
+	{
+		string saveDir = CreateSave("DiskFullWorld", regionFiles: 2);
+		SaveManifest before = SaveRecoveryService.ComputeManifest(saveDir);
+
+		SaveRecoveryService svc = Service();
+		svc.MoveOverrideForTest = _ => new IOException("injected: force cross-volume fallback");
+		svc.CopyOverrideForTest = (_, _) => new IOException("injected: disk full");
+
+		Exception? thrown = await Record.ExceptionAsync(() => svc.DeleteAsync("inst-1", _gameDir, "DiskFullWorld"));
+
+		Assert.NotNull(thrown);
+		Assert.Contains("原存档已保留", thrown.Message);
+		Assert.Equal(before.Sha256, SaveRecoveryService.ComputeManifest(saveDir).Sha256);
+		Assert.False(Directory.Exists(Path.Combine(_recoveryRoot, "saves", "inst-1", "data", "DiskFullWorld")));
+	}
+
+	[Fact]
+	public async Task Restore_AfterInterruptedQuarantiningRecord_RecoversWhenSourceIsIntact()
+	{
+		// 模拟"记录已落盘、数据搬运尚未开始"就被中断：源仍在、恢复区只有一条 quarantining 记录。
+		string saveDir = CreateSave("InterruptedWorld", regionFiles: 2);
+		SaveManifest before = SaveRecoveryService.ComputeManifest(saveDir);
+		string operationId = "interrupted-0001";
+		string operationDir = Path.Combine(_recoveryRoot, "saves", "inst-1", operationId);
+		string dataDir = Path.Combine(operationDir, "data");
+		Directory.CreateDirectory(dataDir);
+		File.WriteAllText(Path.Combine(operationDir, "record.json"), System.Text.Json.JsonSerializer.Serialize(new SaveRecoveryRecord
+		{
+			OperationId = operationId,
+			InstanceId = "inst-1",
+			GameDirectory = _gameDir,
+			Reason = "save-delete",
+			SaveFolderName = "InterruptedWorld",
+			OriginalPath = saveDir,
+			StoredPath = Path.Combine(dataDir, "InterruptedWorld"),
+			CreatedAt = DateTimeOffset.UtcNow,
+			Status = "quarantining",
+			FileCount = before.FileCount,
+			SizeBytes = before.SizeBytes,
+			ManifestSha256 = before.Sha256,
+		}, RecoveryStoreSupport.RecordJsonOptions));
+
+		SaveRecoveryService svc = Service();
+		SaveRecoveryRecord restored = await svc.RestoreAsync("inst-1", operationId, _gameDir);
+
+		Assert.Equal("restored", restored.Status);
+		Assert.True(Directory.Exists(saveDir));
+		Assert.Equal(before.Sha256, SaveRecoveryService.ComputeManifest(saveDir).Sha256);
+	}
+
+	[Fact]
+	public async Task List_QuarantiningRecord_IsVisibleWithStatus()
+	{
+		string operationId = "interrupted-0002";
+		string operationDir = Path.Combine(_recoveryRoot, "saves", "inst-1", operationId);
+		Directory.CreateDirectory(Path.Combine(operationDir, "data"));
+		File.WriteAllText(Path.Combine(operationDir, "record.json"), System.Text.Json.JsonSerializer.Serialize(new SaveRecoveryRecord
+		{
+			OperationId = operationId,
+			InstanceId = "inst-1",
+			GameDirectory = _gameDir,
+			Reason = "save-delete",
+			SaveFolderName = "InterruptedWorld",
+			OriginalPath = Path.Combine(_gameDir, "saves", "InterruptedWorld"),
+			StoredPath = Path.Combine(operationDir, "data", "InterruptedWorld"),
+			CreatedAt = DateTimeOffset.UtcNow,
+			Status = "quarantining",
+		}, RecoveryStoreSupport.RecordJsonOptions));
+
+		SaveRecoveryRecord record = Assert.Single(await Service().ListAsync("inst-1"));
+		Assert.Equal("quarantining", record.Status);
+		Assert.Equal("InterruptedWorld", record.SaveFolderName);
+	}
+
 	/* ===================== 中文与特殊名 ===================== */
 
 	[Fact]

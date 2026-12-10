@@ -23,6 +23,102 @@ namespace Pineglow.Launcher.Services;
 /// </summary>
 public static partial class LocalApiService
 {
+	/// <summary>
+	/// T-02：取消**正在运行**的退出后备份。只接受当前实例 + 当前 updateId，
+	/// 避免界面上一条旧提示误取消用户刚点过重试的新任务。
+	/// </summary>
+	private static async Task HandleCancelAutoBackupAsync(HttpListenerRequest request, HttpListenerResponse response, string instanceId)
+	{
+		RequireInstance(LoadConfig(), instanceId);
+		using JsonDocument body = await ReadBodyAsync(request);
+		long updateId = JsonUtil.GetInt64(body.RootElement, "updateId") ?? 0;
+		if (updateId <= 0)
+		{
+			throw new InvalidOperationException("updateId 必须为正整数");
+		}
+
+		if (!AutoBackupStatusRegistry.TryCancel(instanceId, updateId, out AutoBackupStatus? status, out string message))
+		{
+			await WriteJsonAsync(response, 200, new
+			{
+				ok = false,
+				state = "none",
+				message,
+				updateId = 0
+			});
+			return;
+		}
+
+		await WriteJsonAsync(response, 200, new
+		{
+			ok = true,
+			state = status!.State,
+			message = status.Message,
+			updateId = status.UpdateId
+		});
+	}
+
+	private static async Task HandleRetryAutoBackupAsync(HttpListenerResponse response, string instanceId)
+	{
+		// 重试只读存档并写备份目录，不启动游戏，因此只用只读作用域；
+		// 游戏仍在运行时也允许补做备份（这是用户明确点下的动作）。
+		RequestScope scope = BeginReadScope(instanceId);
+		AppConfig config = scope.Config;
+		GameInstance instance = scope.Instance!;
+		string gameDir = scope.GameDirectory;
+
+		AutoBackupOutcome outcome;
+		// 重试也会实际写 ZIP；占住同一游戏目录，启动链必须等它写完。
+		AutoBackupStatusRegistry.MarkPending(instanceId, gameDir);
+		try
+		{
+			outcome = await Task.Run(() => AutoBackupService.TryBackupOnExit(
+				config, instanceId, gameDir, DateTimeOffset.Now, message => Debug.WriteLine(message)));
+		}
+		finally
+		{
+			AutoBackupStatusRegistry.ClearPending(instanceId);
+		}
+
+		int backedUp = outcome.BackedUpPaths.Count;
+		int failed = outcome.FailedFolders.Count;
+		string state;
+		string message;
+		bool retryable;
+		if (failed > 0)
+		{
+			state = AutoBackupStatus.StatePartial;
+			message = "自动备份有 " + failed + " 个存档失败：" + string.Join(", ", outcome.FailedFolders.Take(3));
+			retryable = true;
+		}
+		else if (outcome.Ran)
+		{
+			state = AutoBackupStatus.StateOk;
+			message = "备份完成（" + backedUp + " 个存档）";
+			retryable = false;
+		}
+		else
+		{
+			state = outcome.Reason == "disabled" ? "disabled" : AutoBackupStatus.StateSkipped;
+			message = outcome.Reason == "no-saves" || outcome.Reason == "no-non-empty-saves"
+				? "没有可备份的非空存档"
+				: "本次未执行备份：" + outcome.Reason;
+			retryable = false;
+		}
+
+		AutoBackupStatus status = AutoBackupStatusRegistry.Record(0, instanceId, state, message, retryable, backedUp, failed);
+		await WriteJsonAsync(response, 200, new
+		{
+			ok = state == AutoBackupStatus.StateOk,
+			state = status.State,
+			message = status.Message,
+			retryable = status.Retryable,
+			backedUpCount = status.BackedUpCount,
+			failedCount = status.FailedCount,
+			updateId = status.UpdateId
+		});
+	}
+
 	private static async Task HandleListSavesAsync(HttpListenerResponse response, string instanceId)
 	{
 		// 2026-11-30 实机验证 D2：这是**只读列举**，原先误用了 BeginWriteScope，
@@ -175,6 +271,8 @@ public static partial class LocalApiService
 				r.FileCount,
 				r.SizeBytes,
 				sizeText = SaveProgressText(r.SizeBytes),
+				// 受保护的 failed 记录是"最后一份完整副本"：前端据此只给恢复、不给永久清理。
+				protectedCopy = SaveRecoveryService.IsProtectedFailedRecord(r),
 				r.RestoredAt,
 				r.RestoredPath,
 				r.Error,

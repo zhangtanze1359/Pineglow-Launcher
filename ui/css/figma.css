@@ -573,6 +573,18 @@ svg { display: block; }
 }
 .modal-host.show { opacity: 1; }
 .modal-host[hidden] { display: none; }
+/* 批量更新决策层叠在已打开的 Mod 抽屉上，不能替换抽屉 DOM。 */
+.mod-decision-overlay {
+	position: absolute; inset: 0; z-index: 2;
+	display: flex; align-items: center; justify-content: center;
+	background: var(--scrim); backdrop-filter: blur(8px);
+}
+/* 抽屉模式下的 `.modal` 默认铺满整高；内层确认卡要恢复成居中卡片。 */
+#modalHost[data-drawer="true"] .mod-decision-overlay .mod-decision-card {
+	width: min(490px, 92vw);
+	height: auto; max-height: 80vh;
+	overflow-y: auto;
+}
 .modal {
 	box-sizing: border-box;
 	width: 470px; max-width: calc(100vw - 64px);
@@ -785,7 +797,8 @@ svg { display: block; }
 	display: flex; align-items: center; justify-content: center;
 	opacity: 0; pointer-events: none; transition: opacity 0.15s;
 }
-.drop-overlay.active { opacity: 1; pointer-events: all; }
+/* 覆盖层只做视觉提示：拖放事件必须留给页面本身（Mod 抽屉要接收 .jar）。 */
+.drop-overlay.active { opacity: 1; pointer-events: none; }
 .drop-box {
 	border: 2px dashed var(--green, var(--green));
 	border-radius: 18px; padding: 40px 56px;
@@ -915,6 +928,31 @@ svg { display: block; }
 }
 .mod-del:hover { color: var(--danger); background: rgba(224, 70, 60, 0.12); }
 .mod-del:disabled { opacity: 0.5; cursor: default; }
+
+/* T-25：资源包 / 光影列表与删除入口；结构与 Mod 行保持一致，便于抽屉内统一阅读。 */
+.pack-manage-list { display: flex; flex-direction: column; gap: 8px; max-height: 380px; overflow-y: auto; }
+.pack-row {
+	display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+	padding: 10px 14px; background: var(--base); border: 1px solid var(--border); border-radius: var(--r-btn);
+}
+.pack-row-left { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pack-row-name { font-family: var(--font-head); font-weight: 600; font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
+.pack-row-sub { font-size: 11px; color: var(--subtle); overflow-wrap: anywhere; }
+.pack-row-desc { font-size: 11px; color: var(--muted); line-height: 1.45; overflow-wrap: anywhere; }
+.pack-row-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.pack-del {
+	background: transparent; border: 0; color: var(--muted); cursor: pointer;
+	font-size: 14px; line-height: 1; padding: 4px 6px; border-radius: 6px;
+}
+.pack-del:hover { color: var(--danger); background: rgba(224, 70, 60, 0.12); }
+.pack-del:disabled { opacity: 0.5; cursor: default; }
+.pack-inline-confirm {
+	display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex: 1 1 100%;
+	margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border);
+	font-size: 12px; color: var(--muted);
+}
+.pack-inline-confirm p { flex: 1 1 100%; margin: 0; line-height: 1.5; }
+
 .rec-row { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
 .rec-row-head { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
 .rec-status { color: var(--text); font-weight: 600; }

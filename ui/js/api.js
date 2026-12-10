@@ -25,6 +25,7 @@ const READONLY_METHODS = new Set([
 	'getState', 'getGameStatus', 'getInstances', 'getWorlds', 'getServers',
 	'getNews', 'getNewsImage', 'getAccounts', 'getJava', 'getVersions',
 	'getRemoteVersions', 'getMods', 'getModUpdates', 'getBatchUpdate',
+	'getResourcePacks', 'getShaderPacks',
 	'getContentTasks', 'getSources', 'getStats', 'getDownloads',
 	'getUpdateStatus', 'searchContent', 'getOnboardingCandidates', 'getLoaders', 'getStorage',
 ]);
@@ -360,9 +361,21 @@ SG.api = (() => {
 			});
 			const exits = Array.isArray(data.exits) ? data.exits.map(mapExit) : [];
 			const e = data && data.lastGameExit;
+			const b = data && data.lastAutoBackup;
 			return {
 				lastGameExit: e ? mapExit(e) : null,
+				lastAutoBackup: b ? {
+					updateId: Number(b.updateId) || 0,
+					exitEventId: Number(b.exitEventId) || 0,
+					instanceId: b.instanceId || '',
+					state: b.state || '',
+					message: b.message || '',
+					retryable: !!b.retryable,
+					backedUpCount: Number(b.backedUpCount) || 0,
+					failedCount: Number(b.failedCount) || 0,
+				} : null,
 				exits,
+				autoBackupPending: !!data.autoBackupPending,
 				lastEventId: Number(data.lastEventId) || 0,
 				runningCount: (data.runningCount === null || data.runningCount === undefined) ? null : Number(data.runningCount),
 			};
@@ -580,6 +593,58 @@ SG.api = (() => {
 		async deleteMod(instanceId, fileName) {
 			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/mods/' + encodeURIComponent(fileName) + '/delete', {});
 			return { ok: !!res.ok, operationId: res.operationId || '', recoverable: !!res.recoverable };
+		},
+		async importLocalMod(instanceId, fileName, base64) {
+			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/mods/import', { fileName, base64 });
+			return {
+				ok: !!res.ok,
+				duplicate: !!res.duplicate,
+				fileName: res.fileName || fileName,
+				sha256: res.sha256 || '',
+				sizeBytes: Number(res.sizeBytes) || 0,
+			};
+		},
+		// T-25：资源包 / 光影包分目录管理
+		async getResourcePacks(instanceId) {
+			const data = await _req('/api/instances/' + encodeURIComponent(instanceId) + '/resourcepacks');
+			return (data.packs || []).map(p => ({
+				fileName: p.fileName,
+				displayName: p.displayName || p.fileName,
+				description: p.description || '',
+				packFormat: Number(p.packFormat) || 0,
+				sizeText: p.sizeText || '',
+				cover: p.cover || '',
+			}));
+		},
+		async getShaderPacks(instanceId) {
+			const data = await _req('/api/instances/' + encodeURIComponent(instanceId) + '/shaderpacks');
+			return (data.packs || []).map(p => ({
+				fileName: p.fileName,
+				displayName: p.fileName,
+				sizeText: p.sizeText || '',
+			}));
+		},
+		async importPack(instanceId, kind, fileName, base64) {
+			const seg = kind === 'shader' ? 'shaderpacks' : 'resourcepacks';
+			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/' + seg + '/import', { fileName, base64 });
+			return {
+				ok: !!res.ok,
+				duplicate: !!res.duplicate,
+				fileName: res.fileName || fileName,
+				kind: res.kind || kind,
+				sha256: res.sha256 || '',
+				sizeBytes: Number(res.sizeBytes) || 0,
+			};
+		},
+		async deletePack(instanceId, kind, fileName) {
+			const seg = kind === 'shader' ? 'shaderpacks' : 'resourcepacks';
+			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/' + seg + '/delete', { fileName });
+			return { ok: !!res.ok, fileName: res.fileName || fileName };
+		},
+		async openPackDirectory(instanceId, kind) {
+			const seg = kind === 'shader' ? 'shaderpacks' : 'resourcepacks';
+			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/' + seg + '/open', {});
+			return { ok: !!res.ok };
 		},
 		// D3③：更新检查 + 批量更新（任务式：建任务 → 轮询 → 撤销）
 		async getModUpdates(instanceId) {
@@ -817,6 +882,29 @@ SG.api = (() => {
 		async createSaveBackup(instanceId, folderName) {
 			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/saves/' + encodeURIComponent(folderName) + '/backup', {});
 			return { ok: !!res.ok, path: res.path || '', folderName: res.folderName || '' };
+		},
+		/** 退出后自动备份失败/超时后的手动重试（只备份，不启动游戏）。 */
+		async retryAutoBackup(instanceId) {
+			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/auto-backup/retry', {});
+			return {
+				ok: !!res.ok,
+				state: res.state || '',
+				message: res.message || '',
+				retryable: res.retryable === true,
+				backedUpCount: Number(res.backedUpCount) || 0,
+				failedCount: Number(res.failedCount) || 0,
+				updateId: Number(res.updateId) || 0,
+			};
+		},
+		/** 取消当前正在运行的退出后自动备份；updateId 必须来自同一条 running 状态。 */
+		async cancelAutoBackup(instanceId, updateId) {
+			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/auto-backup/cancel', { updateId: Number(updateId) || 0 });
+			return {
+				ok: !!res.ok,
+				state: res.state || '',
+				message: res.message || '',
+				updateId: Number(res.updateId) || 0,
+			};
 		},
 		async listSaveBackups(instanceId, folderName) {
 			const data = await _req('/api/instances/' + encodeURIComponent(instanceId) + '/saves/' + encodeURIComponent(folderName) + '/backups');

@@ -90,6 +90,82 @@ public sealed class JavaLocatorProcessTests : IDisposable
         Assert.Contains("1.21.1", error.GetProperty("message").GetString());
     }
 
+	/// <summary>
+	/// T-04：Java 缺失 → 界面按 action 引导选 Java → **同一个实例**补上可用 Java 后重试通过。
+	/// 不新建实例，确保检查结果与实例状态是同一份，而不是"换一个实例就好了"。
+	/// </summary>
+	[Fact]
+	public async Task Prelaunch_JavaMissing_ThenRepairAndRetrySameInstance()
+	{
+		Directory.CreateDirectory(root);
+		WriteVersionJson("1.21.1", 21);
+		var instance = new GameInstance
+		{
+			Id = "java-repair",
+			Name = "java-repair",
+			GameDirectory = root,
+			MinecraftVersion = "1.21.1",
+			JavaPath = Path.Combine(root, "absent-java.exe"),
+		};
+		var config = new AppConfig { GameDirectory = root, Instances = new() { instance }, SelectedInstanceId = instance.Id };
+		await using var harness = await LocalApiTestHarness.StartAsync(config);
+
+		var (status, body) = await harness.SendAsync(HttpMethod.Get, "/api/instances/java-repair/prelaunch-check");
+		Assert.Equal(200, status);
+		using (var json = JsonDocument.Parse(body))
+		{
+			Assert.False(json.RootElement.GetProperty("ok").GetBoolean());
+			var error = Assert.Single(json.RootElement.GetProperty("issues").EnumerateArray(), value => value.GetProperty("severity").GetString() == "error");
+			Assert.Contains(error.GetProperty("code").GetString(), new[] { "java.missing", "java.resolve-failed" });
+			Assert.Equal("select-java", error.GetProperty("action").GetString());
+		}
+
+		// 模拟用户在设置页选中了一个可用 Java，再点同一实例的启动。
+		instance.JavaPath = Probe("normal");
+		var (retryStatus, retryBody) = await harness.SendAsync(HttpMethod.Get, "/api/instances/java-repair/prelaunch-check");
+		Assert.Equal(200, retryStatus);
+		using var retryJson = JsonDocument.Parse(retryBody);
+		Assert.True(retryJson.RootElement.GetProperty("ok").GetBoolean(), retryBody);
+		Assert.Empty(retryJson.RootElement.GetProperty("issues").EnumerateArray());
+	}
+
+	/// <summary>
+	/// T-04：版本文件缺失 → 按 action 去下载页补齐 → **同一个实例**重试通过。
+	/// 这里用真实版本目录 + 版本 JSON 的恢复来代表"修复完成"，检查仍走真实 HTTP 路由。
+	/// </summary>
+	[Fact]
+	public async Task Prelaunch_VersionFileRestored_ThenRetrySameInstance()
+	{
+		Directory.CreateDirectory(root);
+		var instance = new GameInstance
+		{
+			Id = "version-repair",
+			Name = "version-repair",
+			GameDirectory = root,
+			MinecraftVersion = "1.21.1",
+			JavaPath = string.Empty,
+		};
+		var config = new AppConfig { GameDirectory = root, Instances = new() { instance }, SelectedInstanceId = instance.Id };
+		await using var harness = await LocalApiTestHarness.StartAsync(config);
+
+		var (status, body) = await harness.SendAsync(HttpMethod.Get, "/api/instances/version-repair/prelaunch-check");
+		Assert.Equal(200, status);
+		using (var json = JsonDocument.Parse(body))
+		{
+			Assert.False(json.RootElement.GetProperty("ok").GetBoolean());
+			var error = Assert.Single(json.RootElement.GetProperty("issues").EnumerateArray(), value => value.GetProperty("severity").GetString() == "error" && value.GetProperty("code").GetString() == "version.missing");
+			Assert.Equal("install-version", error.GetProperty("action").GetString());
+		}
+
+		WriteVersionJson("1.21.1", 21);
+		instance.JavaPath = Probe("normal");
+		var (retryStatus, retryBody) = await harness.SendAsync(HttpMethod.Get, "/api/instances/version-repair/prelaunch-check");
+		Assert.Equal(200, retryStatus);
+		using var retryJson = JsonDocument.Parse(retryBody);
+		Assert.True(retryJson.RootElement.GetProperty("ok").GetBoolean(), retryBody);
+		Assert.Empty(retryJson.RootElement.GetProperty("issues").EnumerateArray());
+	}
+
     private void WriteVersionJson(string version, int javaMajor)
     {
         string dir = Path.Combine(root, "versions", version);

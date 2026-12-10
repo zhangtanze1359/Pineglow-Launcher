@@ -116,7 +116,7 @@ global.json
 dev/PineglowLauncher/packages.lock.json
 dev/PineglowLauncher.Tests/packages.lock.json
 
-# ---- 类别 F：正式 Node 前端测试（20）----
+# ---- 类别 F：正式 Node 前端测试（21）----
 ui/tests/a11y-keyboard.test.cjs
 ui/tests/a13-doubles-and-taborder.test.cjs
 ui/tests/a6-bisect-safety-guidance.test.cjs
@@ -133,6 +133,7 @@ ui/tests/launcher-content.test.cjs
 ui/tests/launcher-v3.test.cjs
 ui/tests/launcher-v4.test.cjs
 ui/tests/launcher-v5.test.cjs
+ui/tests/mod-manager.test.cjs
 ui/tests/news-behavior.test.cjs
 ui/tests/news-link.test.cjs
 ui/tests/skin3d-core.test.cjs

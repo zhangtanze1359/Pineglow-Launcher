@@ -31,6 +31,8 @@ node ui/tests/content-icon.test.cjs
 node ui/tests/current-version-errors.test.cjs
 node ui/tests/diagnostic-history.test.cjs
 node ui/tests/file-recovery.test.cjs
+node ui/tests/mod-manager.test.cjs
+node ui/tests/pack-manager.test.cjs
 node ui/tests/feature-state-regression.test.cjs
 node ui/tests/game-exit-notice.test.cjs
 node ui/tests/goal-core-flow.test.cjs

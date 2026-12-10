@@ -402,16 +402,15 @@ public static partial class LocalApiService
 
 	private static async Task HandleListResourcePacksAsync(HttpListenerResponse response, string instanceId)
 	{
-		// 写请求要的三样东西（配置 / 实例 / 游戏目录）与两条写策略（并发启动守卫、二分定位禁区）
-		// 现在都由 RequestScope 构造（架构评审 ②，2026-11-17）。
-		RequestScope scope = BeginWriteScope(instanceId, requireNoBisect: true);
-		AppConfig config = scope.Config;
+		// 只读列表：不能用 BeginWriteScope，否则游戏运行时连资源包列表都读不出来。
+		RequestScope scope = BeginReadScope(instanceId);
 		GameInstance instance = scope.Instance!;
 		string gameDir = scope.GameDirectory;
 		List<ResourcePackInfo> packs = new ResourcePackService(gameDir).GetResourcePacks(instance);
 		await WriteJsonAsync(response, 200, new
 		{
 			instanceId,
+			kind = "resourcepack",
 			packs = packs.Select(p => new
 			{
 				p.FileName,
@@ -428,13 +427,11 @@ public static partial class LocalApiService
 
 	private static async Task HandleListShaderPacksAsync(HttpListenerResponse response, string instanceId)
 	{
-		// 写请求要的三样东西（配置 / 实例 / 游戏目录）与两条写策略（并发启动守卫、二分定位禁区）
-		// 现在都由 RequestScope 构造（架构评审 ②，2026-11-17）。
-		RequestScope scope = BeginWriteScope(instanceId, requireNoBisect: true);
-		AppConfig config = scope.Config;
+		// 只读列表：同上，不能挂并发启动守卫。
+		RequestScope scope = BeginReadScope(instanceId);
 		GameInstance instance = scope.Instance!;
 		string gameDir = scope.GameDirectory;
 		List<ShaderPackInfo> packs = new ShaderPackService(gameDir).GetPacks(instance);
-		await WriteJsonAsync(response, 200, new { instanceId, packs = packs.Select(p => new { p.FileName, p.FullPath, p.SizeText }) });
+		await WriteJsonAsync(response, 200, new { instanceId, kind = "shader", packs = packs.Select(p => new { p.FileName, p.FullPath, p.SizeText }) });
 	}
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using Pineglow.Launcher.Models;
 
 namespace Pineglow.Launcher.Services;
@@ -32,7 +33,9 @@ public static class AutoBackupService
 		string instanceId,
 		string gameDirectory,
 		DateTimeOffset now,
-		Action<string>? log = null)
+		Action<string>? log = null,
+		CancellationToken cancellationToken = default,
+		Action? onStarted = null)
 	{
 		GameInstance? instance = config?.Instances?.FirstOrDefault(x => x.Id == instanceId);
 		if (instance == null)
@@ -57,11 +60,23 @@ public static class AutoBackupService
 			return new AutoBackupOutcome(false, Array.Empty<string>(), Array.Empty<string>(), plan.Reason);
 		}
 
+		// 真正开始写备份前才通知退出监听登记 running（T-02）：
+		// disabled / no-saves 不该在界面上留下一条可取消的“备份中”。
+		onStarted?.Invoke();
+
 		SaveBackupService backupService = new SaveBackupService(gameDirectory);
 		List<string> backedUp = new List<string>();
 		List<string> failed = new List<string>();
 		foreach (string folder in plan.TargetFolders)
 		{
+			// 取消只落在两个存档之间：正在写的 ZIP 允许写完，避免留下半成品。
+			// 尚未开始的后续存档不会再被读取或复制。
+			if (cancellationToken.IsCancellationRequested)
+			{
+				log?.Invoke($"{LogPrefix} 已取消；已完成 {backedUp.Count} 个，未执行 {plan.TargetFolders.Count - backedUp.Count - failed.Count} 个");
+				return new AutoBackupOutcome(true, backedUp, failed, "cancelled");
+			}
+
 			SaveInfo? save = saves.FirstOrDefault(s => string.Equals(s.FolderName, folder, StringComparison.Ordinal));
 			if (save == null)
 			{
@@ -80,6 +95,12 @@ public static class AutoBackupService
 				failed.Add(folder);
 				log?.Invoke($"{LogPrefix} {folder} 备份失败：{ex.GetType().Name} {ex.Message}");
 			}
+		}
+
+		if (cancellationToken.IsCancellationRequested)
+		{
+			log?.Invoke($"{LogPrefix} 已取消；已完成 {backedUp.Count} 个存档（取消点落在最后一项收尾阶段）");
+			return new AutoBackupOutcome(true, backedUp, failed, "cancelled");
 		}
 
 		return new AutoBackupOutcome(true, backedUp, failed, failed.Count == 0 ? "ok" : "partial");

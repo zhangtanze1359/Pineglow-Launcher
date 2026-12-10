@@ -315,3 +315,142 @@ test('退出送达回归（复验在途反例）：旧响应不得取消新启�
 	assert.match(h.get('toast').textContent, /ExitCode 22/);
 	assert.ok(!h.T.getExitWatchActive(), '没有游戏在跑才收摊');
 });
+
+test('T-02：退出备份运行中可见取消入口，取消后终态可重试；运行中观察窗口不收摊', async () => {
+	let gameStatus = {
+		lastGameExit: null,
+		exits: [],
+		lastEventId: 0,
+		runningCount: 1,
+		lastAutoBackup: { updateId: 1, exitEventId: 0, instanceId: 'i1', state: 'ok', message: 'old', retryable: false, backedUpCount: 0, failedCount: 0 },
+	};
+	let cancelCalls = 0;
+	const h = await liveLauncher({
+		respond: (pathname, init) => {
+			if (pathname === '/api/game-status') return gameStatus;
+			if (pathname.endsWith('/auto-backup/cancel') && (init.method || 'GET') === 'POST') {
+				cancelCalls++;
+				return { ok: true, state: 'cancelling', message: 'cancelling', updateId: 3 };
+			}
+			return undefined;
+		},
+	});
+	const toastEl = h.get('toast');
+	h.T.setExitWatchBaseline(0);
+	h.T.setLaunchExitHorizon(0);
+
+	// 首次轮询只采纳基线，旧结果不弹。
+	h.T.handleGameExitStatus(await h.api.getGameStatus());
+	assert.equal(toastEl.textContent, '');
+
+	// 本次退出备份进入 running：可见取消入口；runningCount=0 也不许把观察窗口收摊。
+	gameStatus = {
+		lastGameExit: { eventId: 1, instanceId: 'i1', exitCode: 0, durationMs: 300000, quickExit: false, needsNotice: false },
+		exits: [{ eventId: 1, instanceId: 'i1', exitCode: 0, durationMs: 300000, quickExit: false, needsNotice: false }],
+		lastEventId: 1,
+		runningCount: 0,
+		lastAutoBackup: { updateId: 2, exitEventId: 1, instanceId: 'i1', state: 'running', message: '正在备份存档…', retryable: false, backedUpCount: 0, failedCount: 0 },
+	};
+	await h.T.gameExitTick();
+	assert.match(toastEl.textContent, /正在备份存档/);
+	assert.match(toastEl.textContent, /点击取消备份/);
+	assert.equal(typeof toastEl.onclick, 'function', '运行中提示必须可点击取消');
+	assert.ok(h.T.getExitWatchActive(), '备份仍在运行，观察窗口必须继续轮询');
+
+	// 点击取消：调用 cancel 端点，界面进入正在取消；基线推进到取消响应。
+	toastEl.onclick();
+	await h.flush();
+	assert.equal(cancelCalls, 1);
+	assert.match(toastEl.textContent, /正在取消退出备份/);
+	assert.equal(toastEl.onclick, null, '正在取消状态不应重复挂取消入口');
+
+	// 终态 cancelled：显示已备份数量，并保留重试入口。
+	gameStatus.lastAutoBackup = { updateId: 4, exitEventId: 1, instanceId: 'i1', state: 'cancelled', message: '退出备份已取消', retryable: true, backedUpCount: 1, failedCount: 0 };
+	h.T.handleGameExitStatus(await h.api.getGameStatus());
+	assert.match(toastEl.textContent, /退出备份已取消（已备份 1 个存档）/);
+	assert.match(toastEl.textContent, /点击重试/);
+	assert.equal(typeof toastEl.onclick, 'function', '取消后的终态应可重试');
+	h.T.stopGameExitWatch();
+});
+
+test('T-02：退出备份 pending 缝隙里 runningCount=0 也不收摊观察窗口', async () => {
+	const gameStatus = {
+		lastGameExit: null,
+		exits: [],
+		lastEventId: 0,
+		runningCount: 0,
+		autoBackupPending: true,
+		lastAutoBackup: { updateId: 1, exitEventId: 0, instanceId: 'i1', state: 'ok', message: 'old', retryable: false, backedUpCount: 1, failedCount: 0 },
+	};
+	const h = await liveLauncher({
+		respond: pathname => (pathname === '/api/game-status' ? gameStatus : undefined),
+	});
+	h.T.startGameExitWatch();
+	h.T.setExitWatchBaseline(0);
+	h.T.armAutoBackupNotice(0);
+	await h.T.gameExitTick();
+	assert.ok(h.T.getExitWatchActive(), '备份任务已受理但尚未写出 running 时必须继续轮询');
+	h.T.stopGameExitWatch();
+});
+
+test('T-02：快速备份在第一次轮询前完成，成功结果仍要提示（启动分界）', async () => {
+	let gameStatus = {
+		lastGameExit: null,
+		exits: [],
+		lastEventId: 0,
+		runningCount: 1,
+		lastAutoBackup: { updateId: 1, exitEventId: 6, instanceId: 'i1', state: 'ok', message: 'done', retryable: false, backedUpCount: 2, failedCount: 0 },
+	};
+	const h = await liveLauncher({
+		respond: pathname => (pathname === '/api/game-status' ? gameStatus : undefined),
+	});
+	const toastEl = h.get('toast');
+	// 启动成功先钉住本次启动的退出分界；备份在第一次轮询前已完成，不能被当成旧结果吞掉。
+	h.T.armAutoBackupNotice(5);
+	h.T.handleGameExitStatus(await h.api.getGameStatus());
+	assert.match(toastEl.textContent, /退出备份完成（2 个存档）/, '快速完成的首条结果必须可见');
+
+	// 旧启动遗留的结果（退出事件号不高于启动分界）仍要静默。
+	gameStatus.lastAutoBackup = { updateId: 9, exitEventId: 5, instanceId: 'i1', state: 'ok', message: 'old', retryable: false, backedUpCount: 1, failedCount: 0 };
+	h.T.handleGameExitStatus(await h.api.getGameStatus());
+	assert.doesNotMatch(toastEl.textContent, /退出备份完成（1 个存档）/, '上次启动的备份结果不许弹出');
+});
+
+test('T-02：退出备份状态可见，首次只采纳基线、失败/超时带重试、成功报数', async () => {
+	// 上次启动遗留的备份结果：第一次轮询只采纳基线，不能弹旧消息。
+	let gameStatus = {
+		lastGameExit: null,
+		exits: [],
+		lastEventId: 0,
+		runningCount: 1,
+		lastAutoBackup: { updateId: 1, exitEventId: 0, instanceId: 'i1', state: 'ok', message: 'old', retryable: false, backedUpCount: 1, failedCount: 0 },
+	};
+	const h = await liveLauncher({
+		respond: pathname => (pathname === '/api/game-status' ? gameStatus : undefined),
+	});
+	const toastEl = h.get('toast');
+	assert.equal(h.T.handleGameExitStatus(await h.api.getGameStatus()), 'none');
+	assert.equal(toastEl.textContent, '', '上次启动的备份结果不许弹出');
+
+	// 本次退出备份超时 → 失败提示带「点击重试」。
+	gameStatus = {
+		lastGameExit: null,
+		exits: [],
+		lastEventId: 0,
+		runningCount: 1,
+		lastAutoBackup: { updateId: 2, exitEventId: 7, instanceId: 'i1', state: 'timeout', message: '超过 20 秒', retryable: true, backedUpCount: 0, failedCount: 0 },
+	};
+	h.T.handleGameExitStatus(await h.api.getGameStatus());
+	assert.ok(toastEl.classList.contains('show'));
+	assert.match(toastEl.textContent, /退出备份未完成/);
+	assert.match(toastEl.textContent, /点击重试/);
+	assert.equal(typeof toastEl.onclick, 'function', '失败提示应可点击重试');
+
+	// 同一状态再次到达不重复提示；更新的成功状态报备份数量。
+	toastEl.onclick = null;
+	h.T.handleGameExitStatus(await h.api.getGameStatus());
+	assert.equal(toastEl.onclick, null, '重复状态不应再次挂重试');
+	gameStatus.lastAutoBackup = { updateId: 3, exitEventId: 8, instanceId: 'i1', state: 'ok', message: 'done', retryable: false, backedUpCount: 2, failedCount: 0 };
+	h.T.handleGameExitStatus(await h.api.getGameStatus());
+	assert.match(toastEl.textContent, /退出备份完成（2 个存档）/);
+});

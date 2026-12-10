@@ -4636,6 +4636,31 @@ button:disabled {
 	min-height: 0;
 	flex: 1 1 auto;
 }
+/* 拖入 .jar 时的可投放反馈：只描边，不改变布局，避免拖拽经过时列表跳动。 */
+#modalHost[data-drawer="true"] .mod-workspace.mod-drop-active {
+	outline: 2px dashed var(--accent);
+	outline-offset: -4px;
+	border-radius: 10px;
+}
+#modalHost[data-drawer="true"] .pack-workspace {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	flex: 1 1 auto;
+}
+#modalHost[data-drawer="true"] .pack-workspace.pack-drop-active {
+	outline: 2px dashed var(--accent);
+	outline-offset: -4px;
+	border-radius: 10px;
+}
+#modalHost[data-drawer="true"] .pack-toolbar {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+#modalHost[data-drawer="true"] .pack-kind-hint { font-size: 12px; line-height: 1.5; }
+#modalHost[data-drawer="true"] .pack-manage-list { flex: 1 1 auto; }
 #modalHost[data-drawer="true"] .drawer-tools { flex: 0 0 auto; }
 #modalHost[data-drawer="true"] .drawer-tools {
 	display: flex;

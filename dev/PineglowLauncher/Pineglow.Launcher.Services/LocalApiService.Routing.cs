@@ -103,6 +103,10 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("GET", 5, "诊断历史", (ctx, s) => HandleDiagnoseHistoryAsync(ctx.Response, s[2]), (1, "instances"), (3, "diagnose"), (4, "history")));
 		r.Add(ApiRoute.Exact("GET", 5, "诊断报告导出", (ctx, s) => HandleDiagnoseExportAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "diagnose"), (4, "export")));
 
+		// 退出后自动备份：运行中取消 + 失败/超时后重试（T-02）。
+		r.Add(ApiRoute.Exact("POST", 5, "取消退出后自动备份", (ctx, s) => HandleCancelAutoBackupAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "auto-backup"), (4, "cancel")));
+		r.Add(ApiRoute.Exact("POST", 5, "重试退出后自动备份", (ctx, s) => HandleRetryAutoBackupAsync(ctx.Response, s[2]), (1, "instances"), (3, "auto-backup"), (4, "retry")));
+
 		// 存档：备份 / 删除 / 打开目录 / 备份列表（长度 6）
 		r.Add(ApiRoute.Exact("POST", 6, "创建存档备份", (ctx, s) => HandleCreateSaveBackupAsync(ctx.Response, s[2], s[4]), (1, "instances"), (3, "saves"), (5, "backup")));
 		r.Add(ApiRoute.Exact("POST", 6, "删除存档", (ctx, s) => HandleDeleteSaveAsync(ctx.Response, s[2], s[4]), (1, "instances"), (3, "saves"), (5, "delete")));
@@ -124,6 +128,7 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("POST", 5, "恢复未完成的二分定位", (ctx, s) => HandleBisectResumeAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "bisect"), (4, "resume")));
 
 		// Mod
+		r.Add(ApiRoute.Exact("POST", 5, "导入本地 Mod", (ctx, s) => HandleImportLocalModAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "mods"), (4, "import")));
 		r.Add(ApiRoute.Exact("POST", 6, "启用/禁用 Mod", (ctx, s) => HandleToggleModAsync(ctx.Response, s[2], s[4]), (1, "instances"), (3, "mods"), (5, "toggle")));
 		r.Add(ApiRoute.Exact("POST", 6, "删除 Mod", (ctx, s) => HandleDeleteModAsync(ctx.Response, s[2], s[4]), (1, "instances"), (3, "mods"), (5, "delete")));
 		r.Add(ApiRoute.Exact("POST", 6, "事务化替换 Mod", (ctx, s) => HandleReplaceModAsync(ctx.Request, ctx.Response, s[2], s[4]), (1, "instances"), (3, "mods"), (5, "replace")));
@@ -134,6 +139,14 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("GET", 6, "批量更新状态", (ctx, s) => HandleGetBatchUpdateAsync(ctx.Response, s[2], s[5]), (1, "instances"), (3, "mods"), (4, "batch-update")));
 		r.Add(ApiRoute.Exact("POST", 7, "取消批量更新", (ctx, s) => HandleCancelBatchUpdateAsync(ctx.Response, s[2], s[5]), (1, "instances"), (3, "mods"), (4, "batch-update"), (6, "cancel")));
 		r.Add(ApiRoute.Exact("POST", 7, "撤销批量更新", (ctx, s) => HandleUndoBatchUpdateAsync(ctx.Response, s[2], s[5]), (1, "instances"), (3, "mods"), (4, "batch-update"), (6, "undo")));
+
+		// 资源包 / 光影：列表是 4 段，写动作是 5 段，两类目录各自独立。
+		r.Add(ApiRoute.Exact("POST", 5, "导入本地资源包", (ctx, s) => HandleImportResourcePackAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "resourcepacks"), (4, "import")));
+		r.Add(ApiRoute.Exact("POST", 5, "删除资源包", (ctx, s) => HandleDeleteResourcePackAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "resourcepacks"), (4, "delete")));
+		r.Add(ApiRoute.Exact("POST", 5, "打开资源包目录", (ctx, s) => HandleOpenResourcePacksDirectoryAsync(ctx.Response, s[2]), (1, "instances"), (3, "resourcepacks"), (4, "open")));
+		r.Add(ApiRoute.Exact("POST", 5, "导入本地光影包", (ctx, s) => HandleImportShaderPackAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "shaderpacks"), (4, "import")));
+		r.Add(ApiRoute.Exact("POST", 5, "删除光影包", (ctx, s) => HandleDeleteShaderPackAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "shaderpacks"), (4, "delete")));
+		r.Add(ApiRoute.Exact("POST", 5, "打开光影目录", (ctx, s) => HandleOpenShaderPacksDirectoryAsync(ctx.Response, s[2]), (1, "instances"), (3, "shaderpacks"), (4, "open")));
 
 		// 恢复区
 		r.Add(ApiRoute.Exact("POST", 6, "把隔离文件恢复到原位置", (ctx, s) => HandleRestoreRecoveryAsync(ctx.Request, ctx.Response, s[2], s[4]), (1, "instances"), (3, "recovery"), (5, "restore")));
