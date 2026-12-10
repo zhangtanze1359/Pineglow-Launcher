@@ -58,8 +58,8 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-46 | 合入 `feat/l2-20261210` 后四道门复验并刷新基线（`c6c2522` / `ce711e8`） | L5 | blocked | **C# 门红、基线未刷**：`InstanceExportRouteTests.Export_ExistingInstance_ReturnsReadableMcmArchive` 在 `InstancePackTests.cs:496` 断言 `%TEMP%/pineglow-export-*.mcm` 前后一致失败（两次全量均复现、单跑通过）；前端 562 / CSS 133 / closure 通过；待 L2 修测试时序后再复跑 | `c6c2522` 合并 |
 | T-47 | 推送本地 `main` 到 `origin/main`（fast-forward，无 force）：`18b56e3..629853b`，84 个提交；`ls-remote` 与本地 HEAD 一致、`origin/main...main` = 0/0 | L4 | done | `git push origin main` 后 `git ls-remote origin main` 与本地 `HEAD` 一致、`rev-list --left-right --count origin/main...main` = 0/0；不动 tag、不触发 Release、不用 `--force`；失败原样回传 | 用户授权 |
 | T-48 | 修掉堵住四道门/CI 的两条红：① 导出用例残留断言时序竞态（`InstancePackTests.cs:496`，Windows 全量 + ubuntu 均红）；② 存档文件锁用例依赖 Windows `FileShare.None` 语义（仅 ubuntu 红）；③ 确认导出 `finally` 里 `catch {}` 静默吞异常是否该留日志 | L2 | in_progress | 不删用例、不放宽成恒真、不改 `.github/workflows/*`；断言仍为真（导出后确实无残留 / 锁真能阻止删除），但不再靠调度运气；修完交 L5 在 `_worktrees/pg-l5-baseline-ce711e8` 重跑四门，全绿后 `--baseline` 并记合并后 `main` 的 sha | T-46 blocked |
-| T-28 | 手选 Java（W3） | L2 | backlog | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
-| T-29 | 日志查看器（W3） | L2 | backlog | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
+| T-28 | 手选 Java（W3）（Orca build 实现中） | build | in_progress | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
+| T-29 | 日志查看器（W3）（按方案 A 裁出 v1.1.0，顺延 v1.2） | L2 | blocked | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-30 | 多宿主域隔离实施（域注册表/下载任务按 host 实例化） | L2 | backlog | 拆掉进程级静态 `_host`/`Routes`，同一 instanceId 在不同 host 隔离 | T-06 |
 | T-31 | T-16 覆盖缺口补测（2/3：409 与中文 filename* 已完成，并发竞态待 seam） | L3 | done | 三处缺口均有确定性断言；并发项等 T-33 的 seam | T-16 |
 | T-32 | 独立复核 L6 的 T-11/T-12/T-17 | L5 | done | PASS：定向 29/29、全量 1582/1582；T-17 50 分支、18 tag、bundle 330,121,455 B；复核提交 `e200127` | L5 回执 |
@@ -78,7 +78,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：45 张卡；`done` 36、`in_progress` 2、`review` 0、`blocked` 4、`backlog` 3（2026-12-11 01:12 开 T-48 交 L2）。按车道：L1 2（另 1 张 L1→L4）、L2 13、L3 18、L4 3、L5 5、L6 3。
+统计：45 张卡；`done` 36、`in_progress` 3、`review` 0、`blocked` 5、`backlog` 1。
 
 ## 三、阻塞与待决策
 
@@ -237,6 +237,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | 2026-12-11 00:46 | L0 | 用户授权推送：本地 `main` 领先 `origin/main` 83 个提交、且 `origin/main` 是 `main` 祖先（可 fast-forward，无需 force）；开 T-47 交 L4 执行 `git push origin main`，明确不动 18 个本地 tag、不触发 Release、不改 CDN/update.json |
 | 2026-12-11 00:34（本机时钟，早于上条 L0 的 00:46 戳，属会话间时钟偏差） | L4 | T-47 完成并置 review：`git push origin main` 输出 `18b56e3..629853b  main -> main`（exit 0，本地实际领先 84 个提交，比开卡时多一个）。验证：`git ls-remote origin main` = `629853b30529aa2da8beaef822f1d44ba351d589` 与本地 HEAD 相同；`git fetch origin main` 后 `rev-list --left-right --count origin/main...main` = `0	0`。未推 tag（仍 18 个本地 tag）、未 force、未触发 Release、未动 CDN/update.json/版本号 |
 | 2026-12-11 01:05 | L5 | T-46 复验：**四道门未全绿，按规则未刷基线、无提交**。C# 失败 1 / 通过 1617 / 跳过 0 / 总计 1618（1 m 30 s），失败用例 `InstanceExportRouteTests.Export_ExistingInstance_ReturnsReadableMcmArchive`（`InstancePackTests.cs:496`，`Assert.Equal` Collections differ：Expected `[]`、Actual 残留一个 `pineglow-export-*.mcm`）；前端 562 / CSS 133 / closure PASS。两次全量跑均复现同一行，单跑该用例 1/1 通过且 TEMP 无残留，判定为「断言快照早于服务端 finally 删除」的时序竞态，非永久泄漏。`docs/baseline.md` 仍停 `712c316`。证据 `_worktrees/pg-l5-baseline-ce711e8/docs/evidence/2026-12-11-t46*.{md,log}`。T-46 置 blocked（原卡要求置 review，但红线无交付可审，改记 blocked 待 L2 修测试时序） |
+| 2026-12-11 02:05 | 用户 | W3 拍板方案 A：保留 T-28 手选 Java，裁 T-29 日志查看器（顺延 v1.2）；T-29 标 blocked，T-28 交 Orca build 开工 |
 | 2026-12-11 01:12 | L0 | 按 L5 的 T-46 结论开 T-48 交 L2（工作树 `.cindy-worktrees/l2-ci-red-20261211`，分支 `fix/l2-ci-red-20261211`，基线 `b46c8ad`）：导出用例改为有界轮询等文件消失（不删断言）、文件锁用例平台感知（Linux 换真正能阻止删除的手段或断言该平台真实行为）、确认 `catch {}` 是否需要日志；修完由 L5 在 `pg-l5-baseline-ce711e8` 重跑四道门并刷基线。更正：本会话 00:52 对导出残留的判断（“真实临时文件泄漏”）被 L5 证据推翻，实为断言快于服务端 `finally` 的时序竞态 |
 
 ## 五、Orca 团队（2026-12-11 组建）
