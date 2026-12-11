@@ -41,7 +41,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-07 | v1.1.0 候选冻结与 `release-notes/v1.1.0.md` | L1→L4 | done | 写明升级路径与已知限制，经独立复核后进阶段审批 | `.cindy/todos.md` 三 |
 | T-08 | OPEN-09 旧 CurseForge Key 风险复评 | L1 | done | 仅按四个触发条件复评，结论写回 `docs/open-items.md` | `docs/open-items.md` |
 | T-09 | v1.0.17 tag / Release 一致性修复（A2 已执行：tag=642159c、重建 success、产物字节一致） | L4 | done | tag 树与发布产物版本一致，`release-notes/v1.0.17.md` 在 tag 树里，`check-release-consistency` 退出 0 | 本轮实测 |
-| T-10 | update.json 镜像竞态修复后的常态验证 | L4 | blocked | 连续两次发版后 Gitee update.json 与 GitHub 清单一致 | `5f91ebf` |
+| T-10 | update.json 镜像竞态修复后的常态验证 | L4 | done | v1.1.0/v1.1.1 连续两次发版均一致（mirror --full exit 0） | `5f91ebf` |
 | T-11 | 主工作区 `dotnet test` 假失败根因 | L6 | done | 定位外部规则来源或给出替代验收口径 | `.cindy/todos.md` 六 |
 | T-12 | 两处 POSIX 缺口（`PathsEqual` / `IsPathInside`） | L6 | done | 修复或明确标注仅影响非交付平台 | `.cindy/todos.md` 六 |
 | T-13 | 平台口径守卫：README 与发布说明不得写成三平台可用 | L5 | done | 有自动检查或人工证据 | `.cindy/todos.md` 六 |
@@ -58,10 +58,11 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-46 | 合入 `feat/l2-20261210` 后四道门复验并刷新基线（`c6c2522` / `ce711e8`） | L5 | done | **C# 门红、基线未刷**：`InstanceExportRouteTests.Export_ExistingInstance_ReturnsReadableMcmArchive` 在 `InstancePackTests.cs:496` 断言 `%TEMP%/pineglow-export-*.mcm` 前后一致失败（两次全量均复现、单跑通过）；前端 562 / CSS 133 / closure 通过；待 L2 修测试时序后再复跑 | `c6c2522` 合并 |
 | T-47 | 推送本地 `main` 到 `origin/main`（fast-forward，无 force）：`18b56e3..629853b`，84 个提交；`ls-remote` 与本地 HEAD 一致、`origin/main...main` = 0/0 | L4 | done | `git push origin main` 后 `git ls-remote origin main` 与本地 `HEAD` 一致、`rev-list --left-right --count origin/main...main` = 0/0；不动 tag、不触发 Release、不用 `--force`；失败原样回传 | 用户授权 |
 | T-53 | 其余三个自建 harness（AutoSelect/AiCancel/NewsFakeIp）切共享端口探测 | build | backlog | 与 LocalApiTestHarness 同口径，避免同类 TOCTOU | T-50 边界 |
+| T-56 | Linux CI 偶发 pick-java folder-mode 400（5f513b6 run 48800015852 两条失败，随后两次复跑绿） | build | backlog | 查可执行位/临时目录，补平台断言或重试 | v1.1.1 CI 观察 |
 | T-55 | 监控并复核 v1.1.0 Release（run 48690730432） | release | done | 六项：tag 树/资产/CDN/Gitee/consistency/--full | v1.1.0 |
-| T-54 | update-apply 测试加超时保护，避免遇到真宿主实例等 ~300s/条 | build | review | 超时即判失败并报阻塞进程，不无限等 | T-46 复验遗留 |
-| T-51 | pick-java 空 body/非 JSON → 500 且回原始异常，应 400 | build | review | 对齐错误语义，补测试 | T-49 观察 A |
-| T-52 | `POST /instances/{id}/settings` 只校验 File.Exists，任意 exe 可设 javaPath（后端 build + 前端 ui） | build | review | 与选择器口径一致（主版本/可执行性） | T-49 观察 C |
+| T-54 | update-apply 测试加超时保护，避免遇到真宿主实例等 ~300s/条 | build | done | 超时即判失败并报阻塞进程，不无限等 | T-46 复验遗留 |
+| T-51 | pick-java 空 body/非 JSON → 500 且回原始异常，应 400 | build | done | 对齐错误语义，补测试 | T-49 观察 A |
+| T-52 | `POST /instances/{id}/settings` 只校验 File.Exists，任意 exe 可设 javaPath（后端 build + 前端 ui） | build | done | 与选择器口径一致（主版本/可执行性） | T-49 观察 C |
 | T-50 | 修 `LocalApiTestHarness` 端口竞态：全量 C# 偶发 listener 起不来（52741 等），单跑通过（`a1a4e1c` 已交，待复核）（`a1a4e1c`，qa PASS） | build | done | 不删用例、不放宽断言；改为唯一端口/重试/串行化，全量稳定通过；不得靠跳过 | T-46 复验 |
 | T-49 | 独立复核 T-28 手选 Java（`5f3c277`）：路由/校验/按实例保存/选错不破坏配置 + 真机 | qa | done | 核 C# 与前端用例、native 选择器交互、失败路径；真机证据 | T-28 |
 | T-48 | 修掉堵住四道门/CI 的两条红：① 导出用例残留断言时序竞态（`InstancePackTests.cs:496`，Windows 全量 + ubuntu 均红）；② 存档文件锁用例依赖 Windows `FileShare.None` 语义（仅 ubuntu 红）；③ 确认导出 `finally` 里 `catch {}` 静默吞异常是否该留日志（`e55fe98` 已合入，门禁绿） | L2 | done | 不删用例、不放宽成恒真、不改 `.github/workflows/*`；断言仍为真（导出后确实无残留 / 锁真能阻止删除），但不再靠调度运气；修完交 L5 在 `_worktrees/pg-l5-baseline-ce711e8` 重跑四门，全绿后 `--baseline` 并记合并后 `main` 的 sha | T-46 blocked |
@@ -85,7 +86,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：52 张卡；`done` 43、`in_progress` 0、`review` 3、`blocked` 4、`backlog` 2。
+统计：53 张卡；`done` 47、`in_progress` 0、`review` 0、`blocked` 3、`backlog` 3。
 
 ## 三、阻塞与待决策
 
@@ -245,6 +246,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | 2026-12-11 00:46 | L0 | 用户授权推送：本地 `main` 领先 `origin/main` 83 个提交、且 `origin/main` 是 `main` 祖先（可 fast-forward，无需 force）；开 T-47 交 L4 执行 `git push origin main`，明确不动 18 个本地 tag、不触发 Release、不改 CDN/update.json |
 | 2026-12-11 00:34（本机时钟，早于上条 L0 的 00:46 戳，属会话间时钟偏差） | L4 | T-47 完成并置 review：`git push origin main` 输出 `18b56e3..629853b  main -> main`（exit 0，本地实际领先 84 个提交，比开卡时多一个）。验证：`git ls-remote origin main` = `629853b30529aa2da8beaef822f1d44ba351d589` 与本地 HEAD 相同；`git fetch origin main` 后 `rev-list --left-right --count origin/main...main` = `0	0`。未推 tag（仍 18 个本地 tag）、未 force、未触发 Release、未动 CDN/update.json/版本号 |
 | 2026-12-11 01:05 | L5 | T-46 复验：**四道门未全绿，按规则未刷基线、无提交**。C# 失败 1 / 通过 1617 / 跳过 0 / 总计 1618（1 m 30 s），失败用例 `InstanceExportRouteTests.Export_ExistingInstance_ReturnsReadableMcmArchive`（`InstancePackTests.cs:496`，`Assert.Equal` Collections differ：Expected `[]`、Actual 残留一个 `pineglow-export-*.mcm`）；前端 562 / CSS 133 / closure PASS。两次全量跑均复现同一行，单跑该用例 1/1 通过且 TEMP 无残留，判定为「断言快照早于服务端 finally 删除」的时序竞态，非永久泄漏。`docs/baseline.md` 仍停 `712c316`。证据 `_worktrees/pg-l5-baseline-ce711e8/docs/evidence/2026-12-11-t46*.{md,log}`。T-46 置 blocked（原卡要求置 review，但红线无交付可审，改记 blocked 待 L2 修测试时序） |
+| 2026-12-11 23:16 | L0 | v1.1.1 发布完成：tag 78c2cdc、run 48804702303 success（verify/release）；exe 53,638,625 B sha d10ae57d…；CDN 200 ETag a4b73902…；Gitee 1.1.1 同 sha；consistency/mirror --full exit 0。T-10 两次发版验证收口；T-51/T-52/T-54 done；开 T-56 记 Linux CI 偶发 |
 | 2026-12-11 22:30 | L0 | 合并 v1.1.1 收尾：cdcf5d5（T-51/T-52/T-54）+ 1059b45（UI 收尾）；交 L5 四门，先不刷 baseline |
 | 2026-12-11 10:05 | L0 | 推送 main fcc4848..5f513b6（docs）；开 T-54/T-51/T-52 交 build，T-52 前端与 T-29 清理、T-27 mock 修正交 ui，按 v1.1.1 收尾 |
 | 2026-12-11 09:52 | L0 | v1.1.0 Release 完成：run 48690730432 success（verify/release 均 success）；tag fcc4848、csproj 1.1.0、notes 在；Release exe 53,634,529 B sha256 c2cb88ce…；CDN 200 ETag 91701af5…；Gitee update.json 1.1.0 同 sha；consistency exit 0；mirror --full 七项 exit 0。T-55 done |
