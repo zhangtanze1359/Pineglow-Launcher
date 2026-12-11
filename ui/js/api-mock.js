@@ -82,22 +82,22 @@ SG.mock = {
 			{ id: 'sk2', name: '丛林行者', colors: { head: '#d9a066', body: '#4d7c2f', arm: '#3d6b28', leg: '#2f4f1f' } },
 		]},
 		{ id: 'u2', type: 'microsoft', userName: 'Pineglow_Dev', uuid: 'f3c2e9d1-6a7b-4c5d-8e9f-0a1b2c3d4e5f', skinCount: 3, capeCount: 2, capes: [
-			{ id: 'cp1', alias: '周年纪念披风', url: 'https://textures.minecraft.net/texture/mock-cape-1', active: true },
-			{ id: 'cp2', alias: '', url: 'https://textures.minecraft.net/texture/mock-cape-2', active: false },
+			{ id: 'cp1', alias: '周年纪念披风', url: 'https://textures.minecraft.net/texture/mock-cape-1', isActive: true },
+			{ id: 'cp2', alias: '', url: 'https://textures.minecraft.net/texture/mock-cape-2', isActive: false },
 		], selected: false, skins: [
 			{ id: 'sk3', name: '未来战士', colors: { head: '#c9d4e8', body: '#3b5b8c', arm: '#2c4a77', leg: '#1f3560' } },
 			{ id: 'sk4', name: '烈焰法师', colors: { head: '#e8c39a', body: '#b53a2f', arm: '#8c2a22', leg: '#5c1a14' } },
 			{ id: 'sk5', name: '潜行者', colors: { head: '#b8b0a8', body: '#4a4642', arm: '#383430', leg: '#262320' } },
 		]},
 		{ id: 'u3', type: 'authlib', userName: 'LittleSkin_User', uuid: '1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d', skinCount: 1, capeCount: 1, capes: [
-			{ id: 'cp3', alias: '', url: 'https://textures.example.com/authlib/cape', active: false },
+			{ id: 'cp3', alias: '', url: 'https://textures.example.com/authlib/cape', isActive: false },
 		], selected: false, skins: [
 			{ id: 'sk6', name: '樱色少女', colors: { head: '#f7d7e0', body: '#f2a2c0', arm: '#e882a8', leg: '#c96b8f' } },
 		]},
 	],
 	capes: [
-		{ id: 'cp1', name: '松光披风', alias: '周年纪念披风', active: true },
-		{ id: 'cp2', name: 'Mojang 经典披风', alias: '经典披风', active: false },
+		{ id: 'cp1', name: '松光披风', alias: '周年纪念披风', isActive: true },
+		{ id: 'cp2', name: 'Mojang 经典披风', alias: '经典披风', isActive: false },
 	],
 	java: [
 		{ path: 'C:\\Program Files\\Java\\jdk-21', versionMajor: 21, versionText: '21.0.5+11', vendor: 'Oracle', valid: true },

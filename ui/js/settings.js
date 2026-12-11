@@ -179,10 +179,29 @@ function renderAccountCards(accounts) {
    这里只拼字符串；图片失败降级由 bindSettings 的事件绑定负责。 */
 
 function capeImageUrl(accountId, index) {
+	// mock / 设计预览（file://）下没有本地 API 服务，/api/... 必然 404：直接给内联 SVG
+	// 数据 URI，预览同样能看到缩略图与徽章。live 仍走只读代理（<img> 带不了 header，
+	// token 走查询参数，后端有等价校验）。
+	if (typeof SG !== 'undefined' && SG.apiMode !== 'live') return mockCapeThumbUri(index);
 	const token = SG.apiToken || '';
 	return '/api/accounts/' + encodeURIComponent(accountId) +
 		'/cape-image?index=' + encodeURIComponent(String(index)) +
 		'&token=' + encodeURIComponent(token);
+}
+
+/* mock 模式没有 HTTP 路由可加载 /api/...，给 64×32 的披风形状 SVG（颜色按序号轮换）。
+   数据 URI 经 encodeURIComponent 后不含 &/引号，过 esc() 也安全。 */
+function mockCapeThumbUri(index) {
+	const colors = ['#4f7cff', '#3ecf8e', '#f5a623', '#9b5de5', '#ef476f', '#06d6a0'];
+	const base = colors[Math.abs(Number(index) || 0) % colors.length];
+	const dark = '#1f2733';
+	const svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 32'>" +
+		"<rect width='64' height='32' fill='none'/>" +
+		"<rect x='22' y='2' width='20' height='6' rx='1' fill='" + dark + "'/>" +
+		"<path d='M14 8h36v16l-18 8-18-8z' fill='" + base + "'/>" +
+		"<path d='M22 8h20v4l-10 3-10-3z' fill='" + dark + "'/>" +
+		"</svg>";
+	return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 
 function capeLabel(cape, index) {
@@ -210,7 +229,9 @@ function renderCapeStrip(account) {
 
 	const cards = capes.map((cape, index) => {
 		const label = capeLabel(cape, index);
-		const active = !!cape && cape.active === true;
+		// live 路径经 api.js 归一化成 active；mock 夹具与后端线格式一致用 isActive。
+		// 两把都认，避免哪条路径漏归一化就丢「当前」徽章。
+		const active = !!cape && (cape.active === true || cape.isActive === true);
 		const src = cape && cape.url ? capeImageUrl(account.id, index) : '';
 		return '<div class="cape-card" role="listitem">' +
 			SG.skinVisuals.capeThumb({ src, label: t('set.capeThumbAlt', { name: label }) }) +
@@ -985,7 +1006,7 @@ SG_NS.settings = {
 	validOfflineName,
 	__wire: wire,
 	// 纯函数区（无 DOM / 无网络 / 无状态）：供 node:test 直接断言
-	core: { AUTH_PRESETS, sourceLabel, validOfflineName, capeImageUrl, capeLabel, renderCapeStrip },
+	core: { AUTH_PRESETS, sourceLabel, validOfflineName, capeImageUrl, mockCapeThumbUri, capeLabel, renderCapeStrip },
 };
 
 if (typeof module === 'object' && module.exports) module.exports = SG_NS.settings.core;

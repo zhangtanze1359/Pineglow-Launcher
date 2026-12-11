@@ -1,6 +1,6 @@
 'use strict';
 /*
- * java-pick.test.cjs —— T-28 手选 Java 的前端接线契约。
+ * java-pick.test.cjs —— T-28 手选 Java + T-52 设置保存失败提示 的前端接线契约。
  *
  * 验收口径（冻结文档 W3）：宿主原生选择器、选错有明确错误且不破坏原配置。
  * 前端这里只验证三层：
@@ -8,6 +8,8 @@
  *   2. api.js 的 pickInstanceJava 打到 /api/instances/{id}/pick-java 且 mode 正确；
  *   3. 成功把新路径注入下拉框并选中；失败弹后端文案且下拉框/实例 javaPath 不动；
  *      用户取消不算失败、不弹错误。
+ *   4. T-52：设置保存失败（后端 javaPath 校验拒绝）必须弹明确原因、不关抽屉、
+ *      不误报成功、不改动实例模型；后端 ok:false 同样不得当成功处理。
  * 真实 WebView2 下的宿主对话框由后端弹出，本文件不声称点过真实对话框。
  */
 
@@ -149,16 +151,17 @@ function makeDrawerContext(api) {
 	ctx.window = ctx;
 	vm.createContext(ctx);
 	vm.runInContext(INSTANCE_SETTINGS_JS, ctx, { filename: 'instance-settings.js' });
+	const events = { closed: 0, loaded: 0, afterSave: 0 };
 	ctx.SG.instanceSettings.__wire({
 		openModal: () => host,
-		closeModal() {},
+		closeModal() { events.closed++; },
 		toast: (m) => toasts.push(String(m)),
-		loadState: async () => {},
+		loadState: async () => { events.loaded++; },
 		getState: () => state,
 		uiIcon: () => '',
-		afterSave() {},
+		afterSave() { events.afterSave++; },
 	});
-	return { ctx, host, elements, instance, toasts };
+	return { ctx, host, elements, instance, toasts, events };
 }
 
 test('T-28: 成功选择后新路径注入下拉框并选中，instance.javaPath 同步', async () => {
@@ -203,4 +206,63 @@ test('T-28: 用户取消不弹错误，配置不动', async () => {
 	await new Promise(r => setImmediate(r));
 	assert.equal(instance.javaPath, '', '取消不能改动实例 javaPath');
 	assert.equal(toasts.length, 0, '取消不算失败，不得弹任何提示');
+});
+
+/* ==================== T-52：设置保存失败必须明确报错 ==================== */
+
+test('T-52 static scan: 保存必须检查 ok，不得把后端 ok:false 当成功', () => {
+	assert.ok(INSTANCE_SETTINGS_JS.includes('res.ok === false'), '保存路径必须有 ok:false 守卫');
+	assert.ok(INSTANCE_SETTINGS_JS.includes('e.payload'), '必须优先读后端结构化错误体（payload）');
+	assert.ok(INSTANCE_SETTINGS_JS.includes("t('iset.saveFailed')"), '失败提示必须带明确文案');
+});
+
+test('T-52: 后端 400（payload.error）时弹具体原因，不关抽屉、不刷新状态、不改实例模型', async () => {
+	const err = new Error('HTTP 400 (/api/instances/inst-x/settings)');
+	err.payload = { error: 'Java 可执行文件不存在：C:\\fake\\java.exe' };
+	const api = { updateInstanceSettings: async () => { throw err; } };
+	const { ctx, host, instance, toasts, events } = makeDrawerContext(api);
+
+	instance.name = '旧名';
+	ctx.SG.instanceSettings.open(instance, {});
+	host.querySelector('#isetName').value = '新名';
+	host.querySelector('#isetSave').onclick();
+	await new Promise(r => setImmediate(r));
+
+	assert.ok(toasts.some(m => m.includes('iset.saveFailed') && m.includes('Java 可执行文件不存在')), '必须展示后端给的具体原因');
+	assert.ok(!toasts.some(m => m.includes('(/api/')), '不得把网络层路径噪声端给用户');
+	assert.equal(events.closed, 0, '失败不得关抽屉');
+	assert.equal(events.loaded, 0, '失败不得刷新状态');
+	assert.equal(events.afterSave, 0, '失败不得走保存后回调');
+	assert.equal(instance.name, '旧名', '失败不得改动实例模型');
+});
+
+test('T-52: 后端 200 但 ok:false 同样算失败，弹 message 且不误报成功', async () => {
+	const api = { updateInstanceSettings: async () => ({ ok: false, message: '所选 Java 与实例所需主版本不符：需要 Java 17。' }) };
+	const { ctx, host, instance, toasts, events } = makeDrawerContext(api);
+
+	instance.name = '旧名';
+	ctx.SG.instanceSettings.open(instance, {});
+	host.querySelector('#isetName').value = '新名';
+	host.querySelector('#isetSave').onclick();
+	await new Promise(r => setImmediate(r));
+
+	assert.ok(toasts.some(m => m.includes('iset.saveFailed') && m.includes('需要 Java 17')), '必须把后端 message 亮出来');
+	assert.ok(!toasts.some(m => m.includes('iset.saved')), '不得出现成功提示');
+	assert.equal(events.closed, 0, '失败不得关抽屉');
+	assert.equal(instance.name, '旧名', '失败不得改动实例模型');
+});
+
+test('T-52: 保存成功仍走原链路（成功提示、关抽屉、刷新、模型同步）', async () => {
+	const api = { updateInstanceSettings: async () => ({ ok: true, instanceId: 'inst-x' }) };
+	const { ctx, host, instance, toasts, events } = makeDrawerContext(api);
+
+	ctx.SG.instanceSettings.open(instance, {});
+	host.querySelector('#isetName').value = '新名';
+	host.querySelector('#isetSave').onclick();
+	await new Promise(r => setImmediate(r));
+
+	assert.ok(toasts.some(m => m === 'iset.saved'), '成功必须有提示');
+	assert.equal(events.closed, 1, '成功关抽屉');
+	assert.equal(events.loaded, 1, '成功刷新状态');
+	assert.equal(instance.name, '新名', '成功同步实例模型');
 });

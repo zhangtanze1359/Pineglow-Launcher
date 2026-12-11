@@ -191,6 +191,10 @@ async function save(host, instance, busy) {
 	if (btn) btn.disabled = true;
 	try {
 		const res = await SG.api.updateInstanceSettings(instance.id, patch);
+		// T-52：保存失败（如后端 javaPath 校验拒绝）必须明确报错，不得误报成功。
+		if (!res || res.ok === false) {
+			throw new Error((res && (res.message || res.error)) || '');
+		}
 		await D.loadState(true);
 		D.toast(t('iset.saved'));
 		D.closeModal();
@@ -208,7 +212,11 @@ async function save(host, instance, busy) {
 		instance.customGameArgs = patch.customGameArgs;
 		void res;
 	} catch (e) {
-		D.toast(t('iset.saveFailed') + (e.message || t('common.unknownError')));
+		// 优先展示后端给的具体原因（err.payload.error/message），网络层拼的
+		// "HTTP xxx (/api/...)" 只作兜底，避免把路径噪声端给用户。
+		const reason = (e && e.payload && (e.payload.error || e.payload.message))
+			|| (e && e.message) || '';
+		D.toast(reason ? t('iset.saveFailed') + reason : t('iset.saveFailed'));
 	} finally {
 		busy.value = false;
 		if (btn && btn.isConnected) btn.disabled = false;
