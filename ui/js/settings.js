@@ -172,6 +172,64 @@ function renderAccountCards(accounts) {
 	}).join('');
 }
 
+/* ==================== 披风预览（T-27） ====================
+   只渲染**当前选中账号**的披风，位置在账户卡网格下方。
+   图片一律走本地只读代理 /api/accounts/{id}/cape-image：前端不直接读
+   capes[].url（配置是用户可写文件，直连等于把 SSRF 面交给页面）。
+   这里只拼字符串；图片失败降级由 bindSettings 的事件绑定负责。 */
+
+function capeImageUrl(accountId, index) {
+	const token = SG.apiToken || '';
+	return '/api/accounts/' + encodeURIComponent(accountId) +
+		'/cape-image?index=' + encodeURIComponent(String(index)) +
+		'&token=' + encodeURIComponent(token);
+}
+
+function capeLabel(cape, index) {
+	const alias = cape && cape.alias ? String(cape.alias).trim() : '';
+	return alias || t('set.capeItem', { n: index + 1 });
+}
+
+function renderCapeStrip(account) {
+	const owner = account ? String(account.userName || 'Player') : '';
+	const head = '<div class="cape-strip-head">' +
+		'<span class="cape-strip-title">' + esc(t('set.capeSection')) + '</span>' +
+		(account ? '<span class="cape-strip-owner">' + esc(t('set.capeOwner', { name: owner })) + '</span>' : '') +
+		'</div>';
+
+	if (!account) {
+		return '<div class="cape-strip" data-cape-state="signed-out">' + head +
+			'<div class="cape-empty" role="status">' + esc(t('set.capeEmptySignedOut')) + '</div></div>';
+	}
+
+	const capes = Array.isArray(account.capes) ? account.capes : [];
+	if (!capes.length) {
+		return '<div class="cape-strip" data-cape-state="empty">' + head +
+			'<div class="cape-empty" role="status">' + esc(t('set.capeEmpty')) + '</div></div>';
+	}
+
+	const cards = capes.map((cape, index) => {
+		const label = capeLabel(cape, index);
+		const active = !!cape && cape.active === true;
+		const src = cape && cape.url ? capeImageUrl(account.id, index) : '';
+		return '<div class="cape-card" role="listitem">' +
+			SG.skinVisuals.capeThumb({ src, label: t('set.capeThumbAlt', { name: label }) }) +
+			'<span class="cape-meta">' +
+				'<span class="cape-name" title="' + esc(label) + '">' + esc(label) + '</span>' +
+				(active ? '<span class="cape-badge">' + esc(t('set.capeActive')) + '</span>' : '') +
+			'</span>' +
+		'</div>';
+	}).join('');
+
+	// authlib 只有一条、且 IsActive 恒 false（「未知」不是「未启用」）：不标「当前」，明示来源限制。
+	const note = account.type === 'authlib'
+		? '<div class="cape-note">' + esc(t('set.capeAuthlibNote')) + '</div>'
+		: '';
+
+	return '<div class="cape-strip" data-cape-state="ready">' + head +
+		'<div class="cape-list" role="list" aria-label="' + esc(t('set.capeSection')) + '">' + cards + '</div>' + note + '</div>';
+}
+
 /* ==================== 账户入口：设置页与侧栏共用 ==================== */
 
 /**
@@ -491,6 +549,7 @@ async function renderSettings() {
 					<button class="setting-btn" id="btnAddAccount">${esc(t('set.addAccount'))}</button>
 				</div>
 				<div class="account-cards" id="accountCards">${renderAccountCards(accounts)}</div>
+				${renderCapeStrip(acc)}
 			</div>
 		</div>
 		<div class="settings-section">
@@ -859,6 +918,18 @@ function bindSettings(el) {
 				D.toast(t('set.accountDeleted', { name: target.userName }));
 			} catch (err) { D.toast(t('set.deleteFailed') + (err.message || '')); }
 		});
+	});
+	// 披风缩略图降级：断网 / 证书 / 非 PNG / 尺寸不符 / 404 都走同一条路——
+	// 换成虚线占位块，名称与卡片保留，不弹 toast、不影响其它卡片。
+	el.querySelectorAll('.cape-strip img.cape-thumb').forEach(img => {
+		img.addEventListener('error', () => {
+			const fallback = document.createElement('div');
+			fallback.className = 'cape-thumb cape-fallback';
+			fallback.setAttribute('role', 'img');
+			fallback.setAttribute('aria-label', img.getAttribute('alt') || '');
+			if (img.parentNode) img.parentNode.replaceChild(fallback, img);
+			else if (typeof img.replaceWith === 'function') img.replaceWith(fallback);
+		});
 	});	D.addUpdateBindings(el);
 
 	// 反馈入口（2026-11-24）：模态收集文本，写本地 feedback/ 目录。
@@ -914,7 +985,7 @@ SG_NS.settings = {
 	validOfflineName,
 	__wire: wire,
 	// 纯函数区（无 DOM / 无网络 / 无状态）：供 node:test 直接断言
-	core: { AUTH_PRESETS, sourceLabel, validOfflineName },
+	core: { AUTH_PRESETS, sourceLabel, validOfflineName, capeImageUrl, capeLabel, renderCapeStrip },
 };
 
 if (typeof module === 'object' && module.exports) module.exports = SG_NS.settings.core;

@@ -117,6 +117,83 @@ public static partial class LocalApiService
 		await response.OutputStream.WriteAsync(bytes, 0, bytes.Length);
 	}
 
+	/// <summary>
+	/// 披风纹理预览（T-27）：只读代理。
+	/// <para>
+	/// 前端不直连 <c>capes[index].url</c>：配置是用户可写文件，WebView 直接拉配置里的
+	/// 任意 URL 等于把 SSRF 面交给页面。这里复用皮肤图代理的同一套校验
+	/// （HTTPS、公网 DNS、≤1 MiB、PNG、64×32），不新增放行面、不做尺寸放宽。
+	/// </para>
+	/// </summary>
+	private static async Task HandleAccountCapeImageAsync(HttpListenerRequest request, HttpListenerResponse response, string accountId)
+	{
+		string rawIndex = request.QueryString["index"] ?? string.Empty;
+		if (!int.TryParse(rawIndex, out int index) || index < 0)
+		{
+			await WriteJsonAsync(response, 400, new { error = "披风序号不合法" });
+			return;
+		}
+
+		AppConfig config = LoadConfig();
+		LauncherAccount account = config.Accounts.FirstOrDefault(x => x.Id == accountId);
+		if (account == null)
+		{
+			await WriteJsonAsync(response, 404, new { error = "账号不存在" });
+			return;
+		}
+
+		List<MinecraftCapeInfo> capes = account.Capes ?? new List<MinecraftCapeInfo>();
+		if (index >= capes.Count || string.IsNullOrWhiteSpace((capes[index].Url ?? string.Empty).Trim()))
+		{
+			await WriteJsonAsync(response, 404, new { error = "该账号没有披风" });
+			return;
+		}
+
+		string capeUrl = NormalizeCapeTextureUrl(capes[index].Url.Trim());
+		try
+		{
+			using CancellationTokenSource cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+			byte[] bytes = await SkinImageProxyService.FetchAsync(capeUrl, cts.Token);
+			response.Headers["X-Content-Type-Options"] = "nosniff";
+			response.Headers["Content-Security-Policy"] = "default-src 'none'";
+			response.Headers["Cache-Control"] = "private, max-age=1800";
+			response.Headers["Referrer-Policy"] = "no-referrer";
+			response.ContentType = "image/png";
+			response.ContentLength64 = bytes.Length;
+			await response.OutputStream.WriteAsync(bytes, 0, bytes.Length);
+		}
+		catch (OperationCanceledException)
+		{
+			await WriteJsonAsync(response, 504, new { error = "披风纹理获取超时" });
+		}
+		catch (HttpRequestException)
+		{
+			await WriteJsonAsync(response, 502, new { error = "披风纹理获取失败" });
+		}
+		catch (System.Net.Sockets.SocketException)
+		{
+			// DNS 失败与「解析到私网」同档：都是地址不可用，不写 502 让人误以为上游挂了。
+			await WriteJsonAsync(response, 400, new { error = "披风纹理不可用" });
+		}
+		catch (InvalidOperationException)
+		{
+			await WriteJsonAsync(response, 400, new { error = "披风纹理不可用" });
+		}
+	}
+
+	/// <summary>
+	/// Mojang 的 profile 接口给的是 <c>http://textures.minecraft.net/texture/…</c>，
+	/// 而皮肤图代理只接受 HTTPS。这里只对**这一个官方纹理主机**把协议升到 HTTPS，
+	/// 其它主机原样交给策略校验——不在校验面上开口子，也不改存储里的原始 URL。
+	/// </summary>
+	internal static string NormalizeCapeTextureUrl(string url)
+	{
+		const string insecure = "http://textures.minecraft.net/";
+		const string secure = "https://textures.minecraft.net/";
+		if (string.IsNullOrEmpty(url) || !url.StartsWith(insecure, StringComparison.OrdinalIgnoreCase)) return url;
+		return secure + url.Substring(insecure.Length);
+	}
+
 	private static async Task HandleRefreshSkinAsync(HttpListenerRequest request, HttpListenerResponse response)
 	{
 		JsonDocument body = await ReadBodyAsync(request);

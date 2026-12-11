@@ -386,6 +386,9 @@ public static partial class LocalApiService
 		string? supplied = request.Headers["X-Pineglow-Token"];
 		if (string.IsNullOrEmpty(supplied) && request.Url?.AbsolutePath is string absPath
 			&& (absPath.EndsWith("/skin-image", StringComparison.OrdinalIgnoreCase)
+				// T-27：披风缩略图同样由 <img src> 加载，无法携带自定义 header；
+				// 只放行这一个只读端点，鉴权仍是同一枚会话令牌的等价校验。
+				|| absPath.EndsWith("/cape-image", StringComparison.OrdinalIgnoreCase)
 				// Phase 2：/api/content/icon 由 <img src> 加载，无法携带自定义 header，
 				// 与 /skin-image 同样接受 token= 查询参数（会话令牌等价校验）。
 				|| absPath.EndsWith("/api/content/icon", StringComparison.OrdinalIgnoreCase)))

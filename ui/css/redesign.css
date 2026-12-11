@@ -5123,3 +5123,66 @@ button:disabled {
 	.pg-side-seg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 	.pg-overview .home-stats .card { min-height: 96px; }
 }
+
+/* ---------- 19. 设置页披风预览（T-27） ----------
+   冻结文档要求「设置页渲染披风缩略图/名称与空态」「披风为空时不撑破布局」。
+   尺寸策略：min-height 让空态与有内容同高（账户切换不跳动），卡片带横向滚动不换行；
+   有内容时的自然高度 = 24(padding) + 14(head) + 10(gap) + 10(gap) + 84(card) + 2 ≈ 144px。 */
+.cape-strip {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	min-height: 144px;
+	margin-top: 14px;
+	padding: 12px 14px;
+	background: var(--band);
+	border: 1px solid var(--hair);
+	border-radius: var(--r12);
+}
+.cape-strip-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; }
+.cape-strip-title {
+	font-family: var(--font-m);
+	font-size: 11px;
+	letter-spacing: .12em;
+	color: var(--muted);
+	white-space: nowrap;
+}
+.cape-strip-owner { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cape-list { display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden; padding-bottom: 2px; }
+.cape-card { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; width: 128px; }
+.cape-thumb {
+	display: block;
+	width: 128px;
+	height: 64px;
+	border-radius: var(--r6);
+	background: var(--input2);
+	image-rendering: pixelated;
+	object-fit: contain;
+}
+.cape-fallback { border: 1px dashed var(--hair2); background: var(--band2); }
+.cape-meta { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.cape-name { min-width: 0; flex: 1 1 auto; font-size: 11.5px; color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cape-badge {
+	flex: 0 0 auto;
+	padding: 1px 7px;
+	border: 1px solid var(--hair2);
+	border-radius: var(--r99);
+	font-family: var(--font-m);
+	font-size: 10px;
+	letter-spacing: .06em;
+	color: var(--accent-t);
+}
+.cape-empty {
+	flex: 1 1 auto;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 64px;
+	padding: 10px;
+	text-align: center;
+	font-size: 12.5px;
+	color: var(--muted);
+	border: 1px dashed var(--hair2);
+	border-radius: var(--r10);
+}
+.cape-note { font-size: 11px; color: var(--muted); }

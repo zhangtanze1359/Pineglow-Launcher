@@ -77,16 +77,21 @@ SG.mock = {
 		{ id: 'c12', title: '精致像素资源包', desc: '全方块高清重绘，保留原版风格的高清纹理。', author: 'PixelPainter', downloads: '1.2M', icon: '🖌️', iconBg: 'linear-gradient(135deg,#e2d5ff,#7c3aed)', versions: ['1.21.x', '1.20.x'], loader: 'Resource', category: 'resourcepack', rating: 4.5 },
 	],
 	accounts: [
-		{ id: 'u1', type: 'offline', userName: 'Alex', uuid: 'a94f5b10-2f8d-4b6e-9c1a-3d7e2f8b5c1d', skinCount: 2, capeCount: 1, selected: true, skins: [
+		{ id: 'u1', type: 'offline', userName: 'Alex', uuid: 'a94f5b10-2f8d-4b6e-9c1a-3d7e2f8b5c1d', skinCount: 2, capeCount: 0, capes: [], selected: true, skins: [
 			{ id: 'sk1', name: '经典 Alex', colors: { head: '#f0b98a', body: '#e8714f', arm: '#e8714f', leg: '#3d5a80' } },
 			{ id: 'sk2', name: '丛林行者', colors: { head: '#d9a066', body: '#4d7c2f', arm: '#3d6b28', leg: '#2f4f1f' } },
 		]},
-		{ id: 'u2', type: 'microsoft', userName: 'Pineglow_Dev', uuid: 'f3c2e9d1-6a7b-4c5d-8e9f-0a1b2c3d4e5f', skinCount: 3, capeCount: 2, selected: false, skins: [
+		{ id: 'u2', type: 'microsoft', userName: 'Pineglow_Dev', uuid: 'f3c2e9d1-6a7b-4c5d-8e9f-0a1b2c3d4e5f', skinCount: 3, capeCount: 2, capes: [
+			{ id: 'cp1', alias: '周年纪念披风', url: 'https://textures.minecraft.net/texture/mock-cape-1', active: true },
+			{ id: 'cp2', alias: '', url: 'https://textures.minecraft.net/texture/mock-cape-2', active: false },
+		], selected: false, skins: [
 			{ id: 'sk3', name: '未来战士', colors: { head: '#c9d4e8', body: '#3b5b8c', arm: '#2c4a77', leg: '#1f3560' } },
 			{ id: 'sk4', name: '烈焰法师', colors: { head: '#e8c39a', body: '#b53a2f', arm: '#8c2a22', leg: '#5c1a14' } },
 			{ id: 'sk5', name: '潜行者', colors: { head: '#b8b0a8', body: '#4a4642', arm: '#383430', leg: '#262320' } },
 		]},
-		{ id: 'u3', type: 'authlib', userName: 'LittleSkin_User', uuid: '1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d', skinCount: 1, capeCount: 0, selected: false, skins: [
+		{ id: 'u3', type: 'authlib', userName: 'LittleSkin_User', uuid: '1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d', skinCount: 1, capeCount: 1, capes: [
+			{ id: 'cp3', alias: '', url: 'https://textures.example.com/authlib/cape', active: false },
+		], selected: false, skins: [
 			{ id: 'sk6', name: '樱色少女', colors: { head: '#f7d7e0', body: '#f2a2c0', arm: '#e882a8', leg: '#c96b8f' } },
 		]},
 	],

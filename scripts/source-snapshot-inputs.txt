@@ -90,6 +90,7 @@ dev/PineglowLauncher.Tests/UpdateRecoveryTests.cs
 dev/PineglowLauncher.Tests/WorkflowInvariantTests.cs
 dev/PineglowLauncher.Tests/SecurityRegressionTests.cs
 dev/PineglowLauncher.Tests/SkinImageProxyServiceTests.cs
+dev/PineglowLauncher.Tests/CapePreviewTests.cs
 
 # ---- 类别 C：测试夹具图片（6）----
 # 这些是「测试复现输入」，不是主程序构建必需；主程序只依赖 ui/ 内容与 Assets/。
@@ -124,6 +125,7 @@ ui/tests/ai-diagnose.test.cjs
 ui/tests/api-contract.test.cjs
 ui/tests/bisect-recovery.test.cjs
 ui/tests/content-icon.test.cjs
+ui/tests/cape-preview.test.cjs
 ui/tests/diagnostic-history.test.cjs
 ui/tests/file-recovery.test.cjs
 ui/tests/import-cancel.test.cjs

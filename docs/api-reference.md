@@ -35,7 +35,7 @@
 ### 系统
 <!-- API-TABLE-BEGIN -->
 > 口径说明：下表由 `scripts/gen-api-reference.cjs` 从
-> `LocalApiService.Routing.cs` 的 `ApiRoute` 登记逐条派生（2026-12-11 实测 114 条），"用途"列沿用旧文档可匹配行的描述、新端点暂用代码里的业务意图。
+> `LocalApiService.Routing.cs` 的 `ApiRoute` 登记逐条派生（2026-12-11 实测 115 条），"用途"列沿用旧文档可匹配行的描述、新端点暂用代码里的业务意图。
 > 参数段按位置标注（`{p2}` = 第 2 段，handlers 里即 `s[2]`）；以 `/…` 结尾的是区间兜底路由。
 >
 ### 系统
@@ -128,6 +128,7 @@
 | `/api/accounts/select` | POST | 切换账号 |
 | `/api/accounts/skin` | POST | 上传皮肤（pngBase64 + slim） |
 | `/api/accounts/{p2}` | DELETE | 删除账号 |
+| `/api/accounts/{p2}/cape-image` | GET | 账号披风图 |
 | `/api/accounts/{p2}/skin-image` | GET | 账号皮肤图 |
 
 ### 版本（`/api/versions`）

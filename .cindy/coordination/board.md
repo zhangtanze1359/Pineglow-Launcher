@@ -54,7 +54,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-25 | 资源包 / 光影管理（W2）（`2fd2416` 已交；T-39 PASS，六条 POST/两 GET、校验/去重/分目录/真机 UI 通过；打开目录旧截图证据卫生已记录） | L2 | done | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-26 | 导出启动脚本（W1）（L3 自实现自证：`ccf8cc5` 已提交 `test/l3-20261210`，未推送；API 离线 200/在线 409、菜单置灰+原因、点击下载字节一致；待 L0 或他人独立复核） | L3 | done | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-45 | 同步 `docs/api-reference.md` 到 104 路由（T-26 新增 export-script）（`96b05a5` 已交：§二表 104 条、§三口径 104；`gen-api-reference --check` 与 `gen-api-inventory --check` 均 exit 0） | L3 | done | `gen-api-inventory --check` 与文档一致 | T-26 |
-| T-27 | 披风预览（W2）（先出方案，未动手） | L2 | in_progress | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
+| T-27 | 披风预览（W2）（`c589883` 实现 + `b90441b` 官方纹理 URL 协议升级；01:02 账号级真机 1 条真实披风通过，INACTIVE 无徽记按 01:30 口径接受；08:43 补拍降级/多披风/回归三项通过，注入数据） | L2 | review | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-46 | 合入 `feat/l2-20261210` 后四道门复验并刷新基线（`c6c2522` / `ce711e8`） | L5 | done | **C# 门红、基线未刷**：`InstanceExportRouteTests.Export_ExistingInstance_ReturnsReadableMcmArchive` 在 `InstancePackTests.cs:496` 断言 `%TEMP%/pineglow-export-*.mcm` 前后一致失败（两次全量均复现、单跑通过）；前端 562 / CSS 133 / closure 通过；待 L2 修测试时序后再复跑 | `c6c2522` 合并 |
 | T-47 | 推送本地 `main` 到 `origin/main`（fast-forward，无 force）：`18b56e3..629853b`，84 个提交；`ls-remote` 与本地 HEAD 一致、`origin/main...main` = 0/0 | L4 | done | `git push origin main` 后 `git ls-remote origin main` 与本地 `HEAD` 一致、`rev-list --left-right --count origin/main...main` = 0/0；不动 tag、不触发 Release、不用 `--force`；失败原样回传 | 用户授权 |
 | T-53 | 其余三个自建 harness（AutoSelect/AiCancel/NewsFakeIp）切共享端口探测 | build | backlog | 与 LocalApiTestHarness 同口径，避免同类 TOCTOU | T-50 边界 |
@@ -168,6 +168,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 
 | 时间（UTC+8） | 谁 | 改了什么 |
 |---|---|---|
+| 2026-12-11 08:45 | L2 | T-27 补拍三项通过（本地注入数据，非真实账号）：① 坏 URL 降级 index0=400 / index1=502 / index2–7=200，虚线占位 + 名称保留 + 无 toast；② 8 披风横向滚动（list 853/1108，page 1280/1280），55 字超长名 title + 省略号；③ 皮肤工作室 3D（WebGL canvas 423×489）与 skin-image 64×64 回归，`/api/accounts` 字段与 T-27 前逐字段相同。运行构建 `b90441b`（exe 01:21:05），证据 `docs/evidence/2026-12-11-t27/T27-final-*`（本地，按 .gitignore 不入库）；记录 `a078ec7`；T-27 置 review |
 | 2026-12-10 10:55 | L3 | T-38 复核 `feat/l2-20261210@4fce22a` FAIL（真机证据不完整）：检查/替换/撤销和决策层修复有截图；缺“取消”后状态与 `.mcmini.json` 侧车前后证据。`BatchUpdateTests` 19/19、`mod-manager.test.cjs` 4/4 通过，但不替代真机。证据 `docs/evidence/T-38-20261210-*`；T-03 退回 L2 in_progress |
 | 2026-12-10 12:56 | L3 | T-40 复核 T-03 补证 PASS（有边界）：`T03c-cancel-visible/clicked/cancelled` 三态成立；初始/更新侧车 140 B `8B821C...`、180 B `A364CC...` 可复算；`T03-cancel-files.json` 24 条与截图一致。边界：原始 12 夹具已清理，批量侧车只能核清单；`T03-hashes.md` 第 69 行有笔误。测试 `BatchUpdateTests` 19/19、`mod-manager` 4/4；T-03 done |
 | 2026-12-10 11:35 | L3 | T-39 复核 `feat/l2-20261210@2fd2416` PASS：六条 POST/两个 GET、zip 校验/去重、资源包/光影分目录与真机 UI 均通过；`PackManagerRoutesTests` 7/7、`pack-manager` 4/4、API inventory 111。真机 API 导入/重复/非法/缺 mcmeta/坏 shader/删除/打开目录均复验；旧 `T25-open-dir.png` 停在 game 根，已用真实 open 端点补证。证据 `docs/evidence/T-39-20261210-*`；T-25 完成 |

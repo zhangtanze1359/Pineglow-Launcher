@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-11T00:30:47.973Z",
+  "generated": "2026-12-11T00:50:21.950Z",
   "source": "dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs",
   "routes": [
     {
@@ -469,6 +469,12 @@
       "method": "GET",
       "segments": "4",
       "label": "账号皮肤图"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "4",
+      "label": "账号披风图"
     },
     {
       "kind": "Exact",

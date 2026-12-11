@@ -176,6 +176,13 @@ SG.api = (() => {
 		capeCount: a.capeCount || 0,
 		skinUrl: a.skinUrl || '',
 		skinModel: a.skinModel || 'classic',
+		// T-27：披风预览要原始 url（由本地代理取图）与启用状态；alias 为空时前端自己编号。
+		capes: (a.capes || []).map(c => ({
+			id: c.id || c.capeId || '',
+			alias: c.alias || '',
+			url: c.url || '',
+			active: !!c.isActive,
+		})),
 		selected: a.id === selectedId,
 		skins: (a.skins && a.skins.length ? a.skins : (a.skinUrl ? [{ id: a.id + '-skin', name: a.userName + ' 的皮肤', url: a.skinUrl, model: a.skinModel || 'classic', colors: { head: '#f0b98a', body: '#e8714f', arm: '#e8714f', leg: '#3d5a80' } }] : [])).map(s => ({
 			id: s.id || s.skinId,
@@ -192,6 +199,8 @@ SG.api = (() => {
 			id: c.id || c.capeId,
 			name: c.alias || c.name || '披风',
 			alias: c.alias || '',
+			// T-27：url 一并带出。前端不直接用它做 <img src>，只作为「有没有纹理」的判据。
+			url: c.url || '',
 			active: !!c.isActive,
 		})));
 		return capes;
