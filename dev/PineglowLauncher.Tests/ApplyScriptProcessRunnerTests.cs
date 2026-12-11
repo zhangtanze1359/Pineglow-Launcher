@@ -16,6 +16,11 @@ namespace Pineglow.Launcher.Tests;
 ///   - Windows：复制 cmd.exe，用 ping 挂住；
 ///   - Unix：复制 /bin/sleep，直接 sleep 挂住；
 ///   - 阻塞进程报告：Windows 用 tasklist，Unix 用 ps。
+///
+/// T-56 第二个坑（CI run 48818903871 暴露）：Linux 的 <c>comm</c> 由内核截到 **15 字符**，
+/// 长 GUID 名只剩前缀；而且刚 spawn 的子进程在 exec 完成前 <c>/proc/&lt;pid&gt;/cmdline</c>
+/// 可能为空，立即查 ps 会得到“未列出”。所以：镜像名统一取 **≤ 15 字符**（comm 能完整匹配），
+/// 断言前做**有界可见性等待**，不用“spawn 返回即可见”的假设。
 /// </summary>
 public sealed class ApplyScriptProcessRunnerTests : IDisposable
 {
@@ -28,7 +33,9 @@ public sealed class ApplyScriptProcessRunnerTests : IDisposable
 	{
 		Directory.CreateDirectory(_dir);
 		// 唯一镜像名，避免撞上机器上真实进程。
-		_blockerImage = "pg-t54-blocker-" + Guid.NewGuid().ToString("N").Substring(0, 8) + (OperatingSystem.IsWindows() ? ".exe" : "");
+		// T-56：Unix 的 comm 上限 15 字符（"pgt54blk" + 6 位十六进制 = 14），Windows 不限制但保持同一长度。
+		string suffix = Guid.NewGuid().ToString("N").Substring(0, 6);
+		_blockerImage = "pgt54blk" + suffix + (OperatingSystem.IsWindows() ? ".exe" : string.Empty);
 		string target = Path.Combine(_dir, _blockerImage);
 		if (OperatingSystem.IsWindows())
 		{
@@ -64,7 +71,15 @@ public sealed class ApplyScriptProcessRunnerTests : IDisposable
 	[Fact]
 	public void DescribeBlockingProcesses_NamesTheRunningImage()
 	{
-		string report = ApplyScriptProcessRunner.DescribeBlockingProcesses(_blockerImage);
+		// T-56：spawn 返回不等于进程已可观测（exec 完成前 cmdline 可能为空），CI 上立即查会拿到
+		// “未列出”。这里做**有界等待**（最多 5 秒），而不是假设时序。
+		string report = string.Empty;
+		for (int i = 0; i < 50; i++)
+		{
+			report = ApplyScriptProcessRunner.DescribeBlockingProcesses(_blockerImage);
+			if (report.Contains(_blockerImage, StringComparison.OrdinalIgnoreCase)) return;
+			Thread.Sleep(100);
+		}
 
 		Assert.Contains(_blockerImage, report, StringComparison.OrdinalIgnoreCase);
 	}
