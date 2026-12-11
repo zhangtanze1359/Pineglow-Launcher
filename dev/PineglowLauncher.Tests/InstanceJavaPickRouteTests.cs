@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Net.Http;
+using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Pineglow.Launcher.Models;
@@ -79,6 +80,51 @@ public sealed class InstanceJavaPickRouteTests : IAsyncLifetime
 			if (inst.GetProperty("id").GetString() == id) return inst.GetProperty("javaPath").GetString() ?? string.Empty;
 		}
 		return "<missing>";
+	}
+
+	/// <summary>发一段**原始**请求体（空串 / 非 JSON / 数组等），不走对象序列化。</summary>
+	private async Task<(int Status, string Body)> SendRawBodyAsync(string raw)
+	{
+		using var req = new HttpRequestMessage(HttpMethod.Post, $"/api/instances/{InstanceId}/pick-java");
+		req.Content = new StringContent(raw, Encoding.UTF8, "application/json");
+		req.Headers.Add("X-Pineglow-Token", _harness.SessionToken);
+		using HttpResponseMessage resp = await _harness.Client.SendAsync(req);
+		return ((int)resp.StatusCode, await resp.Content.ReadAsStringAsync());
+	}
+
+	[Fact]
+	public async Task PickJava_EmptyBody_Returns400InsteadOf500()
+	{
+		// T-51：空 body 原本被 JsonDocument.Parse 抛 JsonException → 路由兜底 500 + 原始异常文本。
+		var (status, body) = await _harness.SendAsync(HttpMethod.Post, $"/api/instances/{InstanceId}/pick-java", body: null);
+
+		Assert.Equal(400, status);
+		using JsonDocument json = JsonDocument.Parse(body);
+		Assert.False(json.RootElement.GetProperty("ok").GetBoolean());
+		Assert.Contains("JSON", json.RootElement.GetProperty("message").GetString() ?? string.Empty);
+	}
+
+	[Fact]
+	public async Task PickJava_NonJsonBody_Returns400InsteadOf500()
+	{
+		var (status, body) = await SendRawBodyAsync("this is not json at all");
+
+		Assert.Equal(400, status);
+		using JsonDocument json = JsonDocument.Parse(body);
+		Assert.False(json.RootElement.GetProperty("ok").GetBoolean());
+		Assert.Contains("JSON", json.RootElement.GetProperty("message").GetString() ?? string.Empty);
+	}
+
+	[Fact]
+	public async Task PickJava_JsonArrayBody_Returns400BecauseBodyMustBeObject()
+	{
+		// 合法 JSON 但不是对象：JsonUtil.GetString 会返回 null，旧逻辑会默默按 file 模式开对话框。
+		var (status, body) = await SendRawBodyAsync("[\"file\"]");
+
+		Assert.Equal(400, status);
+		using JsonDocument json = JsonDocument.Parse(body);
+		Assert.False(json.RootElement.GetProperty("ok").GetBoolean());
+		Assert.Contains("对象", json.RootElement.GetProperty("message").GetString() ?? string.Empty);
 	}
 
 	[Fact]

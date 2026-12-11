@@ -313,9 +313,8 @@ public class UpdateRecoveryTests
 		psi.RedirectStandardOutput = true;
 		psi.RedirectStandardError = true;
 
-		using Process proc = Process.Start(psi)!;
-		string output = proc.StandardOutput.ReadToEnd() + proc.StandardError.ReadToEnd();
-		proc.WaitForExit(30000);
+		// T-54：同 UpdateApplyScriptPathTests——带超时的 runner，避免真宿主占着镜像名时白等 300 秒。
+		string output = ApplyScriptProcessRunner.Run(psi, System.IO.Path.GetFileName(targetPath));
 
 		return new ApplyOutcome(
 			output,

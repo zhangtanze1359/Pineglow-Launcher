@@ -233,11 +233,38 @@ public static partial class LocalApiService
 					throw new InvalidOperationException("Java 路径必须是完整路径。");
 				}
 				string fullJava = Path.GetFullPath(javaPath);
-				if (!File.Exists(fullJava))
+
+				// T-52：与手选 Java（pick-java）同一口径。
+				// 原来只查 File.Exists，任意 exe（如 notepad.exe）都能被存成 javaPath，
+				// 直到点启动才报错。现在要求真的能跑 -version 识别出版本，
+				// 且主版本与实例所需一致（实例未关联版本时只验可执行性）。
+				//
+				// 只在**值真的变了**时重验：前端设置抽屉每次保存都会回传当前 javaPath，
+				// 若每次都跑 java -version，既慢，又会让“JDK 被卸了但用户只想改个名字”无法保存。
+				// 旧值保持原样（启动路径已有兼容性检查与明确报错）。
+				if (!string.Equals(instance.JavaPath, fullJava, StringComparison.OrdinalIgnoreCase))
 				{
-					throw new InvalidOperationException("Java 可执行文件不存在：" + fullJava);
+					JavaInstallation? installation = await JavaLocator.ResolvePickedAsync(fullJava, LauncherLog.Info);
+					if (installation == null)
+					{
+						throw new InvalidOperationException(
+							"所选文件不是可用的 Java：无法运行或识别不出版本。请选择 java.exe / javaw.exe，或清空此项以跟随全局设置。");
+					}
+					if (!string.IsNullOrWhiteSpace(instance.MinecraftVersion))
+					{
+						int required = JavaVersionMatcher.GetRequiredJavaMajor(instance.MinecraftVersion, ResolveGameDirectory(config, instance));
+						if (!JavaVersionMatcher.IsCompatible(installation.VersionMajor, required))
+						{
+							throw new InvalidOperationException(
+								$"所选 Java 为 Java {installation.VersionMajor}（{installation.VersionText}），但该实例需要 Java {required}。未保存，原配置保持不变。");
+						}
+					}
+					instance.JavaPath = installation.JavaPath;
 				}
-				instance.JavaPath = fullJava;
+				else
+				{
+					instance.JavaPath = fullJava;
+				}
 			}
 		}
 

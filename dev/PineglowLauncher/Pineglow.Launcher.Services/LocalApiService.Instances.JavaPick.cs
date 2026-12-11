@@ -21,8 +21,16 @@ public static partial class LocalApiService
 	/// </summary>
 	private static async Task HandlePickInstanceJavaAsync(HttpListenerRequest request, HttpListenerResponse response, string instanceId)
 	{
-		using JsonDocument body = await ReadBodyAsync(request);
-		string modeText = JsonUtil.GetString(body.RootElement, "mode")?.Trim() ?? "file";
+		// T-51：空 body / 非 JSON / 非对象 JSON 都是**调用方错误**，必须 400。
+		// 原实现直接把 JsonDocument.Parse 的异常抛给路由兜底 catch → 500 + 原始异常文本。
+		var (body, bodyError) = await TryReadJsonObjectAsync(request);
+		if (body == null)
+		{
+			await WriteJsonAsync(response, 400, new { ok = false, message = bodyError });
+			return;
+		}
+		using JsonDocument doc = body;
+		string modeText = JsonUtil.GetString(doc.RootElement, "mode")?.Trim() ?? "file";
 		JavaPickMode mode;
 		if (modeText.Equals("file", StringComparison.OrdinalIgnoreCase))
 		{
@@ -96,5 +104,33 @@ public static partial class LocalApiService
 			cancelled = false,
 			java = new { path = installation.JavaPath, versionMajor = installation.VersionMajor, versionText = installation.VersionText, vendor = installation.Vendor }
 		});
+	}
+
+	/// <summary>
+	/// 读一个 JSON **对象** body；空 body / 非法 JSON / 非对象都返回 null + 可读原因。
+	/// 供需要严格 body 形状的接口使用（调用方错误不该落成 500）。
+	/// </summary>
+	private static async Task<(JsonDocument? Body, string? Error)> TryReadJsonObjectAsync(HttpListenerRequest request)
+	{
+		JsonDocument doc;
+		try
+		{
+			doc = await ReadBodyAsync(request);
+		}
+		catch (JsonException)
+		{
+			return (null, "请求体不是合法 JSON；pick-java 需要 {\"mode\":\"file\"} 或 {\"mode\":\"folder\"}。");
+		}
+		catch (InvalidOperationException ex)
+		{
+			return (null, ex.Message);
+		}
+
+		if (doc.RootElement.ValueKind != JsonValueKind.Object)
+		{
+			doc.Dispose();
+			return (null, "请求体必须是 JSON 对象。");
+		}
+		return (doc, null);
 	}
 }
