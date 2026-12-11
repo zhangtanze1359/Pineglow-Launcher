@@ -67,9 +67,12 @@ internal static class ApplyScriptProcessRunner
 				}
 				: new ProcessStartInfo("ps")
 				{
-					// T-56：Ubuntu CI 也会跑这套测试，没有 tasklist；用 ps 列出 PID 与完整命令行，
-					// 再按镜像名过滤（comm 会被截断到 15 字符，args 不会）。
-					Arguments = "-eo pid=,args=",
+					// T-56：Ubuntu CI 也会跑这套测试，没有 tasklist；用 ps 列出 PID + comm + 完整命令行。
+					// 两个平台差异必须在这里处理：
+					//   1. Linux 的 comm 由内核截到 15 字符（长 GUID 名只剩前缀），所以**调用方要用 ≤15 的名字**；
+					//   2. ps 默认按屏宽截断，加 -ww 才是无限宽（CI 非 tty 时默认宽度不一定等于无限）；
+					//      同时列出 comm，即使 args 因 exec 尚未完成暂时为空，短名字仍能命中 comm。
+					Arguments = "-ww -eo pid=,comm=,args=",
 					UseShellExecute = false,
 					CreateNoWindow = true,
 					RedirectStandardOutput = true,
