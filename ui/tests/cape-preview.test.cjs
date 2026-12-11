@@ -1,8 +1,9 @@
 'use strict';
 /* T-27 披风预览：纯函数与 HTML 结构断言。
  *
- * 这里只测「不碰网络、不碰 WebView」的部分：capeImageUrl 的编码、
+ * 这里只测「不碰网络、不碰 WebView」的部分：capeImageUrl 的编码与 mock 数据 URI、
  * capeLabel 的 alias/编号回退、renderCapeStrip 的空态 / 有内容 / authlib 提示、
+ * 线格式 isActive 与归一化 active 两种形状都能标「当前」、
  * 以及 alias 里的 HTML 必须被转义（披风名是远端字符串，不能当可信内容）。
  *
  * 真实取图（64×32 PNG、1 MiB 上限、超时/502/504）在 C# 的 CapePreviewTests
@@ -16,7 +17,7 @@ const vm = require('node:vm');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 
-function loadUi(token) {
+function loadUi(token, apiMode) {
 	const ctx = {
 		console,
 		encodeURIComponent,
@@ -34,7 +35,7 @@ function loadUi(token) {
 		},
 	};
 	ctx.window = ctx;
-	ctx.SG = { apiToken: token };
+	ctx.SG = { apiToken: token, apiMode: apiMode || 'live' };
 	vm.createContext(ctx);
 	for (const file of ['i18n.js', 'skin-visuals.js', 'settings.js']) {
 		const src = fs.readFileSync(path.join(ROOT, 'ui', 'js', file), 'utf8');
@@ -47,10 +48,24 @@ const ctx = loadUi('tok en/+');
 const core = ctx.SG.settings.core;
 const visuals = ctx.SG.skinVisuals.core;
 
+const mockCtx = loadUi('tok', 'mock');
+const mockCore = mockCtx.SG.settings.core;
+
 test('capeImageUrl：账号 id 与 token 都被 URL 编码', () => {
 	const url = core.capeImageUrl('u 2/周', 3);
 	assert.match(url, /^\/api\/accounts\/u%202%2F%E5%91%A8\/cape-image\?index=3&token=/);
 	assert.ok(url.endsWith('token=tok%20en%2F%2B'), url);
+});
+
+test('capeImageUrl：mock 模式给内联 SVG 数据 URI，不拼会 404 的 /api/ 路径', () => {
+	const url = mockCore.capeImageUrl('u2', 0);
+	assert.ok(url.startsWith('data:image/svg+xml;charset=utf-8,'), url);
+	assert.doesNotMatch(url, /\/api\//);
+});
+
+test('mockCapeThumbUri：颜色按序号轮换，同一序号稳定、不同序号不同', () => {
+	assert.equal(mockCore.mockCapeThumbUri(0), mockCore.mockCapeThumbUri(6), '6 个一循环');
+	assert.notEqual(mockCore.mockCapeThumbUri(0), mockCore.mockCapeThumbUri(1));
 });
 
 test('capeLabel：alias 优先，空 alias 回退成「披风 N」', () => {
@@ -154,4 +169,32 @@ test('renderCapeStrip：名称有 title，长名靠 CSS 省略而不是撑宽', 
 	});
 	assert.match(html, /class="cape-name" title="/);
 	assert.ok(html.includes(long), '完整名称必须保留在 title 里');
+});
+
+test('renderCapeStrip：线格式 isActive（未归一化，如 mock 夹具）也能标「当前」', () => {
+	const html = core.renderCapeStrip({
+		id: 'u2',
+		userName: 'Pineglow_Dev',
+		type: 'microsoft',
+		capes: [
+			{ id: 'cp1', alias: '周年纪念披风', url: 'https://textures.example.com/1', isActive: true },
+			{ id: 'cp2', alias: '', url: 'https://textures.example.com/2', isActive: false },
+		],
+	});
+	assert.equal((html.match(/class="cape-badge"/g) || []).length, 1);
+});
+
+test('renderCapeStrip：mock 模式下缩略图用数据 URI，不指向 /api/ 路由', () => {
+	const html = mockCore.renderCapeStrip({
+		id: 'u2',
+		userName: 'Pineglow_Dev',
+		type: 'microsoft',
+		capes: [
+			{ id: 'cp1', alias: '周年纪念披风', url: 'https://textures.example.com/1', isActive: true },
+			{ id: 'cp2', alias: '', url: 'https://textures.example.com/2', isActive: false },
+		],
+	});
+	assert.match(html, /data:image\/svg\+xml;charset=utf-8,/);
+	assert.doesNotMatch(html, /\/api\/accounts\//);
+	assert.equal((html.match(/class="cape-badge"/g) || []).length, 1, '徽章同时必须可见');
 });

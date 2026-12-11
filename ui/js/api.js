@@ -402,6 +402,9 @@ SG.api = (() => {
 				instanceId: res.instanceId,
 				autoBackupOnExit: !!res.autoBackupOnExit,
 				instance: res.instance ? mapInstance(res.instance, res.instance.id) : null,
+				// T-52：失败原因透传（HTTP 非 2xx 走 _req 的 err.payload，这里只透传 200 体内的）
+				message: res.message || '',
+				error: res.error || '',
 			};
 		},
 		/**
