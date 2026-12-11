@@ -1013,14 +1013,25 @@ function menuHeadHtml(inst) {
 	return `<div class="menu-head"><div class="menu-title">${esc(inst.name)}</div><div class="menu-sub">Minecraft ${esc(inst.version || '—')} · ${esc(inst.loader || 'Vanilla')}</div></div>`;
 }
 
+/* 导出启动脚本只允许离线账号：脚本会把 --accessToken 写进文件，在线账号等于泄露令牌。
+ * 服务端 /export-script 同样拒绝（409 online_account）；这里只负责按钮置灰与原因文案。 */
+function exportScriptAvailability(accountMode) {
+	const mode = String(accountMode == null ? '' : accountMode).trim().toLowerCase();
+	const allowed = mode === '' || mode === 'offline';
+	return { allowed, reasonKey: allowed ? '' : 'inst.exportScriptOnline' };
+}
+
 /* 实例操作菜单（锚定「⋯」，无锚点时居中兜底） */
 function openInstanceMenu(inst, anchor) {
+	const scriptExport = exportScriptAvailability(STATE && STATE.config ? STATE.config.accountMode : 'offline');
 	openMenuPanel(anchor, `
 		${menuHeadHtml(inst)}
 		<div class="menu-list">
 			<button class="menu-item" role="menuitem" id="mSettings">${esc(t('iset.open'))}</button>
 			<button class="menu-item" role="menuitem" id="mDuplicate">${esc(t('inst.duplicate'))}</button>
 			<button class="menu-item" role="menuitem" id="mExport">${esc(t('inst.export'))}</button>
+			<button class="menu-item" role="menuitem" id="mExportScript"${scriptExport.allowed ? '' : ' disabled aria-disabled="true"'}>${esc(t('inst.exportScript'))}</button>
+			${scriptExport.allowed ? '' : `<div class="menu-sub">${esc(t('inst.exportScriptOnline'))}</div>`}
 			<button class="menu-item" role="menuitem" id="mLoader">${esc(t('inst.installLoader'))}</button>
 			<button class="menu-item" role="menuitem" id="mRepair">${esc(t('inst.repair'))}</button>
 			<button class="menu-item" role="menuitem" id="mMods">${esc(t('inst.manageMods'))}</button>
@@ -1094,6 +1105,33 @@ function openInstanceMenu(inst, anchor) {
 				if (exportBtn.isConnected) { exportBtn.disabled = false; exportBtn.textContent = t('inst.export'); }
 			}
 		};
+		// T-26：导出启动脚本（仅离线账号；在线账号按钮已在模板里置灰并给出原因）。
+		const scriptBtn = document.getElementById('mExportScript');
+		if (scriptBtn && scriptExport.allowed) {
+			scriptBtn.onclick = async () => {
+				if (scriptBtn.disabled) return;
+				scriptBtn.disabled = true;
+				const label = scriptBtn.textContent;
+				scriptBtn.textContent = t('inst.exportScripting');
+				try {
+					const res = await SG.api.exportScript(inst.id);
+					const url = URL.createObjectURL(res.blob);
+					const a = document.createElement('a');
+					a.href = url;
+					a.download = res.fileName || (inst.name + '.bat');
+					document.body.appendChild(a);
+					a.click();
+					document.body.removeChild(a);
+					setTimeout(() => URL.revokeObjectURL(url), 4000);
+					closeMenuPanel();
+					toast(t('inst.exportScriptDone', { name: res.fileName || inst.name }));
+				} catch (err) {
+					toast(t('inst.exportScriptFailed') + (err.message || t('common.unknownError')), 8000);
+				} finally {
+					if (scriptBtn.isConnected) { scriptBtn.disabled = false; scriptBtn.textContent = label; }
+				}
+			};
+		}
 		document.getElementById('mMods').onclick = () => { closeMenuPanel(); openModManager(inst); };
 		document.getElementById('mPacks').onclick = () => { closeMenuPanel(); openPackManager(inst); };
 		document.getElementById('mDiagnose').onclick = () => { closeMenuPanel(); openAiDiagnose(inst); };
@@ -4804,6 +4842,7 @@ SG.__test__ = {
 	// 纯函数区（无 DOM / 无网络 / 无状态）：一个字符改错就静默出错，必须能直测。
 	// 仅在同一 __test__ 对象里增加引用，不改任何运行时行为；生产路径不引用 SG.__test__。
 	esc,
+	exportScriptAvailability,
 	loaderColor,
 	firstLetter,
 	uiText,

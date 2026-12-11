@@ -1,9 +1,12 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Reflection;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using Pineglow.Launcher.Models;
 using Pineglow.Launcher.Services;
@@ -432,6 +435,55 @@ public class VersionDeleteRouteTests
 		}
 	}
 
+	/// <summary>
+	/// 删除守卫读取的是 <c>DownloadTasks</c> 的实时快照，但测试不应真的起一个网络下载。
+	/// 这里用反射短暂塞入一个同版本的假任务，只验证 409 分支；任务对象在 Dispose 时移除。
+	/// </summary>
+	private sealed class FakeDownloadTaskScope : IDisposable
+	{
+		private readonly IList _tasks;
+		private readonly object _entry;
+
+		public FakeDownloadTaskScope(IList tasks, object entry)
+		{
+			_tasks = tasks;
+			_entry = entry;
+		}
+
+		public void Dispose()
+		{
+			try { _tasks.Remove(_entry); } catch { }
+		}
+	}
+
+	private static FakeDownloadTaskScope AddFakeDownloadTask(string versionId, string gameDir, string status)
+	{
+		FieldInfo tasksField = typeof(LocalApiService).GetField("DownloadTasks", BindingFlags.NonPublic | BindingFlags.Static)
+			?? throw new InvalidOperationException("LocalApiService.DownloadTasks 不存在");
+		IList tasks = (IList)(tasksField.GetValue(null)
+			?? throw new InvalidOperationException("LocalApiService.DownloadTasks 为 null"));
+		Type entryType = typeof(LocalApiService).GetNestedType("DownloadTaskEntry", BindingFlags.NonPublic)
+			?? throw new InvalidOperationException("LocalApiService.DownloadTaskEntry 不存在");
+		object entry = Activator.CreateInstance(entryType, nonPublic: true)
+			?? throw new InvalidOperationException("无法创建 DownloadTaskEntry");
+
+		SetEntryField(entryType, entry, "Id", "fake-" + Guid.NewGuid().ToString("N"));
+		SetEntryField(entryType, entry, "VersionId", versionId);
+		SetEntryField(entryType, entry, "Status", status);
+		SetEntryField(entryType, entry, "GameDirectory", gameDir);
+		SetEntryField(entryType, entry, "Message", "测试占位");
+		SetEntryField(entryType, entry, "StartedAt", DateTimeOffset.Now);
+		tasks.Add(entry);
+		return new FakeDownloadTaskScope(tasks, entry);
+	}
+
+	private static void SetEntryField(Type type, object entry, string name, object value)
+	{
+		FieldInfo field = type.GetField(name, BindingFlags.Public | BindingFlags.Instance)
+			?? throw new InvalidOperationException("DownloadTaskEntry." + name + " 不存在");
+		field.SetValue(entry, value);
+	}
+
 	[Fact]
 	public async Task Delete_UnknownVersion_ReturnsStructured404()
 	{
@@ -526,6 +578,122 @@ public class VersionDeleteRouteTests
 		{
 			RunningInstanceRegistry.AbortLaunch(fx.InstanceId);
 		}
+	}
+
+	[Fact]
+	public async Task Delete_ConcurrentDownloadAfterGateRelease_LeavesNoActiveTaskOrFiles()
+	{
+		using var fx = new VersionDeleteFixture();
+		using var entered = new ManualResetEventSlim();
+		using var release = new ManualResetEventSlim();
+		using var handler = new FailingDownloadHandler();
+		using var http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(10) };
+		var outbound = new OutboundHttp();
+		using var apiScope = outbound.OverrideApiClient(http);
+		LocalApiService.AfterDownloadGateReleaseForTest = () =>
+		{
+			entered.Set();
+			release.Wait(TimeSpan.FromSeconds(10));
+		};
+		try
+		{
+			await using var h = await LocalApiTestHarness.StartAsync(
+				fx.Config,
+				d => new HostDependencies(d.Store, d.Roots, outbound));
+			Task<(int, string)> deleteTask = h.SendAsync(HttpMethod.Delete, "/api/versions/1.20.4");
+			Assert.True(entered.Wait(TimeSpan.FromSeconds(10)), "删除请求没有到达 seam");
+
+			(int downloadStatus, string downloadBody) = await h.SendAsync(
+				HttpMethod.Post,
+				"/api/versions/download",
+				new { versionId = "1.20.4" });
+			Assert.Equal(200, downloadStatus);
+
+			release.Set();
+			(int deleteStatus, string deleteBody) = await deleteTask;
+			_out.WriteLine($"[vdel-race] delete={deleteStatus} body={deleteBody} download={downloadBody}");
+			Assert.Equal(200, deleteStatus);
+
+			string? terminal = await WaitDownloadTerminalAsync(h, "1.20.4", TimeSpan.FromSeconds(15));
+			Assert.Equal("failed", terminal);
+			Assert.False(Directory.Exists(fx.VersionDir("1.20.4")), "删除完成后版本目录必须消失");
+		}
+		finally
+		{
+			LocalApiService.AfterDownloadGateReleaseForTest = null;
+			release.Set();
+			RemoveDownloadTasksForVersion("1.20.4");
+		}
+	}
+
+	private static async Task<string?> WaitDownloadTerminalAsync(LocalApiTestHarness h, string versionId, TimeSpan timeout)
+	{
+		DateTime deadline = DateTime.UtcNow + timeout;
+		while (DateTime.UtcNow < deadline)
+		{
+			(int status, string body) = await h.SendAsync(HttpMethod.Get, "/api/downloads");
+			if (status != 200) throw new InvalidOperationException("/api/downloads 返回 " + status);
+			using JsonDocument doc = JsonDocument.Parse(body);
+			if (doc.RootElement.TryGetProperty("tasks", out JsonElement tasks) && tasks.ValueKind == JsonValueKind.Array)
+			{
+				foreach (JsonElement task in tasks.EnumerateArray())
+				{
+					if (!string.Equals(task.TryGetProperty("versionId", out JsonElement id) ? id.GetString() : null, versionId, StringComparison.OrdinalIgnoreCase))
+						continue;
+					string? state = task.TryGetProperty("status", out JsonElement value) ? value.GetString() : null;
+					if (state is "failed" or "completed") return state;
+				}
+			}
+			await Task.Delay(50);
+		}
+		return null;
+	}
+
+	private static void RemoveDownloadTasksForVersion(string versionId)
+	{
+		FieldInfo tasksField = typeof(LocalApiService).GetField("DownloadTasks", BindingFlags.NonPublic | BindingFlags.Static)
+			?? throw new InvalidOperationException("LocalApiService.DownloadTasks 不存在");
+		IList tasks = (IList)(tasksField.GetValue(null)
+			?? throw new InvalidOperationException("LocalApiService.DownloadTasks 为 null"));
+		for (int i = tasks.Count - 1; i >= 0; i--)
+		{
+			object? entry = tasks[i];
+			FieldInfo? version = entry?.GetType().GetField("VersionId", BindingFlags.Public | BindingFlags.Instance);
+			if (version?.GetValue(entry) is string id && string.Equals(id, versionId, StringComparison.OrdinalIgnoreCase))
+			{
+				tasks.RemoveAt(i);
+			}
+		}
+	}
+
+	private sealed class FailingDownloadHandler : HttpMessageHandler
+	{
+		protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+		{
+			return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.ServiceUnavailable)
+			{
+				RequestMessage = request,
+				Content = new StringContent("test download failure")
+			});
+		}
+	}
+
+	[Theory]
+	[InlineData("queued")]
+	[InlineData("downloading")]
+	[InlineData("paused")]
+	public async Task Delete_VersionWithMatchingDownloadTask_Returns409AndKeepsDirectory(string status)
+	{
+		using var fx = new VersionDeleteFixture();
+		using var fakeTask = AddFakeDownloadTask("1.20.4", fx.Root, status);
+		await using var h = await LocalApiTestHarness.StartAsync(fx.Config);
+
+		(int statusCode, string body) = await h.SendAsync(HttpMethod.Delete, "/api/versions/1.20.4");
+		_out.WriteLine($"[vdel] download {status} -> {statusCode} body={body}");
+
+		Assert.Equal(409, statusCode);
+		Assert.Equal("version_downloading", Code(body));
+		Assert.True(Directory.Exists(fx.VersionDir("1.20.4")), "下载中的版本不得删除");
 	}
 
 	[Fact]

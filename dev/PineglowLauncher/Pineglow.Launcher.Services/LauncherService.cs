@@ -166,7 +166,30 @@ public sealed class LauncherService
 		{
 			throw new InvalidOperationException("已登录账号不能导出启动脚本，因为脚本会泄露登录令牌。请改用启动器启动游戏。");
 		}
-		await File.WriteAllTextAsync(outputPath, (await BuildCommandAsync(profile, ct)).ToScript(), Encoding.UTF8, ct);
+		// T-26（W1）：先构建命令再落盘；写盘走 `.partial` + 原子改名。
+		// 构建抛错（版本缺失/客户端 jar 缺失）不会创建任何文件；写盘中途失败也不会在
+		// 目标路径留下"半截脚本"被用户当成可用文件。
+		string script = (await BuildCommandAsync(profile, ct)).ToScript();
+		string partial = outputPath + ".partial";
+		try
+		{
+			await File.WriteAllTextAsync(partial, script, Encoding.UTF8, ct);
+			File.Move(partial, outputPath, overwrite: true);
+		}
+		catch
+		{
+			try
+			{
+				if (File.Exists(partial))
+				{
+					File.Delete(partial);
+				}
+			}
+			catch
+			{
+			}
+			throw;
+		}
 		if (!OperatingSystem.IsWindows())
 		{
 			try

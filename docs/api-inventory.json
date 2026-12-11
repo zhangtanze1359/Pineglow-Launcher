@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-10T18:02:10.076Z",
+  "generated": "2026-12-11T00:30:47.973Z",
   "source": "dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs",
   "routes": [
     {
@@ -127,6 +127,12 @@
       "method": "GET",
       "segments": "4",
       "label": "导出实例"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "4",
+      "label": "导出启动脚本"
     },
     {
       "kind": "Exact",
