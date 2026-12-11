@@ -72,6 +72,13 @@ public sealed class InstanceJavaPickRouteTests : IAsyncLifetime
 		return target;
 	}
 
+	/// <summary>
+	/// T-56：解析器按平台找可执行文件名（<c>JavaLocator.JavaExeName()</c>：Windows 是
+	/// <c>java.exe</c>，Unix 是 <c>java</c>）。先前 folder-mode 两条用例无论平台都写
+	/// <c>java.exe</c>，Ubuntu CI 上自然找不到 → 400。测试必须跟解析器同口径。
+	/// </summary>
+	private static string JavaExeName => OperatingSystem.IsWindows() ? "java.exe" : "java";
+
 	private static string SavedJavaPath(string body, string id)
 	{
 		using JsonDocument json = JsonDocument.Parse(body);
@@ -177,7 +184,7 @@ public sealed class InstanceJavaPickRouteTests : IAsyncLifetime
 	[Fact]
 	public async Task PickJava_FolderMode_StandardJdkDirectory_ResolvesBinJavaAndSaves()
 	{
-		string probe = WriteProbe(Path.Combine("greenjdk", "bin"), "java.exe");
+		string probe = WriteProbe(Path.Combine("greenjdk", "bin"), JavaExeName);
 		NativeJavaPicker.Host = _ => Task.FromResult<string?>(Path.Combine(_root, "greenjdk"));
 
 		var (status, body) = await _harness.SendAsync(HttpMethod.Post, $"/api/instances/{InstanceId}/pick-java", new { mode = "folder" });
@@ -193,8 +200,9 @@ public sealed class InstanceJavaPickRouteTests : IAsyncLifetime
 	[Fact]
 	public async Task PickJava_FolderMode_NonStandardLayout_JavaAtDirectoryRoot_ResolvesAndSaves()
 	{
-		// 非标准目录 / 绿色版 JDK：java.exe 直接放在所选目录根（没有 bin 子目录）。
-		string probe = WriteProbe("portable-jre", "java.exe");
+		// 非标准目录 / 绿色版 JDK：可执行文件直接放在所选目录根（没有 bin 子目录）。
+		// T-56：文件名必须跟平台一致（java / java.exe），否则 Unix 上解析器找不到。
+		string probe = WriteProbe("portable-jre", JavaExeName);
 		NativeJavaPicker.Host = _ => Task.FromResult<string?>(Path.Combine(_root, "portable-jre"));
 
 		var (status, body) = await _harness.SendAsync(HttpMethod.Post, $"/api/instances/{InstanceId}/pick-java", new { mode = "folder" });
