@@ -68,9 +68,9 @@ public class UpdateApplyScriptPathTests
 		}
 
 		psi.Environment["PATH"] = string.Join(';', system32, windowsDir, Path.Combine(system32, "Wbem"));
-		using Process proc = Process.Start(psi)!;
-		string output = proc.StandardOutput.ReadToEnd() + proc.StandardError.ReadToEnd();
-		proc.WaitForExit(30000);
+		// T-54：ReadToEnd + WaitForExit(30s) 的组合挡不住脚本自身的 300 秒等待（ReadToEnd 先阻塞）。
+		// 统一走带超时的 runner：超时即杀进程树并报出阻塞镜像名。
+		string output = ApplyScriptProcessRunner.Run(psi, Path.GetFileName(target));
 
 		return new Outcome(
 			output,
