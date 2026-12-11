@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading.Tasks;
 using Pineglow.Launcher.Services;
 using Xunit.Sdk;
@@ -51,56 +54,122 @@ internal static class ApplyScriptProcessRunner
 		return SafeResult(stdout) + SafeResult(stderr);
 	}
 
-	/// <summary>用 tasklist（Windows）或 ps（Unix）列出占用目标镜像名的进程。CSV / args 均不截断长文件名。</summary>
+	/// <summary>
+	/// 列出占用目标镜像名的进程。
+	///
+	/// T-56：Unix 侧**不再依赖 ps**——GitHub runner 上 `ps` 连续两次给出错误结果
+	/// （名字 14 字符、spawn 后等 5 秒仍报“未列出”；同一次 run 里带 1.5s 等待的
+	/// 另一条用例却通过）。直接读 `/proc/<pid>/comm` 与 `/proc/<pid>/cmdline`：
+	/// 不经外部进程、不受 ps 输出格式/宽度/版本影响。
+	///
+	/// 匹配规则：comm 全文相等（内核上限 15 字符，调用方用≤15 的名字）
+	/// 或 cmdline 按 NUL 切开后任一段包含镜像名。
+	/// 未命中时返回诊断：扫到的 comm 候选 + ps 原始输出，方便下次定位。
+	/// </summary>
 	internal static string DescribeBlockingProcesses(string exeName)
+	{
+		return OperatingSystem.IsWindows()
+			? DescribeWindowsBlockingProcesses(exeName)
+			: DescribeUnixBlockingProcesses(exeName);
+	}
+
+	private static string DescribeWindowsBlockingProcesses(string exeName)
 	{
 		try
 		{
-			ProcessStartInfo psi = OperatingSystem.IsWindows()
-				? new ProcessStartInfo("tasklist.exe")
-				{
-					Arguments = "/FO CSV /NH /FI \"IMAGENAME eq " + exeName + "\"",
-					UseShellExecute = false,
-					CreateNoWindow = true,
-					RedirectStandardOutput = true,
-					RedirectStandardError = true
-				}
-				: new ProcessStartInfo("ps")
-				{
-					// T-56：Ubuntu CI 也会跑这套测试，没有 tasklist；用 ps 列出 PID + comm + 完整命令行。
-					// 两个平台差异必须在这里处理：
-					//   1. Linux 的 comm 由内核截到 15 字符（长 GUID 名只剩前缀），所以**调用方要用 ≤15 的名字**；
-					//   2. ps 默认按屏宽截断，加 -ww 才是无限宽（CI 非 tty 时默认宽度不一定等于无限）；
-					//      同时列出 comm，即使 args 因 exec 尚未完成暂时为空，短名字仍能命中 comm。
-					Arguments = "-ww -eo pid=,comm=,args=",
-					UseShellExecute = false,
-					CreateNoWindow = true,
-					RedirectStandardOutput = true,
-					RedirectStandardError = true
-				};
-			using Process proc = Process.Start(psi)!;
-			string raw = proc.StandardOutput.ReadToEnd() + proc.StandardError.ReadToEnd();
-			proc.WaitForExit(5000);
-
-			if (OperatingSystem.IsWindows())
+			var psi = new ProcessStartInfo("tasklist.exe")
 			{
-				string output = raw.Trim();
-				return string.IsNullOrWhiteSpace(output)
-					? "（tasklist 未列出该镜像：可能已退出，或镜像名与实际进程不符）"
-					: output;
-			}
-
-			string[] matches = raw.Split('\n', StringSplitOptions.RemoveEmptyEntries)
-				.Select(line => line.Trim())
-				.Where(line => line.Contains(exeName, StringComparison.Ordinal))
-				.ToArray();
-			return matches.Length == 0
-				? "（ps 未列出该镜像：可能已退出，或镜像名与实际进程不符）"
-				: string.Join(Environment.NewLine, matches);
+				Arguments = "/FO CSV /NH /FI \"IMAGENAME eq " + exeName + "\"",
+				UseShellExecute = false,
+				CreateNoWindow = true,
+				RedirectStandardOutput = true,
+				RedirectStandardError = true
+			};
+			using Process proc = Process.Start(psi)!;
+			string output = (proc.StandardOutput.ReadToEnd() + proc.StandardError.ReadToEnd()).Trim();
+			proc.WaitForExit(5000);
+			return string.IsNullOrWhiteSpace(output)
+				? "（tasklist 未列出该镜像：可能已退出，或镜像名与实际进程不符）"
+				: output;
 		}
 		catch (Exception ex)
 		{
-			return "（无法执行进程列表命令：" + ex.Message + "）";
+			return "（无法执行 tasklist：" + ex.Message + "）";
+		}
+	}
+
+	private static string DescribeUnixBlockingProcesses(string exeName)
+	{
+		var matches = new List<string>();
+		var comms = new List<string>();
+		try
+		{
+			foreach (string dir in Directory.EnumerateDirectories("/proc"))
+			{
+				string pid = Path.GetFileName(dir);
+				if (pid.Length == 0 || !char.IsDigit(pid[0])) continue;
+
+				string comm;
+				try { comm = File.ReadAllText(Path.Combine(dir, "comm")).Trim(); }
+				catch { continue; } // 进程已退出或无权读	
+				if (comm.Length == 0) continue;
+
+				string cmdline = string.Empty;
+				try
+				{
+					byte[] raw = File.ReadAllBytes(Path.Combine(dir, "cmdline"));
+					if (raw.Length > 0) cmdline = Encoding.UTF8.GetString(raw).Replace('\0', ' ').Trim();
+				}
+				catch { /* cmdline 读不到不影响 comm 匹配 */ }
+
+				bool hit = string.Equals(comm, exeName, StringComparison.Ordinal)
+					|| cmdline.Contains(exeName, StringComparison.Ordinal);
+				if (hit)
+				{
+					matches.Add($"{pid}\t{comm}\t{cmdline}");
+				}
+				else if (comms.Count < 60)
+				{
+					comms.Add(comm);
+				}
+			}
+		}
+		catch (Exception ex)
+		{
+			return "（读取 /proc 失败：" + ex.Message + "）";
+		}
+
+		if (matches.Count > 0) return string.Join(Environment.NewLine, matches);
+
+		string psRaw = TryRunPsForDiagnostics();
+		string candidates = string.Join(", ", comms.Distinct().Take(40));
+		return "（/proc 未列出镜像 " + exeName + "；扫到的 comm 候选："
+			+ (candidates.Length == 0 ? "<空>" : candidates)
+			+ "；ps 原始输出：" + (string.IsNullOrWhiteSpace(psRaw) ? "<空>" : psRaw.Trim()) + "）";
+	}
+
+	/// <summary>诊断用：仅当 /proc 未命中时才跑 ps，把原始输出带进失败消息。</summary>
+	private static string TryRunPsForDiagnostics()
+	{
+		try
+		{
+			var psi = new ProcessStartInfo("ps")
+			{
+				Arguments = "-ww -eo pid=,comm=,args=",
+				UseShellExecute = false,
+				CreateNoWindow = true,
+				RedirectStandardOutput = true,
+				RedirectStandardError = true
+			};
+			using Process proc = Process.Start(psi)!;
+			string raw = proc.StandardOutput.ReadToEnd() + proc.StandardError.ReadToEnd();
+			proc.WaitForExit(5000);
+			raw = raw.Trim();
+			return raw.Length <= 2000 ? raw : raw.Substring(0, 2000) + "…";
+		}
+		catch (Exception ex)
+		{
+			return "<ps 执行失败：" + ex.Message + ">";
 		}
 	}
 

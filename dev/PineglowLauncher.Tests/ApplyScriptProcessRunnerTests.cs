@@ -71,11 +71,22 @@ public sealed class ApplyScriptProcessRunnerTests : IDisposable
 	[Fact]
 	public void DescribeBlockingProcesses_NamesTheRunningImage()
 	{
-		// T-56：spawn 返回不等于进程已可观测（exec 完成前 cmdline 可能为空），CI 上立即查会拿到
-		// “未列出”。这里做**有界等待**（最多 5 秒），而不是假设时序。
+		// T-56：spawn 返回不等于进程已可观测（exec 完成前 cmdline 可能为空）；
+		// 而且 CI 上 ps 曾连续给出“未列出”，所以这里做**有界等待**并直接断言探测结果。
+		// 注意：失败消息必须**条件求值**——Process.ExitCode 在进程未退出时会抛异常，
+		// 写成插值字符串参数会被提前求值（本机就踩到过）。
+		if (_blocker!.HasExited)
+		{
+			Assert.Fail($"blocker 启动后立即退出（ExitCode={_blocker.ExitCode}）：镜像 {_blockerImage}");
+		}
+
 		string report = string.Empty;
 		for (int i = 0; i < 50; i++)
 		{
+			if (_blocker.HasExited)
+			{
+				Assert.Fail($"等待中 blocker 退出了（ExitCode={_blocker.ExitCode}）：镜像 {_blockerImage}");
+			}
 			report = ApplyScriptProcessRunner.DescribeBlockingProcesses(_blockerImage);
 			if (report.Contains(_blockerImage, StringComparison.OrdinalIgnoreCase)) return;
 			Thread.Sleep(100);
