@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading.Tasks;
 using Pineglow.Launcher.Services;
 using Xunit.Sdk;
@@ -43,36 +44,60 @@ internal static class ApplyScriptProcessRunner
 			string partial = (SafeResult(stdout) + SafeResult(stderr)).Trim();
 			throw new XunitException(
 				$"替换脚本在 {timeoutMs / 1000} 秒内没有结束，判定为失败（脚本会等待目标镜像「{targetExeName}」退出，"
-				+ $"自身上限 {UpdateService.MaxRunningProcessWaitIterations} 秒）。阻塞进程（tasklist）：{blockers}"
+				+ $"自身上限 {UpdateService.MaxRunningProcessWaitIterations} 秒）。阻塞进程：{blockers}"
 				+ (partial.Length == 0 ? string.Empty : $"；脚本已输出：{partial}"));
 		}
 
 		return SafeResult(stdout) + SafeResult(stderr);
 	}
 
-	/// <summary>用 tasklist 列出占用目标镜像名的进程（CSV，不截断长文件名）。</summary>
+	/// <summary>用 tasklist（Windows）或 ps（Unix）列出占用目标镜像名的进程。CSV / args 均不截断长文件名。</summary>
 	internal static string DescribeBlockingProcesses(string exeName)
 	{
 		try
 		{
-			var psi = new ProcessStartInfo("tasklist.exe")
-			{
-				Arguments = "/FO CSV /NH /FI \"IMAGENAME eq " + exeName + "\"",
-				UseShellExecute = false,
-				CreateNoWindow = true,
-				RedirectStandardOutput = true,
-				RedirectStandardError = true
-			};
+			ProcessStartInfo psi = OperatingSystem.IsWindows()
+				? new ProcessStartInfo("tasklist.exe")
+				{
+					Arguments = "/FO CSV /NH /FI \"IMAGENAME eq " + exeName + "\"",
+					UseShellExecute = false,
+					CreateNoWindow = true,
+					RedirectStandardOutput = true,
+					RedirectStandardError = true
+				}
+				: new ProcessStartInfo("ps")
+				{
+					// T-56：Ubuntu CI 也会跑这套测试，没有 tasklist；用 ps 列出 PID 与完整命令行，
+					// 再按镜像名过滤（comm 会被截断到 15 字符，args 不会）。
+					Arguments = "-eo pid=,args=",
+					UseShellExecute = false,
+					CreateNoWindow = true,
+					RedirectStandardOutput = true,
+					RedirectStandardError = true
+				};
 			using Process proc = Process.Start(psi)!;
-			string output = (proc.StandardOutput.ReadToEnd() + proc.StandardError.ReadToEnd()).Trim();
+			string raw = proc.StandardOutput.ReadToEnd() + proc.StandardError.ReadToEnd();
 			proc.WaitForExit(5000);
-			return string.IsNullOrWhiteSpace(output)
-				? "（tasklist 未列出该镜像：可能已退出，或镜像名与实际进程不符）"
-				: output;
+
+			if (OperatingSystem.IsWindows())
+			{
+				string output = raw.Trim();
+				return string.IsNullOrWhiteSpace(output)
+					? "（tasklist 未列出该镜像：可能已退出，或镜像名与实际进程不符）"
+					: output;
+			}
+
+			string[] matches = raw.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+				.Select(line => line.Trim())
+				.Where(line => line.Contains(exeName, StringComparison.Ordinal))
+				.ToArray();
+			return matches.Length == 0
+				? "（ps 未列出该镜像：可能已退出，或镜像名与实际进程不符）"
+				: string.Join(Environment.NewLine, matches);
 		}
 		catch (Exception ex)
 		{
-			return "（无法执行 tasklist：" + ex.Message + "）";
+			return "（无法执行进程列表命令：" + ex.Message + "）";
 		}
 	}
 
