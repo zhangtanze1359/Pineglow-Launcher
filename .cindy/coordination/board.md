@@ -58,7 +58,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-46 | 合入 `feat/l2-20261210` 后四道门复验并刷新基线（`c6c2522` / `ce711e8`） | L5 | done | **C# 门红、基线未刷**：`InstanceExportRouteTests.Export_ExistingInstance_ReturnsReadableMcmArchive` 在 `InstancePackTests.cs:496` 断言 `%TEMP%/pineglow-export-*.mcm` 前后一致失败（两次全量均复现、单跑通过）；前端 562 / CSS 133 / closure 通过；待 L2 修测试时序后再复跑 | `c6c2522` 合并 |
 | T-47 | 推送本地 `main` 到 `origin/main`（fast-forward，无 force）：`18b56e3..629853b`，84 个提交；`ls-remote` 与本地 HEAD 一致、`origin/main...main` = 0/0 | L4 | done | `git push origin main` 后 `git ls-remote origin main` 与本地 `HEAD` 一致、`rev-list --left-right --count origin/main...main` = 0/0；不动 tag、不触发 Release、不用 `--force`；失败原样回传 | 用户授权 |
 | T-53 | 其余三个自建 harness（AutoSelect/AiCancel/NewsFakeIp）切共享端口探测 | build | backlog | 与 LocalApiTestHarness 同口径，避免同类 TOCTOU | T-50 边界 |
-| T-56 | Linux CI 偶发 pick-java folder-mode 400（5f513b6 run 48800015852 两条失败，随后两次复跑绿） | build | backlog | 查可执行位/临时目录，补平台断言或重试 | v1.1.1 CI 观察 |
+| T-56 | Linux CI 偶发 pick-java folder-mode 400（5f513b6 run 48800015852 两条失败，随后两次复跑绿） | build | backlog | Ubuntu CI 连跑 3 次这两条全绿，且能解释 48800015852 的 400 根因（可执行位/临时目录/探针）；修复须带平台断言或重试，否则维持 open | v1.1.1 CI 观察 |
 | T-55 | 监控并复核 v1.1.0 Release（run 48690730432） | release | done | 六项：tag 树/资产/CDN/Gitee/consistency/--full | v1.1.0 |
 | T-54 | update-apply 测试加超时保护，避免遇到真宿主实例等 ~300s/条 | build | done | 超时即判失败并报阻塞进程，不无限等 | T-46 复验遗留 |
 | T-51 | pick-java 空 body/非 JSON → 500 且回原始异常，应 400 | build | done | 对齐错误语义，补测试 | T-49 观察 A |
