@@ -39,10 +39,9 @@ public class AiCancelAndRedirectTests
 
 		public LoopbackListener()
 		{
-			var l = new TcpListener(IPAddress.Loopback, 0);
-			l.Start();
-			Port = ((IPEndPoint)l.LocalEndpoint).Port;
-			l.Stop();
+			// T-53：假上游 listener 也走同一套端口探测（OS 临时端口 + Any 复验），
+			// 不再用“Loopback 试绑 → 关掉 → HttpListener 再绑”的先探测后绑定写法。
+			Port = TestPortAllocator.Acquire();
 			Listener = new HttpListener();
 			Listener.Prefixes.Add($"http://127.0.0.1:{Port}/");
 			Listener.Start();
@@ -463,13 +462,18 @@ public class AiCancelAndRedirectStep3Tests
 				scope.Dispose();
 				throw new InvalidOperationException("LocalApiService 已在运行；测试不能启动新端口。");
 			}
-			int port = await AcquirePortAsync();
-			LocalApiService.Start(port);
-			if (!LocalApiService.IsRunning || LocalApiService.Port != port)
+
+			// T-53：端口统一走 TestPortAllocator（OS 临时端口 + Any 复验 + 有界重试）。
+			int port;
+			try
+			{
+				port = await TestPortAllocator.StartLocalApiServiceAsync();
+			}
+			catch
 			{
 				if (LocalApiService.IsRunning) LocalApiService.Stop();
 				scope.Dispose();
-				throw new InvalidOperationException($"LocalApiService 启动失败；期望 {port}, 实际 {(LocalApiService.IsRunning ? LocalApiService.Port : -1)}");
+				throw;
 			}
 			return new TestHarness(initial, port, scope, startedHere: true, pre, roots, realDiagnosticsBefore);
 		}
@@ -538,26 +542,6 @@ public class AiCancelAndRedirectStep3Tests
 
 			if (firstError != null) throw firstError;
 		}
-
-		private static async Task<int> AcquirePortAsync()
-		{
-			int seed = Interlocked.Increment(ref _nextPortSeed) | 1;
-			for (int i = 0; i < 200; i++)
-			{
-				int p = 49000 + ((seed + i * 37) % 16000);
-				try
-				{
-					var listener = new TcpListener(IPAddress.Loopback, p);
-					listener.Start();
-					listener.Stop();
-					return p;
-				}
-				catch { }
-			}
-			throw new InvalidOperationException("找不到可用端口");
-		}
-
-		private static int _nextPortSeed = 100;
 	}
 
 	private sealed class RealConfigSnapshot : IEquatable<RealConfigSnapshot>

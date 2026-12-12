@@ -130,7 +130,6 @@ internal sealed class LocalApiTestHarness : IAsyncDisposable
 
 	private readonly RealConfigGuard _pre;
 	private bool _disposed;
-	private static int _nextPortSeed = 700;
 
 	private LocalApiTestHarness(int port, IDisposable hostScope, StorageRoots roots, RealConfigGuard pre)
 	{
@@ -204,53 +203,18 @@ internal sealed class LocalApiTestHarness : IAsyncDisposable
 			throw new InvalidOperationException("LocalApiService 已在运行；测试不能启动新端口。");
 		}
 
-		// 端口获取是 **TOCTOU**：先探测再交给 HttpListener 绑定，中间有窗口。
-		// T-50（2026-12-11）实测：本机第三方程序（BeaconLink 的 dengta/NekoHelper）
-		// 会以 0.0.0.0 长期占住 52xxx 的一段；原实现用固定公式在 52000–61000 里挑端口，
-		// 再用 **IPAddress.Loopback** 试绑——两个坑同时踩：
-		//   1. 0.0.0.0 与 127.0.0.1 的占用关系不对称：Loopback 试绑**成功**，
-		//      HttpListener 却报「另一个程序正在使用此文件」（全量跑偶发一片红的直接原因）；
-		//   2. 固定区间还会撞上 Hyper-V 的 TCP 排除段（本机 52743–52842 等），
-		//      这些端口 raw socket 直接拒绝，重试同一区间只是换一个坑。
-		// 现在：每个用例仍然拿一个**独立**的临时端口（保留原有隔离，后台轮询类用例
-		// dispose 后在途请求不会打到下一个用例的 listener 上），用 **IPAddress.Any**
-		// 复验（Any 能覆盖 0.0.0.0 占坑），失败则换端口重试并短暂退避。
-		int port = 0;
-		bool started = false;
-		string lastStartError = string.Empty;
-		for (int attempt = 1; attempt <= 12 && !started; attempt++)
+		// T-53：端口获取统一走 TestPortAllocator（OS 临时端口 + IPAddress.Any 复验 + 有界重试），
+		// 与三个自建 harness 同一口径；本夹具不再自己维护一份探测实现。
+		int port;
+		try
 		{
-			port = await AcquirePortAsync().ConfigureAwait(false);
-			try
-			{
-				LocalApiService.Start(port);
-			}
-			catch (System.Net.HttpListenerException ex)
-			{
-				// 端口在探测与绑定之间被别的程序抢走 → 换端口重试（每次都是新的临时端口）
-				lastStartError = $"第 {attempt} 次端口 {port}：{ex.Message}";
-				if (LocalApiService.IsRunning) LocalApiService.Stop();
-				await Task.Delay(25 * attempt).ConfigureAwait(false);
-				continue;
-			}
-
-			if (LocalApiService.IsRunning && LocalApiService.Port == port)
-			{
-				started = true;
-				break;
-			}
-
-			if (LocalApiService.IsRunning) LocalApiService.Stop();
-			lastStartError = $"第 {attempt} 次端口 {port}：Start 返回后 IsRunning=false";
-			await Task.Delay(25 * attempt).ConfigureAwait(false);
+			port = await TestPortAllocator.StartLocalApiServiceAsync().ConfigureAwait(false);
 		}
-
-		if (!started)
+		catch
 		{
 			if (LocalApiService.IsRunning) LocalApiService.Stop();
 			scope.Dispose();
-			throw new InvalidOperationException(
-				$"LocalApiService 启动失败（已重试 12 次换端口）；最后一次 {port}，实际 {(LocalApiService.IsRunning ? LocalApiService.Port : -1)}；最近错误：{lastStartError}");
+			throw;
 		}
 
 		return new LocalApiTestHarness(port, scope, roots, pre);
@@ -296,60 +260,9 @@ internal sealed class LocalApiTestHarness : IAsyncDisposable
 	}
 
 	/// <summary>
-	/// 取一个**真的能开 HttpListener** 的端口。
-	///
-	/// T-50：向 OS 要一个临时端口（不在固定区间里赌），并用
-	/// <see cref="IPAddress.Any"/> 复验——HttpListener 实际需要的是「全地址可绑定」，
-	/// 而不是「127.0.0.1 可绑定」（两者在本机实测结果不同）。
+	/// T-53：实现已迁到 <see cref="TestPortAllocator"/>（与三个自建 harness 共用）。
+	/// 这里保留转发，是因为端口探测的回归用例（LocalApiTestHarnessPortTests）
+	/// 一直以本夹具为被测入口；断言未变。
 	/// </summary>
-	private static async Task<int> AcquirePortAsync()
-	{
-		for (int i = 0; i < 64; i++)
-		{
-			int candidate = AllocateEphemeralPort();
-			if (IsPortFreeForHttpListener(candidate)) return candidate;
-			await Task.Delay(10).ConfigureAwait(false);
-		}
-
-		// 兜底：OS 临时端口全部不可用（理论路径，保留旧公式但同样用 Any 复验）。
-		int seed = Interlocked.Increment(ref _nextPortSeed) | 1;
-		for (int i = 0; i < 200; i++)
-		{
-			int p = 52000 + ((seed + i * 41) % 9000);
-			if (IsPortFreeForHttpListener(p)) return p;
-		}
-		throw new InvalidOperationException("找不到可用端口（IPAddress.Any 探测连续失败）");
-	}
-
-	/// <summary>向 OS 要一个空闲临时端口（bind 0 后立即释放）。</summary>
-	private static int AllocateEphemeralPort()
-	{
-		var listener = new TcpListener(IPAddress.Any, 0);
-		listener.Start();
-		try { return ((IPEndPoint)listener.LocalEndpoint).Port; }
-		finally { listener.Stop(); }
-	}
-
-	/// <summary>
-	/// 用 <see cref="IPAddress.Any"/> 试绑：第三方程序常以 0.0.0.0 占坑，
-	/// 这种占用用 Loopback 探测**看不到**，但 HttpListener 会直接失败。
-	/// </summary>
-	internal static bool IsPortFreeForHttpListener(int port)
-	{
-		TcpListener? probe = null;
-		try
-		{
-			probe = new TcpListener(IPAddress.Any, port);
-			probe.Start();
-			return true;
-		}
-		catch (SocketException)
-		{
-			return false;
-		}
-		finally
-		{
-			try { probe?.Stop(); } catch { /* 探测失败时 Stop 也可能抛，忽略 */ }
-		}
-	}
+	internal static bool IsPortFreeForHttpListener(int port) => TestPortAllocator.IsPortFreeForHttpListener(port);
 }
