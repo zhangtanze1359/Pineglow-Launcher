@@ -40,6 +40,14 @@ public class UpdateApplyScriptPathTests
 		return dir;
 	}
 
+	/// <summary>
+	/// T-68：每条脚本用例用**唯一**目标镜像名，不用真实的产品名 Pineglow.Launcher.exe。
+	/// 脚本按镜像名（tasklist IMAGENAME）等目标退出；开发机上真实启动器在跑时，
+	/// 用产品名会等它 300 秒（T-54 runner 60 秒超时并点名阻塞进程）。
+	/// 名字 ≤ 25 字符也避开 tasklist 表格格式截断（脚本用 CSV，无此问题，双保险）。
+	/// </summary>
+	private static string UniqueTargetExeName() => "pgapply-" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".exe";
+
 	private Outcome RunApplyScript(string dir, string target, string downloaded, string backup, string state, string restart)
 	{
 		string scriptPath = Path.Combine(dir, "apply-update.bat");
@@ -90,7 +98,7 @@ public class UpdateApplyScriptPathTests
 		string dir = NewUnicodeDir();
 		try
 		{
-			string target = Path.Combine(dir, "Pineglow.Launcher.exe");
+			string target = Path.Combine(dir, UniqueTargetExeName());
 			string downloaded = Path.Combine(dir, "Pineglow-Launcher-1.0.1-win-x64-single-file.exe");
 			string backup = target + ".bak-1.0.1";
 			string state = Path.Combine(dir, "apply-state.json");
@@ -128,7 +136,7 @@ public class UpdateApplyScriptPathTests
 		string dir = NewUnicodeDir();
 		try
 		{
-			string target = Path.Combine(dir, "Pineglow.Launcher.exe");
+			string target = Path.Combine(dir, UniqueTargetExeName());
 			// 把"下载产物"做成目录 → copy /Y 必然失败，触发回滚分支
 			string downloaded = Path.Combine(dir, "新版本 是目录");
 			Directory.CreateDirectory(downloaded);
@@ -163,7 +171,7 @@ public class UpdateApplyScriptPathTests
 		string dir = NewUnicodeDir();
 		try
 		{
-			string target = Path.Combine(dir, "Pineglow.Launcher.exe");
+			string target = Path.Combine(dir, UniqueTargetExeName());
 			string downloaded = Path.Combine(dir, "Pineglow-Launcher-1.0.1-win-x64-single-file.exe");
 			string backup = Path.Combine(dir, "不存在的备份目录", "launcher.bak");
 			string state = Path.Combine(dir, "apply-state.json");
@@ -222,13 +230,13 @@ public class UpdateApplyScriptPathTests
 		Process? sleeper = null;
 		try
 		{
-			string target = Path.Combine(dir, "Pineglow.Launcher.exe");
+			string target = Path.Combine(dir, UniqueTargetExeName());
 			string downloaded = Path.Combine(dir, "Pineglow-Launcher-1.0.1-win-x64-single-file.exe");
 			string backup = target + ".bak-1.0.1";
 			string state = Path.Combine(dir, "apply-state.json");
 
 			// 用一个真实长跑进程占用目标文件名，模拟"启动器正在运行"时脚本必须等它退出。
-			// ping.exe 的镜像名会被复制成 Pineglow.Launcher.exe，正好命中脚本的 IMAGENAME 过滤条件。
+			// ping.exe 会被复制成唯一目标名（T-68），正好命中脚本的 IMAGENAME 过滤条件。
 			string ping = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "ping.exe");
 			File.Copy(ping, target, overwrite: true);
 			File.WriteAllText(downloaded, "NEW-CONTENT");
@@ -275,7 +283,7 @@ public class UpdateApplyScriptPathTests
 		}
 
 		string dir = NewUnicodeDir();
-		string target = Path.Combine(dir, "Pineglow.Launcher.exe");
+		string target = Path.Combine(dir, UniqueTargetExeName());
 		try
 		{
 			string downloaded = Path.Combine(dir, "Pineglow-Launcher-1.0.1-win-x64-single-file.exe");
@@ -318,7 +326,7 @@ public class UpdateApplyScriptPathTests
 		}
 
 		string dir = NewUnicodeDir();
-		string target = Path.Combine(dir, "Pineglow.Launcher.exe");
+		string target = Path.Combine(dir, UniqueTargetExeName());
 		bool denyApplied = false;
 		try
 		{
