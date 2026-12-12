@@ -86,7 +86,7 @@
 ### 2.3 损坏回退（三层）
 
 1. **config.json 级**：沿用现有 `.bak`/恢复行为，不在本设计新增机制。
-2. **profile 级**：加载时逐条校验（name/tokens/白名单/颜色正则）；非法条目隔离跳过 + 日志 + 前端一次性提示「N 个主题损坏已忽略」；被选中的 profile 损坏 → 选择回退 `""`（内置默认）并落盘。
+2. **profile 级**：加载时逐条校验（name/tokens/白名单/颜色正则）；非法条目隔离跳过 + 日志 + 前端一次性提示「N 个主题损坏已忽略」（`ignoredCorruptCount` 跨请求稳定，T-63 F4）；被选中的 profile 损坏 → 选择回退 `""`（内置默认）并落盘。损坏条目**保留在持久化 config 中不删除**（T-63 F5，§2.2「不整包重写」）：读取不改列表；显式写操作（create/update/delete）亦保留其它损坏条目，仅 update 可按 id 修复、delete 可按 id 删除。
 3. **资产级**：`assetId` 指向的文件缺失/哈希不符 → 该 profile 仍可用，背景回退纯色 + 响应里带 `backgroundMissing: true`，前端 toast 一次；不自动删 profile。
 
 ## 3. 应用 / 预览 / 恢复流程
@@ -105,7 +105,7 @@
 
 ### 3.3 冷启恢复（新 PID）
 
-- 启动序列：`GET /api/config` 返回 `SelectedThemeProfileId` → 前端在首屏渲染前（config 就绪后、`goTo` 首视图前）注入覆盖层 → 新 PID 呈现同一 profile。
+- 启动序列：`GET /api/state`（内含 `config.SelectedThemeProfileId`；写配置走 `POST /api/config`，不存在 GET config 端点）→ 前端在首屏渲染前（config 就绪后、`goTo` 首视图前）注入覆盖层 → 新 PID 呈现同一 profile。
 - 背景图经本地 API 取（loopback），不依赖文件系统直读；资产缺失按 §2.3 回退。
 - **验收锚点**：杀进程 → 新 PID 冷启 → 名称/颜色/背景与退出前一致（T-05 原始口径）。
 
