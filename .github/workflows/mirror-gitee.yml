@@ -20,6 +20,9 @@ name: Mirror to Gitee
 # 安全：
 #   * token 只在 remote URL 里出现，写进 .git/config；步骤结束前 `git remote remove` 清除。
 #   * 不把 token 写进任何 artifact 或日志（GitHub Actions 会自动掩码 secrets 值）。
+# 并发（2026-12-13）：同仓库 main 的 push 会连发多个 mirror run；两个并发 run 在
+#   「删除→重建 update.json」窗口互相删文件（2026-12-12 19:54Z 两 run 竞态丢了 1.1.1 清单）。
+#   故加 concurrency 组：同组只允许一个在跑、其余排队（不取消在跑，避免删一半被掐）。
 #   * 与 release.yml 的 Gitee 镜像步骤是**两件事**：
 #     那边发 Release 附件 + 写 update.json；这边只同步源码树。
 
@@ -28,6 +31,10 @@ on:
     branches: [main]
   # 手动补同步用（例如 workflow 首次加入、或 Gitee 落后需要追赶）
   workflow_dispatch:
+
+concurrency:
+  group: mirror-gitee-main
+  cancel-in-progress: false
 
 permissions:
   contents: read
