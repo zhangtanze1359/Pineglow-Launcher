@@ -287,10 +287,8 @@ public class AiCancelAndRedirectTests
 	{
 		const BindingFlags Priv = BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
-		FieldInfo newsServiceField = typeof(LocalApiService).GetField("NewsService", Priv)
-			?? throw new InvalidOperationException("LocalApiService.NewsService 字段不在了：本守卫的取证入口失效");
-		object newsService = newsServiceField.GetValue(null)
-			?? throw new InvalidOperationException("LocalApiService.NewsService 为 null");
+		// T-30 第②步：NewsService 按 host 一份（LocalApiDomains），通过内部入口取实例。
+		object newsService = LocalApiService.NewsServiceForTest;
 
 		FieldInfo providerField = newsService.GetType().GetField("_provider", Priv | BindingFlags.DeclaredOnly)
 			?? throw new InvalidOperationException($"MinecraftNewsService._provider 字段不在了（{newsService.GetType().Name}）");

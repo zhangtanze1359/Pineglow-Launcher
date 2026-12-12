@@ -78,6 +78,17 @@ internal sealed class LocalApiDomains
 	/* ---------------- 二分定位占用 ---------------- */
 
 	public ConcurrentDictionary<string, byte> BisectInFlight { get; } = new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
+
+	/* ---------------- 新闻（T-30 第②步：按 host 一份） ---------------- */
+
+	/// <summary>惰性初始化锁：两个并发新闻请求不能各建一份缓存/映射。</summary>
+	public object NewsGate { get; } = new object();
+
+	public MinecraftNewsService? NewsService { get; set; }
+
+	public NewsLinkService NewsLinks { get; } = new NewsLinkService();
+
+	public NewsImageProxyService? NewsImages { get; set; }
 }
 
 /// <summary>下载任务条目（T-30 第 ① 步从 <see cref="LocalApiService"/> 私有嵌套类提出来，

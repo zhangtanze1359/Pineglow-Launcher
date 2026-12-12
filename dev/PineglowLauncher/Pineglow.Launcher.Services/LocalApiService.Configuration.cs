@@ -29,15 +29,15 @@ public static partial class LocalApiService
 	// 存储根：恢复区 / 二分落盘 / 诊断报告。三者不再是三个独立可换的静态字段，
 	// 而是宿主依赖里的一个不可分割值（StorageRoots）——
 	// 旧写法允许"只换一个"，代价是漏换的那个往真实 %APPDATA% 里写（第 47 轮实测）。
-	private static FileRecoveryService CreateRecoveryService() => new FileRecoveryService(_host.Dependencies.Roots.Recovery);
+	private static FileRecoveryService CreateRecoveryService() => new FileRecoveryService(Host.Dependencies.Roots.Recovery);
 
 	// M2-1①：存档级可恢复删除。与文件恢复共用同一个根，但记录与数据放在 saves/ 子目录下，
 	// 两套 ListAsync 天然互不可见（否则 Mod 恢复界面会看到它无法恢复的存档条目）。
-	private static SaveRecoveryService CreateSaveRecoveryService() => new SaveRecoveryService(_host.Dependencies.Roots.Recovery);
+	private static SaveRecoveryService CreateSaveRecoveryService() => new SaveRecoveryService(Host.Dependencies.Roots.Recovery);
 
-	private static DiagnosticReportService CreateDiagnosticStore() => new DiagnosticReportService(_host.Dependencies.Roots.Diagnostics);
+	private static DiagnosticReportService CreateDiagnosticStore() => new DiagnosticReportService(Host.Dependencies.Roots.Diagnostics);
 
-	private static BisectRecoveryStore CreateBisectStore() => new BisectRecoveryStore(_host.Dependencies.Roots.Bisect);
+	private static BisectRecoveryStore CreateBisectStore() => new BisectRecoveryStore(Host.Dependencies.Roots.Bisect);
 
 	/// <summary>
 	/// 替换宿主依赖（**仅测试**，且宿主必须未运行）。返回的 scope 释放时恢复前一份。
@@ -87,7 +87,7 @@ public static partial class LocalApiService
 	{
 		lock (ConfigGate)
 		{
-			AppConfig config = _host.Dependencies.Store.Load();
+			AppConfig config = Host.Dependencies.Store.Load();
 			// v1.0.4 的 MCBBS 下线迁移：主线此前只回灌了 Normalize 与源列表，漏了加载链路的接线。
 			// 旧配置里的 mcbbs（镜像已下线）在**读入时**迁到 bmclapi，并在同一把 ConfigGate 锁内写回一次；
 			// 之后读到的值已等于新值，不会再触发任何写盘。比较用 Ordinal 而非 OrdinalIgnoreCase：
@@ -107,7 +107,7 @@ public static partial class LocalApiService
 				config.DownloadSource = normalizedSource;
 				try
 				{
-					_host.Dependencies.Store.SaveConfigOnly(config);
+					Host.Dependencies.Store.SaveConfigOnly(config);
 				}
 				catch (Exception ex)
 				{
@@ -126,8 +126,8 @@ public static partial class LocalApiService
 		{
 			MirrorHelper.SelectedKey = MirrorHelper.Normalize(config.DownloadSource);
 			// 代理变化在此生效（候选 ⑤）：一次整组替换，不再有"换字段 + 延迟销毁"的窗口。
-			_host.Dependencies.Http.ApplyProxy(OutboundHttp.ProxySettings.From(config));
-			_host.Dependencies.Store.Save(config);
+			Host.Dependencies.Http.ApplyProxy(OutboundHttp.ProxySettings.From(config));
+			Host.Dependencies.Store.Save(config);
 		}
 	}
 

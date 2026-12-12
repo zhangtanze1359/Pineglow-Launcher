@@ -87,6 +87,16 @@ public sealed class LocalApiDomainsTests
 		Assert.True(hostA.Domains.BisectInFlight.TryAdd(SharedInstanceId, 0));
 		Assert.True(hostA.Domains.BisectInFlight.ContainsKey(SharedInstanceId));
 		Assert.False(hostB.Domains.BisectInFlight.ContainsKey(SharedInstanceId));
+
+		// ---- 新闻（T-30 第②步：按 host 一份）----
+		Assert.NotSame(hostA.Domains.NewsLinks, hostB.Domains.NewsLinks);
+		string? linkA = hostA.Domains.NewsLinks.RegisterLink("https://www.minecraft.net/en-us/article/isolation-test");
+		Assert.NotNull(linkA);
+		Assert.Equal(1, hostA.Domains.NewsLinks.Count);
+		Assert.Equal(0, hostB.Domains.NewsLinks.Count);
+		// 新闻缓存/图片代理是惰性创建的：没有任何新闻请求前两边都应为 null。
+		Assert.Null(hostA.Domains.NewsService);
+		Assert.Null(hostB.Domains.NewsService);
 	}
 
 	[Fact]

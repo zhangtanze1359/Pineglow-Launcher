@@ -51,8 +51,23 @@ public static partial class LocalApiService
 	// 替换只有 OverrideHostDependenciesForTest 一个入口。
 	private static readonly LocalApiHost _host = new LocalApiHost(HostDependencies.Production());
 
+	/// <summary>
+	/// T-30 第②步：当前请求所属的 host。
+	///
+	/// <para>
+	/// 两个 host 各自跑一个 <see cref="LoopAsync(LocalApiHost)"/>；每次请求在
+	/// <see cref="HandleAsync(LocalApiHost, HttpListenerContext)"/> 里把 host 写进这个
+	/// <see cref="AsyncLocal{T}"/>，之后所有 handler（含它们派生的后台任务）都读同一份。
+	/// 默认 host（<c>_host</c>）用于进程级入口（Start/Stop/Port）与未在请求上下文中的调用。
+	/// </para>
+	/// </summary>
+	private static readonly AsyncLocal<LocalApiHost?> AmbientHost = new AsyncLocal<LocalApiHost?>();
+
+	/// <summary>当前 host：请求上下文里是实际服务的那个，否则是默认 host。</summary>
+	private static LocalApiHost Host => AmbientHost.Value ?? _host;
+
 	/// <summary>出站客户端（供调用点读具名客户端的便捷入口，真身归 `<see cref="LocalApiHost"/>.Dependencies.Http`）。</summary>
-	private static OutboundHttp Outbound => _host.Dependencies.Http;
+	private static OutboundHttp Outbound => Host.Dependencies.Http;
 
 	/// <summary>
 	/// 测试缝（R03）：替换更新清单的地址链。生产路径恒为 null。
@@ -71,21 +86,52 @@ public static partial class LocalApiService
 
 	// AI 专用客户端：每小时重新读 OutboundHttp —— AllowAutoRedirect=false（防固定首跳 allowlist 被 302/307/308 绕过）。
 	// 新闻运行时（Phase 3A）：跨请求共享内存缓存与图片 ID 映射；http 提供器按调用读当前客户端（代理切换自动生效）。
-	private static readonly MinecraftNewsService NewsService = new MinecraftNewsService(new LauncherContentNewsProvider(() => Outbound.News));
+	// T-30 第②步：三个新闻服务按 host 一份（LocalApiDomains），惰性初始化；不再进程级共享。
+	private static MinecraftNewsService NewsService
+	{
+		get
+		{
+			LocalApiDomains d = Domains;
+			lock (d.NewsGate)
+			{
+				return d.NewsService ??= new MinecraftNewsService(new LauncherContentNewsProvider(() => Host.Dependencies.Http.News));
+			}
+		}
+	}
 
 	// R2-03：新闻外链 linkId 注册表（服务端持有 URL，客户端永不提交 URL）
-	private static readonly NewsLinkService NewsLinks = new NewsLinkService();
+	private static NewsLinkService NewsLinks => Domains.NewsLinks;
+
+	/// <summary>
+	/// 测试缝（T-30 第②步）：按当前 host 取/建新闻服务实例。
+	/// 既有夹具用反射读 <c>NewsService</c> 静态字段；它现在是域注册表上的实例成员，
+	/// 这里提供一个稳定的内部入口（只构造、不发请求）。
+	/// </summary>
+	internal static MinecraftNewsService NewsServiceForTest => NewsService;
+
+	/// <summary>测试缝（T-30 第②步）：按当前 host 取新闻外链注册表。</summary>
+	internal static NewsLinkService NewsLinksForTest => NewsLinks;
 
 	// R-02：fake-ip（198.18/15）兼容默认 fail closed。
 	// R2-02 最小实现：每次图片请求读取当前已持久化配置 NewsFakeIpCompat 的窄委托，
 	// 同一进程 POST /api/config 后立即生效，不依赖重启。LoadConfig 内部 lock(ConfigGate) 保护。
 	// 任意异常一律按 false 处理（fail closed），不放大 SSRF 风险面。
-	private static readonly NewsImageProxyService NewsImages = new NewsImageProxyService(
-		fakeIpCompat: () =>
+	private static NewsImageProxyService NewsImages
+	{
+		get
 		{
-			try { return LoadConfig().NewsFakeIpCompat; }
-			catch { return false; }
-		});
+			LocalApiDomains d = Domains;
+			lock (d.NewsGate)
+			{
+				return d.NewsImages ??= new NewsImageProxyService(
+					fakeIpCompat: () =>
+					{
+						try { return LoadConfig().NewsFakeIpCompat; }
+						catch { return false; }
+					});
+			}
+		}
+	}
 
 	/// <summary>
 	/// 测试缝：把 AI 客户端换成假的，让诊断请求真实走 <c>SendAsync</c> 却不触碰外网。
@@ -97,32 +143,32 @@ public static partial class LocalApiService
 
 	// T-30 第 ① 步：域状态搬进 LocalApiDomains（由 LocalApiHost 拥有）。
 	// 这里保留同名成员，但它们是**对默认 host 的转发**，不是字段——两个 host 各自一份。
-	private static LocalApiDomains Domains => _host.Domains;
+	private static LocalApiDomains Domains => Host.Domains;
 
 	internal static LocalApiDomains DomainsForTest => _host.Domains;
 
-	private static object DownloadGate => _host.Domains.DownloadGate;
+	private static object DownloadGate => Host.Domains.DownloadGate;
 
-	private static List<DownloadTaskEntry> DownloadTasks => _host.Domains.DownloadTasks;
+	private static List<DownloadTaskEntry> DownloadTasks => Host.Domains.DownloadTasks;
 
-	private static object ContentGate => _host.Domains.ContentGate;
+	private static object ContentGate => Host.Domains.ContentGate;
 
-	private static List<ContentTaskEntry> ContentTasks => _host.Domains.ContentTasks;
+	private static List<ContentTaskEntry> ContentTasks => Host.Domains.ContentTasks;
 
 	// 自更新状态（单任务）
-	private static object UpdateGate => _host.Domains.UpdateGate;
+	private static object UpdateGate => Host.Domains.UpdateGate;
 
-	private static string UpdateState { get => _host.Domains.UpdateState; set => _host.Domains.UpdateState = value; }
+	private static string UpdateState { get => Host.Domains.UpdateState; set => Host.Domains.UpdateState = value; }
 
-	private static double UpdateProgress { get => _host.Domains.UpdateProgress; set => _host.Domains.UpdateProgress = value; }
+	private static double UpdateProgress { get => Host.Domains.UpdateProgress; set => Host.Domains.UpdateProgress = value; }
 
-	private static string UpdateVersion { get => _host.Domains.UpdateVersion; set => _host.Domains.UpdateVersion = value; }
+	private static string UpdateVersion { get => Host.Domains.UpdateVersion; set => Host.Domains.UpdateVersion = value; }
 
-	private static string UpdatePath { get => _host.Domains.UpdatePath; set => _host.Domains.UpdatePath = value; }
+	private static string UpdatePath { get => Host.Domains.UpdatePath; set => Host.Domains.UpdatePath = value; }
 
-	private static string UpdateError { get => _host.Domains.UpdateError; set => _host.Domains.UpdateError = value; }
+	private static string UpdateError { get => Host.Domains.UpdateError; set => Host.Domains.UpdateError = value; }
 
-	private static bool UpdateMandatory { get => _host.Domains.UpdateMandatory; set => _host.Domains.UpdateMandatory = value; }
+	private static bool UpdateMandatory { get => Host.Domains.UpdateMandatory; set => Host.Domains.UpdateMandatory = value; }
 
 	public static int Port => _host.Port;
 
@@ -149,6 +195,18 @@ public static partial class LocalApiService
 		_ = Task.Run(() => LoopAsync(_host));
 		LauncherLog.Info($"[LocalApi] 监听 127.0.0.1:{port}, ui={uiRoot}");
 		Debug.WriteLine($"[LocalApi] listening on 127.0.0.1:{port}, ui={uiRoot}");
+	}
+
+	/// <summary>
+	/// T-30 第②步（仅测试）：启动一个**额外** host——自己的 listener、自己的依赖、
+	/// 自己的 <see cref="LocalApiHost.Domains"/>、自己的请求循环。
+	/// 默认 host 仍由 <see cref="Start(int?)"/> / <see cref="Stop"/> 管理；两者可同时运行（不同端口）。
+	/// </summary>
+	internal static void StartHostForTest(LocalApiHost host, int port, string? uiRoot = null)
+	{
+		if (host == null) throw new ArgumentNullException(nameof(host));
+		host.Start(port, uiRoot ?? AppContext.BaseDirectory);
+		_ = Task.Run(() => LoopAsync(host));
 	}
 
 	public static void Stop()
@@ -246,7 +304,7 @@ public static partial class LocalApiService
 			try
 			{
 				HttpListenerContext context = await host.Listener.GetContextAsync().ConfigureAwait(false);
-				_ = Task.Run(() => HandleAsync(context));
+				_ = Task.Run(() => HandleAsync(host, context));
 			}
 			catch (Exception ex)
 			{
@@ -260,8 +318,12 @@ public static partial class LocalApiService
 		}
 	}
 
-	private static async Task HandleAsync(HttpListenerContext context)
+	private static async Task HandleAsync(LocalApiHost host, HttpListenerContext context)
 	{
+		// T-30 第②步：把“本次请求属于哪个 host”钉在异步上下文里。
+		// 之后所有 handler（包括它们 Task.Run 出来的后台 worker）都读 Host => AmbientHost.Value，
+		// 两个 host 用同一个 instanceId 也不会串到对方的状态。
+		AmbientHost.Value = host;
 		HttpListenerRequest request = context.Request;
 		HttpListenerResponse response = context.Response;
 		try

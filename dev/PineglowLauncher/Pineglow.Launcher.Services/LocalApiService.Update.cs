@@ -35,7 +35,7 @@ public static partial class LocalApiService
 	/// 实测：把包换成 100KB 截断文件后，脚本仍然写出 `applied`，把可用旧 EXE 换成了无法启动的坏文件。
 	/// 本字段只用于 apply 前复核，**不改变**下载阶段的任何校验与脚本结构。
 	/// </summary>
-	private static string UpdateExpectedSha256 { get => _host.Domains.UpdateExpectedSha256; set => _host.Domains.UpdateExpectedSha256 = value; }
+	private static string UpdateExpectedSha256 { get => Host.Domains.UpdateExpectedSha256; set => Host.Domains.UpdateExpectedSha256 = value; }
 
 	/// <summary>
 	/// 下载代次（epoch）。每次「开始一次新下载」+1；下载 worker 写回结果前必须比对代次，
@@ -46,16 +46,16 @@ public static partial class LocalApiService
 	/// 然后先后把状态写成 downloading 并各起一个 worker —— 后完成的那次会把先完成的结果覆盖掉
 	/// （旧结果覆盖新状态）。有了代次，「落伍的启动请求」与「落伍的 worker」都写不进去。
 	/// </summary>
-	private static int UpdateEpoch { get => _host.Domains.UpdateEpoch; set => _host.Domains.UpdateEpoch = value; }
+	private static int UpdateEpoch { get => Host.Domains.UpdateEpoch; set => Host.Domains.UpdateEpoch = value; }
 
 	/// <summary>
 	/// apply 的认领令牌：不为 0 表示**已经有一次合法的替换被认领并正在推进**。
 	/// 认领在 `UpdateGate` 下原子完成，且发生在**文件校验与启动脚本之前**。
 	/// </summary>
-	private static int UpdateApplyClaim { get => _host.Domains.UpdateApplyClaim; set => _host.Domains.UpdateApplyClaim = value; }
+	private static int UpdateApplyClaim { get => Host.Domains.UpdateApplyClaim; set => Host.Domains.UpdateApplyClaim = value; }
 
 	/// <summary>认领次数（只用于日志与测试断言「只认领了一次」）。</summary>
-	private static int UpdateApplyClaimCount { get => _host.Domains.UpdateApplyClaimCount; set => _host.Domains.UpdateApplyClaimCount = value; }
+	private static int UpdateApplyClaimCount { get => Host.Domains.UpdateApplyClaimCount; set => Host.Domains.UpdateApplyClaimCount = value; }
 
 	/// <summary>
 	/// 测试用：把自更新状态机复位到初始态（idle，无认领、无包、无错误），并推进代次作废在飞的 worker。
