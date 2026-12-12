@@ -90,7 +90,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：63 张卡；`done` 58、`in_progress` 0、`planned` 0、`review` 0、`blocked` 0、`backlog` 5。
+统计：64 张卡；`done` 58、`in_progress` 0、`planned` 0、`review` 0、`blocked` 0、`backlog` 6。
 
 ## 三、阻塞与待决策
 
@@ -257,6 +257,8 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-64 | 26.4 渲染兼容：26.4+Vulkan 默认/Iris 提示 Prefer OpenGL、崩溃一键切 OpenGL（代改 options.txt）、图形设置跟随原版 options | build | backlog | 启动前检查与崩溃提示第一条给回退动作；不透传默认值 | 市场调研 12-12 |
 | T-65 | Java 版本不足提示：已装 Java < 目标要求（如 26.4 需 25）时提示更新/自动更新 | build | backlog | 复用 GetRequiredJavaMajor；不破坏手选 Java 流程 | 市场调研 12-09 |
 | T-66 | 加载器可用性一览：按游戏版本标注各加载器当前状态，RC/快照同等展示 | ui | backlog | piston-meta 实时为准，不按日期预设；只展示不自动装 RC | 市场调研 12-10 |
+| T-67 | UI 基底审计：daisyUI 引入方式（类名/token/圆角碰撞）、Lucide 本地化与离线兜底；结论前不改三层 CSS | ui | backlog | 出审计结论：引入/不引入及渐进路径；css-tokens 133 保持绿 | UI 清单 v4 |
+| 2026-12-13 03:30 | L0 | 并入 UI 设计清单（roadmap §8.6）：纯 HTML 栈，daisyUI 审计 T-67，React 栈不引入 |
 | 2026-12-13 03:20 | L0 | 并入市场调研合集到 roadmap §八；开 T-64（26.4 渲染）、T-65（Java 不足提示）、T-66（加载器一览） |
 | 2026-12-12 22:45 | L0 | T-60 后端完成：`3fc39ed` 合入 `5dbbbe9`；7 路由 116→123、27 条新用例、全量 1723；L5 跑四门，qa 准备 T-62 真机 |
 | 2026-12-12 22:35 | L0 | T-61 前端完成：`7437f61` 合入 `c43a518` 并推送；前端 612/612、CSS 133、closure 绿；后端 T-60 进行中 |
