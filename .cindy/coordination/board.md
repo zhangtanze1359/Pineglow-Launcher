@@ -57,7 +57,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-27 | 披风预览（W2）（`c589883` 实现 + `b90441b` 官方纹理 URL 协议升级；01:02 账号级真机 1 条真实披风通过，INACTIVE 无徽记按 01:30 口径接受；08:43 补拍降级/多披风/回归三项通过，注入数据；`a078ec7` 已合入 `956e23a` 随 v1.1.0 发布） | L2 | done | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-46 | 合入 `feat/l2-20261210` 后四道门复验并刷新基线（`c6c2522` / `ce711e8`；后续 T-48/T-50 修掉导出残留断言与端口竞态，四门于 `44c8c44` 起稳定全绿，基线最终刷到 `main@0a91777`） | L5 | done | **最终 PASS**：C# 1670/1670、前端 592、CSS 133、closure 通过；导出用例时序问题由 T-48 修复，harness 端口竞态由 T-50 修复，基线已刷新 | `c6c2522` 合并 |
 | T-47 | 推送本地 `main` 到 `origin/main`（fast-forward，无 force）：`18b56e3..629853b`，84 个提交；`ls-remote` 与本地 HEAD 一致、`origin/main...main` = 0/0 | L4 | done | `git push origin main` 后 `git ls-remote origin main` 与本地 `HEAD` 一致、`rev-list --left-right --count origin/main...main` = 0/0；不动 tag、不触发 Release、不用 `--force`；失败原样回传 | 用户授权 |
-| T-53 | 其余三个自建 harness（AutoSelect/AiCancel/NewsFakeIp）切共享端口探测（v1.2 近期第 1 顺位） | build | planned | 与 LocalApiTestHarness 同口径，避免同类 TOCTOU；三个 harness 全量稳定通过 | T-50 边界 |
+| T-53 | 其余三个自建 harness（AutoSelect/AiCancel/NewsFakeIp）切共享端口探测（v1.2 近期第 1 顺位，2026-12-12 开工） | build | in_progress | 与 LocalApiTestHarness 同口径，避免同类 TOCTOU；三个 harness 全量稳定通过 | T-50 边界 |
 | T-56 | Linux CI 红：folder-mode 两条 400（5f513b6 复现）+ T-54 两条 `cmd.exe` 缺失（78c2cdc 复现） | build | done | Ubuntu CI 连跑 3 次四条全绿，且能解释根因（folder 测试用 java.exe 而 Linux 找 java；ApplyScript ctor 复制 cmd.exe）；修复带平台断言/跳过，否则维持 open | run 48800015852 / 48804695485 |
 | T-55 | 监控并复核 v1.1.0 Release（run 48690730432） | release | done | 六项：tag 树/资产/CDN/Gitee/consistency/--full | v1.1.0 |
 | T-54 | update-apply 测试加超时保护，避免遇到真宿主实例等 ~300s/条 | build | done | 超时即判失败并报阻塞进程，不无限等 | T-46 复验遗留 |
@@ -86,7 +86,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：53 张卡；`done` 49、`planned` 2、`in_progress` 0、`review` 0、`blocked` 0、`backlog` 2。
+统计：53 张卡；`done` 49、`in_progress` 1、`planned` 1、`review` 0、`blocked` 0、`backlog` 2。
 
 ## 三、阻塞与待决策
 
@@ -246,6 +246,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | 2026-12-11 00:46 | L0 | 用户授权推送：本地 `main` 领先 `origin/main` 83 个提交、且 `origin/main` 是 `main` 祖先（可 fast-forward，无需 force）；开 T-47 交 L4 执行 `git push origin main`，明确不动 18 个本地 tag、不触发 Release、不改 CDN/update.json |
 | 2026-12-11 00:34（本机时钟，早于上条 L0 的 00:46 戳，属会话间时钟偏差） | L4 | T-47 完成并置 review：`git push origin main` 输出 `18b56e3..629853b  main -> main`（exit 0，本地实际领先 84 个提交，比开卡时多一个）。验证：`git ls-remote origin main` = `629853b30529aa2da8beaef822f1d44ba351d589` 与本地 HEAD 相同；`git fetch origin main` 后 `rev-list --left-right --count origin/main...main` = `0	0`。未推 tag（仍 18 个本地 tag）、未 force、未触发 Release、未动 CDN/update.json/版本号 |
 | 2026-12-11 01:05 | L5 | T-46 复验：**四道门未全绿，按规则未刷基线、无提交**。C# 失败 1 / 通过 1617 / 跳过 0 / 总计 1618（1 m 30 s），失败用例 `InstanceExportRouteTests.Export_ExistingInstance_ReturnsReadableMcmArchive`（`InstancePackTests.cs:496`，`Assert.Equal` Collections differ：Expected `[]`、Actual 残留一个 `pineglow-export-*.mcm`）；前端 562 / CSS 133 / closure PASS。两次全量跑均复现同一行，单跑该用例 1/1 通过且 TEMP 无残留，判定为「断言快照早于服务端 finally 删除」的时序竞态，非永久泄漏。`docs/baseline.md` 仍停 `712c316`。证据 `_worktrees/pg-l5-baseline-ce711e8/docs/evidence/2026-12-11-t46*.{md,log}`。T-46 置 blocked（原卡要求置 review，但红线无交付可审，改记 blocked 待 L2 修测试时序） |
+| 2026-12-12 01:45 | L0 | T-53 开工（2026-12-12），build 承接 |
 | 2026-12-12 01:35 | L0 | v1.2 近期排期：T-53（build）第 1、T-29（ui）第 2，均转 planned；T-05/T-30 留 backlog |
 | 2026-12-12 01:20 | L0 | blocked 清零：T-06 转 T-30 销项（done）；T-05/T-29 顺延 v1.2 转 backlog，owner 改 TBD |
 | 2026-12-12 00:45 | L0 | T-56 收口：205f47a 上 3 个 build.yml run 全 success（folder-mode/apply-script 均绿）；Unix 改 /proc 扫描，Windows 1670 不降 |
