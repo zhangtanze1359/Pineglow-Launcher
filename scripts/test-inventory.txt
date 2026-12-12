@@ -57,6 +57,7 @@ node ui/tests/playtime.test.cjs
 node ui/tests/launcher-ui-pure.test.cjs
 node ui/tests/log-viewer.test.cjs
 node ui/tests/skin3d-core.test.cjs
+node ui/tests/theme-studio.test.cjs
 node ui/tests/update-recovery.test.cjs
 node ui/tests/update-monitor.test.cjs
 project dev/PineglowLauncher.Tests/Pineglow.Launcher.Tests.csproj

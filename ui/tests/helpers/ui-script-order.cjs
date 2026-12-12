@@ -58,6 +58,7 @@ const SCRIPT_ORDER = [
 	'js/content.js',
 	'js/instance-settings.js',
 	'js/log-viewer.js',
+	'js/theme-studio.js',
 	'js/settings.js',
 	'js/sidebar-resize.js',
 	'js/sidebar-instances.js',

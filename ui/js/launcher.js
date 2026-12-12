@@ -650,6 +650,7 @@ function openModal(html) {
 	host.innerHTML = '<div class="modal">' + html + '</div>';
 	delete host.dataset.drawer;
 	delete host.dataset.logViewer;
+	delete host.dataset.themeStudio;
 	host.hidden = false;
 	host.dataset.modalGeneration = String(myGen);
 	// 对话框语义：屏幕阅读器会以"对话框"宣读，并知道背景不可交互。
@@ -3092,6 +3093,7 @@ async function goTo(nav) {
 	if (myseq !== navSeq) return;
 	// 再次断言：只有目标视图可见（消除 async 竞态导致的页面串叠）
 	document.querySelectorAll('.view').forEach(v => { v.hidden = (v !== el); });
+	if (SG.themeStudio && typeof SG.themeStudio.reapplyActive === 'function') SG.themeStudio.reapplyActive();
 	document.getElementById('contentPanel').scrollTop = 0;
 	document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.nav === navParentOf(nav)));
 	updateShell(nav);
@@ -3171,6 +3173,18 @@ function openLogViewer(options) {
 		return handle;
 	}
 	return SG.api.openLogDirectory(options).catch(() => {});
+}
+
+function openThemeStudio(options) {
+	if (SG.themeStudio && typeof SG.themeStudio.open === 'function') {
+		const handle = SG.themeStudio.open(options);
+		if (handle && handle.host && typeof handle.dispose === 'function') {
+			const gen = parseInt(handle.host.dataset.modalGeneration || '0', 10);
+			if (gen > 0) registerModalAborter(gen, handle.dispose);
+		}
+		return handle;
+	}
+	return null;
 }
 
 async function disableVulkanMod(instanceId) {
@@ -3892,6 +3906,7 @@ function openCommandPalette() {
 	if (host && !host.hidden && host.classList.contains('show')) return;
 	const entries = Object.keys(SHELL_PAGES).filter(nav => nav !== 'home').map(nav => ({name:t('shell.open') + ' · ' + t(SHELL_PAGES[nav][0]), run:()=>goTo(nav)}));
 	entries.push({name:t('home.play'),run:()=>{const i=(STATE&&STATE.instances||[]).find(x=>x.id===selectedInstanceId);if(i)doLaunch(i.id,i.name);else goTo('installations');}});
+	entries.push({name:t('set.appearanceOpen'),run:()=>openThemeStudio()});
 	entries.push({name:t('set.viewLogs'),run:()=>openLogViewer({source:selectedInstanceId?'game':'launcher',instanceId:selectedInstanceId||''})});
 	entries.push({name:t('set.openLogs'),run:()=>SG.api.openLogDirectory()});
 	entries.push({name:t('set.checkUpdate'),run:async()=>{await goTo('settings');document.getElementById('btnCheckUpdate')?.click();}});
@@ -4515,6 +4530,10 @@ async function init() {
 	if (startNav === 'content') {
 		try { await loadState(); } catch (e) { /* loadState 内部已降级 */ }
 	}
+	// T-61 冷启恢复：在首屏视图渲染前注入已保存的主题覆盖层（§3.3 / §6.2-6）。
+	if (SG.themeStudio && typeof SG.themeStudio.restoreOnBoot === 'function') {
+		await SG.themeStudio.restoreOnBoot();
+	}
 	if (startNav === 'downloads') void goTo(startNav);
 	else await goTo(VIEWS[startNav] ? startNav : 'home');
 	window.addEventListener('hashchange', () => {
@@ -4769,7 +4788,22 @@ SG.settings.__wire({
 	getState: () => STATE,
 	uiIcon,
 	openLogViewer,
+	openThemeStudio,
 });
+
+if (SG.themeStudio) {
+	SG.themeStudio.__wire({
+		openModal,
+		closeModal,
+		toast,
+		getState: () => STATE,
+		uiIcon,
+		onThemeChanged: () => {
+			invalidate('settings');
+			if (currentView === 'settings') void goTo('settings');
+		},
+	});
+}
 
 if (SG.logViewer) {
 	SG.logViewer.__wire({
