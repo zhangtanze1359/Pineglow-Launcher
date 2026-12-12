@@ -17,6 +17,7 @@ namespace Pineglow.Launcher.Tests;
 /// GREEN 实施后必须全部通过。
 /// 测试组织：A-01..A-09 + A-14；每条 RED 期望写在测试方法上方的注释中。
 /// </summary>
+[Collection("LocalApiService")]
 public sealed class AiDiagnoseReleaseSafetyTests
 {
 	/// <summary>跟踪调用次数的 FakeHandler，便于断言"是否真正联网"。

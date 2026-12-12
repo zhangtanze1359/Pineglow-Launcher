@@ -26,6 +26,7 @@ namespace Pineglow.Launcher.Tests;
 /// `Action<DateTimeOffset>? onFirstSendAttempt`；测试断言回调被调用的次数与时机。
 /// 该回调是 per-operation 闭包（不是 static 全局），不会跨请求泄漏。
 /// </summary>
+[Collection("LocalApiService")]
 public class AiDispatchMetadataTests
 {
 	private const string OkJson = """{"choices":[{"message":{"content":"ok"}}]}""";

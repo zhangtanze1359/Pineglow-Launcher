@@ -26,6 +26,7 @@ namespace Pineglow.Launcher.Tests;
 /// - AI client 302/307/308 不跟随重定向；
 /// - News/AI 客户端隔离 + 代理刷新同步替换。
 /// </summary>
+[Collection("LocalApiService")]
 public class AiCancelAndRedirectTests
 {
 	private sealed class LoopbackListener : IDisposable
