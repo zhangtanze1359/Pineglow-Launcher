@@ -77,6 +77,13 @@ public sealed class AppConfig
 	/// <summary>当前选中的 AI 提供商 Id（对应 AiProviders 中一项）。</summary>
 	public string SelectedAiProviderId { get; set; } = string.Empty;
 
+	/// <summary>主题工作室 profile 列表（T-60）。默认空列表；
+	/// 旧配置没有此字段时反序列化得空列表，零迁移。</summary>
+	public List<ThemeProfile> ThemeProfiles { get; set; } = new List<ThemeProfile>();
+
+	/// <summary>当前选中主题 id；"" = 内置默认主题（当前 4 层 CSS 原样）。</summary>
+	public string SelectedThemeProfileId { get; set; } = string.Empty;
+
 	/// <summary>AI 诊断功能开关</summary>
 	public bool AiDiagnosisEnabled { get; set; }
 

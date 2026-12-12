@@ -202,6 +202,16 @@ public static partial class LocalApiService
 
 		/* ---------- 更新 ---------- */
 
+		/* ---------- 主题工作室（T-60，设计 9） ---------- */
+
+		r.Add(ApiRoute.Exact("GET", 3, "主题列表", (ctx, _) => HandleListThemeProfilesAsync(ctx.Response), (1, "theme"), (2, "profiles")));
+		r.Add(ApiRoute.Exact("POST", 3, "创建主题", (ctx, _) => HandleCreateThemeProfileAsync(ctx.Request, ctx.Response), (1, "theme"), (2, "profiles")));
+		r.Add(ApiRoute.Exact("PUT", 4, "更新主题", (ctx, s) => HandleUpdateThemeProfileAsync(ctx.Request, ctx.Response, s[3]), (1, "theme"), (2, "profiles")));
+		r.Add(ApiRoute.Exact("DELETE", 4, "删除主题", (ctx, s) => HandleDeleteThemeProfileAsync(ctx.Response, s[3]), (1, "theme"), (2, "profiles")));
+		r.Add(ApiRoute.Exact("POST", 3, "应用主题", (ctx, _) => HandleApplyThemeAsync(ctx.Request, ctx.Response), (1, "theme"), (2, "apply")));
+		r.Add(ApiRoute.Exact("POST", 3, "导入主题资产", (ctx, _) => HandleImportThemeAssetAsync(ctx.Request, ctx.Response), (1, "theme"), (2, "assets")));
+		r.Add(ApiRoute.Exact("GET", 4, "读取主题资产", (ctx, s) => HandleGetThemeAssetAsync(ctx.Response, s[3]), (1, "theme"), (2, "assets")));
+
 		r.Add(ApiRoute.Exact("GET", 2, "更新状态", (ctx, _) => HandleUpdateStatusAsync(ctx.Response), (1, "update")));
 		r.Add(ApiRoute.Exact("GET", 3, "检查更新", (ctx, _) => HandleCheckUpdateAsync(ctx.Response), (1, "update"), (2, "check")));
 		r.Add(ApiRoute.Exact("POST", 3, "下载更新", (ctx, _) => HandleStartUpdateDownloadAsync(ctx.Response), (1, "update"), (2, "download")));

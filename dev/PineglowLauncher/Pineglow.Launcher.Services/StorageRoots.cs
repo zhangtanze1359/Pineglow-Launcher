@@ -19,11 +19,13 @@ namespace Pineglow.Launcher.Services;
 /// </summary>
 internal sealed class StorageRoots : IEquatable<StorageRoots>
 {
-	public StorageRoots(string recovery, string bisect, string diagnostics)
+	public StorageRoots(string recovery, string bisect, string diagnostics, string? themes = null)
 	{
 		Recovery = Require(recovery, nameof(recovery));
 		Bisect = Require(bisect, nameof(bisect));
 		Diagnostics = Require(diagnostics, nameof(diagnostics));
+		// T-60：themes 根可选。旧测试三参构造仍合法，缺省空=未配置，主题资产层兜底。
+		Themes = themes == null ? string.Empty : Require(themes, nameof(themes));
 	}
 
 	/// <summary>恢复区（文件恢复与存档恢复共用，存档记录在它的 <c>saves/</c> 子目录）。</summary>
@@ -35,6 +37,9 @@ internal sealed class StorageRoots : IEquatable<StorageRoots>
 	/// <summary>诊断报告历史根。</summary>
 	public string Diagnostics { get; }
 
+	/// <summary>主题资产根（T-60）。空 = 尚未配置，主题层兜底到配置目录 themes/。</summary>
+	public string Themes { get; }
+
 	/// <summary>生产默认：配置目录下三个并列子目录（都在游戏目录之外）。</summary>
 	public static StorageRoots Production()
 	{
@@ -42,7 +47,8 @@ internal sealed class StorageRoots : IEquatable<StorageRoots>
 		return new StorageRoots(
 			Path.Combine(config, "recovery"),
 			Path.Combine(config, "bisect"),
-			Path.Combine(config, "diagnostics"));
+			Path.Combine(config, "diagnostics"),
+			Path.Combine(config, "themes"));
 	}
 
 	private static string Require(string value, string name)
@@ -58,12 +64,13 @@ internal sealed class StorageRoots : IEquatable<StorageRoots>
 	public bool Equals(StorageRoots? other) => other is not null
 		&& string.Equals(Recovery, other.Recovery, StringComparison.OrdinalIgnoreCase)
 		&& string.Equals(Bisect, other.Bisect, StringComparison.OrdinalIgnoreCase)
-		&& string.Equals(Diagnostics, other.Diagnostics, StringComparison.OrdinalIgnoreCase);
+		&& string.Equals(Diagnostics, other.Diagnostics, StringComparison.OrdinalIgnoreCase)
+		&& string.Equals(Themes, other.Themes, StringComparison.OrdinalIgnoreCase);
 
 	public override bool Equals(object? obj) => Equals(obj as StorageRoots);
 
 	public override int GetHashCode() => HashCode.Combine(
-		Recovery.ToLowerInvariant(), Bisect.ToLowerInvariant(), Diagnostics.ToLowerInvariant());
+		Recovery.ToLowerInvariant(), Bisect.ToLowerInvariant(), Diagnostics.ToLowerInvariant(), Themes.ToLowerInvariant());
 
-	public override string ToString() => $"recovery={Recovery}; bisect={Bisect}; diagnostics={Diagnostics}";
+	public override string ToString() => $"recovery={Recovery}; bisect={Bisect}; diagnostics={Diagnostics}; themes={Themes}";
 }

@@ -37,7 +37,8 @@ public static partial class LocalApiService
 
 	private static readonly string SessionToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 
-	private static readonly object ConfigGate = new object();
+	// T-60：配置锁按 host 一份（LocalApiHost.ConfigGate）。这里只是转发，调用点不变。
+	private static object ConfigGate => Host.ConfigGate;
 
 	private static readonly JsonSerializerOptions JsonOpts = new JsonSerializerOptions
 	{
