@@ -90,7 +90,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：60 张卡；`done` 58、`in_progress` 0、`planned` 0、`review` 0、`blocked` 0、`backlog` 2。
+统计：63 张卡；`done` 58、`in_progress` 0、`planned` 0、`review` 0、`blocked` 0、`backlog` 5。
 
 ## 三、阻塞与待决策
 
@@ -254,6 +254,10 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-58 | 多宿主收口（qa P1/P2/P3）：① Port/health/Origin 已绑当前 host `8d97eb7`；② P2 磁盘缓存/MirrorHelper 留 T-59；③ T-57 守卫已收紧 | build | done | ① 多 host 生产入口的端口/health/Origin 正确；② 磁盘缓存与单例按 host 或明确文档化边界；③ 守卫覆盖已知文件与串行属性 | qa 复核 64796fb |
 | T-59 | 多宿主 P2 收口：新闻/图片磁盘缓存按 host 根、MirrorHelper.SelectedKey 按 host | build | backlog | 两 host 不同新闻/下载源不互覆盖；缓存目录随 host 依赖根；补隔离测试 | qa 复核 P2 |
 | 2026-12-13 03:10 | L0 | T-62 真机验收完成（5dbbbe9）：创建/冷启恢复/哈希三方/损坏回退全过；F1 会话卡死、F2 首入竞态转 T-63，F3/F4/F5 纸面订正；T-05 三卡收口 |
+| T-64 | 26.4 渲染兼容：26.4+Vulkan 默认/Iris 提示 Prefer OpenGL、崩溃一键切 OpenGL（代改 options.txt）、图形设置跟随原版 options | build | backlog | 启动前检查与崩溃提示第一条给回退动作；不透传默认值 | 市场调研 12-12 |
+| T-65 | Java 版本不足提示：已装 Java < 目标要求（如 26.4 需 25）时提示更新/自动更新 | build | backlog | 复用 GetRequiredJavaMajor；不破坏手选 Java 流程 | 市场调研 12-09 |
+| T-66 | 加载器可用性一览：按游戏版本标注各加载器当前状态，RC/快照同等展示 | ui | backlog | piston-meta 实时为准，不按日期预设；只展示不自动装 RC | 市场调研 12-10 |
+| 2026-12-13 03:20 | L0 | 并入市场调研合集到 roadmap §八；开 T-64（26.4 渲染）、T-65（Java 不足提示）、T-66（加载器一览） |
 | 2026-12-12 22:45 | L0 | T-60 后端完成：`3fc39ed` 合入 `5dbbbe9`；7 路由 116→123、27 条新用例、全量 1723；L5 跑四门，qa 准备 T-62 真机 |
 | 2026-12-12 22:35 | L0 | T-61 前端完成：`7437f61` 合入 `c43a518` 并推送；前端 612/612、CSS 133、closure 绿；后端 T-60 进行中 |
 | 2026-12-12 22:20 | L0 | T-05 实现开工：后端 T-60（build）、前端 T-61（ui）并行，L3 验收 T-62 待实现合入 |
