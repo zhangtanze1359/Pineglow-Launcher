@@ -97,11 +97,12 @@ public sealed class MultiHostIsolationTests : IAsyncLifetime
 		throw new InvalidOperationException("无法启动测试 host：" + lastError);
 	}
 
-	private static async Task<(int Status, string Body)> GetAsync(int port, string path)
+	private static async Task<(int Status, string Body)> GetAsync(int port, string path, string? origin = null)
 	{
 		using var client = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}/"), Timeout = TimeSpan.FromSeconds(30) };
 		using var req = new HttpRequestMessage(HttpMethod.Get, path);
 		req.Headers.Add("X-Pineglow-Token", LocalApiService.SessionTokenForTests);
+		if (origin != null) req.Headers.Add("Origin", origin);
 		using HttpResponseMessage resp = await client.SendAsync(req);
 		return ((int)resp.StatusCode, await resp.Content.ReadAsStringAsync());
 	}
@@ -152,6 +153,31 @@ public sealed class MultiHostIsolationTests : IAsyncLifetime
 			Assert.Equal("idle", jsonB.RootElement.GetProperty("state").GetString());
 			Assert.Equal(0.0, jsonB.RootElement.GetProperty("progress").GetDouble());
 		}
+	}
+
+
+	[Fact]
+	public async Task TwoHosts_HealthAndOrigin_AreBoundToTheServingHost()
+	{
+		// P1：/api/health 返回**当前** host 的端口（不是默认 host 的）
+		(int healthStatusA, string healthA) = await GetAsync(_portA, "/api/health");
+		(int healthStatusB, string healthB) = await GetAsync(_portB, "/api/health");
+		Assert.Equal(200, healthStatusA);
+		Assert.Equal(200, healthStatusB);
+		using (JsonDocument jsonA = JsonDocument.Parse(healthA))
+		using (JsonDocument jsonB = JsonDocument.Parse(healthB))
+		{
+			Assert.Equal(_portA, jsonA.RootElement.GetProperty("port").GetInt32());
+			Assert.Equal(_portB, jsonB.RootElement.GetProperty("port").GetInt32());
+		}
+		Assert.NotEqual(_portA, _portB);
+
+		// P1：Origin 校验按当前 host 端口——B 收到 B 的 origin 通过，收到 A 的 origin 拒绝
+		(int ownOriginStatus, _) = await GetAsync(_portB, "/api/state", $"http://127.0.0.1:{_portB}");
+		Assert.Equal(200, ownOriginStatus);
+
+		(int foreignOriginStatus, _) = await GetAsync(_portB, "/api/state", $"http://127.0.0.1:{_portA}");
+		Assert.Equal(403, foreignOriginStatus);
 	}
 
 	[Fact]

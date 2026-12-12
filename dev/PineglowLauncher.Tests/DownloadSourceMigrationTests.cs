@@ -15,6 +15,7 @@ namespace Pineglow.Launcher.Tests;
 ///   2. 旧配置里的 `mcbbs` **读进来就是 bmclapi**（不是"显示迁移了、实际还在用死源"）；
 ///   3. 迁移是纯函数、大小写不敏感，空值仍落 official。
 /// </summary>
+[Collection("LocalApiService")]
 public sealed class DownloadSourceMigrationTests : IDisposable
 {
 	private readonly string _root;
