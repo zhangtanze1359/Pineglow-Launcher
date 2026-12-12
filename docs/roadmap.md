@@ -210,3 +210,26 @@
 - Java **26.4**（Deep Freeze）；数据包 **129.0** / 资源包 **104.0**；协议 778、数据版本 5136；26.4 要求 **Java 25**。
 - 26.4 默认后端 **Vulkan**；Iris（1.12.4+26.4-fabric）仍只支持 OpenGL；OptiFine 仍无 26.4 构建（26.3 线 HD U K3 pre8）。发版文案须写明「26.4 初期 Iris 不可用」，别让用户误判启动器问题。
 - 竞品版本快照（2026-12-12）：Prism 12.0.0、HMCL 稳定 3.17.3/开发 3.18.0.369、PCL 2.99.1.1、Modrinth App 0.24.1、官方启动器 3.46.10、PEL 1.3.0 Beta。待盯信号：26.4.1 正式版、NeoForge 26.4 正式版与 Forge recommended 首版、OptiFine 首个 26.4 构建、PEL 是否开源、HMCL 3.18 稳定版是否带大陆下载限制。
+
+
+### 8.6 UI 设计资源选用（2026-12-12 清单 v4，并入）
+
+> 来源：`UI 设计资源收藏清单`（42 资源 / 5 分类，2026-12-12 v4，每日 22:43 自动更新）。本项目是纯 HTML 单页 + WebView2，**组合 B（纯 HTML 栈）为准**，React 栈（shadcn/HeroUI/Magic UI 等）不引入。底座只定一个、动效一页只用一个、付费档先不买。
+
+**能直接用的**
+
+- **daisyUI 打底评估**（纯 CSS、零 JS、35 主题）：与现有三层 token CSS 兼容性需先审计（类名碰撞、`--radius` 与组件圆角统一）；只借组件结构与主题思路，不整站替换，避免与 css-tokens 133 门槛冲突。先出审计结论再决定是否渐进引入。
+- **HyperUI / Flowbite 拷片段**：缺整页区块时拷 HTML 结构（弹窗/表单/表格），交互 JS 自补；只取结构，不引 Tailwind 构建链（Pineglow 无构建）。
+- **Lucide 图标统一**：全站只用一套；纯 HTML 走 CDN 需评估离线可用性（WebView2 本地资源优先，CDN 不可达时要有本地兜底），图标先本地化再引用，不混第二套图标库。
+- **定色与字体流程**（防撞脸）：品牌主色先定（uicolors 生成 50–950 色阶）→ 字体标题+正文分工（单松光已有 `--font-head/--font-body` token，沿用）→ 全局圆角统一一个值，禁止组件各用一种圆角。写新组件前先把三件事写进全局样式。
+- **AI 工作流**：frontend-design skill（Anthropic 官方，拷到 `.agents/skills`，先定配色/字体/布局再动手）；复杂组件（看板/取色器类）先查 Kibo/coss 的现成实现再动手，不从零手写仿版。取色器与主题工作室（T-61）同类，细节可参照 coss 的表单做法。
+
+**不用 / 只观察**
+
+- React 栈（shadcn/ui、HeroUI、Magic UI、Aceternity、React Bits、SmoothUI、beUI、Motion Brew、TentUI、ReactLoom）：不进 Pineglow 主线；仅资源站/新 Web App 立项时再选，且底座只选一个、动效一页一个。
+- 付费档一律先不买（Magic UI Pro $199、Shadcnblocks Pro $149 起、Tailark 模板 $249、uibrik Pro $99 等），免费 MIT 档用透再议。
+- 灵感站（Mobbin/Dribbble/Awwwards/Refero）：只定调子，不照搬概念稿实现。
+
+**落到任务**
+
+- 新开 **T-67 UI 基底审计**：审计 daisyUI 引入方式（类名/token/圆角）、Lucide 本地化方案与离线兜底，产出结论后再决定是否渐进引入；不改现有三层 CSS 结构直到审计通过。
