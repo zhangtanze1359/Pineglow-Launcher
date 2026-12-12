@@ -134,6 +134,12 @@
   /* Shell metrics */
   --content-pad: 26px;
 
+  /* T-61 Theme Studio runtime wallpaper tokens (overridden only by #pg-theme-override) */
+  --pg-theme-bg-image: none;
+  --pg-theme-bg-size: cover;
+  --pg-theme-bg-repeat: no-repeat;
+  --pg-theme-bg-dim: 0.35;
+
   /* Nocturnal Pine Skyline artwork (inline SVG data URI — zero extra file-closure coupling) */
   --pine-skyline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 380' shape-rendering='crispEdges'%3E%3Cdefs%3E%3ClinearGradient id='s' x2='0' y2='1'%3E%3Cstop stop-color='%231d3d3a'/%3E%3Cstop offset='1' stop-color='%23437665'/%3E%3C/linearGradient%3E%3ClinearGradient id='m' x2='0' y2='1'%3E%3Cstop stop-color='%238ef2ce' stop-opacity='.18'/%3E%3Cstop offset='1' stop-color='%238ef2ce' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cg id='p'%3E%3Cpath d='M0 0h16v16h16v16h16v16h16v16H48v16h32v16H48v16h48v16H16v32H0v-32h-80v-16h48V96h-32V80h32V64h-16V48h16V32h16V16H0Z'/%3E%3C/g%3E%3C/defs%3E%3Cpath fill='url(%23s)' d='M0 0h1000v380H0z'/%3E%3Cpath fill='%23e4c78d' opacity='.88' d='M764 38h48v12h12v48h-12v12h-48V98h-12V50h12z'/%3E%3Cpath fill='%23e4c78d' opacity='.11' d='M690 0h16v380h-16zm45 0h8v380h-8zm106 0h24v380h-24z'/%3E%3Cpath fill='%23335a50' d='M0 216h64v-24h64v-24h64v32h72v-32h72v-32h80v40h64v-16h64v-24h64v24h64v-40h64v-32h64v24h80v32h64v-16h64v32h80v220H0z'/%3E%3Cg fill='%2323453d'%3E%3Cuse href='%23p' x='570' y='92' transform='translate(110 0) scale(.8)'/%3E%3Cuse href='%23p' x='710' y='62' transform='translate(80 0) scale(.9)'/%3E%3Cuse href='%23p' x='870' y='30' transform='translate(85 0) scale(.9)'/%3E%3Cuse href='%23p' x='970' y='70' transform='translate(130 0) scale(.8)'/%3E%3C/g%3E%3Cpath fill='url(%23m)' d='M0 184h1000v138H0z'/%3E%3Cpath fill='%231b3831' d='M0 284h120v-24h136v16h152v-32h136v16h88v-24h104v-24h104v24h160v144H0z'/%3E%3Cg fill='%23142c26'%3E%3Cuse href='%23p' x='674' y='128'/%3E%3Cuse href='%23p' x='890' y='112'/%3E%3Cuse href='%23p' x='1010' y='158'/%3E%3C/g%3E%3Cpath fill='%230d1f1b' d='M0 352h256v-16h192v16h96v-16h160v-16h128v-16h168v76H0z'/%3E%3Cpath fill='%234dd8a8' opacity='.55' d='M706 232h4v4h-4zm126-64h4v4h-4zm98 110h4v4h-4zm-328 22h4v4h-4z'/%3E%3C/svg%3E");
 }
@@ -3691,4 +3697,30 @@ input[type="range"]::-webkit-slider-thumb:hover {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* T-61 Theme Studio runtime background image + dim scrim overlay */
+html[data-pg-theme-bg="true"] .win {
+  position: relative;
+  isolation: isolate;
+}
+html[data-pg-theme-bg="true"] .win::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  background-image: var(--pg-theme-bg-image);
+  background-size: var(--pg-theme-bg-size);
+  background-repeat: var(--pg-theme-bg-repeat);
+  background-position: center;
+  pointer-events: none;
+}
+html[data-pg-theme-bg="true"] .win::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--bg);
+  opacity: var(--pg-theme-bg-dim);
+  pointer-events: none;
 }

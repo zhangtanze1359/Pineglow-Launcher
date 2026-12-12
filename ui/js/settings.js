@@ -52,6 +52,7 @@ const DEFAULT_DEPS = Object.freeze({
 	getState: () => null,
 	uiIcon: () => '',
 	openLogViewer: NOOP,
+	openThemeStudio: NOOP,
 });
 
 let D = DEFAULT_DEPS;
@@ -435,6 +436,7 @@ async function renderSettings() {
 		<div class="page-head"><div><h1 class="page-title">${esc(t('nav.settings'))}</h1><p class="page-sub">${uiText('Java、下载、账户、更新与存储。', 'Java, downloads, accounts, updates and storage.')}</p></div></div>
 		<div class="settings-search"><input type="search" id="settingsSearch" placeholder="${esc(t('set.searchPlaceholder'))}" aria-label="${esc(t('set.searchPlaceholder'))}"></div>
 		<div class="settings-subnav" role="navigation" aria-label="${esc(t('set.navLabel'))}">
+			<button type="button" data-settings-jump="set-appearance">${esc(t('set.appearanceSection'))}</button>
 			<button type="button" data-settings-jump="set-java">${esc(t('set.javaSection'))}</button>
 			<button type="button" data-settings-jump="set-download">${esc(t('set.downloadSection'))}</button>
 			<button type="button" data-settings-jump="set-account">${esc(t('set.accountSection'))}</button>
@@ -445,6 +447,18 @@ async function renderSettings() {
 			<button type="button" data-settings-jump="set-advanced">${esc(t('set.advancedSection'))}</button>
 		</div>
 		<div class="settings-grid">
+		<section class="settings-section settings-appearance" id="set-appearance">
+			<div class="section-heading">${esc(t('set.appearanceSection'))}</div>
+			<div class="section-content">
+				<div class="setting-row">
+					<div class="setting-info">
+						<span class="setting-name">${esc(t('set.appearanceCurrent'))}：<b id="settingsActiveThemeName">${esc((SG.themeStudio && typeof SG.themeStudio.getActiveSummary === 'function' ? SG.themeStudio.getActiveSummary().name : t('theme.builtinName')))}</b></span>
+						<span class="setting-desc">${esc(t('set.appearanceDesc'))}</span>
+					</div>
+					<button class="setting-btn primary" id="btnOpenThemeStudio" type="button">${esc(t('set.appearanceOpen'))}</button>
+				</div>
+			</div>
+		</section>
 		<div class="settings-section" id="set-java">
 			<div class="section-heading">${esc(t('set.javaSection'))}</div>
 			<div class="section-content">
@@ -810,6 +824,9 @@ function bindSettings(el) {
 			el.querySelector('#btnJrePath').textContent = `Java ${next.versionMajor} · ${next.path}`;
 			D.toast(t('set.javaSwitched', { ver: next.versionText }));
 		}).catch(err => D.toast(t('set.switchFailed') + (err.message || '')));
+	});
+	el.querySelector('#btnOpenThemeStudio')?.addEventListener('click', () => {
+		D.openThemeStudio();
 	});
 	el.querySelector('#btnViewLogs')?.addEventListener('click', () => {
 		D.openLogViewer({ source: 'launcher' });

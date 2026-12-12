@@ -27,7 +27,7 @@ const READONLY_METHODS = new Set([
 	'getRemoteVersions', 'getMods', 'getModUpdates', 'getBatchUpdate',
 	'getResourcePacks', 'getShaderPacks',
 	'getContentTasks', 'getSources', 'getStats', 'getDownloads',
-	'getUpdateStatus', 'searchContent', 'getOnboardingCandidates', 'getLoaders', 'getStorage', 'getLogTail',
+	'getUpdateStatus', 'searchContent', 'getOnboardingCandidates', 'getLoaders', 'getStorage', 'getLogTail', 'getThemeProfiles',
 ]);
 function createFallbackApi(live, mock, opts) {
 	const config = opts || {};
@@ -345,6 +345,7 @@ SG.api = (() => {
 					curseForgeApiKeyConfigured: !!data.config.curseForgeApiKeyConfigured,
 					aiDiagnosisEnabled: !!data.config.aiDiagnosisEnabled,
 					selectedAiProviderId: data.config.selectedAiProviderId || '',
+					selectedThemeProfileId: data.config.selectedThemeProfileId || '',
 					aiProviders: (data.config.aiProviders || []).map(p => ({
 						id: p.id, name: p.name, baseUrl: p.baseUrl, model: p.model, keyConfigured: !!p.keyConfigured,
 					})),
@@ -980,6 +981,61 @@ SG.api = (() => {
 				level: (res && res.level) || level,
 				query: (res && res.query) || q,
 				entries,
+			};
+		},
+		/** T-61 主题工作室：读取 profile 列表与当前选中项（§9 契约 #1）。 */
+		async getThemeProfiles() {
+			const res = await _req('/api/theme/profiles');
+			return {
+				profiles: Array.isArray(res && res.profiles) ? res.profiles : [],
+				selectedId: (res && res.selectedId) || '',
+				ignoredCorruptCount: Number(res && res.ignoredCorruptCount) || 0,
+			};
+		},
+		/** T-61 主题工作室：创建用户 profile（§9 契约 #2）。 */
+		async createThemeProfile(payload) {
+			const res = await _post('/api/theme/profiles', payload || {});
+			return { profile: (res && res.profile) || res };
+		},
+		/** T-61 主题工作室：编辑用户 profile（§9 契约 #3）。 */
+		async updateThemeProfile(id, payload) {
+			const res = await _req('/api/theme/profiles/' + encodeURIComponent(id), {
+				method: 'PUT',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(payload || {}),
+			});
+			return { profile: (res && res.profile) || res };
+		},
+		/** T-61 主题工作室：删除用户 profile（§9 契约 #4）。 */
+		async deleteThemeProfile(id) {
+			const res = await _req('/api/theme/profiles/' + encodeURIComponent(id), { method: 'DELETE' });
+			return {
+				deleted: !res || res.deleted !== false,
+				selectionFallback: !!(res && res.selectionFallback),
+				assetGc: Array.isArray(res && res.assetGc) ? res.assetGc : [],
+			};
+		},
+		/** T-61 主题工作室：应用指定 profile 或恢复内置默认（""）（§9 契约 #5）。 */
+		async applyThemeProfile(profileId) {
+			const res = await _post('/api/theme/apply', { profileId: profileId || '' });
+			return {
+				selectedId: (res && res.selectedId) || '',
+				tokens: (res && res.tokens && typeof res.tokens === 'object') ? res.tokens : {},
+				backgroundUrl: (res && res.backgroundUrl) || '',
+				backgroundFit: (res && res.backgroundFit) || '',
+				backgroundDim: (res && typeof res.backgroundDim === 'number') ? res.backgroundDim : null,
+				backgroundMissing: !!(res && res.backgroundMissing),
+				fallbackReason: (res && res.fallbackReason) || '',
+			};
+		},
+		/** T-61 主题工作室：导入本地背景图（png/jpg/webp，§9 契约 #6）。 */
+		async uploadThemeAsset(fileName, base64) {
+			const res = await _post('/api/theme/assets', { fileName, base64 });
+			return {
+				assetId: (res && res.assetId) || '',
+				sha256: (res && res.sha256) || '',
+				size: Number(res && res.size) || 0,
+				mime: (res && res.mime) || '',
 			};
 		},
 		async uploadSkin(accountId, pngBase64, slim) {

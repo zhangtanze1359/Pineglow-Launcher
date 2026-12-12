@@ -186,6 +186,9 @@ SG.mock = {
 		configured: true,
 		suspectMods: ['sodium-0.6.8'],
 	},
+	themeProfiles: [],
+	selectedThemeProfileId: '',
+	themeAssets: {},
 };
 
 /* ================= mock 实现（与 live 同形状，只读写上面的内存数据） ================= */
@@ -516,6 +519,98 @@ SG.createMockApi = function (delay) {
 				query: q,
 				entries,
 			});
+		},
+		async getThemeProfiles() {
+			return this._mock({
+				profiles: (SG.mock.themeProfiles || []).map(p => ({ ...p, tokens: { ...(p.tokens || {}) }, background: p.background ? { ...p.background } : null })),
+				selectedId: SG.mock.selectedThemeProfileId || '',
+				ignoredCorruptCount: 0,
+			});
+		},
+		async createThemeProfile(payload) {
+			const now = new Date().toISOString();
+			const profile = {
+				id: 'tp-mock-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+				name: String((payload && payload.name) || '').trim(),
+				schemaVersion: 1,
+				mode: 'single',
+				tokens: { ...((payload && payload.tokens) || {}) },
+				background: (payload && payload.background && payload.background.assetId) ? { ...payload.background } : null,
+				createdAt: now,
+				updatedAt: now,
+			};
+			SG.mock.themeProfiles.push(profile);
+			return this._mock({ profile });
+		},
+		async updateThemeProfile(id, payload) {
+			const idx = (SG.mock.themeProfiles || []).findIndex(p => p.id === id);
+			if (idx < 0) {
+				const err = new Error('not_found');
+				err.status = 404;
+				err.payload = { error: 'not_found', message: '未找到该主题' };
+				throw err;
+			}
+			const prev = SG.mock.themeProfiles[idx];
+			const next = {
+				...prev,
+				name: String((payload && payload.name) || prev.name).trim(),
+				tokens: { ...((payload && payload.tokens) || prev.tokens) },
+				background: (payload && payload.background && payload.background.assetId) ? { ...payload.background } : null,
+				updatedAt: new Date().toISOString(),
+			};
+			SG.mock.themeProfiles[idx] = next;
+			return this._mock({ profile: next });
+		},
+		async deleteThemeProfile(id) {
+			const idx = (SG.mock.themeProfiles || []).findIndex(p => p.id === id);
+			if (idx < 0) {
+				const err = new Error('not_found');
+				err.status = 404;
+				err.payload = { error: 'not_found', message: '未找到该主题' };
+				throw err;
+			}
+			SG.mock.themeProfiles.splice(idx, 1);
+			let selectionFallback = false;
+			if (SG.mock.selectedThemeProfileId === id) {
+				SG.mock.selectedThemeProfileId = '';
+				selectionFallback = true;
+			}
+			return this._mock({ deleted: true, selectionFallback, assetGc: [] });
+		},
+		async applyThemeProfile(profileId) {
+			const id = profileId || '';
+			if (!id) {
+				SG.mock.selectedThemeProfileId = '';
+				return this._mock({ selectedId: '', tokens: {}, backgroundUrl: '', backgroundMissing: false, fallbackReason: '' });
+			}
+			const profile = (SG.mock.themeProfiles || []).find(p => p.id === id);
+			if (!profile) {
+				const err = new Error('not_found');
+				err.status = 404;
+				err.payload = { error: 'not_found', message: '未找到该主题' };
+				throw err;
+			}
+			SG.mock.selectedThemeProfileId = id;
+			const tokens = (SG.themeStudio && SG.themeStudio.core)
+				? SG.themeStudio.core.derivePreviewTokens(profile.tokens, profile.background)
+				: {};
+			const bgId = profile.background && profile.background.assetId;
+			const asset = bgId ? (SG.mock.themeAssets && SG.mock.themeAssets[bgId]) : null;
+			return this._mock({
+				selectedId: id,
+				tokens,
+				backgroundUrl: bgId && asset ? '/api/theme/assets/' + encodeURIComponent(bgId) : '',
+				backgroundFit: (profile.background && profile.background.fit) || 'cover',
+				backgroundDim: (profile.background && typeof profile.background.dim === 'number') ? profile.background.dim : 0.35,
+				backgroundMissing: !!(bgId && !asset),
+				fallbackReason: '',
+			});
+		},
+		async uploadThemeAsset(fileName, base64) {
+			const assetId = 'ta-mock-' + Date.now();
+			SG.mock.themeAssets = SG.mock.themeAssets || {};
+			SG.mock.themeAssets[assetId] = { fileName, base64 };
+			return this._mock({ assetId, sha256: 'mock-sha256', size: Math.floor((base64 || '').length * 0.75), mime: 'image/png' });
 		},
 		async uploadSkin(accountId, pngBase64, slim) {
 			const acc = SG.mock.accounts.find(a => a.id === accountId);
