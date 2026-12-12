@@ -25,8 +25,8 @@ namespace Pineglow.Launcher.Services;
 public static partial class LocalApiService
 {
 	/// <summary>MR06：同一实例的二分定位请求串行化——上一次还在处理时直接拒绝，而不是排队。</summary>
-	private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> BisectInFlight =
-		new System.Collections.Concurrent.ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
+	/// <remarks>T-30 第 ① 步：字典在 LocalApiDomains（按 host 一份）。</remarks>
+	private static System.Collections.Concurrent.ConcurrentDictionary<string, byte> BisectInFlight => Domains.BisectInFlight;
 
 	private static bool TryBeginBisectOperation(string instanceId) => BisectInFlight.TryAdd(instanceId, 0);
 

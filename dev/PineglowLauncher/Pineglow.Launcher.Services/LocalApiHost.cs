@@ -34,6 +34,12 @@ internal sealed class LocalApiHost
 		Dependencies = dependencies ?? throw new ArgumentNullException(nameof(dependencies));
 	}
 
+	/// <summary>
+	/// T-30 第 ① 步：本宿主持有的域注册表（下载/内容/更新/Microsoft 会话/AI与整合包登记/二分占用）。
+	/// 域状态按 host 隔离，不再散落在 <see cref="LocalApiService"/> 的进程级静态字段上。
+	/// </summary>
+	public LocalApiDomains Domains { get; } = new LocalApiDomains();
+
 	/// <summary>本宿主使用的依赖（配置存储 / 三个存储根 / 出站客户端）。</summary>
 	public HostDependencies Dependencies { get; private set; }
 
