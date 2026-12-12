@@ -67,15 +67,17 @@ public static partial class LocalApiService
 		}
 
 		var (valid, corrupt, selected) = ThemeProfileStore.NormalizeLoaded(config.ThemeProfiles, config.SelectedThemeProfileId);
-		if (corrupt > 0 || !string.Equals(selected, config.SelectedThemeProfileId, StringComparison.Ordinal))
+		// F4/F5（T-63）：读取路径**不删**损坏条目（设计 §2.2「不整包重写」）；
+		// 只在选择回退时落盘 selection 一项，profiles 列表原样保留，
+		// 这样 ignoredCorruptCount 跨请求稳定（先前首读删条目导致计数 1→0、toast 与接口不一致）。
+		if (!string.Equals(selected, config.SelectedThemeProfileId, StringComparison.Ordinal))
 		{
 			lock (ThemeWriteGate)
 			{
-				config.ThemeProfiles = valid;
 				config.SelectedThemeProfileId = selected;
 				SaveConfig(config);
 			}
-			LauncherLog.Warn($"[LocalApi] 主题 profile 损坏回退：忽略 {corrupt} 条，已存活 {valid.Count} 条，selection={selected}");
+			LauncherLog.Warn($"[LocalApi] 主题选择损坏回退：忽略 {corrupt} 条损坏 profile（保留原样），selection 回退默认");
 		}
 
 		await WriteJsonAsync(response, 200, new
@@ -114,8 +116,7 @@ public static partial class LocalApiService
 				created.Mode = "single";
 				created.Tokens = ThemeProfileStore.NormalizeTokens(created.Tokens);
 				created.Name = created.Name.Trim();
-				valid.Add(created);
-				config.ThemeProfiles = valid;
+				(config.ThemeProfiles ??= new List<ThemeProfile>()).Add(created);
 				config.SelectedThemeProfileId = selected;
 				SaveConfig(config);
 			}
@@ -149,8 +150,9 @@ public static partial class LocalApiService
 		lock (ThemeWriteGate)
 		{
 			AppConfig config = LoadConfig();
-			var (valid, _, selected) = ThemeProfileStore.NormalizeLoaded(config.ThemeProfiles, config.SelectedThemeProfileId);
-			ThemeProfile? existing = valid.FirstOrDefault(p => string.Equals(p.Id, id, StringComparison.Ordinal));
+			var (_, _, selected) = ThemeProfileStore.NormalizeLoaded(config.ThemeProfiles, config.SelectedThemeProfileId);
+			// F4/F5：在原始列表里定位（含损坏条目，可被 PUT 修复）；没找到才 404。
+			ThemeProfile? existing = config.ThemeProfiles?.FirstOrDefault(p => p != null && string.Equals(p.Id, id, StringComparison.Ordinal));
 			if (existing != null)
 			{
 				existing.Name = profile!.Name.Trim();
@@ -159,7 +161,6 @@ public static partial class LocalApiService
 				existing.Tokens = ThemeProfileStore.NormalizeTokens(profile.Tokens);
 				existing.Background = profile.Background;
 				existing.UpdatedAt = DateTimeOffset.UtcNow;
-				config.ThemeProfiles = valid;
 				config.SelectedThemeProfileId = selected;
 				SaveConfig(config);
 				updated = existing;
@@ -189,16 +190,16 @@ public static partial class LocalApiService
 		lock (ThemeWriteGate)
 		{
 			AppConfig config = LoadConfig();
-			var (valid, _, selected) = ThemeProfileStore.NormalizeLoaded(config.ThemeProfiles, config.SelectedThemeProfileId);
-			ThemeProfile? existing = valid.FirstOrDefault(p => string.Equals(p.Id, id, StringComparison.Ordinal));
+			var (_, _, selected) = ThemeProfileStore.NormalizeLoaded(config.ThemeProfiles, config.SelectedThemeProfileId);
+			// F4/F5：在原始列表里定位（损坏条目也能删），其余条目（含损坏）原样保留。
+			ThemeProfile? existing = config.ThemeProfiles?.FirstOrDefault(p => p != null && string.Equals(p.Id, id, StringComparison.Ordinal));
 			if (existing != null)
 			{
 				found = true;
 				orphanedAsset = existing.Background?.AssetId;
-				valid.Remove(existing);
+				config.ThemeProfiles!.Remove(existing);
 				fallback = string.Equals(selected, id, StringComparison.Ordinal);
 				if (fallback) selected = string.Empty;
-				config.ThemeProfiles = valid;
 				config.SelectedThemeProfileId = selected;
 				SaveConfig(config);
 			}
@@ -255,7 +256,7 @@ public static partial class LocalApiService
 		lock (ThemeWriteGate)
 		{
 			AppConfig config = LoadConfig();
-			var (valid, corrupt, selected) = ThemeProfileStore.NormalizeLoaded(config.ThemeProfiles, config.SelectedThemeProfileId);
+			var (valid, _, selected) = ThemeProfileStore.NormalizeLoaded(config.ThemeProfiles, config.SelectedThemeProfileId);
 
 			ThemeProfile? target = null;
 			if (profileId.Length > 0)
@@ -273,10 +274,9 @@ public static partial class LocalApiService
 
 			derived = ThemeProfileStore.DeriveTokens(target?.Tokens);
 			newSelection = target?.Id ?? string.Empty;
-			// 404 路径零落盘：只有成功（含选中损坏回退默认）才写。
-			if (!notFound && (corrupt > 0 || !string.Equals(newSelection, config.SelectedThemeProfileId, StringComparison.Ordinal)))
+			// 404 路径零落盘；成功时也**只写 selection**，profiles 列表原样保留（F5：损坏条目不删）。
+			if (!notFound && !string.Equals(newSelection, config.SelectedThemeProfileId, StringComparison.Ordinal))
 			{
-				config.ThemeProfiles = valid;
 				config.SelectedThemeProfileId = newSelection;
 				SaveConfig(config);
 			}

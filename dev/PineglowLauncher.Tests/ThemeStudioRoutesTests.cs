@@ -441,6 +441,31 @@ public sealed class ThemeStudioRoutesTests : IAsyncLifetime
 		// 直接改内存对象等价于 ConfigStore.Save 的落盘路径（harness 用同一份 config 对象）
 	}
 
+	// ---- F4/F5) 损坏条目保留：计数稳定、只落盘选择回退 ----
+
+	[Fact]
+	public async Task CorruptProfile_IsKeptInPersistedConfig_AndCountIsStableAcrossReads()
+	{
+		_config.ThemeProfiles.Add(new ThemeProfile { Id = "tp-bad", Name = "", Tokens = new Dictionary<string, string>() });
+		_config.SelectedThemeProfileId = "tp-bad";
+
+		var (status1, body1) = await _harness.SendAsync(HttpMethod.Get, "/api/theme/profiles");
+		var (status2, body2) = await _harness.SendAsync(HttpMethod.Get, "/api/theme/profiles");
+
+		Assert.Equal(200, status1);
+		Assert.Equal(200, status2);
+		using (JsonDocument j1 = JsonDocument.Parse(body1))
+		using (JsonDocument j2 = JsonDocument.Parse(body2))
+		{
+			Assert.Equal(1, j1.RootElement.GetProperty("ignoredCorruptCount").GetInt32());
+			Assert.Equal(1, j2.RootElement.GetProperty("ignoredCorruptCount").GetInt32());
+			Assert.Equal(string.Empty, j1.RootElement.GetProperty("selectedId").GetString());
+		}
+		// 损坏条目仍在持久化列表里（只回退了 selection）
+		Assert.Contains(_config.ThemeProfiles, p => p.Id == "tp-bad");
+		Assert.Equal(string.Empty, _config.SelectedThemeProfileId);
+	}
+
 	// ---- 10) 并发：串行锁下无半成品 ----
 
 	[Fact]
