@@ -40,6 +40,9 @@ internal sealed class LocalApiHost
 	/// </summary>
 	public LocalApiDomains Domains { get; } = new LocalApiDomains();
 
+	/// <summary>本宿主的配置写入锁（T-60：两个 host 各持一把，不再共用进程级锁）。</summary>
+	public object ConfigGate { get; } = new object();
+
 	/// <summary>本宿主使用的依赖（配置存储 / 三个存储根 / 出站客户端）。</summary>
 	public HostDependencies Dependencies { get; private set; }
 

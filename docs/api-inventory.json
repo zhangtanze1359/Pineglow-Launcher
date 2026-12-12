@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-12T09:22:52.657Z",
+  "generated": "2026-12-12T18:18:23.174Z",
   "source": "dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs",
   "routes": [
     {
@@ -553,6 +553,48 @@
       "method": "POST",
       "segments": "2",
       "label": "受控打开新闻外链"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "3",
+      "label": "主题列表"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "3",
+      "label": "创建主题"
+    },
+    {
+      "kind": "Exact",
+      "method": "PUT",
+      "segments": "4",
+      "label": "更新主题"
+    },
+    {
+      "kind": "Exact",
+      "method": "DELETE",
+      "segments": "4",
+      "label": "删除主题"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "3",
+      "label": "应用主题"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "3",
+      "label": "导入主题资产"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "4",
+      "label": "读取主题资产"
     },
     {
       "kind": "Exact",

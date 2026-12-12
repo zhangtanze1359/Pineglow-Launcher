@@ -79,6 +79,12 @@ internal sealed class LocalApiDomains
 
 	public ConcurrentDictionary<string, byte> BisectInFlight { get; } = new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
 
+	/* ---------------- 主题工作室（T-60：写串行锁） ---------------- */
+
+	/// <summary>主题 profile 读-改-写串行锁（per-host）。与 Updates 的 UpdateGate 分开，
+	/// 避免主题写入被自更新下载占用阻塞。</summary>
+	public object ThemeGate { get; } = new object();
+
 	/* ---------------- 新闻（T-30 第②步：按 host 一份） ---------------- */
 
 	/// <summary>惰性初始化锁：两个并发新闻请求不能各建一份缓存/映射。</summary>
