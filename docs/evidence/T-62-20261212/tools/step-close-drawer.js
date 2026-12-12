@@ -1,0 +1,1 @@
+(async()=>{ const c=document.querySelector('#themeStudioClose'); if(c) c.click(); await new Promise(r=>setTimeout(r,900)); return {drawerGone:!document.querySelector('#themeStudioWorkspace'), overridePresent:!!document.querySelector('#pg-theme-override'), activeThemeName:(document.querySelector('#settingsActiveThemeName')||{}).textContent||''}; })()

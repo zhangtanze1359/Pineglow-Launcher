@@ -1,0 +1,9 @@
+{
+  "status": 200,
+  "contentType": "image/png",
+  "bytes": 2132,
+  "sha256": "73D557192632204E54D8A6C092365BCCB017173109ED6AC932E4E7D2D4156A0C",
+  "rootBgVar": "url(/api/theme/assets/ta-e2360a4d-2321-4ee2-8169-6dac8d7266c6)",
+  "bodyBgVar": "url(/api/theme/assets/ta-e2360a4d-2321-4ee2-8169-6dac8d7266c6)",
+  "configTopKeys": "error"
+}
