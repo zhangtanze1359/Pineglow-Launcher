@@ -86,7 +86,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：54 张卡；`done` 53、`in_progress` 0、`planned` 1、`review` 0、`blocked` 0、`backlog` 0。
+统计：55 张卡；`done` 53、`in_progress` 0、`planned` 1、`review` 0、`blocked` 0、`backlog` 1。
 
 ## 三、阻塞与待决策
 
@@ -247,6 +247,8 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | 2026-12-11 00:34（本机时钟，早于上条 L0 的 00:46 戳，属会话间时钟偏差） | L4 | T-47 完成并置 review：`git push origin main` 输出 `18b56e3..629853b  main -> main`（exit 0，本地实际领先 84 个提交，比开卡时多一个）。验证：`git ls-remote origin main` = `629853b30529aa2da8beaef822f1d44ba351d589` 与本地 HEAD 相同；`git fetch origin main` 后 `rev-list --left-right --count origin/main...main` = `0	0`。未推 tag（仍 18 个本地 tag）、未 force、未触发 Release、未动 CDN/update.json/版本号 |
 | 2026-12-11 01:05 | L5 | T-46 复验：**四道门未全绿，按规则未刷基线、无提交**。C# 失败 1 / 通过 1617 / 跳过 0 / 总计 1618（1 m 30 s），失败用例 `InstanceExportRouteTests.Export_ExistingInstance_ReturnsReadableMcmArchive`（`InstancePackTests.cs:496`，`Assert.Equal` Collections differ：Expected `[]`、Actual 残留一个 `pineglow-export-*.mcm`）；前端 562 / CSS 133 / closure PASS。两次全量跑均复现同一行，单跑该用例 1/1 通过且 TEMP 无残留，判定为「断言快照早于服务端 finally 删除」的时序竞态，非永久泄漏。`docs/baseline.md` 仍停 `712c316`。证据 `_worktrees/pg-l5-baseline-ce711e8/docs/evidence/2026-12-11-t46*.{md,log}`。T-46 置 blocked（原卡要求置 review，但红线无交付可审，改记 blocked 待 L2 修测试时序） |
 | T-57 | AI 测试静态 seam 并行互污：三个类共用 `SendWithRetryOverrideForTest` 且无 [Collection] | build | done | 三个类串行隔离（或 seam 改注入），加防回归断言；全量连跑 2 次绿，不删用例/不放宽断言 | T-30 门禁发现 |
+| T-58 | 多宿主收口（qa P1/P2/P3）：① 多 host 的 Port/health/Origin 仍走默认 host；② 新闻/图片磁盘缓存与 MirrorHelper.SelectedKey 仍进程级；③ T-57 守卫跳过已知文件且未校验 DisableParallelization | build | backlog | ① 多 host 生产入口的端口/health/Origin 正确；② 磁盘缓存与单例按 host 或明确文档化边界；③ 守卫覆盖已知文件与串行属性 | qa 复核 64796fb |
+| 2026-12-12 19:45 | L0 | qa 复核 T-30②/T-57：PASS（有边界），定向 6/6、全量 1696；P1/P2/P3 开 T-58 收口 |
 | 2026-12-12 19:30 | L0 | T-57 完成：`fa4dbb0` 合入 `64796fb`，三个 seam 类并入 LocalApiService 串行集合 + 2 条守卫；四门三次全量 1696/602/133/closure；基线刷到 64796fb（提交 18c00ff）并推送 |
 | 2026-12-12 19:10 | L0 | T-30 完成：步② `0eb3d78` 合入 `8edb90c`；AsyncLocal 绑 host + News 三服务按 host + 双 host 真 HTTP 隔离；1694/1694、四门绿 |
 | 2026-12-12 18:55 | L0 | a5b6ef4 首跑 C# 2 红（AI 静态 seam 并行互污），定向/两次全量复绿；不开偶发例外，开 T-57 交 build 修隔离，基线等最终 main |
