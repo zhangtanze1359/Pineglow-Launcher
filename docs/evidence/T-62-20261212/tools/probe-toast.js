@@ -1,0 +1,1 @@
+(()=>{ const hits=[]; const walker=document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT); let n; while(n=walker.nextNode()){ const t=(n.textContent||'').trim(); if(t.length>0 && t.length<90 && /(已应用|恢复默认|应用失败|保存失败|已保存|主题)/.test(t) && n.children.length<=2){ hits.push(n.tagName+'.'+(n.className||'')+': '+t); if(hits.length>=12) break; } } return hits; })()

@@ -1,0 +1,1 @@
+(()=>{ const list=document.querySelector('#themeProfileList'); const reset=document.querySelector('#themeBtnResetDefault'); return {listExists:!!list, onclickType:list?typeof list.onclick:null, resetDisabled:reset?reset.disabled:null, resetExists:!!reset}; })()

@@ -1,0 +1,32 @@
+T-49 pick-java API probes @ 2026-12-10T18:45:04.595Z
+api=http://127.0.0.1:48999
+---
+name: invalid mode
+request: POST /api/instances/t49-a/pick-java body={"mode":"bogus"}
+status: 400 Bad Request
+response: {"ok":false,"message":"mode \u53EA\u652F\u6301 file \u6216 folder\u3002"}
+---
+name: empty body (no JSON)
+request: POST /api/instances/t49-a/pick-java body=
+status: 500 Internal Server Error
+response: {"error":"The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is true. LineNumber: 0 | BytePositionInLine: 0."}
+---
+name: unknown instance id
+request: POST /api/instances/t49-zzz/pick-java body={"mode":"file"}
+status: 400 Bad Request
+response: {"error":"\u5B9E\u4F8B\u4E0D\u5B58\u5728\uFF1At49-zzz"}
+---
+name: no session token
+request: POST /api/instances/t49-a/pick-java body={"mode":"bogus"}
+status: 401 Unauthorized
+response: {"error":"\u7F3A\u5C11\u6216\u65E0\u6548\u7684\u672C\u5730 API \u4F1A\u8BDD\u4EE4\u724C"}
+---
+name: wrong method GET
+request: GET /api/instances/t49-a/pick-java body=(none)
+status: 404 Not Found
+response: {"error":"\u672A\u627E\u5230\u63A5\u53E3\uFF1AGET /api/instances/t49-a/pick-java"}
+---
+name: body not JSON
+request: POST /api/instances/t49-a/pick-java body=not-json
+status: 500 Internal Server Error
+response: {"error":"\u0027not-json\u0027 is an invalid JSON literal. Expected the literal \u0027null\u0027. LineNumber: 0 | BytePositionInLine: 1."}

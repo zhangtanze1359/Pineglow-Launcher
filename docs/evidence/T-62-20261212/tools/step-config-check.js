@@ -1,0 +1,1 @@
+(async()=>{ const r=await fetch('/api/config',{headers:{'X-Pineglow-Token':SG.apiToken}}); const txt=await r.text(); return {status:r.status, contentType:r.headers.get('content-type'), bodyHead:txt.slice(0,600)}; })()

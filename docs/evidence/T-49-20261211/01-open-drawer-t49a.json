@@ -1,0 +1,80 @@
+{
+  "cmd": "open",
+  "when": "2026-12-10T18:30:59.594Z",
+  "apiPort": "48999",
+  "debugPort": "49222",
+  "targetUrl": "http://127.0.0.1:48999/?v=20261211022938#home",
+  "tokenPresent": true,
+  "instanceId": "t49-a",
+  "opened": true,
+  "state": {
+    "toast": {
+      "text": "",
+      "shown": false
+    },
+    "select": {
+      "value": "",
+      "options": [
+        {
+          "value": "",
+          "text": "跟随全局设置（自动检测）"
+        }
+      ]
+    },
+    "drawer": {
+      "open": true,
+      "drawer": true,
+      "hasFileBtn": true,
+      "hasDirBtn": true
+    },
+    "apiInstances": [
+      {
+        "id": "t49-a",
+        "name": "T49-A (1.21.1)",
+        "minecraftVersion": "1.21.1",
+        "javaPath": ""
+      },
+      {
+        "id": "t49-b",
+        "name": "T49-B (1.12.2)",
+        "minecraftVersion": "1.12.2",
+        "javaPath": ""
+      },
+      {
+        "id": "t49-c",
+        "name": "T49-C (no version)",
+        "minecraftVersion": "",
+        "javaPath": ""
+      }
+    ],
+    "prelaunch": {
+      "status": 200,
+      "javaInstallMajor": 0
+    },
+    "disk": {
+      "bytes": 3809,
+      "javaPath": "",
+      "instances": [
+        {
+          "id": "t49-a",
+          "name": "T49-A (1.21.1)",
+          "minecraftVersion": "1.21.1",
+          "javaPath": ""
+        },
+        {
+          "id": "t49-b",
+          "name": "T49-B (1.12.2)",
+          "minecraftVersion": "1.12.2",
+          "javaPath": ""
+        },
+        {
+          "id": "t49-c",
+          "name": "T49-C (no version)",
+          "minecraftVersion": "",
+          "javaPath": ""
+        }
+      ]
+    }
+  },
+  "shot": "D:/Projects/松光启动器/.cindy-worktrees/witty-mendel/docs/evidence/T-49-20261211/01-open-drawer-t49a.png"
+}

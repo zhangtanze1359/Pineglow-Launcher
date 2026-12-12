@@ -1,0 +1,31 @@
+  正在确定要还原的项目…
+  所有项目均是最新的，无法还原。
+  JavaProbe -> D:\Projects\_worktrees\pg-l5-baseline-ce711e8\dev\PineglowLauncher.Tests\JavaProbe\bin\Release\net10.0\JavaProbe.dll
+  [curseforge-key] 构建机未提供 PINEGLOW_CURSEFORGE_BUILD_KEY：产物不含内置 Key，CurseForge 需用户自行配置。
+  Pineglow.Launcher -> D:\Projects\_worktrees\pg-l5-baseline-ce711e8\dev\PineglowLauncher\bin\Release\net10.0\Pineglow.Launcher.dll
+  Pineglow.Launcher.Tests -> D:\Projects\_worktrees\pg-l5-baseline-ce711e8\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll
+D:\Projects\_worktrees\pg-l5-baseline-ce711e8\dev\PineglowLauncher.Tests\bin\Release\net10.0\Pineglow.Launcher.Tests.dll (.NETCoreApp,Version=v10.0)的测试运行
+总共 1 个测试文件与指定模式相匹配。
+[xUnit.net 00:00:01.27]     Pineglow.Launcher.Tests.DownloadSourceMigrationTests.LegacyConfigFile_MigratesOnRead [FAIL]
+  失败 Pineglow.Launcher.Tests.DownloadSourceMigrationTests.LegacyConfigFile_MigratesOnRead [186 ms]
+  错误消息:
+   Assert.Equal() Failure: Strings differ
+           ↓ (pos 0)
+Expected: "mcbbs"
+Actual:   "official"
+           ↑ (pos 0)
+  堆栈跟踪:
+     at Pineglow.Launcher.Tests.DownloadSourceMigrationTests.LegacyConfigFile_MigratesOnRead() in D:\Projects\_worktrees\pg-l5-baseline-ce711e8\dev\PineglowLauncher.Tests\DownloadSourceMigrationTests.cs:line 106
+--- End of stack trace from previous location ---
+[xUnit.net 00:00:17.64]     Pineglow.Launcher.Tests.VersionDeleteRouteTests.Delete_VersionInUse_WithoutForce_Returns409AndKeepsDirectory [FAIL]
+  失败 Pineglow.Launcher.Tests.VersionDeleteRouteTests.Delete_VersionInUse_WithoutForce_Returns409AndKeepsDirectory [14 ms]
+  错误消息:
+   System.InvalidOperationException : LocalApiService 启动失败（已重试 6 次换端口）；期望 52741，实际 -1
+  堆栈跟踪:
+     at Pineglow.Launcher.Tests.LocalApiTestHarness.StartAsync(IConfigStore store, AppConfig initial) in D:\Projects\_worktrees\pg-l5-baseline-ce711e8\dev\PineglowLauncher.Tests\LocalApiTestHarness.cs:line 218
+   at Pineglow.Launcher.Tests.LocalApiTestHarness.StartAsync(AppConfig initial) in D:\Projects\_worktrees\pg-l5-baseline-ce711e8\dev\PineglowLauncher.Tests\LocalApiTestHarness.cs:line 154
+   at Pineglow.Launcher.Tests.VersionDeleteRouteTests.Delete_VersionInUse_WithoutForce_Returns409AndKeepsDirectory() in D:\Projects\_worktrees\pg-l5-baseline-ce711e8\dev\PineglowLauncher.Tests\RouteReachabilityTests.cs:line 467
+--- End of stack trace from previous location ---
+结果文件: D:\Projects\_worktrees\_l5-trx\l5-e55fe98-run2.trx
+
+失败!  - 失败:     2，通过:  1616，已跳过:     0，总计:  1618，持续时间: 1 m 35 s - Pineglow.Launcher.Tests.dll (net10.0)

@@ -1,0 +1,1 @@
+(async()=>{ const n=document.querySelector('[data-nav="installations"]'); if(n) n.click(); await new Promise(r=>setTimeout(r,1200)); return {activeNav:(document.querySelector('.nav-item.active')||{}).dataset?.nav||'', overridePresent:!!document.querySelector('#pg-theme-override')}; })()

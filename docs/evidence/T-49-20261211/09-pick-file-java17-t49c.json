@@ -1,0 +1,161 @@
+{
+  "cmd": "pick",
+  "when": "2026-12-10T18:43:32.403Z",
+  "apiPort": "48999",
+  "debugPort": "49222",
+  "targetUrl": "http://127.0.0.1:48999/?v=20261211022938#home",
+  "tokenPresent": true,
+  "instanceId": "t49-c",
+  "mode": "file",
+  "opened": true,
+  "before": {
+    "toast": {
+      "text": "选择 Java 失败：所选 Java 为 Java 21（openjdk version \"21.0.11\" 2026-04-21 LTS），但该实例需要 Java 8。未保存，原配置保持不变。 (/api/instances/t49-b/pick-java)",
+      "shown": false
+    },
+    "select": {
+      "value": "",
+      "options": [
+        {
+          "value": "",
+          "text": "跟随全局设置（自动检测）"
+        }
+      ]
+    },
+    "drawer": {
+      "open": true,
+      "drawer": true,
+      "hasFileBtn": true,
+      "hasDirBtn": true
+    },
+    "apiInstances": [
+      {
+        "id": "t49-a",
+        "name": "T49-A (1.21.1)",
+        "minecraftVersion": "1.21.1",
+        "javaPath": "C:\\Users\\Administrator\\AppData\\Roaming\\MCMiniLauncher\\runtimes\\java-21-windows-x64\\jdk-21.0.11+10-jre\\bin\\java.exe"
+      },
+      {
+        "id": "t49-b",
+        "name": "T49-B (1.12.2)",
+        "minecraftVersion": "1.12.2",
+        "javaPath": ""
+      },
+      {
+        "id": "t49-c",
+        "name": "T49-C (no version)",
+        "minecraftVersion": "",
+        "javaPath": ""
+      }
+    ],
+    "prelaunch": {
+      "status": 200,
+      "javaInstallMajor": 0
+    },
+    "disk": {
+      "bytes": 3938,
+      "javaPath": "",
+      "instances": [
+        {
+          "id": "t49-a",
+          "name": "T49-A (1.21.1)",
+          "minecraftVersion": "1.21.1",
+          "javaPath": "C:\\Users\\Administrator\\AppData\\Roaming\\MCMiniLauncher\\runtimes\\java-21-windows-x64\\jdk-21.0.11+10-jre\\bin\\java.exe"
+        },
+        {
+          "id": "t49-b",
+          "name": "T49-B (1.12.2)",
+          "minecraftVersion": "1.12.2",
+          "javaPath": ""
+        },
+        {
+          "id": "t49-c",
+          "name": "T49-C (no version)",
+          "minecraftVersion": "",
+          "javaPath": ""
+        }
+      ]
+    }
+  },
+  "clicked": true,
+  "pickResponse": {
+    "status": 200,
+    "statusText": "OK",
+    "url": "http://127.0.0.1:48999/api/instances/t49-c/pick-java",
+    "body": "{\"ok\":true,\"cancelled\":false,\"java\":{\"path\":\"C:\\\\Users\\\\Administrator\\\\AppData\\\\Roaming\\\\MCMiniLauncher\\\\runtimes\\\\java-17-windows-x64\\\\jdk-17.0.19\\u002B10-jre\\\\bin\\\\java.exe\",\"versionMajor\":17,\"versionText\":\"openjdk version \\u002217.0.19\\u0022 2026-04-21\",\"vendor\":\"Eclipse Adoptium\"}}"
+  },
+  "after": {
+    "toast": {
+      "text": "已选中 Java 17",
+      "shown": true
+    },
+    "select": {
+      "value": "C:\\Users\\Administrator\\AppData\\Roaming\\MCMiniLauncher\\runtimes\\java-17-windows-x64\\jdk-17.0.19+10-jre\\bin\\java.exe",
+      "options": [
+        {
+          "value": "",
+          "text": "跟随全局设置（自动检测）"
+        },
+        {
+          "value": "C:\\Users\\Administrator\\AppData\\Roaming\\MCMiniLauncher\\runtimes\\java-17-windows-x64\\jdk-17.0.19+10-jre\\bin\\java.exe",
+          "text": "Java 17 · openjdk version \"17.0.19\" 2026-04-21 · C:\\Users\\Administrator\\AppData\\Roaming\\MCMiniLauncher\\runtimes\\java-17-windows-x64\\jdk-17.0.19+10-jre\\bin\\java.exe"
+        }
+      ]
+    },
+    "drawer": {
+      "open": true,
+      "drawer": true,
+      "hasFileBtn": true,
+      "hasDirBtn": true
+    },
+    "apiInstances": [
+      {
+        "id": "t49-a",
+        "name": "T49-A (1.21.1)",
+        "minecraftVersion": "1.21.1",
+        "javaPath": "C:\\Users\\Administrator\\AppData\\Roaming\\MCMiniLauncher\\runtimes\\java-21-windows-x64\\jdk-21.0.11+10-jre\\bin\\java.exe"
+      },
+      {
+        "id": "t49-b",
+        "name": "T49-B (1.12.2)",
+        "minecraftVersion": "1.12.2",
+        "javaPath": ""
+      },
+      {
+        "id": "t49-c",
+        "name": "T49-C (no version)",
+        "minecraftVersion": "",
+        "javaPath": "C:\\Users\\Administrator\\AppData\\Roaming\\MCMiniLauncher\\runtimes\\java-17-windows-x64\\jdk-17.0.19+10-jre\\bin\\java.exe"
+      }
+    ],
+    "prelaunch": {
+      "status": 200,
+      "javaInstallMajor": 0
+    },
+    "disk": {
+      "bytes": 4067,
+      "javaPath": "",
+      "instances": [
+        {
+          "id": "t49-a",
+          "name": "T49-A (1.21.1)",
+          "minecraftVersion": "1.21.1",
+          "javaPath": "C:\\Users\\Administrator\\AppData\\Roaming\\MCMiniLauncher\\runtimes\\java-21-windows-x64\\jdk-21.0.11+10-jre\\bin\\java.exe"
+        },
+        {
+          "id": "t49-b",
+          "name": "T49-B (1.12.2)",
+          "minecraftVersion": "1.12.2",
+          "javaPath": ""
+        },
+        {
+          "id": "t49-c",
+          "name": "T49-C (no version)",
+          "minecraftVersion": "",
+          "javaPath": "C:\\Users\\Administrator\\AppData\\Roaming\\MCMiniLauncher\\runtimes\\java-17-windows-x64\\jdk-17.0.19+10-jre\\bin\\java.exe"
+        }
+      ]
+    }
+  },
+  "shot": "D:/Projects/松光启动器/.cindy-worktrees/witty-mendel/docs/evidence/T-49-20261211/09-pick-file-java17-t49c.png"
+}
