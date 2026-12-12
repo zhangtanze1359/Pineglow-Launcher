@@ -259,6 +259,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-66 | 加载器可用性一览：按游戏版本标注各加载器当前状态，RC/快照同等展示 | ui | backlog | piston-meta 实时为准，不按日期预设；只展示不自动装 RC | 市场调研 12-10 |
 | T-67 | UI 基底审计：daisyUI 引入方式（类名/token/圆角碰撞）、Lucide 本地化与离线兜底；结论前不改三层 CSS | ui | backlog | 出审计结论：引入/不引入及渐进路径；css-tokens 133 保持绿 | UI 清单 v4 |
 | T-68 | UpdateApplyScriptPathTests 两条在真实启动器进程下假失败：改用唯一镜像名（仿 pgt54blk*），不依赖本机进程状态 | build | backlog | 关掉用户进程也能稳定绿；本机有人开启动器时不因镜像名被占而红 | T-63 全量 1726/2 |
+| 2026-12-13 03:55 | L0 | T-63 前端完成合入 `8d90a48`（真因是 onThemeChanged→goTo 误销毁抽屉闭包，非 fetch 挂起；_req 15s 超时、F2 竞态修复，前端 615）；CI 仅 ThemeFramingTests 在 Ubuntu 红，交 build 修探针读逻辑 |
 | 2026-12-13 03:30 | L0 | T-63 后端完成：`a2d487f` 合入 `1175c70`；framing 回归/F4/F5/F3 订正；T-59 方案已出；本地 2 红为真实进程占镜像名，开 T-68 |
 | 2026-12-13 03:45 | L0 | T-63 开修（ui F1/F2 + build 查 framing/订正 F3-F5）；T-59 先出方案 |
 | 2026-12-13 03:30 | L0 | 并入 UI 设计清单（roadmap §8.6）：纯 HTML 栈，daisyUI 审计 T-67，React 栈不引入 |
