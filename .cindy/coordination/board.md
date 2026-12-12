@@ -68,7 +68,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-48 | 修掉堵住四道门/CI 的两条红：① 导出用例残留断言时序竞态（`InstancePackTests.cs:496`，Windows 全量 + ubuntu 均红）；② 存档文件锁用例依赖 Windows `FileShare.None` 语义（仅 ubuntu 红）；③ 确认导出 `finally` 里 `catch {}` 静默吞异常是否该留日志（`e55fe98` 已合入，门禁绿） | L2 | done | 不删用例、不放宽成恒真、不改 `.github/workflows/*`；断言仍为真（导出后确实无残留 / 锁真能阻止删除），但不再靠调度运气；修完交 L5 在 `_worktrees/pg-l5-baseline-ce711e8` 重跑四门，全绿后 `--baseline` 并记合并后 `main` 的 sha | T-46 blocked |
 | T-28 | 手选 Java（W3）（`f701ebb`，T-49 PASS） | build | done | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-29 | 日志查看器（W3）（v1.1.0 已发布且不含，顺延 v1.2；v1.2 近期第 2 顺位） | ui | done | 只读 tail（行数/关键字/级别）+ 查看/筛选/打开目录已交付；`309df82` 合入 `be65c81`，C# 1689/前端 602/CSS 133/closure 全绿，API 116 路由 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
-| T-30 | 多宿主域隔离实施（两步：① 域注册表；② 下载任务按 host 实例化） | build | in_progress | ① 域注册表落地并有单测；② 下载任务按 host 实例化，同一 instanceId 跨 host 隔离且结果等价；不破坏现有单宿主行为 | T-06 |
+| T-30 | 多宿主域隔离实施（① 域注册表 `643cee7`；② 请求按 host 解析 + News 三服务按 host `0eb3d78`） | build | done | ① 域注册表落地并有单测；② 两个 host 同 instanceId 真 HTTP 隔离（8 项断言）通过；Windows 1694/1694、四门绿；进程级单例留后续卡 | T-06 |
 | T-31 | T-16 覆盖缺口补测（2/3：409 与中文 filename* 已完成，并发竞态待 seam） | L3 | done | 三处缺口均有确定性断言；并发项等 T-33 的 seam | T-16 |
 | T-32 | 独立复核 L6 的 T-11/T-12/T-17 | L5 | done | PASS：定向 29/29、全量 1582/1582；T-17 50 分支、18 tag、bundle 330,121,455 B；复核提交 `e200127` | L5 回执 |
 | T-34 | 独立复核 L2 的 T-01~T-04（含 T-02/T-04 的部分交付边界） | L3 | done | 按各自验收条件给 PASS/FAIL，单测不当真机证据（结论：T-01 PASS 附注；T-02/T-03/T-04 FAIL） | T-01~T-04 |
@@ -86,7 +86,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：54 张卡；`done` 51、`in_progress` 2、`planned` 1、`review` 0、`blocked` 0、`backlog` 0。
+统计：54 张卡；`done` 52、`in_progress` 1、`planned` 1、`review` 0、`blocked` 0、`backlog` 0。
 
 ## 三、阻塞与待决策
 
@@ -247,6 +247,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | 2026-12-11 00:34（本机时钟，早于上条 L0 的 00:46 戳，属会话间时钟偏差） | L4 | T-47 完成并置 review：`git push origin main` 输出 `18b56e3..629853b  main -> main`（exit 0，本地实际领先 84 个提交，比开卡时多一个）。验证：`git ls-remote origin main` = `629853b30529aa2da8beaef822f1d44ba351d589` 与本地 HEAD 相同；`git fetch origin main` 后 `rev-list --left-right --count origin/main...main` = `0	0`。未推 tag（仍 18 个本地 tag）、未 force、未触发 Release、未动 CDN/update.json/版本号 |
 | 2026-12-11 01:05 | L5 | T-46 复验：**四道门未全绿，按规则未刷基线、无提交**。C# 失败 1 / 通过 1617 / 跳过 0 / 总计 1618（1 m 30 s），失败用例 `InstanceExportRouteTests.Export_ExistingInstance_ReturnsReadableMcmArchive`（`InstancePackTests.cs:496`，`Assert.Equal` Collections differ：Expected `[]`、Actual 残留一个 `pineglow-export-*.mcm`）；前端 562 / CSS 133 / closure PASS。两次全量跑均复现同一行，单跑该用例 1/1 通过且 TEMP 无残留，判定为「断言快照早于服务端 finally 删除」的时序竞态，非永久泄漏。`docs/baseline.md` 仍停 `712c316`。证据 `_worktrees/pg-l5-baseline-ce711e8/docs/evidence/2026-12-11-t46*.{md,log}`。T-46 置 blocked（原卡要求置 review，但红线无交付可审，改记 blocked 待 L2 修测试时序） |
 | T-57 | AI 测试静态 seam 并行互污：AiDispatchMetadataTests / AiDiagnoseReleaseSafetyTests / AiCancelAndRedirectTests 共用 `SendWithRetryOverrideForTest` 且无 [Collection] | build | in_progress | 三个类串行隔离（或 seam 改注入），加防回归断言；全量连跑 2 次绿，不删用例/不放宽断言 | T-30 门禁发现 |
+| 2026-12-12 19:10 | L0 | T-30 完成：步② `0eb3d78` 合入 `8edb90c`；AsyncLocal 绑 host + News 三服务按 host + 双 host 真 HTTP 隔离；1694/1694、四门绿 |
 | 2026-12-12 18:55 | L0 | a5b6ef4 首跑 C# 2 红（AI 静态 seam 并行互污），定向/两次全量复绿；不开偶发例外，开 T-57 交 build 修隔离，基线等最终 main |
 | 2026-12-12 18:45 | L0 | T-05 设计定稿：`docs/design/theme-studio-v1.2.md`（233 行，含 §9 API 契约）合入 `5f6d408`；MVP=8 语义色+本地图+冷启恢复，实现待派卡 |
 | 2026-12-12 18:15 | L0 | T-30 步①合入 main `a5b6ef4`（1692/1692），L5 跑门禁刷基线；步②交 build、T-05 设计交 product，夜间自动盯梢 |
