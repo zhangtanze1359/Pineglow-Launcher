@@ -38,7 +38,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-04 | P1 启动前检查：Java 缺失、版本不符、文件修复、回到同一实例重试（T-34 FAIL：缺文件修复与真实启动） | L2 | done | 真宿主串起四种情况并正常启动 | `.cindy/todos.md` 三 |
 | T-05 | 主题工作室（v1.2 重做；设计稿 `468338a` 已合入；实现拆 T-60/T-61/T-62） | build/ui | in_progress | 按 v1.2 重做方案验收：自定义名称/颜色/本地图保存、新 PID 冷启恢复 | `.cindy/todos.md` 三 |
 | T-60 | 主题工作室后端：ThemeProfiles/SelectedThemeProfileId、ProfileStore/AssetStore、§9 七路由、派生 token、§6.1 十一条测试 | build | in_progress | 零落盘/幂等/删除联动/穿越与魔数防线；全量绿、inventory 123 | T-05 |
-| T-61 | 主题工作室前端：set-appearance 分区+抽屉、8 色编辑、预览/应用注入、导入背景、§6.2 七条测试 | ui | in_progress | 唯一 #pg-theme-override、不写 CSS 字面值、i18n 齐、取消逐字还原 | T-05 |
+| T-61 | 主题工作室前端：set-appearance 分区+抽屉、8 色编辑、预览/应用注入、导入背景、§6.2 七条测试 | ui | done | 唯一 #pg-theme-override、不写 CSS 字面值、i18n 齐、取消逐字还原；`7437f61` 合入 `c43a518`，前端 612/CSS 133/closure 绿（后端路由待 T-60） | T-05 |
 | T-62 | 主题工作室 L3 真机验收：新 PID 冷启恢复、图片持久化、损坏回退 | qa | backlog | 真宿主独立复核，执行者不自签 | T-05/T-60/T-61 |
 | T-06 | 多宿主域状态隔离与测试集并行排期（未实现，已转 T-30 承接） | L3 | done | 已转 T-30；由 T-30 按「同一 instanceId 在不同 host 隔离且结果等价」验收 | `.cindy/todos.md` 三 |
 | T-07 | v1.1.0 候选冻结与 `release-notes/v1.1.0.md` | L1→L4 | done | 写明升级路径与已知限制，经独立复核后进阶段审批 | `.cindy/todos.md` 三 |
@@ -89,7 +89,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：59 张卡；`done` 54、`in_progress` 3、`planned` 0、`review` 0、`blocked` 0、`backlog` 2。
+统计：59 张卡；`done` 55、`in_progress` 2、`planned` 0、`review` 0、`blocked` 0、`backlog` 2。
 
 ## 三、阻塞与待决策
 
@@ -252,6 +252,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-57 | AI 测试静态 seam 并行互污：三个类共用 `SendWithRetryOverrideForTest` 且无 [Collection] | build | done | 三个类串行隔离（或 seam 改注入），加防回归断言；全量连跑 2 次绿，不删用例/不放宽断言 | T-30 门禁发现 |
 | T-58 | 多宿主收口（qa P1/P2/P3）：① Port/health/Origin 已绑当前 host `8d97eb7`；② P2 磁盘缓存/MirrorHelper 留 T-59；③ T-57 守卫已收紧 | build | done | ① 多 host 生产入口的端口/health/Origin 正确；② 磁盘缓存与单例按 host 或明确文档化边界；③ 守卫覆盖已知文件与串行属性 | qa 复核 64796fb |
 | T-59 | 多宿主 P2 收口：新闻/图片磁盘缓存按 host 根、MirrorHelper.SelectedKey 按 host | build | backlog | 两 host 不同新闻/下载源不互覆盖；缓存目录随 host 依赖根；补隔离测试 | qa 复核 P2 |
+| 2026-12-12 22:35 | L0 | T-61 前端完成：`7437f61` 合入 `c43a518` 并推送；前端 612/612、CSS 133、closure 绿；后端 T-60 进行中 |
 | 2026-12-12 22:20 | L0 | T-05 实现开工：后端 T-60（build）、前端 T-61（ui）并行，L3 验收 T-62 待实现合入 |
 | 2026-12-12 21:48 | L0 | T-58 完成：`8d97eb7` 合入 `4d61cd0`；Port/health/Origin 绑 host、守卫收紧；CI 48980419346 success；P2 开 T-59 |
 | 2026-12-12 19:55 | L0 | T-58 开工（P1 Port/health/Origin、P3 守卫、P2 评估），截止 21:15 |
