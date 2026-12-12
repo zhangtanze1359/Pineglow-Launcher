@@ -4799,8 +4799,19 @@ if (SG.themeStudio) {
 		getState: () => STATE,
 		uiIcon,
 		onThemeChanged: () => {
-			invalidate('settings');
-			if (currentView === 'settings') void goTo('settings');
+			// T-63 F1 根因修复：
+			// 先前在设置页上调用 `goTo('settings')` 刷新当前主题名，而 goTo() 顶部会触发当前
+			// modal 代次的 `_modalAborters`（即 `handle.dispose()`），把仍在打开的抽屉闭包标成
+			// `disposed = true`。结果首次保存看似正常（renderList 在同步回调后执行），但从第 2 次
+			// 编辑保存 / 创建 / 应用 / 删除起，await 返回后 `if (!isAlive()) return` 直接短路，
+			// 导致服务端已落盘、编辑器不退出、保存按钮永久 disabled、DOM 滞留旧态。
+			// 修复：设置页内就地更新激活主题名，不在抽屉打开期间重跑 goTo('settings')；
+			// 仅当当前不在设置页时才 invalidate('settings')。
+			const nameEl = document.getElementById('settingsActiveThemeName');
+			if (nameEl && SG.themeStudio && typeof SG.themeStudio.getActiveSummary === 'function') {
+				nameEl.textContent = SG.themeStudio.getActiveSummary().name;
+			}
+			if (currentView !== 'settings') invalidate('settings');
 		},
 	});
 }

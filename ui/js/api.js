@@ -68,29 +68,103 @@ SG.createFallbackApi = createFallbackApi;
 SG.api = (() => {
 	const BASE = '';
 	const delay = 60;
+	const DEFAULT_REQ_TIMEOUT_MS = 15000;
 	const isLive = SG.apiMode === 'live';
 
 	const _mock = async value => { await new Promise(r => setTimeout(r, delay)); return value; };
 
+	/* T-63 F1：给本地 API 请求加默认 15s 超时中止，防止连接挂起或响应体卡死导致
+	 * 调用方按钮永久 disabled。优先使用原生 AbortController / AbortSignal.timeout；
+	 * 对需要等待用户交互或长耗时流式响应的端点（如原生选文件/AI 诊断）可传 timeoutMs: 0 关闭。 */
 	const _req = async (path, options) => {
-		options = options || {};
-		options.headers = Object.assign({}, options.headers || {}, { 'X-Pineglow-Token': SG.apiToken });
-		const res = await fetch(BASE + path, options);
-		if (!res.ok) {
-			let msg = 'HTTP ' + res.status;
-			let payload = null;
-			try {
-				const j = await res.json();
-				payload = j;
-				if (j && (j.error || j.message)) msg = j.error || j.message;
-			} catch (e) { /* 非 JSON 错误体 */ }
-			// MR06：把结构化错误体一起抛出——调用方（如二分定位）需要 needsRecovery/逐文件原因。
-			const err = new Error(msg + ' (' + path + ')');
-			err.status = res.status;
-			err.payload = payload;
-			throw err;
+		const rawOpts = options || {};
+		const timeoutMs = typeof rawOpts.timeoutMs === 'number' ? rawOpts.timeoutMs : DEFAULT_REQ_TIMEOUT_MS;
+		const userSignal = rawOpts.signal || null;
+		const fetchOpts = Object.assign({}, rawOpts);
+		delete fetchOpts.timeoutMs;
+		fetchOpts.headers = Object.assign({}, rawOpts.headers || {}, { 'X-Pineglow-Token': SG.apiToken });
+
+		let timer = null;
+		let timedOut = false;
+		let timeoutSignal = null;
+		let onUserAbort = null;
+
+		if (timeoutMs > 0) {
+			if (typeof AbortController === 'function') {
+				const ctrl = new AbortController();
+				timeoutSignal = ctrl.signal;
+				if (userSignal) {
+					if (userSignal.aborted) ctrl.abort();
+					else {
+						onUserAbort = () => ctrl.abort();
+						userSignal.addEventListener('abort', onUserAbort, { once: true });
+					}
+				}
+				timer = setTimeout(() => {
+					timedOut = true;
+					ctrl.abort();
+				}, timeoutMs);
+				if (timer && typeof timer.unref === 'function') timer.unref();
+				fetchOpts.signal = ctrl.signal;
+			} else if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+				timeoutSignal = AbortSignal.timeout(timeoutMs);
+				fetchOpts.signal = (userSignal && typeof AbortSignal.any === 'function')
+					? AbortSignal.any([userSignal, timeoutSignal])
+					: timeoutSignal;
+			}
 		}
-		return res.json();
+
+		const makeTimeoutError = () => {
+			const err = new Error('请求超时 (' + path + ')');
+			err.code = 'request_timeout';
+			err.isTimeout = true;
+			err.payload = { error: 'request_timeout', message: '请求超时，未收到服务响应，请重试' };
+			return err;
+		};
+
+		const raceBody = (promise) => {
+			if (!timeoutSignal || typeof timeoutSignal.addEventListener !== 'function') return promise;
+			if (timeoutSignal.aborted && (!userSignal || !userSignal.aborted)) {
+				return Promise.reject(makeTimeoutError());
+			}
+			return new Promise((resolve, reject) => {
+				const onAbort = () => reject(timedOut || (!userSignal || !userSignal.aborted) ? makeTimeoutError() : new Error('aborted'));
+				timeoutSignal.addEventListener('abort', onAbort, { once: true });
+				Promise.resolve(promise).then(
+					v => { timeoutSignal.removeEventListener('abort', onAbort); resolve(v); },
+					e => { timeoutSignal.removeEventListener('abort', onAbort); reject(e); },
+				);
+			});
+		};
+
+		try {
+			const res = await fetch(BASE + path, fetchOpts);
+			if (!res.ok) {
+				let msg = 'HTTP ' + res.status;
+				let payload = null;
+				try {
+					const j = await raceBody(res.json());
+					payload = j;
+					if (j && (j.error || j.message)) msg = j.error || j.message;
+				} catch (e) { /* 非 JSON 错误体 */ }
+				// MR06：把结构化错误体一起抛出——调用方（如二分定位）需要 needsRecovery/逐文件原因。
+				const err = new Error(msg + ' (' + path + ')');
+				err.status = res.status;
+				err.payload = payload;
+				throw err;
+			}
+			return await raceBody(res.json());
+		} catch (e) {
+			if (timedOut || (timeoutSignal && timeoutSignal.aborted && (!userSignal || !userSignal.aborted))) {
+				throw makeTimeoutError();
+			}
+			throw e;
+		} finally {
+			if (timer !== null) clearTimeout(timer);
+			if (userSignal && onUserAbort && typeof userSignal.removeEventListener === 'function') {
+				userSignal.removeEventListener('abort', onUserAbort);
+			}
+		}
 	};
 
 	const _post = (path, body, options) => {
@@ -413,7 +487,7 @@ SG.api = (() => {
 		 * mode='folder' 选 JDK 目录），后端校验后按实例保存。用户取消时 ok=true 且 cancelled=true。
 		 */
 		async pickInstanceJava(instanceId, mode) {
-			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/pick-java', { mode: mode || 'file' });
+			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/pick-java', { mode: mode || 'file' }, { timeoutMs: 0 });
 			return {
 				ok: !!res.ok,
 				cancelled: !!res.cancelled,
@@ -436,7 +510,7 @@ SG.api = (() => {
 			return { ok: !!res.ok, path: res.path || '', message: res.message || '' };
 		},
 		async repairInstance(instanceId) {
-			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/repair', {});
+			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/repair', {}, { timeoutMs: 0 });
 			return { ok: !!res.ok, versionId: res.versionId || '' };
 		},
 		/** 导出实例为 .mcm：返回 Blob 与后端给的文件名，由界面触发浏览器下载。 */
@@ -504,7 +578,7 @@ SG.api = (() => {
 			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/install-loader', {
 				loaderType: loaderType || '',
 				loaderVersion: loaderVersion || '',
-			});
+			}, { timeoutMs: 0 });
 			return { ok: !!res.ok, instance: res.instance ? mapInstance(res.instance, res.instance.id) : null };
 		},
 		async scanJava() {
@@ -984,8 +1058,8 @@ SG.api = (() => {
 			};
 		},
 		/** T-61 主题工作室：读取 profile 列表与当前选中项（§9 契约 #1）。 */
-		async getThemeProfiles() {
-			const res = await _req('/api/theme/profiles');
+		async getThemeProfiles(options) {
+			const res = await _req('/api/theme/profiles', options);
 			return {
 				profiles: Array.isArray(res && res.profiles) ? res.profiles : [],
 				selectedId: (res && res.selectedId) || '',
@@ -993,22 +1067,24 @@ SG.api = (() => {
 			};
 		},
 		/** T-61 主题工作室：创建用户 profile（§9 契约 #2）。 */
-		async createThemeProfile(payload) {
-			const res = await _post('/api/theme/profiles', payload || {});
+		async createThemeProfile(payload, options) {
+			const res = await _post('/api/theme/profiles', payload || {}, options);
 			return { profile: (res && res.profile) || res };
 		},
 		/** T-61 主题工作室：编辑用户 profile（§9 契约 #3）。 */
-		async updateThemeProfile(id, payload) {
-			const res = await _req('/api/theme/profiles/' + encodeURIComponent(id), {
+		async updateThemeProfile(id, payload, options) {
+			const reqOpts = Object.assign({}, options || {}, {
 				method: 'PUT',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify(payload || {}),
 			});
+			const res = await _req('/api/theme/profiles/' + encodeURIComponent(id), reqOpts);
 			return { profile: (res && res.profile) || res };
 		},
 		/** T-61 主题工作室：删除用户 profile（§9 契约 #4）。 */
-		async deleteThemeProfile(id) {
-			const res = await _req('/api/theme/profiles/' + encodeURIComponent(id), { method: 'DELETE' });
+		async deleteThemeProfile(id, options) {
+			const reqOpts = Object.assign({}, options || {}, { method: 'DELETE' });
+			const res = await _req('/api/theme/profiles/' + encodeURIComponent(id), reqOpts);
 			return {
 				deleted: !res || res.deleted !== false,
 				selectionFallback: !!(res && res.selectionFallback),
@@ -1016,8 +1092,8 @@ SG.api = (() => {
 			};
 		},
 		/** T-61 主题工作室：应用指定 profile 或恢复内置默认（""）（§9 契约 #5）。 */
-		async applyThemeProfile(profileId) {
-			const res = await _post('/api/theme/apply', { profileId: profileId || '' });
+		async applyThemeProfile(profileId, options) {
+			const res = await _post('/api/theme/apply', { profileId: profileId || '' }, options);
 			return {
 				selectedId: (res && res.selectedId) || '',
 				tokens: (res && res.tokens && typeof res.tokens === 'object') ? res.tokens : {},
@@ -1029,8 +1105,8 @@ SG.api = (() => {
 			};
 		},
 		/** T-61 主题工作室：导入本地背景图（png/jpg/webp，§9 契约 #6）。 */
-		async uploadThemeAsset(fileName, base64) {
-			const res = await _post('/api/theme/assets', { fileName, base64 });
+		async uploadThemeAsset(fileName, base64, options) {
+			const res = await _post('/api/theme/assets', { fileName, base64 }, options);
 			return {
 				assetId: (res && res.assetId) || '',
 				sha256: (res && res.sha256) || '',
@@ -1149,7 +1225,7 @@ SG.api = (() => {
 		},
 		async diagnoseInstance(instanceId, options) {
 			const opts = options || {};
-			const reqOpts = {};
+			const reqOpts = { timeoutMs: 0 };
 			if (opts.signal) reqOpts.signal = opts.signal;
 			// Phase 3B LANG 透传：locale 只允许 'zh' / 'en'，缺失或非法一律回落到安全默认 'zh'。
 			// 优先采纳 launcher 显式传入的 opts.locale；未提供时回退读 SG.locale；

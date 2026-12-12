@@ -705,3 +705,182 @@ test('§9 API 契约: api.js 六个主题方法路由、方法与请求体形状
 	assert.equal(calls[5].init.method, 'POST');
 	assert.deepEqual(JSON.parse(calls[5].init.body), { fileName: 'bg.png', base64: 'AAAA' });
 });
+
+/* ==================== T-63 F1 / F2 专项回归测试 ==================== */
+
+test('T-63 F1 api: _req 默认带超时中止，挂起 fetch 或挂起响应体均抛出 request_timeout', async () => {
+	let capturedSignal = null;
+	const doc = makeFakeDocument();
+	const ctx = {
+		SG: { apiMode: 'live', apiToken: 'tok-live' },
+		location: { protocol: 'http:' },
+		URLSearchParams,
+		AbortController,
+		AbortSignal,
+		console,
+		setTimeout,
+		clearTimeout,
+		Promise,
+		document: doc,
+		navigator: { language: 'zh-CN' },
+		localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
+		fetch(url, init) {
+			capturedSignal = init && init.signal;
+			if (String(url).includes('/api/theme/apply')) {
+				// 响应头回来 200，但响应体 res.json() 挂起
+				return Promise.resolve({
+					ok: true,
+					status: 200,
+					json: () => new Promise(() => {}),
+				});
+			}
+			// 整条 fetch 挂起，直到 AbortSignal 触发中止
+			return new Promise((_, reject) => {
+				if (capturedSignal) {
+					capturedSignal.addEventListener('abort', () => {
+						const err = new Error('The operation was aborted');
+						err.name = 'AbortError';
+						reject(err);
+					}, { once: true });
+				}
+			});
+		},
+	};
+	ctx.window = ctx;
+	vm.createContext(ctx);
+	vm.runInContext(I18N_JS, ctx, { filename: 'i18n.js' });
+	vm.runInContext(API_MOCK_JS, ctx, { filename: 'api-mock.js' });
+	vm.runInContext(API_JS, ctx, { filename: 'api.js' });
+
+	// 1) fetch 本身挂起 → 超时中止
+	await assert.rejects(
+		() => ctx.SG.api.createThemeProfile({ name: '超时测试' }, { timeoutMs: 25 }),
+		err => err && err.isTimeout === true && err.code === 'request_timeout',
+		'挂起 fetch 必须在超时后抛 request_timeout'
+	);
+	assert.equal(capturedSignal && capturedSignal.aborted, true, '超时必须真正 abort 底层 signal');
+
+	// 2) 响应体 res.json() 挂起 → 同样在超时后中止
+	await assert.rejects(
+		() => ctx.SG.api.applyThemeProfile('tp-1', { timeoutMs: 25 }),
+		err => err && err.isTimeout === true && err.code === 'request_timeout',
+		'挂起响应体也必须在超时后抛 request_timeout'
+	);
+});
+
+test('T-63 F1 drawer: 保存/应用超时后展示明确可重试错误、按钮复位可再点；连续两次编辑保存不卡死且工具栏恢复可用', async () => {
+	let updateAttempts = 0;
+	let applyAttempts = 0;
+	const profile = {
+		id: 'tp-edit',
+		name: '连保测试',
+		tokens: { accent: '#12d18b', bg: '#0b1026', surface: '#1b2340', surface2: '#232c52', border: '#3b4a8a', text: '#f2f5ff', muted: '#9aa7d6', danger: '#ff5c7a' },
+		background: null,
+	};
+	const { ctx, host, toasts } = createStudioSandbox({
+		async getThemeProfiles() {
+			return { profiles: [profile], selectedId: profile.id, ignoredCorruptCount: 0 };
+		},
+		async updateThemeProfile(id, payload) {
+			updateAttempts++;
+			if (updateAttempts === 1) {
+				const err = new Error('timeout');
+				err.isTimeout = true;
+				err.code = 'request_timeout';
+				throw err;
+			}
+			profile.tokens = { ...payload.tokens };
+			profile.name = payload.name;
+			return { profile: { ...profile } };
+		},
+		async applyThemeProfile(id) {
+			applyAttempts++;
+			return {
+				selectedId: id,
+				tokens: { '--accent': profile.tokens.accent, '--bg': profile.tokens.bg },
+				backgroundUrl: '',
+				backgroundMissing: false,
+			};
+		},
+	});
+
+	const handle = ctx.SG.themeStudio.open();
+	await new Promise(r => setImmediate(r));
+
+	// 进入编辑 → 第一次保存模拟超时
+	host.querySelector('#themeProfileList').onclick({
+		target: { closest: sel => sel === '[data-theme-edit]' ? { getAttribute: () => profile.id, disabled: false } : null },
+	});
+	host.querySelector('#themeColorHex_accent').value = '#ffb020';
+	host.querySelector('#themeColorHex_accent').oninput();
+	host.querySelector('#themeBtnSave').onclick();
+	await new Promise(r => setImmediate(r));
+
+	assert.equal(updateAttempts, 1);
+	assert.equal(host.querySelector('#themeBtnSave').disabled, false, '超时后保存按钮必须复位为可重试，绝不永久 disabled');
+	assert.match(host.querySelector('#themeSaveError').textContent, /超时/, '超时后必须展示明确错误文案');
+	assert.ok(toasts.some(m => m.includes('超时')));
+
+	// 立即重试保存（第 2 次 attempt 成功）→ 退出编辑回列表，工具栏按钮必须恢复可用
+	host.querySelector('#themeBtnSave').onclick();
+	await new Promise(r => setImmediate(r));
+	assert.equal(updateAttempts, 2);
+	assert.equal(applyAttempts, 1);
+	assert.equal(host.querySelector('#themeBtnCreate').disabled, false, '保存回列表后新建按钮必须可用');
+	assert.equal(host.querySelector('#themeBtnResetDefault').disabled, false, '保存回列表后恢复默认按钮必须可用');
+
+	// 同会话连续第 2 轮「编辑改回 → 保存」：不得卡死
+	host.querySelector('#themeProfileList').onclick({
+		target: { closest: sel => sel === '[data-theme-edit]' ? { getAttribute: () => profile.id, disabled: false } : null },
+	});
+	host.querySelector('#themeColorHex_accent').value = '#12d18b';
+	host.querySelector('#themeColorHex_accent').oninput();
+	host.querySelector('#themeBtnSave').onclick();
+	await new Promise(r => setImmediate(r));
+	assert.equal(updateAttempts, 3, '连续第 2 轮编辑保存必须正常抵达服务端');
+	assert.equal(applyAttempts, 2, '连续第 2 轮编辑保存后必须正常 apply');
+	assert.equal(host.querySelector('#themeBtnCreate').disabled, false);
+
+	// 核对 launcher.js onThemeChanged 不再在设置页调用 goTo('settings')（避免误触发 _modalAborters 销毁抽屉）
+	const wireIdx = LAUNCHER_JS.indexOf('SG.themeStudio.__wire(');
+	const wireBlock = LAUNCHER_JS.slice(wireIdx, wireIdx + 900);
+	assert.doesNotMatch(wireBlock, /void\s+goTo\(\s*'settings'\s*\)/, 'onThemeChanged 不得调用 goTo(settings) 误销毁打开中的抽屉');
+
+	handle.dispose();
+});
+
+test('T-63 F2 drawer: 列表加载完成前禁用创建/恢复默认入口，且列表到达时清除任何残留预览覆盖', async () => {
+	let resolveProfiles;
+	const { ctx, doc, host } = createStudioSandbox({
+		getThemeProfiles() {
+			return new Promise(r => { resolveProfiles = r; });
+		},
+	});
+
+	const handle = ctx.SG.themeStudio.open();
+	const createBtn = host.querySelector('#themeBtnCreate');
+	const resetBtn = host.querySelector('#themeBtnResetDefault');
+
+	// 1) 列表加载中：创建与恢复默认按钮必须禁用，点击不会抢跑进编辑器或注入预览
+	assert.equal(createBtn.disabled, true, '列表未加载完成前「新建主题」必须禁用');
+	assert.equal(resetBtn.disabled, true, '列表未加载完成前「恢复默认」必须禁用');
+	createBtn.onclick();
+	assert.equal(doc.getElementById('pg-theme-override'), null, '加载中点击新建不得注入预览覆盖层');
+
+	// 2) 列表到达：按钮解除禁用，列表渲染完成且无任何预览覆盖残留
+	resolveProfiles({ profiles: [], selectedId: '', ignoredCorruptCount: 0 });
+	await new Promise(r => setImmediate(r));
+	assert.equal(createBtn.disabled, false, '列表到达后「新建主题」必须启用');
+	assert.equal(doc.getElementById('pg-theme-override'), null, '列表到达后默认主题不应有任何残留预览覆盖层');
+
+	// 3) i18n 超时文案中英双语均存在
+	ctx.SG.setLocale('zh');
+	const zh = ctx.SG.t('theme.errRequestTimeout');
+	ctx.SG.setLocale('en');
+	const en = ctx.SG.t('theme.errRequestTimeout');
+	assert.notEqual(zh, 'theme.errRequestTimeout');
+	assert.notEqual(en, 'theme.errRequestTimeout');
+	assert.notEqual(zh, en);
+
+	handle.dispose();
+});
