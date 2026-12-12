@@ -86,7 +86,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：53 张卡；`done` 51、`in_progress` 1、`planned` 1、`review` 0、`blocked` 0、`backlog` 0。
+统计：54 张卡；`done` 51、`in_progress` 2、`planned` 1、`review` 0、`blocked` 0、`backlog` 0。
 
 ## 三、阻塞与待决策
 
@@ -246,6 +246,8 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | 2026-12-11 00:46 | L0 | 用户授权推送：本地 `main` 领先 `origin/main` 83 个提交、且 `origin/main` 是 `main` 祖先（可 fast-forward，无需 force）；开 T-47 交 L4 执行 `git push origin main`，明确不动 18 个本地 tag、不触发 Release、不改 CDN/update.json |
 | 2026-12-11 00:34（本机时钟，早于上条 L0 的 00:46 戳，属会话间时钟偏差） | L4 | T-47 完成并置 review：`git push origin main` 输出 `18b56e3..629853b  main -> main`（exit 0，本地实际领先 84 个提交，比开卡时多一个）。验证：`git ls-remote origin main` = `629853b30529aa2da8beaef822f1d44ba351d589` 与本地 HEAD 相同；`git fetch origin main` 后 `rev-list --left-right --count origin/main...main` = `0	0`。未推 tag（仍 18 个本地 tag）、未 force、未触发 Release、未动 CDN/update.json/版本号 |
 | 2026-12-11 01:05 | L5 | T-46 复验：**四道门未全绿，按规则未刷基线、无提交**。C# 失败 1 / 通过 1617 / 跳过 0 / 总计 1618（1 m 30 s），失败用例 `InstanceExportRouteTests.Export_ExistingInstance_ReturnsReadableMcmArchive`（`InstancePackTests.cs:496`，`Assert.Equal` Collections differ：Expected `[]`、Actual 残留一个 `pineglow-export-*.mcm`）；前端 562 / CSS 133 / closure PASS。两次全量跑均复现同一行，单跑该用例 1/1 通过且 TEMP 无残留，判定为「断言快照早于服务端 finally 删除」的时序竞态，非永久泄漏。`docs/baseline.md` 仍停 `712c316`。证据 `_worktrees/pg-l5-baseline-ce711e8/docs/evidence/2026-12-11-t46*.{md,log}`。T-46 置 blocked（原卡要求置 review，但红线无交付可审，改记 blocked 待 L2 修测试时序） |
+| T-57 | AI 测试静态 seam 并行互污：AiDispatchMetadataTests / AiDiagnoseReleaseSafetyTests / AiCancelAndRedirectTests 共用 `SendWithRetryOverrideForTest` 且无 [Collection] | build | in_progress | 三个类串行隔离（或 seam 改注入），加防回归断言；全量连跑 2 次绿，不删用例/不放宽断言 | T-30 门禁发现 |
+| 2026-12-12 18:55 | L0 | a5b6ef4 首跑 C# 2 红（AI 静态 seam 并行互污），定向/两次全量复绿；不开偶发例外，开 T-57 交 build 修隔离，基线等最终 main |
 | 2026-12-12 18:45 | L0 | T-05 设计定稿：`docs/design/theme-studio-v1.2.md`（233 行，含 §9 API 契约）合入 `5f6d408`；MVP=8 语义色+本地图+冷启恢复，实现待派卡 |
 | 2026-12-12 18:15 | L0 | T-30 步①合入 main `a5b6ef4`（1692/1692），L5 跑门禁刷基线；步②交 build、T-05 设计交 product，夜间自动盯梢 |
 | 2026-12-12 18:00 | L0 | T-30 拆两步开工：① 域注册表 ② 下载任务按 host 实例化；owner build，状态 in_progress |
