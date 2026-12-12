@@ -157,14 +157,19 @@ public sealed class AutoSelectSourceDisabledTests
 			});
 			Assert.NotNull(apiScope);
 
-			int port = await AcquirePortAsync();
-			LocalApiService.Start(port);
-			if (!LocalApiService.IsRunning || LocalApiService.Port != port)
+			// T-53：端口统一走 TestPortAllocator（OS 临时端口 + Any 复验 + 有界重试），
+			// 不再用固定区间随机 + Loopback 试绑的写法。
+			int port;
+			try
+			{
+				port = await TestPortAllocator.StartLocalApiServiceAsync();
+			}
+			catch
 			{
 				if (LocalApiService.IsRunning) LocalApiService.Stop();
 				apiScope!.Dispose();
 				dependenciesScope.Dispose();
-				throw new InvalidOperationException($"LocalApiService 启动失败；期望 {port}");
+				throw;
 			}
 
 			return new Harness(store, port, dependenciesScope, apiScope!, roots);
@@ -188,25 +193,6 @@ public sealed class AutoSelectSourceDisabledTests
 			string path = Path.Combine(Path.GetTempPath(), $"pineglow-autoselect-{kind}-{Guid.NewGuid():N}");
 			Directory.CreateDirectory(path);
 			return path;
-		}
-
-		private static async Task<int> AcquirePortAsync()
-		{
-			for (int i = 0; i < 200; i++)
-			{
-				int port = 51000 + (Random.Shared.Next(0, 9000));
-				try
-				{
-					var listener = new TcpListener(IPAddress.Loopback, port);
-					listener.Start();
-					listener.Stop();
-					return port;
-				}
-				catch
-				{
-				}
-			}
-			throw new InvalidOperationException("找不到可用端口");
 		}
 
 		public ValueTask DisposeAsync()

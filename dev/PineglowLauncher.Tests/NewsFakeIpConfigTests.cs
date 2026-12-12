@@ -415,18 +415,17 @@ public class NewsFakeIpConfigTests
 				throw new InvalidOperationException("LocalApiService 已在运行；测试不能启动新端口。");
 			}
 
-			int port = await AcquirePortAsync();
-			LocalApiService.Start(port);
-			if (!LocalApiService.IsRunning)
+			// T-53：端口统一走 TestPortAllocator（OS 临时端口 + Any 复验 + 有界重试）。
+			int port;
+			try
 			{
-				scope.Dispose();
-				throw new InvalidOperationException("LocalApiService.Start 后未运行。");
+				port = await TestPortAllocator.StartLocalApiServiceAsync();
 			}
-			if (LocalApiService.Port != port)
+			catch
 			{
-				LocalApiService.Stop();
+				if (LocalApiService.IsRunning) LocalApiService.Stop();
 				scope.Dispose();
-				throw new InvalidOperationException($"端口冲突：期望 {port}，实际 {LocalApiService.Port}");
+				throw;
 			}
 
 			return new TestHarness(store, scope, port, serviceStartedHere: true, pre);
@@ -510,30 +509,6 @@ public class NewsFakeIpConfigTests
 				throw firstError;
 			}
 		}
-
-		/// <summary>找一个可绑定的端口并保存给 LocalApiService.Start。</summary>
-		private static async Task<int> AcquirePortAsync()
-		{
-			int seed = Interlocked.Increment(ref _nextPortSeed) | 1;
-			for (int i = 0; i < 200; i++)
-			{
-				int p = 49000 + ((seed + i * 37) % 16000);
-				try
-				{
-					var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, p);
-					listener.Start();
-					listener.Stop();
-					return p;
-				}
-				catch
-				{
-					// port taken; try next
-				}
-			}
-			throw new InvalidOperationException("找不到可用端口（review-fix-1 端口搜索耗尽）");
-		}
-
-		private static int _nextPortSeed = 0;
 	}
 
 	/// <summary>纯内存 store；不接触磁盘、SecretStore、.bak/.prev。</summary>
