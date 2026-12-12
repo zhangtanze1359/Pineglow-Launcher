@@ -554,13 +554,8 @@ public class NewsLinkHandlerTests
 	/// <summary>反射调用 NewsLinkService 内部测试 seam：让"下一次该 linkId 的 OpenOrFail"模拟 LRU 淘汰后返回 LinkNotFound。</summary>
 	private static void InvalidateOnNextCallForTest(TestHarness harness, string linkId)
 	{
-		FieldInfo? newsLinksField = typeof(LocalApiService).GetField(
-			"NewsLinks", BindingFlags.NonPublic | BindingFlags.Static);
-		if (newsLinksField == null)
-			throw new InvalidOperationException("LocalApiService.NewsLinks 字段未找到（seam 依赖）");
-		object? newsLinks = newsLinksField.GetValue(null);
-		if (newsLinks == null)
-			throw new InvalidOperationException("LocalApiService.NewsLinks 为 null");
+		// T-30 第②步：NewsLinks 按 host 一份（LocalApiDomains），通过内部入口取实例。
+		object newsLinks = LocalApiService.NewsLinksForTest;
 
 		MethodInfo? seam = newsLinks.GetType().GetMethod(
 			"InvalidateOnNextCallForTest", BindingFlags.NonPublic | BindingFlags.Instance);
@@ -852,16 +847,8 @@ public class NewsLinkHandlerTests
 		/// <summary>反射注入受控 NewsService 内存 cache：返回原 memoryCache（用于恢复）。</summary>
 		private static object? InjectControlledFeed()
 		{
-			// LocalApiService.NewsService 是 private static readonly
-			FieldInfo? newsServiceField = typeof(LocalApiService).GetField(
-				"NewsService", BindingFlags.NonPublic | BindingFlags.Static);
-			if (newsServiceField == null)
-			{
-				throw new InvalidOperationException(
-					"LocalApiService.NewsService 字段未找到（生产代码字段名变更？测试设施错误，不计入 RED）");
-			}
-			object newsService = newsServiceField.GetValue(null)
-				?? throw new InvalidOperationException("LocalApiService.NewsService 为 null");
+			// T-30 第②步：NewsService 按 host 一份（LocalApiDomains），通过内部入口取实例。
+			object newsService = LocalApiService.NewsServiceForTest;
 
 			// NewsService._memoryCache 是 private
 			FieldInfo? memCacheField = newsService.GetType().GetField(
@@ -879,11 +866,7 @@ public class NewsLinkHandlerTests
 
 		private static void RestoreFeed(object? original)
 		{
-			FieldInfo? newsServiceField = typeof(LocalApiService).GetField(
-				"NewsService", BindingFlags.NonPublic | BindingFlags.Static);
-			if (newsServiceField == null) return;
-			object? newsService = newsServiceField.GetValue(null);
-			if (newsService == null) return;
+			object newsService = LocalApiService.NewsServiceForTest;
 			FieldInfo? memCacheField = newsService.GetType().GetField(
 				"_memoryCache", BindingFlags.NonPublic | BindingFlags.Instance);
 			if (memCacheField == null) return;
@@ -893,14 +876,8 @@ public class NewsLinkHandlerTests
 		/// <summary>反射注入受控 opener（仅测试用）。返回原 opener 实例（用于恢复）。</summary>
 		private static object InjectControlledOpener(NewsLinkService.INewsLinkOpener opener)
 		{
-			FieldInfo? newsLinksField = typeof(LocalApiService).GetField(
-				"NewsLinks", BindingFlags.NonPublic | BindingFlags.Static);
-			if (newsLinksField == null)
-			{
-				throw new InvalidOperationException("LocalApiService.NewsLinks 字段未找到（生产代码字段名变更？）");
-			}
-			object newsLinks = newsLinksField.GetValue(null)
-				?? throw new InvalidOperationException("LocalApiService.NewsLinks 为 null");
+			// T-30 第②步：NewsLinks 按 host 一份（LocalApiDomains），通过内部入口取实例。
+			object newsLinks = LocalApiService.NewsLinksForTest;
 
 			MethodInfo? setOpener = newsLinks.GetType().GetMethod(
 				"SetOpenerForTest", BindingFlags.NonPublic | BindingFlags.Instance);
@@ -917,11 +894,7 @@ public class NewsLinkHandlerTests
 
 		private static void RestoreOpener(object? original)
 		{
-			FieldInfo? newsLinksField = typeof(LocalApiService).GetField(
-				"NewsLinks", BindingFlags.NonPublic | BindingFlags.Static);
-			if (newsLinksField == null) return;
-			object? newsLinks = newsLinksField.GetValue(null);
-			if (newsLinks == null) return;
+			object newsLinks = LocalApiService.NewsLinksForTest;
 			MethodInfo? setOpener = newsLinks.GetType().GetMethod(
 				"SetOpenerForTest", BindingFlags.NonPublic | BindingFlags.Instance);
 			if (setOpener == null || original == null) return;

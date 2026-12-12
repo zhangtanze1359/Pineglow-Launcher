@@ -34,7 +34,7 @@ public static partial class LocalApiService
 			relative = "index.html";
 		}
 
-		string uiRoot = _host.UiRoot;
+		string uiRoot = Host.UiRoot;
 		string full = Path.GetFullPath(Path.Combine(uiRoot, relative.Replace('/', Path.DirectorySeparatorChar)));
 		if (!IsPathWithinRoot(uiRoot, full) || !File.Exists(full))
 		{
