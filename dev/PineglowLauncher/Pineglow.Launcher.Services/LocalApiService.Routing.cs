@@ -54,19 +54,13 @@ public static partial class LocalApiService
 		// 与 /api/state 分开：state 要扫 Java/存档/Mod，本端点只读运行注册表，
 		// 供前端启动后观察窗口低频轮询，不给已知的首屏瓶颈加负担。
 		r.Add(ApiRoute.Exact("GET", 2, "游戏运行状态", (ctx, _) => HandleGameStatusAsync(ctx.Request, ctx.Response), (1, "game-status")));
-		r.Add(ApiRoute.Exact("POST", 2, "打开日志目录", (ctx, _) =>
-		{
-			HandleOpenLogDirectory(ctx.Response);
-			return Task.CompletedTask;
-		}, (1, "logs")));
+		r.Add(ApiRoute.Exact("POST", 2, "打开日志目录", (ctx, _) => HandleOpenLogDirectoryAsync(ctx.Request, ctx.Response), (1, "logs")));
 		// 2026-11-24（前后端对应审计发现的真实 404）：前端 openLogDirectory() 调的是
 		// POST /api/logs/open（3 段），而这里只注册了 2 段的 /api/logs —— 无 Range 兜底，
 		// 该端点必然 404。补上 3 段路由指向同一处理器（两个路径都接受，向后兼容）。
-		r.Add(ApiRoute.Exact("POST", 3, "打开日志目录（带 open 段）", (ctx, _) =>
-		{
-			HandleOpenLogDirectory(ctx.Response);
-			return Task.CompletedTask;
-		}, (1, "logs"), (2, "open")));
+		r.Add(ApiRoute.Exact("POST", 3, "打开日志目录（带 open 段）", (ctx, _) => HandleOpenLogDirectoryAsync(ctx.Request, ctx.Response), (1, "logs"), (2, "open")));
+		// T-29 只读日志查看器：仅允许读已知启动器/游戏 latest.log 尾部，支持行数/关键字/级别过滤。
+		r.Add(ApiRoute.Exact("GET", 3, "读取日志尾部（只读）", (ctx, _) => HandleGetLogTailAsync(ctx.Request, ctx.Response), (1, "logs"), (2, "tail")));
 
 		/* ---------- 实例 ---------- */
 

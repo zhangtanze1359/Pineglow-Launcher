@@ -467,7 +467,56 @@ SG.createMockApi = function (delay) {
 			SG.mock.settings.accountMode = 'authlib';
 			return this._mock({ ok: true, account: acc, accounts: SG.mock.accounts });
 		},
-		async openLogDirectory() { return this._mock({ ok: true, path: '[logs 目录]' }); },
+		async openLogDirectory(options) {
+			const isGame = options && options.source === 'game';
+			return this._mock({ ok: true, path: isGame ? '[游戏 logs 目录]' : '[启动器 logs 目录]' });
+		},
+		async getLogTail(options) {
+			const opts = options && typeof options === 'object' ? options : {};
+			const source = opts.source === 'game' ? 'game' : 'launcher';
+			const limit = Number(opts.lines) > 0 ? Math.floor(Number(opts.lines)) : 200;
+			const level = String(opts.level || 'ALL').trim().toUpperCase() || 'ALL';
+			const q = String(opts.q || '').trim();
+			const sample = source === 'game' ? [
+				{ level: 'INFO', text: '[12:00:01] [main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader' },
+				{ level: 'WARN', text: '[12:00:04] [Render thread/WARN]: Shader pack compatibility fallback enabled' },
+				{ level: 'ERROR', text: '[12:00:09] [main/ERROR]: Example mock error line for preview' },
+			] : [
+				{ level: 'INFO', text: '2026-12-12 12:00:00.100 [INFO] [LocalApi] 监听 127.0.0.1:48123' },
+				{ level: 'WARN', text: '2026-12-12 12:00:02.420 [WARN] [Update] 使用本地缓存清单' },
+				{ level: 'ERROR', text: '2026-12-12 12:00:05.810 [ERROR] [Demo] 预览错误样例' },
+			];
+			const filtered = sample.filter(e =>
+				(level === 'ALL' || e.level === level)
+				&& (!q || e.text.toLowerCase().includes(q.toLowerCase())));
+			const entries = filtered.slice(-limit);
+			const inst = source === 'game'
+				? (SG.mock.instances.find(i => i.id === opts.instanceId) || SG.mock.instances[0] || null)
+				: null;
+			return this._mock({
+				ok: true,
+				source,
+				instanceId: inst ? inst.id : '',
+				instanceName: inst ? inst.name : '',
+				fileName: source === 'game' ? 'latest.log' : 'launcher-20261212.log',
+				exists: true,
+				status: 'ok',
+				sizeBytes: 512,
+				readBytes: 512,
+				maxReadBytes: 524288,
+				oversizedLimitBytes: 10485760,
+				truncated: false,
+				oversized: false,
+				lastModifiedUtc: new Date().toISOString(),
+				totalScannedLines: sample.length,
+				matchedLines: filtered.length,
+				returnedLines: entries.length,
+				limit,
+				level,
+				query: q,
+				entries,
+			});
+		},
 		async uploadSkin(accountId, pngBase64, slim) {
 			const acc = SG.mock.accounts.find(a => a.id === accountId);
 			if (acc) acc.skinCount = (acc.skinCount || 0) + 1;

@@ -51,6 +51,7 @@ const DEFAULT_DEPS = Object.freeze({
 	loadState: NOOP_LIST,
 	getState: () => null,
 	uiIcon: () => '',
+	openLogViewer: NOOP,
 });
 
 let D = DEFAULT_DEPS;
@@ -499,7 +500,7 @@ async function renderSettings() {
 		</div>
 
         <section class="settings-section settings-quick" id="set-quick"><div class="section-heading">${esc(t('set.quickName'))}</div><div class="section-content"><p class="ui-muted">${esc(t('set.quickDesc'))}</p><button class="setting-btn" id="btnQuick">${esc(t('set.quickConfigure'))}</button></div></section>
-        <section class="settings-section settings-logs" id="set-logs"><div class="section-heading">${esc(t('set.logsName'))}</div><div class="section-content"><p class="ui-muted">${esc(t('set.logsDesc'))}</p><button class="setting-btn" id="btnOpenLogs">${D.uiIcon('folder')}${esc(t('set.openLogs'))}</button></div></section>
+        <section class="settings-section settings-logs" id="set-logs"><div class="section-heading">${esc(t('set.logsName'))}</div><div class="section-content"><p class="ui-muted">${esc(t('set.logsDesc'))}</p><div class="settings-logs-actions"><button class="setting-btn primary" id="btnViewLogs">${esc(t('set.viewLogs'))}</button><button class="setting-btn" id="btnOpenLogs">${D.uiIcon('folder')}${esc(t('set.openLogs'))}</button></div></div></section>
 		<section class="settings-section settings-storage" id="set-storage"><div class="section-heading">${esc(t('set.storageName'))}</div><div class="section-content">
 			<div class="storage-rows">
 				<div class="storage-row"><span>${esc(t('set.storageInstances'))}</span><b>${esc(storage ? fmtSize(storage.instances) : '—')}</b></div>
@@ -809,6 +810,9 @@ function bindSettings(el) {
 			el.querySelector('#btnJrePath').textContent = `Java ${next.versionMajor} · ${next.path}`;
 			D.toast(t('set.javaSwitched', { ver: next.versionText }));
 		}).catch(err => D.toast(t('set.switchFailed') + (err.message || '')));
+	});
+	el.querySelector('#btnViewLogs')?.addEventListener('click', () => {
+		D.openLogViewer({ source: 'launcher' });
 	});
 	el.querySelector('#btnOpenLogs')?.addEventListener('click', () => {
 		SG.api.openLogDirectory().then(r => {

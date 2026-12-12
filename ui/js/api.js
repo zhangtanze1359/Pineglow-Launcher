@@ -27,7 +27,7 @@ const READONLY_METHODS = new Set([
 	'getRemoteVersions', 'getMods', 'getModUpdates', 'getBatchUpdate',
 	'getResourcePacks', 'getShaderPacks',
 	'getContentTasks', 'getSources', 'getStats', 'getDownloads',
-	'getUpdateStatus', 'searchContent', 'getOnboardingCandidates', 'getLoaders', 'getStorage',
+	'getUpdateStatus', 'searchContent', 'getOnboardingCandidates', 'getLoaders', 'getStorage', 'getLogTail',
 ]);
 function createFallbackApi(live, mock, opts) {
 	const config = opts || {};
@@ -929,9 +929,58 @@ SG.api = (() => {
 			const a = await this.getAccounts();
 			return { ok: true, account: acc, accounts: a.accounts };
 		},
-		async openLogDirectory() {
-			const res = await _post('/api/logs/open', {});
+		async openLogDirectory(options) {
+			const payload = options && typeof options === 'object' ? {
+				source: options.source === 'game' ? 'game' : 'launcher',
+				instanceId: options.instanceId || '',
+			} : {};
+			const res = await _post('/api/logs/open', payload);
 			return { ok: !!res.ok, path: res.path || '' };
+		},
+		/** T-29：只读读取启动器或游戏实例日志尾部（仅限已知日志目录，不支持自定义路径）。 */
+		async getLogTail(options) {
+			const opts = options && typeof options === 'object' ? options : {};
+			const source = opts.source === 'game' ? 'game' : 'launcher';
+			const lines = Number(opts.lines) > 0 ? Math.floor(Number(opts.lines)) : 200;
+			const level = String(opts.level || 'ALL').trim().toUpperCase() || 'ALL';
+			const q = String(opts.q || '').trim();
+			const params = new URLSearchParams();
+			params.set('source', source);
+			params.set('lines', String(lines));
+			params.set('level', level);
+			if (source === 'game' && opts.instanceId) params.set('instanceId', String(opts.instanceId));
+			if (q) params.set('q', q);
+			if (opts.includeOversizedTail) params.set('includeOversizedTail', '1');
+			const res = await _req('/api/logs/tail?' + params.toString());
+			const entries = Array.isArray(res && res.entries)
+				? res.entries.map(e => ({
+					level: String((e && e.level) || 'OTHER'),
+					text: String((e && e.text) || ''),
+				}))
+				: [];
+			return {
+				ok: !!(res && res.ok !== false),
+				source: (res && res.source) || source,
+				instanceId: (res && res.instanceId) || '',
+				instanceName: (res && res.instanceName) || '',
+				fileName: (res && res.fileName) || '',
+				exists: !!(res && res.exists),
+				status: (res && res.status) || ((res && res.exists) ? 'ok' : 'missing'),
+				sizeBytes: Number(res && res.sizeBytes) || 0,
+				readBytes: Number(res && res.readBytes) || 0,
+				maxReadBytes: Number(res && res.maxReadBytes) || 0,
+				oversizedLimitBytes: Number(res && res.oversizedLimitBytes) || 0,
+				truncated: !!(res && res.truncated),
+				oversized: !!(res && res.oversized),
+				lastModifiedUtc: (res && res.lastModifiedUtc) || '',
+				totalScannedLines: Number(res && res.totalScannedLines) || 0,
+				matchedLines: Number(res && res.matchedLines) || 0,
+				returnedLines: Number(res && res.returnedLines) || entries.length,
+				limit: Number(res && res.limit) || lines,
+				level: (res && res.level) || level,
+				query: (res && res.query) || q,
+				entries,
+			};
 		},
 		async uploadSkin(accountId, pngBase64, slim) {
 			const res = await _post('/api/accounts/skin', { accountId: accountId || '', pngBase64, slim: !!slim });

@@ -649,6 +649,7 @@ function openModal(html) {
 	if (!host.contains(document.activeElement)) modalReturnFocus = document.activeElement;
 	host.innerHTML = '<div class="modal">' + html + '</div>';
 	delete host.dataset.drawer;
+	delete host.dataset.logViewer;
 	host.hidden = false;
 	host.dataset.modalGeneration = String(myGen);
 	// 对话框语义：屏幕阅读器会以"对话框"宣读，并知道背景不可交互。
@@ -1037,6 +1038,7 @@ function openInstanceMenu(inst, anchor) {
 			<button class="menu-item" role="menuitem" id="mMods">${esc(t('inst.manageMods'))}</button>
 			<button class="menu-item" role="menuitem" id="mPacks">${esc(t('inst.managePacks'))}</button>
 			<button class="menu-item" role="menuitem" id="mDiagnose">${esc(t('diag.button'))}</button>
+			<button class="menu-item" role="menuitem" id="mLogs">${esc(t('set.viewLogs'))}</button>
 			<button class="menu-item" role="menuitem" id="mBisect">${esc(t('bisec.button'))}</button>
 			<button class="menu-item" role="menuitem" id="mRecovery">${esc(t('recovery.menu'))}</button>
 		</div>
@@ -1135,6 +1137,7 @@ function openInstanceMenu(inst, anchor) {
 		document.getElementById('mMods').onclick = () => { closeMenuPanel(); openModManager(inst); };
 		document.getElementById('mPacks').onclick = () => { closeMenuPanel(); openPackManager(inst); };
 		document.getElementById('mDiagnose').onclick = () => { closeMenuPanel(); openAiDiagnose(inst); };
+		document.getElementById('mLogs').onclick = () => { closeMenuPanel(); openLogViewer({ source: 'game', instanceId: inst.id }); };
 		document.getElementById('mBisect').onclick = () => { closeMenuPanel(); openModBisect(inst); };
 		document.getElementById('mRecovery').onclick = () => { closeMenuPanel(); openRecoveryPanel(inst, true); };
 		const delBtn = document.getElementById('mDel');
@@ -1178,14 +1181,14 @@ function openLaunchMenu(inst, anchor) {
 		<div class="menu-list">
 			<button class="menu-item" role="menuitem" id="lmCheck">${esc(uiText('启动前检查', 'Pre-launch check'))}</button>
 			<button class="menu-item" role="menuitem" id="lmSettings">${esc(t('iset.open'))}</button>
-			<button class="menu-item" role="menuitem" id="lmLogs">${esc(t('set.openLogs'))}</button>
+			<button class="menu-item" role="menuitem" id="lmLogs">${esc(t('set.viewLogs'))}</button>
 			<button class="menu-item" role="menuitem" id="lmFolder">${esc(uiText('打开游戏目录', 'Open game folder'))}</button>
 		</div>`, () => {
 		document.getElementById('lmCheck').onclick = () => { closeMenuPanel(); void runPrelaunchCheckOnly(inst); };
 		document.getElementById('lmSettings').onclick = () => { closeMenuPanel(); openInstanceSettings(inst.id); };
-		document.getElementById('lmLogs').onclick = async () => {
-			try { await SG.api.openLogDirectory(); closeMenuPanel(); }
-			catch (err) { toast(t('inst.openFolderFailed') + (err.message || '')); }
+		document.getElementById('lmLogs').onclick = () => {
+			closeMenuPanel();
+			openLogViewer({ source: 'game', instanceId: inst.id });
 		};
 		document.getElementById('lmFolder').onclick = async () => {
 			try {
@@ -3158,6 +3161,18 @@ function openInstanceSettings(instanceId, options) {
 	return null;
 }
 
+function openLogViewer(options) {
+	if (SG.logViewer && typeof SG.logViewer.open === 'function') {
+		const handle = SG.logViewer.open(options);
+		if (handle && handle.host && typeof handle.dispose === 'function') {
+			const gen = parseInt(handle.host.dataset.modalGeneration || '0', 10);
+			if (gen > 0) registerModalAborter(gen, handle.dispose);
+		}
+		return handle;
+	}
+	return SG.api.openLogDirectory(options).catch(() => {});
+}
+
 async function disableVulkanMod(instanceId) {
 	const mods = await SG.api.getMods(instanceId);
 	const target = (mods || []).find(m => m && m.enabled && /vulkan/i.test(String(m.fileName || '') + ' ' + String(m.displayName || '')));
@@ -3526,7 +3541,10 @@ function openCrashActions(exit) {
 	if (!host) return;
 	const close = () => closeModal();
 	document.getElementById('crashClose').onclick = close;
-	document.getElementById('crashLog').onclick = () => SG.api.openLogDirectory().catch(() => {});
+	document.getElementById('crashLog').onclick = () => {
+		close();
+		openLogViewer({ source: inst ? 'game' : 'launcher', instanceId: inst ? inst.id : '' });
+	};
 	const repair = document.getElementById('crashRepair');
 	if (repair) repair.onclick = async () => {
 		repair.disabled = true;
@@ -3874,6 +3892,7 @@ function openCommandPalette() {
 	if (host && !host.hidden && host.classList.contains('show')) return;
 	const entries = Object.keys(SHELL_PAGES).filter(nav => nav !== 'home').map(nav => ({name:t('shell.open') + ' · ' + t(SHELL_PAGES[nav][0]), run:()=>goTo(nav)}));
 	entries.push({name:t('home.play'),run:()=>{const i=(STATE&&STATE.instances||[]).find(x=>x.id===selectedInstanceId);if(i)doLaunch(i.id,i.name);else goTo('installations');}});
+	entries.push({name:t('set.viewLogs'),run:()=>openLogViewer({source:selectedInstanceId?'game':'launcher',instanceId:selectedInstanceId||''})});
 	entries.push({name:t('set.openLogs'),run:()=>SG.api.openLogDirectory()});
 	entries.push({name:t('set.checkUpdate'),run:async()=>{await goTo('settings');document.getElementById('btnCheckUpdate')?.click();}});
 	openModal(`<div class="modal-title">${esc(t('shell.quick'))}</div><input class="palette-search" id="commandQuery" type="search" autocomplete="off" placeholder="${esc(t('shell.commandSearch'))}" aria-label="${esc(t('shell.commandSearch'))}"><div class="palette-results" id="commandResults"></div><p class="palette-hint">${esc(t('shell.commandHint'))}</p>`);
@@ -4749,7 +4768,19 @@ SG.settings.__wire({
 	loadState,
 	getState: () => STATE,
 	uiIcon,
+	openLogViewer,
 });
+
+if (SG.logViewer) {
+	SG.logViewer.__wire({
+		openModal,
+		closeModal,
+		toast,
+		getState: () => STATE,
+		getSelectedInstanceId: () => selectedInstanceId,
+		uiIcon,
+	});
+}
 
 /* 单配置设置抽屉（instance-settings.js）。启动前检查的 “open-instance-settings”
  * 会直接调 SG.instanceSettings.open(instanceId, { code })，因此这里注入与设置页相同的

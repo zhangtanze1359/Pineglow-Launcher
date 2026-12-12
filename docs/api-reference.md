@@ -35,7 +35,7 @@
 ### 系统
 <!-- API-TABLE-BEGIN -->
 > 口径说明：下表由 `scripts/gen-api-reference.cjs` 从
-> `LocalApiService.Routing.cs` 的 `ApiRoute` 登记逐条派生（2026-12-11 实测 115 条），"用途"列沿用旧文档可匹配行的描述、新端点暂用代码里的业务意图。
+> `LocalApiService.Routing.cs` 的 `ApiRoute` 登记逐条派生（2026-12-12 实测 116 条），"用途"列沿用旧文档可匹配行的描述、新端点暂用代码里的业务意图。
 > 参数段按位置标注（`{p2}` = 第 2 段，handlers 里即 `s[2]`）；以 `/…` 结尾的是区间兜底路由。
 >
 ### 系统
@@ -47,6 +47,7 @@
 | `/api/java` | GET | Java 检测（installations 列表） |
 | `/api/logs` | POST | 打开日志目录（explorer/xdg-open） |
 | `/api/logs/open` | POST | 打开日志目录（带 open 段） |
+| `/api/logs/tail` | GET | 读取日志尾部（只读） |
 | `/api/state` | GET | 全局状态（version/pid/config/instances/accounts/java）；config 含 `aiProviders[]`（id/name/baseUrl/model/keyConfigured，无 key 明文）+ `selectedAiProviderId` |
 | `/api/stats` | GET | 游玩统计 |
 
