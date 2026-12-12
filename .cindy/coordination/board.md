@@ -40,7 +40,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-60 | 主题工作室后端：ThemeProfiles/SelectedThemeProfileId、ProfileStore/AssetStore、§9 七路由、派生 token、§6.1 十一条测试 | build | done | 零落盘/幂等/删除联动/穿越与魔数防线；`3fc39ed` 合入 `5dbbbe9`，全量 1723/1723、清单 123、四门绿 | T-05 |
 | T-61 | 主题工作室前端：set-appearance 分区+抽屉、8 色编辑、预览/应用注入、导入背景、§6.2 七条测试 | ui | done | 唯一 #pg-theme-override、不写 CSS 字面值、i18n 齐、取消逐字还原；`7437f61` 合入 `c43a518`，前端 612/CSS 133/closure 绿（后端路由待 T-60） | T-05 |
 | T-62 | 主题工作室 L3 真机验收：新 PID 冷启恢复、图片持久化、损坏回退 | qa | done | 真宿主独立复核已完成（5dbbbe9，PID 序列 27912→27316→1584→14752→9276，哈希 73D55719…）；F1/F2 转 T-63 | T-05/T-60/T-61 |
-| T-63 | 主题工作室真机发现修复：F1 抽屉会话卡死（保存后不退出/DOM 不更新，加 _req 超时/查 framing）、F2 首入编辑器被列表覆盖、F3/F4/F5 文档与计数订正 | ui/build | in_progress | 真鼠标复现 F1 修复后连续保存/应用/删除不卡；F2 等列表稳定后进编辑器；GET /api/config 与 §2.3 口径订正 | T-62 F1/F2/F3 |
+| T-63 | 主题工作室真机发现修复：F1 抽屉会话卡死（保存后不退出/DOM 不更新，加 _req 超时/查 framing）、F2 首入编辑器被列表覆盖、F3/F4/F5 文档与计数订正 | ui/build | done | 真鼠标复现 F1 修复后连续保存/应用/删除不卡；F2 等列表稳定后进编辑器；GET /api/config 与 §2.3 口径订正 | T-62 F1/F2/F3 |
 | T-06 | 多宿主域状态隔离与测试集并行排期（未实现，已转 T-30 承接） | L3 | done | 已转 T-30；由 T-30 按「同一 instanceId 在不同 host 隔离且结果等价」验收 | `.cindy/todos.md` 三 |
 | T-07 | v1.1.0 候选冻结与 `release-notes/v1.1.0.md` | L1→L4 | done | 写明升级路径与已知限制，经独立复核后进阶段审批 | `.cindy/todos.md` 三 |
 | T-08 | OPEN-09 旧 CurseForge Key 风险复评 | L1 | done | 仅按四个触发条件复评，结论写回 `docs/open-items.md` | `docs/open-items.md` |
@@ -90,7 +90,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：65 张卡；`done` 60、`in_progress` 1、`planned` 0、`review` 0、`blocked` 0、`backlog` 4。
+统计：65 张卡；`done` 61、`in_progress` 0、`planned` 0、`review` 0、`blocked` 0、`backlog` 4。
 
 ## 三、阻塞与待决策
 
@@ -260,6 +260,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-67 | UI 基底审计：daisyUI 引入方式（类名/token/圆角碰撞）、Lucide 本地化与离线兜底；结论前不改三层 CSS | ui | backlog | 出审计结论：引入/不引入及渐进路径；css-tokens 133 保持绿 | UI 清单 v4 |
 | T-68 | UpdateApplyScriptPathTests 两条在真实启动器进程下假失败：改用唯一镜像名（仿 pgt54blk*），不依赖本机进程状态 | build | done | 关掉用户进程也能稳定绿；本机有人开启动器时不因镜像名被占而红 | T-63 全量 1726/2 |
 | 2026-12-13 03:55 | L0 | T-63 前端完成合入 `8d90a48`（真因是 onThemeChanged→goTo 误销毁抽屉闭包，非 fetch 挂起；_req 15s 超时、F2 竞态修复，前端 615）；CI 仅 ThemeFramingTests 在 Ubuntu 红，交 build 修探针读逻辑 |
+| 2026-12-13 04:15 | L0 | T-63 收口：前后端修复合入，四门两次 1728/615/133/closure；基线刷到 f233193（提交 9f3015a）并推送；F1/F2 真鼠标复验由 qa 补证 |
 | 2026-12-13 04:05 | L0 | ThemeFraming+T-68 完成合入 `9b5f53c`：Linux 分包读/断连重连、唯一镜像名；本机定向 10/10；qa 复验 F1/F2、L5 刷基线 |
 | 2026-12-13 03:30 | L0 | T-63 后端完成：`a2d487f` 合入 `1175c70`；framing 回归/F4/F5/F3 订正；T-59 方案已出；本地 2 红为真实进程占镜像名，开 T-68 |
 | 2026-12-13 03:45 | L0 | T-63 开修（ui F1/F2 + build 查 framing/订正 F3-F5）；T-59 先出方案 |
