@@ -24,6 +24,7 @@ namespace Pineglow.Launcher.Tests;
 /// 本类每个用例都在**内存后端作用域**内执行（构造函数建立、Dispose 释放），
 /// 并在守卫用例中断言"生产（原生）后端调用次数 = 0"。
 /// </summary>
+[Collection("LocalApiService")]
 public class ConfigPreservationTests : IDisposable
 {
 	private readonly ITestOutputHelper _out;

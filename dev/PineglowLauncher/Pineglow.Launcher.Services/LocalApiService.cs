@@ -170,7 +170,12 @@ public static partial class LocalApiService
 
 	private static bool UpdateMandatory { get => Host.Domains.UpdateMandatory; set => Host.Domains.UpdateMandatory = value; }
 
-	public static int Port => _host.Port;
+	/// <summary>
+	/// 当前 host 的端口：请求上下文里是正在服务的那个 host；否则是默认 host。
+	/// T-58 P1：/api/health 与 Origin 校验必须按当前 host 端口，否则两个 host 同时运行时
+	/// B 的请求会拿 A 的端口做校验。
+	/// </summary>
+	public static int Port => Host.Port;
 
 	public static bool IsRunning => _host.IsRunning;
 
