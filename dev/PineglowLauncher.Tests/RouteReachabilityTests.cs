@@ -437,7 +437,8 @@ public class VersionDeleteRouteTests
 
 	/// <summary>
 	/// 删除守卫读取的是 <c>DownloadTasks</c> 的实时快照，但测试不应真的起一个网络下载。
-	/// 这里用反射短暂塞入一个同版本的假任务，只验证 409 分支；任务对象在 Dispose 时移除。
+	/// 这里短暂塞入一个同版本的假任务，只验证 409 分支；任务对象在 Dispose 时移除。
+	/// T-30 第 ① 步：域状态在 <see cref="LocalApiService.DomainsForTest"/>，不再靠反射读静态字段。
 	/// </summary>
 	private sealed class FakeDownloadTaskScope : IDisposable
 	{
@@ -458,30 +459,18 @@ public class VersionDeleteRouteTests
 
 	private static FakeDownloadTaskScope AddFakeDownloadTask(string versionId, string gameDir, string status)
 	{
-		FieldInfo tasksField = typeof(LocalApiService).GetField("DownloadTasks", BindingFlags.NonPublic | BindingFlags.Static)
-			?? throw new InvalidOperationException("LocalApiService.DownloadTasks 不存在");
-		IList tasks = (IList)(tasksField.GetValue(null)
-			?? throw new InvalidOperationException("LocalApiService.DownloadTasks 为 null"));
-		Type entryType = typeof(LocalApiService).GetNestedType("DownloadTaskEntry", BindingFlags.NonPublic)
-			?? throw new InvalidOperationException("LocalApiService.DownloadTaskEntry 不存在");
-		object entry = Activator.CreateInstance(entryType, nonPublic: true)
-			?? throw new InvalidOperationException("无法创建 DownloadTaskEntry");
-
-		SetEntryField(entryType, entry, "Id", "fake-" + Guid.NewGuid().ToString("N"));
-		SetEntryField(entryType, entry, "VersionId", versionId);
-		SetEntryField(entryType, entry, "Status", status);
-		SetEntryField(entryType, entry, "GameDirectory", gameDir);
-		SetEntryField(entryType, entry, "Message", "测试占位");
-		SetEntryField(entryType, entry, "StartedAt", DateTimeOffset.Now);
+		IList tasks = LocalApiService.DomainsForTest.DownloadTasks;
+		var entry = new DownloadTaskEntry
+		{
+			Id = "fake-" + Guid.NewGuid().ToString("N"),
+			VersionId = versionId,
+			Status = status,
+			GameDirectory = gameDir,
+			Message = "测试占位",
+			StartedAt = DateTimeOffset.Now,
+		};
 		tasks.Add(entry);
 		return new FakeDownloadTaskScope(tasks, entry);
-	}
-
-	private static void SetEntryField(Type type, object entry, string name, object value)
-	{
-		FieldInfo field = type.GetField(name, BindingFlags.Public | BindingFlags.Instance)
-			?? throw new InvalidOperationException("DownloadTaskEntry." + name + " 不存在");
-		field.SetValue(entry, value);
 	}
 
 	[Fact]
@@ -651,15 +640,10 @@ public class VersionDeleteRouteTests
 
 	private static void RemoveDownloadTasksForVersion(string versionId)
 	{
-		FieldInfo tasksField = typeof(LocalApiService).GetField("DownloadTasks", BindingFlags.NonPublic | BindingFlags.Static)
-			?? throw new InvalidOperationException("LocalApiService.DownloadTasks 不存在");
-		IList tasks = (IList)(tasksField.GetValue(null)
-			?? throw new InvalidOperationException("LocalApiService.DownloadTasks 为 null"));
+		var tasks = LocalApiService.DomainsForTest.DownloadTasks;
 		for (int i = tasks.Count - 1; i >= 0; i--)
 		{
-			object? entry = tasks[i];
-			FieldInfo? version = entry?.GetType().GetField("VersionId", BindingFlags.Public | BindingFlags.Instance);
-			if (version?.GetValue(entry) is string id && string.Equals(id, versionId, StringComparison.OrdinalIgnoreCase))
+			if (string.Equals(tasks[i].VersionId, versionId, StringComparison.OrdinalIgnoreCase))
 			{
 				tasks.RemoveAt(i);
 			}

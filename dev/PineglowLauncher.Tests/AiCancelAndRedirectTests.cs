@@ -1013,18 +1013,11 @@ public class AiCancelAndRedirectStep3Tests
 		}
 	}
 
-	/* ===================== 反射 helper：读取 AiOps.Count ===================== */
+	/* ===================== 读取 AiOps.Count（T-30：域注册表不再靠反射） ===================== */
 
 	private static int ReadRegistryCount(TestHarness _)
 	{
-		var t = typeof(LocalApiService);
-		FieldInfo? ops = t.GetField("AiOps", BindingFlags.NonPublic | BindingFlags.Static);
-		Assert.NotNull(ops);
-		object? registry = ops!.GetValue(null);
-		Assert.NotNull(registry);
-		PropertyInfo? countProp = registry!.GetType().GetProperty("Count");
-		Assert.NotNull(countProp);
-		return (int)(countProp!.GetValue(registry) ?? 0);
+		return LocalApiService.DomainsForTest.AiOps.Count;
 	}
 
 	/* ============================================================

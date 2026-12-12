@@ -93,67 +93,36 @@ public static partial class LocalApiService
 	/// </summary>
 	internal static IDisposable OverrideAiClientForTest(HttpClient client) => Outbound.OverrideAiClient(client);
 
-	private sealed class DownloadTaskEntry
-	{
-		public string Id;
-		public string VersionId;
-		public string Status; // queued / downloading / completed / failed
-		public double Progress;
-		public string Message = string.Empty;
-		public DateTimeOffset StartedAt;
-		// N10-01（用户反馈「下载的版本启动不了」）：下载目标实例。非空时下载完成后
-		// 自动把该实例关联到新版本，用户从下载页一条路径即可「下载 → 启动」。
-		public string InstanceId = string.Empty;
-		public string ResultInstanceId = string.Empty;
-		// issue #5（2026-12-09）：任务自己记住下载落点。创建时按实例目录解析一次，
-		// 暂停/续传不再重新猜目录；否则独立目录实例的文件会漂到全局 .minecraft。
-		public string GameDirectory = string.Empty;
-		// P0-3：速度 / 剩余时间 / 暂停续传
-		public long DownloadedBytes;
-		public long TotalBytes;
-		public double BytesPerSecond;
-		public DateTimeOffset SpeedSampleAt = DateTimeOffset.Now;
-		public long SpeedSampleBytes;
-		public CancellationTokenSource? Cancellation;
-		public bool PauseRequested;
-	}
+	// DownloadTaskEntry 已移到 LocalApiDomains.cs（T-30 第 ① 步），语义不变。
 
-	private static readonly object DownloadGate = new object();
+	// T-30 第 ① 步：域状态搬进 LocalApiDomains（由 LocalApiHost 拥有）。
+	// 这里保留同名成员，但它们是**对默认 host 的转发**，不是字段——两个 host 各自一份。
+	private static LocalApiDomains Domains => _host.Domains;
 
-	private static readonly List<DownloadTaskEntry> DownloadTasks = new List<DownloadTaskEntry>();
+	internal static LocalApiDomains DomainsForTest => _host.Domains;
 
-	private sealed class ContentTaskEntry
-	{
-		public string Id;
-		public string Category;      // mod / modpack / shader / resourcepack
-		public string ProjectId;
-		public string InstanceId;    // 安装目标实例（modpack 创建新实例，忽略此字段）
-		public string Source = "modrinth"; // modrinth / curseforge
-		public string Title = string.Empty;
-		public string Status;        // queued / running / completed / failed
-		public double Progress;
-		public string Message = string.Empty;
-		public string ResultInstanceId = string.Empty;
-		public DateTimeOffset StartedAt;
-	}
+	private static object DownloadGate => _host.Domains.DownloadGate;
 
-	private static readonly object ContentGate = new object();
+	private static List<DownloadTaskEntry> DownloadTasks => _host.Domains.DownloadTasks;
 
-	private static readonly List<ContentTaskEntry> ContentTasks = new List<ContentTaskEntry>();
+	private static object ContentGate => _host.Domains.ContentGate;
+
+	private static List<ContentTaskEntry> ContentTasks => _host.Domains.ContentTasks;
 
 	// 自更新状态（单任务）
-	private static readonly object UpdateGate = new object();
+	private static object UpdateGate => _host.Domains.UpdateGate;
 
-	private static string UpdateState = "idle"; // idle / downloading / completed / failed / applying
-	private static double UpdateProgress;
+	private static string UpdateState { get => _host.Domains.UpdateState; set => _host.Domains.UpdateState = value; }
 
-	private static string UpdateVersion = string.Empty;
+	private static double UpdateProgress { get => _host.Domains.UpdateProgress; set => _host.Domains.UpdateProgress = value; }
 
-	private static string UpdatePath = string.Empty;
+	private static string UpdateVersion { get => _host.Domains.UpdateVersion; set => _host.Domains.UpdateVersion = value; }
 
-	private static string UpdateError = string.Empty;
+	private static string UpdatePath { get => _host.Domains.UpdatePath; set => _host.Domains.UpdatePath = value; }
 
-	private static bool UpdateMandatory;
+	private static string UpdateError { get => _host.Domains.UpdateError; set => _host.Domains.UpdateError = value; }
+
+	private static bool UpdateMandatory { get => _host.Domains.UpdateMandatory; set => _host.Domains.UpdateMandatory = value; }
 
 	public static int Port => _host.Port;
 

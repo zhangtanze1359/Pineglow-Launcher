@@ -319,17 +319,9 @@ public static partial class LocalApiService
 		await WriteJsonAsync(response, 200, new { ok = true, selectedAccountId = accountId });
 	}
 
-	private sealed class MicrosoftDeviceSession
-	{
-		public string ClientId = string.Empty;
-		public DeviceCodeInfo DeviceCode = new DeviceCodeInfo();
-		public DateTimeOffset CreatedAt = DateTimeOffset.Now;
-		public bool Completed;
-	}
+	private static object MicrosoftDeviceGate => Domains.MicrosoftDeviceGate;
 
-	private static readonly object MicrosoftDeviceGate = new object();
-
-	private static readonly Dictionary<string, MicrosoftDeviceSession> MicrosoftDeviceSessions = new Dictionary<string, MicrosoftDeviceSession>();
+	private static Dictionary<string, MicrosoftDeviceSession> MicrosoftDeviceSessions => Domains.MicrosoftDeviceSessions;
 
 	private static async Task HandleMicrosoftLoginAsync(HttpListenerResponse response)
 	{

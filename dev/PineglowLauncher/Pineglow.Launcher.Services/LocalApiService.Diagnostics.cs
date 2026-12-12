@@ -25,13 +25,14 @@ namespace Pineglow.Launcher.Services;
 public static partial class LocalApiService
 {
 	// Phase 3B v2 修复批次：AI 诊断操作注册表（per-request operationId → CTS）。
-	private static readonly AiOperationRegistry AiOps = new AiOperationRegistry();
+	// T-30 第 ① 步：实例与登记都在 LocalApiDomains（按 host 一份）。
+	private static AiOperationRegistry AiOps => Domains.AiOps;
 
 	// MR11：整合包导入的取消注册表。复用同一份带 TTL/容量/tombstone 的实现，
 	// 用 ImportOperationScope 当作"实例维"的占位符（导入时实例还不存在）。
 	private const string ImportOperationScope = "import";
 
-	private static readonly AiOperationRegistry PackOps = new AiOperationRegistry();
+	private static AiOperationRegistry PackOps => Domains.PackOps;
 
 	/// <summary>MR11 测试缝：让取消路由可以在没有真实导入在途的情况下被验证。</summary>
 	internal static bool RegisterPackOperationForTest(string operationId, CancellationTokenSource cts) =>
