@@ -562,8 +562,11 @@ function validateImageFile(file) {
 }
 
 function mapThemeError(err) {
-	const code = String((err && err.payload && err.payload.error) || '').trim();
+	const code = String((err && (err.code || (err.payload && err.payload.error))) || '').trim();
 	const status = err && err.status;
+	if ((err && (err.isTimeout || err.name === 'AbortError')) || code === 'request_timeout') {
+		return t('theme.errRequestTimeout');
+	}
 	if (status === 413 || code === 'image_too_large') return t('theme.errImageTooLarge');
 	if (code === 'invalid_image_format') return t('theme.errInvalidFormat');
 	if (code === 'image_dimensions_exceeded') return t('theme.errImageDimensions');
@@ -772,6 +775,9 @@ function open(options) {
 	let draft = null;
 	let previewSnapshot = null;
 	let busy = false;
+	let loadingProfiles = true;
+	let listLoaded = false;
+	let loadSeq = 0;
 	let disposed = false;
 
 	const workspace = host.querySelector('#themeStudioWorkspace');
@@ -809,8 +815,11 @@ function open(options) {
 	const syncToolbar = () => {
 		const tb = host.querySelector('#themeListToolbar');
 		if (tb) tb.hidden = mode !== 'list';
+		// T-63 F2：列表首次加载完成前禁用「新建主题 / 恢复默认」，杜绝抢跑进入编辑器后被晚到的列表覆盖。
+		const createBtnEl = host.querySelector('#themeBtnCreate');
+		if (createBtnEl) createBtnEl.disabled = loadingProfiles || !listLoaded || busy;
 		const resetBtn = host.querySelector('#themeBtnResetDefault');
-		if (resetBtn) resetBtn.disabled = !selectedId || busy;
+		if (resetBtn) resetBtn.disabled = loadingProfiles || !listLoaded || !selectedId || busy;
 	};
 
 	const renderList = () => {
@@ -899,6 +908,7 @@ function open(options) {
 	};
 
 	const enterEditor = (profile, focusImport) => {
+		if (loadingProfiles || !listLoaded || busy) return;
 		if (profile && profile.id === 'default') return;
 		previewSnapshot = captureSnapshot();
 		previewing = true;
@@ -1170,19 +1180,29 @@ function open(options) {
 						D.toast(t('theme.saveFailed') + msg);
 					}
 				} finally {
+					// T-63 F1：无论正常完成、超时中止还是其他错误，必须复位 busy 并刷新当前模式按钮状态
+					// （编辑态刷保存按钮，回到列表态必须 syncToolbar 恢复「新建主题 / 恢复默认」可用）。
 					busy = false;
-					if (isAlive() && mode === 'editor') refreshValidation();
+					if (isAlive()) {
+						if (mode === 'editor') refreshValidation();
+						else syncToolbar();
+					} else if (saveBtn && saveBtn.isConnected !== false) {
+						saveBtn.disabled = false;
+					}
 				}
 			};
 		}
 	};
 
 	const loadProfiles = async () => {
+		const myLoadSeq = ++loadSeq;
+		loadingProfiles = true;
+		syncToolbar();
 		const body = host.querySelector('#themeStudioBody');
 		if (body) body.innerHTML = '<div class="theme-loading">' + esc(t('common.loading')) + '</div>';
 		try {
 			const res = await SG.api.getThemeProfiles();
-			if (!isAlive()) return;
+			if (myLoadSeq !== loadSeq || !isAlive()) return;
 			profiles = Array.isArray(res && res.profiles) ? res.profiles : [];
 			cachedProfiles = profiles.slice();
 			selectedId = (res && res.selectedId) || '';
@@ -1191,9 +1211,16 @@ function open(options) {
 				corruptNotified = true;
 				D.toast(t('theme.corruptIgnored', { n: String(corruptCount) }));
 			}
+			loadingProfiles = false;
+			listLoaded = true;
+			// T-63 F2 防御收口：列表到达渲染前若存在任何未退出预览覆盖，立即还原快照清除残留。
+			if (previewing) exitPreviewAndRestore();
 			renderList();
 		} catch (e) {
-			if (!isAlive()) return;
+			if (myLoadSeq !== loadSeq || !isAlive()) return;
+			loadingProfiles = false;
+			listLoaded = false;
+			syncToolbar();
 			if (body) {
 				body.innerHTML = '<div class="theme-empty-cta is-error"><b>' + esc(t('common.loadFailed') + mapThemeError(e)) + '</b>' +
 					'<button class="modal-btn ghost" id="themeBtnReload" type="button">' + esc(t('dl.retry')) + '</button></div>';
@@ -1214,6 +1241,7 @@ function open(options) {
 	const resetBtn = host.querySelector('#themeBtnResetDefault');
 	if (resetBtn) resetBtn.onclick = () => void doApply('');
 
+	syncToolbar();
 	void loadProfiles();
 	return { host, dispose, reload: loadProfiles };
 }
