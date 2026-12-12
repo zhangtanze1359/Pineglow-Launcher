@@ -50,12 +50,12 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-16 | 复核 L2 已提交的 `1cffd71`（导出实例 .mcm）与 `02221c0`（删除本地版本） | L3 | done | 独立工作树重跑相关测试并给 PASS/FAIL | 本轮 |
 | T-17 | refs 已备份后的历史分支清理 | L6 | done | 只删已合并或明确的过期分支，保留 tag 与 bundle 备份 | `317bd618` 回执 |
 | T-18 | 独立复核 v1.0.17 A2 重建后的三方一致 | L5 | done | PASS：tag 树 1.0.17、Release exe 9ae788b1…、CDN 全文 9ae788b1…、Gitee 六字段 same=True；consistency 与 --full 均 exit 0；证据 `0331857` | T-09 |
-| T-24 | 本地 Mod 导入（W2）（T-35：后端 PASS，待补 API 清单/zip 路径测试/UI 验收）（df91c11 已补四项，T-36 PASS；3d1745f 真机文件选择/拖拽导入 PASS；5021ee8 拖拽描边/移出/导入 PASS，待 L0 裁定） | L2 | done | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
+| T-24 | 本地 Mod 导入（W2）（T-35 后端 PASS；`df91c11` 补齐 API 清单/zip 路径测试，T-36 PASS；`3d1745f` 真机文件选择/拖拽导入 PASS；`5021ee8` 拖拽描边/移出/导入 PASS；已随 v1.1.0 发布） | L2 | done | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
 | T-25 | 资源包 / 光影管理（W2）（`2fd2416` 已交；T-39 PASS，六条 POST/两 GET、校验/去重/分目录/真机 UI 通过；打开目录旧截图证据卫生已记录） | L2 | done | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
-| T-26 | 导出启动脚本（W1）（L3 自实现自证：`ccf8cc5` 已提交 `test/l3-20261210`，未推送；API 离线 200/在线 409、菜单置灰+原因、点击下载字节一致；待 L0 或他人独立复核） | L3 | done | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
-| T-45 | 同步 `docs/api-reference.md` 到 104 路由（T-26 新增 export-script）（`96b05a5` 已交：§二表 104 条、§三口径 104；`gen-api-reference --check` 与 `gen-api-inventory --check` 均 exit 0） | L3 | done | `gen-api-inventory --check` 与文档一致 | T-26 |
+| T-26 | 导出启动脚本（W1）（L3 自实现自证：`ccf8cc5` 已由 `cec6da5` 合入 main，随 v1.1.0 发布；API 离线 200/在线 409、菜单置灰+原因、点击下载字节一致；L0 已复核） | L3 | done | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
+| T-45 | 同步 `docs/api-reference.md` 路由清单（T-26 新增 export-script；T-27 合入后已重生成到 **115** 路由：§二表 115 条、§三口径 115；`gen-api-reference --check` 与 `gen-api-inventory --check` 均 exit 0） | L3 | done | `gen-api-inventory --check` 与文档一致 | T-26 |
 | T-27 | 披风预览（W2）（`c589883` 实现 + `b90441b` 官方纹理 URL 协议升级；01:02 账号级真机 1 条真实披风通过，INACTIVE 无徽记按 01:30 口径接受；08:43 补拍降级/多披风/回归三项通过，注入数据；`a078ec7` 已合入 `956e23a` 随 v1.1.0 发布） | L2 | done | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
-| T-46 | 合入 `feat/l2-20261210` 后四道门复验并刷新基线（`c6c2522` / `ce711e8`） | L5 | done | **C# 门红、基线未刷**：`InstanceExportRouteTests.Export_ExistingInstance_ReturnsReadableMcmArchive` 在 `InstancePackTests.cs:496` 断言 `%TEMP%/pineglow-export-*.mcm` 前后一致失败（两次全量均复现、单跑通过）；前端 562 / CSS 133 / closure 通过；待 L2 修测试时序后再复跑 | `c6c2522` 合并 |
+| T-46 | 合入 `feat/l2-20261210` 后四道门复验并刷新基线（`c6c2522` / `ce711e8`；后续 T-48/T-50 修掉导出残留断言与端口竞态，四门于 `44c8c44` 起稳定全绿，基线最终刷到 `main@0a91777`） | L5 | done | **最终 PASS**：C# 1670/1670、前端 592、CSS 133、closure 通过；导出用例时序问题由 T-48 修复，harness 端口竞态由 T-50 修复，基线已刷新 | `c6c2522` 合并 |
 | T-47 | 推送本地 `main` 到 `origin/main`（fast-forward，无 force）：`18b56e3..629853b`，84 个提交；`ls-remote` 与本地 HEAD 一致、`origin/main...main` = 0/0 | L4 | done | `git push origin main` 后 `git ls-remote origin main` 与本地 `HEAD` 一致、`rev-list --left-right --count origin/main...main` = 0/0；不动 tag、不触发 Release、不用 `--force`；失败原样回传 | 用户授权 |
 | T-53 | 其余三个自建 harness（AutoSelect/AiCancel/NewsFakeIp）切共享端口探测 | build | backlog | 与 LocalApiTestHarness 同口径，避免同类 TOCTOU | T-50 边界 |
 | T-56 | Linux CI 红：folder-mode 两条 400（5f513b6 复现）+ T-54 两条 `cmd.exe` 缺失（78c2cdc 复现） | build | done | Ubuntu CI 连跑 3 次四条全绿，且能解释根因（folder 测试用 java.exe 而 Linux 找 java；ApplyScript ctor 复制 cmd.exe）；修复带平台断言/跳过，否则维持 open | run 48800015852 / 48804695485 |
@@ -63,7 +63,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-54 | update-apply 测试加超时保护，避免遇到真宿主实例等 ~300s/条 | build | done | 超时即判失败并报阻塞进程，不无限等 | T-46 复验遗留 |
 | T-51 | pick-java 空 body/非 JSON → 500 且回原始异常，应 400 | build | done | 对齐错误语义，补测试 | T-49 观察 A |
 | T-52 | `POST /instances/{id}/settings` 只校验 File.Exists，任意 exe 可设 javaPath（后端 build + 前端 ui） | build | done | 与选择器口径一致（主版本/可执行性） | T-49 观察 C |
-| T-50 | 修 `LocalApiTestHarness` 端口竞态：全量 C# 偶发 listener 起不来（52741 等），单跑通过（`a1a4e1c` 已交，待复核）（`a1a4e1c`，qa PASS） | build | done | 不删用例、不放宽断言；改为唯一端口/重试/串行化，全量稳定通过；不得靠跳过 | T-46 复验 |
+| T-50 | 修 `LocalApiTestHarness` 端口竞态：全量 C# 偶发 listener 起不来（52741 等），单跑通过（`a1a4e1c` 已交，qa PASS） | build | done | 不删用例、不放宽断言；改为唯一端口/重试/串行化，全量稳定通过；不得靠跳过 | T-46 复验 |
 | T-49 | 独立复核 T-28 手选 Java（`5f3c277`）：路由/校验/按实例保存/选错不破坏配置 + 真机 | qa | done | 核 C# 与前端用例、native 选择器交互、失败路径；真机证据 | T-28 |
 | T-48 | 修掉堵住四道门/CI 的两条红：① 导出用例残留断言时序竞态（`InstancePackTests.cs:496`，Windows 全量 + ubuntu 均红）；② 存档文件锁用例依赖 Windows `FileShare.None` 语义（仅 ubuntu 红）；③ 确认导出 `finally` 里 `catch {}` 静默吞异常是否该留日志（`e55fe98` 已合入，门禁绿） | L2 | done | 不删用例、不放宽成恒真、不改 `.github/workflows/*`；断言仍为真（导出后确实无残留 / 锁真能阻止删除），但不再靠调度运气；修完交 L5 在 `_worktrees/pg-l5-baseline-ce711e8` 重跑四门，全绿后 `--baseline` 并记合并后 `main` 的 sha | T-46 blocked |
 | T-28 | 手选 Java（W3）（`f701ebb`，T-49 PASS） | build | done | 按 v1.1.0 冻结文档的验收条件 | `docs/v1.1.0-候选冻结-2026-12-10.md` |
