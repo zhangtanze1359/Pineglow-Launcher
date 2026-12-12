@@ -18,39 +18,11 @@ namespace Pineglow.Launcher.Services;
 /// <summary>
 /// 服务器、统计与来源。
 /// <para>
-/// 收藏服务器的增删与延迟探测、玩法统计、Java 列表、下载来源切换、打开日志目录。
+/// 收藏服务器的增删与延迟探测、玩法统计、Java 列表、下载来源切换。
 /// </para>
 /// </summary>
 public static partial class LocalApiService
 {
-	private static void HandleOpenLogDirectory(HttpListenerResponse response)
-	{
-		string dir = LauncherLog.GetLogDirectory();
-		if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir))
-		{
-			WriteJsonAsync(response, 400, new { ok = false, message = "日志目录不存在" }).GetAwaiter().GetResult();
-			return;
-		}
-
-		try
-		{
-			if (OperatingSystem.IsWindows())
-			{
-				Process.Start(new ProcessStartInfo { FileName = "explorer.exe", Arguments = "\"" + dir + "\"", UseShellExecute = true });
-			}
-			else
-			{
-				Process.Start(new ProcessStartInfo { FileName = "xdg-open", Arguments = dir, UseShellExecute = true });
-			}
-			LauncherLog.Info("[logs] 已打开日志目录: " + dir);
-			WriteJsonAsync(response, 200, new { ok = true, path = dir }).GetAwaiter().GetResult();
-		}
-		catch (Exception ex)
-		{
-			WriteJsonAsync(response, 500, new { ok = false, message = ex.Message }).GetAwaiter().GetResult();
-		}
-	}
-
 	private static async Task HandleGetStatsAsync(HttpListenerResponse response)
 	{
 		AppConfig config = LoadConfig();

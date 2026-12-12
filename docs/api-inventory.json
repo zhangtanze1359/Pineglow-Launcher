@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-11T00:50:21.950Z",
+  "generated": "2026-12-12T09:22:52.657Z",
   "source": "dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs",
   "routes": [
     {
@@ -31,6 +31,12 @@
       "method": "POST",
       "segments": "3",
       "label": "打开日志目录（带 open 段）"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "3",
+      "label": "读取日志尾部（只读）"
     },
     {
       "kind": "Exact",
