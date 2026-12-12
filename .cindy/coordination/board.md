@@ -90,7 +90,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：65 张卡；`done` 58、`in_progress` 2、`planned` 0、`review` 0、`blocked` 0、`backlog` 5。
+统计：65 张卡；`done` 60、`in_progress` 1、`planned` 0、`review` 0、`blocked` 0、`backlog` 4。
 
 ## 三、阻塞与待决策
 
@@ -258,8 +258,9 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-65 | Java 版本不足提示：已装 Java < 目标要求（如 26.4 需 25）时提示更新/自动更新 | build | backlog | 复用 GetRequiredJavaMajor；不破坏手选 Java 流程 | 市场调研 12-09 |
 | T-66 | 加载器可用性一览：按游戏版本标注各加载器当前状态，RC/快照同等展示 | ui | backlog | piston-meta 实时为准，不按日期预设；只展示不自动装 RC | 市场调研 12-10 |
 | T-67 | UI 基底审计：daisyUI 引入方式（类名/token/圆角碰撞）、Lucide 本地化与离线兜底；结论前不改三层 CSS | ui | backlog | 出审计结论：引入/不引入及渐进路径；css-tokens 133 保持绿 | UI 清单 v4 |
-| T-68 | UpdateApplyScriptPathTests 两条在真实启动器进程下假失败：改用唯一镜像名（仿 pgt54blk*），不依赖本机进程状态 | build | backlog | 关掉用户进程也能稳定绿；本机有人开启动器时不因镜像名被占而红 | T-63 全量 1726/2 |
+| T-68 | UpdateApplyScriptPathTests 两条在真实启动器进程下假失败：改用唯一镜像名（仿 pgt54blk*），不依赖本机进程状态 | build | done | 关掉用户进程也能稳定绿；本机有人开启动器时不因镜像名被占而红 | T-63 全量 1726/2 |
 | 2026-12-13 03:55 | L0 | T-63 前端完成合入 `8d90a48`（真因是 onThemeChanged→goTo 误销毁抽屉闭包，非 fetch 挂起；_req 15s 超时、F2 竞态修复，前端 615）；CI 仅 ThemeFramingTests 在 Ubuntu 红，交 build 修探针读逻辑 |
+| 2026-12-13 04:05 | L0 | ThemeFraming+T-68 完成合入 `9b5f53c`：Linux 分包读/断连重连、唯一镜像名；本机定向 10/10；qa 复验 F1/F2、L5 刷基线 |
 | 2026-12-13 03:30 | L0 | T-63 后端完成：`a2d487f` 合入 `1175c70`；framing 回归/F4/F5/F3 订正；T-59 方案已出；本地 2 红为真实进程占镜像名，开 T-68 |
 | 2026-12-13 03:45 | L0 | T-63 开修（ui F1/F2 + build 查 framing/订正 F3-F5）；T-59 先出方案 |
 | 2026-12-13 03:30 | L0 | 并入 UI 设计清单（roadmap §8.6）：纯 HTML 栈，daisyUI 审计 T-67，React 栈不引入 |
