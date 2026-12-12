@@ -145,7 +145,7 @@
 
 ## 6. 验收标准与测试清单
 
-### 6.1 C# 路由/服务测试（可直接转 xUnit，命名示意 `ThemeStudioRoutesTests` / `ThemeProfileStoreTests`）
+### 6.1 C# 路由/服务测试（可直接转 xUnit，命名示意 `ThemeStudioRoutesTests` / `ThemeProfileStoreTests`；逐路由方法/路径/状态码/错误码见 §9 契约表）
 
 1. GET profiles：空配置 → 默认态（列表空、selection `""`）；创建后列表/selection 正确。
 2. POST create：合法 → 200 且落盘可重读；名称空/超 32 字符 → 400；非法颜色/非白名单 token → 400 且**零落盘**。
@@ -206,3 +206,27 @@ single 模式 8 语义色 + 派生 token、本地背景图（png/jpg/webp）、p
 2. 前端：分区 + 抽屉 + 注入/预览/恢复（6.2 全清单）→ L2 一张卡（依赖后端）。
 3. 真宿主验收（6.3）→ L3 独立复核卡。
 4. 门槛同步（inventory/api-reference/test-inventory/css-tokens）随实现卡交付，L5 复验。
+
+## 9. API 契约明细（路由测试与 inventory 登记的直接输入）
+
+> 错误响应统一结构 `{ "error": "<code>", "message": "<可操作文案>" }`，与现有路由（如 export-script 的 409 码）同口径。
+> 新增 7 条路由，实现时 `api-inventory.json` 与 `api-reference.md` 同步（两个 `--check` exit 0）；全部仅 loopback。
+
+| # | 方法 路径 | 成功 | 错误（状态码 + code） |
+|---|---|---|---|
+| 1 | `GET /api/theme/profiles` | 200 `{ profiles[], selectedId, ignoredCorruptCount }` | —（存储不可读时 500 `storage_unavailable`） |
+| 2 | `POST /api/theme/profiles`（创建，body=ThemeProfile 去 id/时间戳） | 200 `{ profile }`（服务端生 id/时间戳） | 400 `invalid_name` / `invalid_color` / `unknown_token` / `invalid_schema`；409 `quota_exceeded`（>32） |
+| 3 | `PUT /api/theme/profiles/{id}` | 200 `{ profile }` | 400 同创建；400 `builtin_readonly`（id=default）；404 `not_found` |
+| 4 | `DELETE /api/theme/profiles/{id}` | 200 `{ deleted, selectionFallback: bool, assetGc: [...] }` | 400 `builtin_readonly`；404 `not_found` |
+| 5 | `POST /api/theme/apply`（body `{ profileId }`，`""`=默认） | 200 `{ selectedId, tokens: {派生全量映射}, backgroundUrl?, backgroundMissing: bool }` | 404 `not_found`；选中项损坏时不报错，回退默认并在响应带 `fallbackReason` |
+| 6 | `POST /api/theme/assets`（导入，请求体照 T-24 importLocalMod 口径：fileName + 内容） | 200 `{ assetId, sha256, size, mime }` | 400 `invalid_image_format`（魔数/白名单外，含 SVG）/ `invalid_path`（穿越 fileName）/ `image_dimensions_exceeded`；413 `image_too_large`（>10 MiB）；409 `asset_quota_exceeded`（总量>200 MiB） |
+| 7 | `GET /api/theme/assets/{id}` | 200 字节流 + 真实 Content-Type（png/jpeg/webp） | 400 `invalid_path`（id 非 `ta-<guid>` 正则，含编码变体）；404 `not_found` |
+
+契约补充约束（均须有对应断言）：
+
+- **零落盘原则**：任何 4xx 路径不得产生 config 写入或 themes 根新文件（照 LocalModImport Theory 口径，断言前后目录快照一致；注意 T-48 教训：快照断言用有界轮询等服务端 finally 完成，不靠调度运气）。
+- **apply 幂等**：同一 profileId 重复 apply 结果逐字一致；apply 不修改 profile 本体。
+- **删除联动**：删选中项 → `selectionFallback=true` 且重读 config 的 `SelectedThemeProfileId==""`；资产仅引用归零才进 `assetGc`。
+- **资产 GET 只读**：无写/删副作用；响应字节 sha256 与索引一致（可复算）。
+- **内置默认**：以 `id="default"` 保留字表达，不出现在 profiles 列表；对它的写/删一律 `builtin_readonly`。
+- **路由实现归属**：`LocalApiService.Theme.cs`（partial 本身、≤600 行，自动进拆分守卫）；服务层 `ThemeProfileStore`/`ThemeAssetStore` 经 `HostDependencies` 注入，测试缝照 `OverrideHostDependenciesForTest` 只换存储根。
