@@ -36,7 +36,10 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-02 | P0 退出后备份：真实退出链、可见结果、超时/取消、共享目录与大体量边界（T-34 FAIL：缺真宿主退出链与取消入口）（T-43：四态/取消/重试/大体量已过；仍缺共享目录、error 态、running 截图）（T-44 复核 `e59ed2d` PASS 有边界：四态文案与代码一致、取消无半成品、重试可用、4GB 同目录等待有 15:03:32→15:04:24 备份 + 15:04:27 启动的时间线佐证；边界＝四态截图早于最终二进制、共享目录 17.53s 无原始输出） | L2 | done | 真宿主跑退出链；成功/失败/超时/取消四种结果可见且可重试 | `.cindy/todos.md` 三 |
 | T-03 | P1 Mod 批量更新与撤销：检查、替换、取消、撤销与侧车一致性（T-34 FAIL：未重跑 Modrinth 真机流程）（L2 真机重跑完成 `4fce22a`；T-38 FAIL：缺取消与侧车真机证据；T-40 补证 PASS） | L2 | done | T03c 取消三态、jar/侧车哈希、24 文件清单已核；原始 12 夹具已清理，批量侧车只能核清单 | `.cindy/todos.md` 三 |
 | T-04 | P1 启动前检查：Java 缺失、版本不符、文件修复、回到同一实例重试（T-34 FAIL：缺文件修复与真实启动） | L2 | done | 真宿主串起四种情况并正常启动 | `.cindy/todos.md` 三 |
-| T-05 | 主题工作室（v1.2 重做；设计稿 `468338a` 已合入 `5f6d408`，233 行含 §9 API 契约：7 路由/错误码/零落盘/幂等/删除联动；实现待派卡） | TBD | planned | 按 v1.2 重做方案验收：自定义名称/颜色/本地图保存、新 PID 冷启恢复 | `.cindy/todos.md` 三 |
+| T-05 | 主题工作室（v1.2 重做；设计稿 `468338a` 已合入；实现拆 T-60/T-61/T-62） | build/ui | in_progress | 按 v1.2 重做方案验收：自定义名称/颜色/本地图保存、新 PID 冷启恢复 | `.cindy/todos.md` 三 |
+| T-60 | 主题工作室后端：ThemeProfiles/SelectedThemeProfileId、ProfileStore/AssetStore、§9 七路由、派生 token、§6.1 十一条测试 | build | in_progress | 零落盘/幂等/删除联动/穿越与魔数防线；全量绿、inventory 123 | T-05 |
+| T-61 | 主题工作室前端：set-appearance 分区+抽屉、8 色编辑、预览/应用注入、导入背景、§6.2 七条测试 | ui | in_progress | 唯一 #pg-theme-override、不写 CSS 字面值、i18n 齐、取消逐字还原 | T-05 |
+| T-62 | 主题工作室 L3 真机验收：新 PID 冷启恢复、图片持久化、损坏回退 | qa | backlog | 真宿主独立复核，执行者不自签 | T-05/T-60/T-61 |
 | T-06 | 多宿主域状态隔离与测试集并行排期（未实现，已转 T-30 承接） | L3 | done | 已转 T-30；由 T-30 按「同一 instanceId 在不同 host 隔离且结果等价」验收 | `.cindy/todos.md` 三 |
 | T-07 | v1.1.0 候选冻结与 `release-notes/v1.1.0.md` | L1→L4 | done | 写明升级路径与已知限制，经独立复核后进阶段审批 | `.cindy/todos.md` 三 |
 | T-08 | OPEN-09 旧 CurseForge Key 风险复评 | L1 | done | 仅按四个触发条件复评，结论写回 `docs/open-items.md` | `docs/open-items.md` |
@@ -86,7 +89,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：56 张卡；`done` 54、`in_progress` 0、`planned` 1、`review` 0、`blocked` 0、`backlog` 1。
+统计：59 张卡；`done` 54、`in_progress` 3、`planned` 0、`review` 0、`blocked` 0、`backlog` 2。
 
 ## 三、阻塞与待决策
 
@@ -249,6 +252,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-57 | AI 测试静态 seam 并行互污：三个类共用 `SendWithRetryOverrideForTest` 且无 [Collection] | build | done | 三个类串行隔离（或 seam 改注入），加防回归断言；全量连跑 2 次绿，不删用例/不放宽断言 | T-30 门禁发现 |
 | T-58 | 多宿主收口（qa P1/P2/P3）：① Port/health/Origin 已绑当前 host `8d97eb7`；② P2 磁盘缓存/MirrorHelper 留 T-59；③ T-57 守卫已收紧 | build | done | ① 多 host 生产入口的端口/health/Origin 正确；② 磁盘缓存与单例按 host 或明确文档化边界；③ 守卫覆盖已知文件与串行属性 | qa 复核 64796fb |
 | T-59 | 多宿主 P2 收口：新闻/图片磁盘缓存按 host 根、MirrorHelper.SelectedKey 按 host | build | backlog | 两 host 不同新闻/下载源不互覆盖；缓存目录随 host 依赖根；补隔离测试 | qa 复核 P2 |
+| 2026-12-12 22:20 | L0 | T-05 实现开工：后端 T-60（build）、前端 T-61（ui）并行，L3 验收 T-62 待实现合入 |
 | 2026-12-12 21:48 | L0 | T-58 完成：`8d97eb7` 合入 `4d61cd0`；Port/health/Origin 绑 host、守卫收紧；CI 48980419346 success；P2 开 T-59 |
 | 2026-12-12 19:55 | L0 | T-58 开工（P1 Port/health/Origin、P3 守卫、P2 评估），截止 21:15 |
 | 2026-12-12 19:45 | L0 | qa 复核 T-30②/T-57：PASS（有边界），定向 6/6、全量 1696；P1/P2/P3 开 T-58 收口 |
