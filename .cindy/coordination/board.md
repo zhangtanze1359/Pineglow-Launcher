@@ -36,7 +36,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-02 | P0 退出后备份：真实退出链、可见结果、超时/取消、共享目录与大体量边界（T-34 FAIL：缺真宿主退出链与取消入口）（T-43：四态/取消/重试/大体量已过；仍缺共享目录、error 态、running 截图）（T-44 复核 `e59ed2d` PASS 有边界：四态文案与代码一致、取消无半成品、重试可用、4GB 同目录等待有 15:03:32→15:04:24 备份 + 15:04:27 启动的时间线佐证；边界＝四态截图早于最终二进制、共享目录 17.53s 无原始输出） | L2 | done | 真宿主跑退出链；成功/失败/超时/取消四种结果可见且可重试 | `.cindy/todos.md` 三 |
 | T-03 | P1 Mod 批量更新与撤销：检查、替换、取消、撤销与侧车一致性（T-34 FAIL：未重跑 Modrinth 真机流程）（L2 真机重跑完成 `4fce22a`；T-38 FAIL：缺取消与侧车真机证据；T-40 补证 PASS） | L2 | done | T03c 取消三态、jar/侧车哈希、24 文件清单已核；原始 12 夹具已清理，批量侧车只能核清单 | `.cindy/todos.md` 三 |
 | T-04 | P1 启动前检查：Java 缺失、版本不符、文件修复、回到同一实例重试（T-34 FAIL：缺文件修复与真实启动） | L2 | done | 真宿主串起四种情况并正常启动 | `.cindy/todos.md` 三 |
-| T-05 | 主题工作室（原补丁缺失；v1.1.0 冻结已定 v1.2 重做；2026-12-12 夜 product 出设计） | product | planned | 按 v1.2 重做方案验收：自定义名称/颜色/本地图保存、新 PID 冷启恢复 | `.cindy/todos.md` 三 |
+| T-05 | 主题工作室（v1.2 重做；设计稿 `219fa23` 已合入 `8112848`：single 模式 8 语义色 + 本地图 + 冷启恢复；实现待派卡） | TBD | planned | 按 v1.2 重做方案验收：自定义名称/颜色/本地图保存、新 PID 冷启恢复 | `.cindy/todos.md` 三 |
 | T-06 | 多宿主域状态隔离与测试集并行排期（未实现，已转 T-30 承接） | L3 | done | 已转 T-30；由 T-30 按「同一 instanceId 在不同 host 隔离且结果等价」验收 | `.cindy/todos.md` 三 |
 | T-07 | v1.1.0 候选冻结与 `release-notes/v1.1.0.md` | L1→L4 | done | 写明升级路径与已知限制，经独立复核后进阶段审批 | `.cindy/todos.md` 三 |
 | T-08 | OPEN-09 旧 CurseForge Key 风险复评 | L1 | done | 仅按四个触发条件复评，结论写回 `docs/open-items.md` | `docs/open-items.md` |
@@ -246,6 +246,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | 2026-12-11 00:46 | L0 | 用户授权推送：本地 `main` 领先 `origin/main` 83 个提交、且 `origin/main` 是 `main` 祖先（可 fast-forward，无需 force）；开 T-47 交 L4 执行 `git push origin main`，明确不动 18 个本地 tag、不触发 Release、不改 CDN/update.json |
 | 2026-12-11 00:34（本机时钟，早于上条 L0 的 00:46 戳，属会话间时钟偏差） | L4 | T-47 完成并置 review：`git push origin main` 输出 `18b56e3..629853b  main -> main`（exit 0，本地实际领先 84 个提交，比开卡时多一个）。验证：`git ls-remote origin main` = `629853b30529aa2da8beaef822f1d44ba351d589` 与本地 HEAD 相同；`git fetch origin main` 后 `rev-list --left-right --count origin/main...main` = `0	0`。未推 tag（仍 18 个本地 tag）、未 force、未触发 Release、未动 CDN/update.json/版本号 |
 | 2026-12-11 01:05 | L5 | T-46 复验：**四道门未全绿，按规则未刷基线、无提交**。C# 失败 1 / 通过 1617 / 跳过 0 / 总计 1618（1 m 30 s），失败用例 `InstanceExportRouteTests.Export_ExistingInstance_ReturnsReadableMcmArchive`（`InstancePackTests.cs:496`，`Assert.Equal` Collections differ：Expected `[]`、Actual 残留一个 `pineglow-export-*.mcm`）；前端 562 / CSS 133 / closure PASS。两次全量跑均复现同一行，单跑该用例 1/1 通过且 TEMP 无残留，判定为「断言快照早于服务端 finally 删除」的时序竞态，非永久泄漏。`docs/baseline.md` 仍停 `712c316`。证据 `_worktrees/pg-l5-baseline-ce711e8/docs/evidence/2026-12-11-t46*.{md,log}`。T-46 置 blocked（原卡要求置 review，但红线无交付可审，改记 blocked 待 L2 修测试时序） |
+| 2026-12-12 18:40 | L0 | T-05 设计定稿：`docs/design/theme-studio-v1.2.md`（208 行）合入 `8112848`；MVP=8 语义色+本地图+冷启恢复，实现待派卡 |
 | 2026-12-12 18:15 | L0 | T-30 步①合入 main `a5b6ef4`（1692/1692），L5 跑门禁刷基线；步②交 build、T-05 设计交 product，夜间自动盯梢 |
 | 2026-12-12 18:00 | L0 | T-30 拆两步开工：① 域注册表 ② 下载任务按 host 实例化；owner build，状态 in_progress |
 | 2026-12-12 17:42 | L0 | T-29 完成：`309df82` 合入 `be65c81`；四门 C# 1689/前端 602/CSS 133/closure 绿；基线刷到 be65c81（提交 98d945c）并推送 |
