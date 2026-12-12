@@ -262,6 +262,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | 2026-12-13 03:55 | L0 | T-63 前端完成合入 `8d90a48`（真因是 onThemeChanged→goTo 误销毁抽屉闭包，非 fetch 挂起；_req 15s 超时、F2 竞态修复，前端 615）；CI 仅 ThemeFramingTests 在 Ubuntu 红，交 build 修探针读逻辑 |
 | 2026-12-13 04:15 | L0 | T-63 收口：前后端修复合入，四门两次 1728/615/133/closure；基线刷到 f233193（提交 9f3015a）并推送；F1/F2 真鼠标复验由 qa 补证 |
 | 2026-12-13 04:05 | L0 | ThemeFraming+T-68 完成合入 `9b5f53c`：Linux 分包读/断连重连、唯一镜像名；本机定向 10/10；qa 复验 F1/F2、L5 刷基线 |
+| 2026-12-13 04:20 | L0 | v1.2.0 抬版并触发发版：csproj 1.2.0、`release-notes/v1.2.0.md`，基线记 cfa1a88（`2a8d649`），annotated tag v1.2.0 推送，Release run 49020536976 在跑；T-64/T-65/T-66 未进本版 |
 | 2026-12-13 03:30 | L0 | T-63 后端完成：`a2d487f` 合入 `1175c70`；framing 回归/F4/F5/F3 订正；T-59 方案已出；本地 2 红为真实进程占镜像名，开 T-68 |
 | 2026-12-13 03:45 | L0 | T-63 开修（ui F1/F2 + build 查 framing/订正 F3-F5）；T-59 先出方案 |
 | 2026-12-13 03:30 | L0 | 并入 UI 设计清单（roadmap §8.6）：纯 HTML 栈，daisyUI 审计 T-67，React 栈不引入 |
