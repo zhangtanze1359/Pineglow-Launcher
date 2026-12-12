@@ -40,7 +40,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-60 | 主题工作室后端：ThemeProfiles/SelectedThemeProfileId、ProfileStore/AssetStore、§9 七路由、派生 token、§6.1 十一条测试 | build | done | 零落盘/幂等/删除联动/穿越与魔数防线；`3fc39ed` 合入 `5dbbbe9`，全量 1723/1723、清单 123、四门绿 | T-05 |
 | T-61 | 主题工作室前端：set-appearance 分区+抽屉、8 色编辑、预览/应用注入、导入背景、§6.2 七条测试 | ui | done | 唯一 #pg-theme-override、不写 CSS 字面值、i18n 齐、取消逐字还原；`7437f61` 合入 `c43a518`，前端 612/CSS 133/closure 绿（后端路由待 T-60） | T-05 |
 | T-62 | 主题工作室 L3 真机验收：新 PID 冷启恢复、图片持久化、损坏回退 | qa | done | 真宿主独立复核已完成（5dbbbe9，PID 序列 27912→27316→1584→14752→9276，哈希 73D55719…）；F1/F2 转 T-63 | T-05/T-60/T-61 |
-| T-63 | 主题工作室真机发现修复：F1 抽屉会话卡死（保存后不退出/DOM 不更新，加 _req 超时/查 framing）、F2 首入编辑器被列表覆盖、F3/F4/F5 文档与计数订正 | ui/build | backlog | 真鼠标复现 F1 修复后连续保存/应用/删除不卡；F2 等列表稳定后进编辑器；GET /api/config 与 §2.3 口径订正 | T-62 F1/F2/F3 |
+| T-63 | 主题工作室真机发现修复：F1 抽屉会话卡死（保存后不退出/DOM 不更新，加 _req 超时/查 framing）、F2 首入编辑器被列表覆盖、F3/F4/F5 文档与计数订正 | ui/build | in_progress | 真鼠标复现 F1 修复后连续保存/应用/删除不卡；F2 等列表稳定后进编辑器；GET /api/config 与 §2.3 口径订正 | T-62 F1/F2/F3 |
 | T-06 | 多宿主域状态隔离与测试集并行排期（未实现，已转 T-30 承接） | L3 | done | 已转 T-30；由 T-30 按「同一 instanceId 在不同 host 隔离且结果等价」验收 | `.cindy/todos.md` 三 |
 | T-07 | v1.1.0 候选冻结与 `release-notes/v1.1.0.md` | L1→L4 | done | 写明升级路径与已知限制，经独立复核后进阶段审批 | `.cindy/todos.md` 三 |
 | T-08 | OPEN-09 旧 CurseForge Key 风险复评 | L1 | done | 仅按四个触发条件复评，结论写回 `docs/open-items.md` | `docs/open-items.md` |
@@ -90,7 +90,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：64 张卡；`done` 58、`in_progress` 0、`planned` 0、`review` 0、`blocked` 0、`backlog` 6。
+统计：64 张卡；`done` 58、`in_progress` 2、`planned` 0、`review` 0、`blocked` 0、`backlog` 4。
 
 ## 三、阻塞与待决策
 
@@ -252,12 +252,13 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | 2026-12-11 01:05 | L5 | T-46 复验：**四道门未全绿，按规则未刷基线、无提交**。C# 失败 1 / 通过 1617 / 跳过 0 / 总计 1618（1 m 30 s），失败用例 `InstanceExportRouteTests.Export_ExistingInstance_ReturnsReadableMcmArchive`（`InstancePackTests.cs:496`，`Assert.Equal` Collections differ：Expected `[]`、Actual 残留一个 `pineglow-export-*.mcm`）；前端 562 / CSS 133 / closure PASS。两次全量跑均复现同一行，单跑该用例 1/1 通过且 TEMP 无残留，判定为「断言快照早于服务端 finally 删除」的时序竞态，非永久泄漏。`docs/baseline.md` 仍停 `712c316`。证据 `_worktrees/pg-l5-baseline-ce711e8/docs/evidence/2026-12-11-t46*.{md,log}`。T-46 置 blocked（原卡要求置 review，但红线无交付可审，改记 blocked 待 L2 修测试时序） |
 | T-57 | AI 测试静态 seam 并行互污：三个类共用 `SendWithRetryOverrideForTest` 且无 [Collection] | build | done | 三个类串行隔离（或 seam 改注入），加防回归断言；全量连跑 2 次绿，不删用例/不放宽断言 | T-30 门禁发现 |
 | T-58 | 多宿主收口（qa P1/P2/P3）：① Port/health/Origin 已绑当前 host `8d97eb7`；② P2 磁盘缓存/MirrorHelper 留 T-59；③ T-57 守卫已收紧 | build | done | ① 多 host 生产入口的端口/health/Origin 正确；② 磁盘缓存与单例按 host 或明确文档化边界；③ 守卫覆盖已知文件与串行属性 | qa 复核 64796fb |
-| T-59 | 多宿主 P2 收口：新闻/图片磁盘缓存按 host 根、MirrorHelper.SelectedKey 按 host | build | backlog | 两 host 不同新闻/下载源不互覆盖；缓存目录随 host 依赖根；补隔离测试 | qa 复核 P2 |
+| T-59 | 多宿主 P2 收口：新闻/图片磁盘缓存按 host 根、MirrorHelper.SelectedKey 按 host | build | in_progress | 两 host 不同新闻/下载源不互覆盖；缓存目录随 host 依赖根；补隔离测试 | qa 复核 P2 |
 | 2026-12-13 03:10 | L0 | T-62 真机验收完成（5dbbbe9）：创建/冷启恢复/哈希三方/损坏回退全过；F1 会话卡死、F2 首入竞态转 T-63，F3/F4/F5 纸面订正；T-05 三卡收口 |
 | T-64 | 26.4 渲染兼容：26.4+Vulkan 默认/Iris 提示 Prefer OpenGL、崩溃一键切 OpenGL（代改 options.txt）、图形设置跟随原版 options | build | backlog | 启动前检查与崩溃提示第一条给回退动作；不透传默认值 | 市场调研 12-12 |
 | T-65 | Java 版本不足提示：已装 Java < 目标要求（如 26.4 需 25）时提示更新/自动更新 | build | backlog | 复用 GetRequiredJavaMajor；不破坏手选 Java 流程 | 市场调研 12-09 |
 | T-66 | 加载器可用性一览：按游戏版本标注各加载器当前状态，RC/快照同等展示 | ui | backlog | piston-meta 实时为准，不按日期预设；只展示不自动装 RC | 市场调研 12-10 |
 | T-67 | UI 基底审计：daisyUI 引入方式（类名/token/圆角碰撞）、Lucide 本地化与离线兜底；结论前不改三层 CSS | ui | backlog | 出审计结论：引入/不引入及渐进路径；css-tokens 133 保持绿 | UI 清单 v4 |
+| 2026-12-13 03:45 | L0 | T-63 开修（ui F1/F2 + build 查 framing/订正 F3-F5）；T-59 先出方案 |
 | 2026-12-13 03:30 | L0 | 并入 UI 设计清单（roadmap §8.6）：纯 HTML 栈，daisyUI 审计 T-67，React 栈不引入 |
 | 2026-12-13 03:20 | L0 | 并入市场调研合集到 roadmap §八；开 T-64（26.4 渲染）、T-65（Java 不足提示）、T-66（加载器一览） |
 | 2026-12-12 22:45 | L0 | T-60 后端完成：`3fc39ed` 合入 `5dbbbe9`；7 路由 116→123、27 条新用例、全量 1723；L5 跑四门，qa 准备 T-62 真机 |
