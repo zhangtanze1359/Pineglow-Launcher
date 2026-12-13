@@ -3234,8 +3234,11 @@ function extractApiErrorMessage(err) {
 function prelaunchFixButtonLabel(issue) {
 	if (issue && issue.actionLabel) return issue.actionLabel;
 	if (issue && issue.action === 'fix-graphics-api') return t('launch.fixGraphicsApi');
+	if (issue && issue.action === 'install-required-java') return t('launch.installRequiredJava');
 	return t('launch.fix');
 }
+
+const javaInstallInFlight = new Set();
 
 async function disableVulkanMod(instanceId) {
 	const mods = await SG.api.getMods(instanceId);
@@ -3246,6 +3249,28 @@ async function disableVulkanMod(instanceId) {
 }
 
 function runPrelaunchAction(action, instanceId, code) {
+	if (action === 'install-required-java') {
+		const key = String(instanceId || '');
+		if (!key || javaInstallInFlight.has(key)) return;
+		javaInstallInFlight.add(key);
+		return (async () => {
+			toast(t('launch.installRequiredJavaStarted'));
+			try {
+				const res = await SG.api.installRequiredJava(key);
+				if (!res || res.ok === false) {
+					throw new Error((res && (res.message || res.error)) || '');
+				}
+				try { await loadState(true); } catch { /* 状态刷新失败不掩盖安装成功 */ }
+				const major = res.versionMajor || res.requiredMajor || '';
+				toast(major ? t('launch.installRequiredJavaDone', { major }) : t('launch.installRequiredJava'));
+			} catch (e) {
+				const msg = extractApiErrorMessage(e);
+				toast(msg || t('launch.fixHint'));
+			} finally {
+				javaInstallInFlight.delete(key);
+			}
+		})();
+	}
 	if (action === 'fix-graphics-api') {
 		return (async () => {
 			try {
@@ -4793,6 +4818,7 @@ SG.downloads.__wire({
 	refreshState: () => loadState(true),
 	// 45 行的模块级变量直接读，不经 __test__
 	getSelectedInstanceId: () => selectedInstanceId,
+	confirm: (msg) => (typeof confirm === 'function' ? confirm(msg) : true),
 });
 
 /* M1-3 第三步后段：皮肤视图已拆至 js/skins.js（SG.skins）。同样的单向注入。
@@ -4853,6 +4879,7 @@ SG.settings.__wire({
 	uiIcon,
 	openLogViewer,
 	openThemeStudio,
+	confirm: (msg) => (typeof confirm === 'function' ? confirm(msg) : true),
 });
 
 if (SG.themeStudio) {

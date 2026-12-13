@@ -41,6 +41,7 @@ node ui/tests/goal-core-flow.test.cjs
 node ui/tests/import-cancel.test.cjs
 node ui/tests/instance-export-script.test.cjs
 node ui/tests/instance-removal.test.cjs
+node ui/tests/interaction-polish-t74.test.cjs
 node ui/tests/java-pick.test.cjs
 node ui/tests/launcher-behavior.test.cjs
 node ui/tests/launcher-content.test.cjs

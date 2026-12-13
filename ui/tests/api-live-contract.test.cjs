@@ -193,6 +193,14 @@ test('live: fixGraphicsApiPreferOpenGl → POST /api/instances/{id}/graphics-api
 	assert.equal(call.body, undefined, 'T-64 代改端点不得发送 body');
 });
 
+test('live: installRequiredJava → POST /api/instances/{id}/java/install-required（无 body）', async () => {
+	const { api, calls } = loadApi();
+	await api.installRequiredJava('abc123');
+	const call = lastCall(calls);
+	assertCall(call, 'POST', '/api/instances/abc123/java/install-required');
+	assert.equal(call.body, undefined, 'T-65 Java 安装端点不得发送 body');
+});
+
 test('live: getMods → GET /api/instances/{id}/mods', async () => {
 	const { api, calls } = loadApi();
 	await api.getMods('abc123');

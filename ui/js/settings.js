@@ -53,6 +53,7 @@ const DEFAULT_DEPS = Object.freeze({
 	uiIcon: () => '',
 	openLogViewer: NOOP,
 	openThemeStudio: NOOP,
+	confirm: (msg) => (typeof root.confirm === 'function' ? root.confirm(msg) : true),
 });
 
 let D = DEFAULT_DEPS;
@@ -69,6 +70,14 @@ function wire(deps) {
 const t = (k, vars) => (SG.t ? SG.t(k, vars) : k);
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function uiText(zh, en) { return SG.locale === 'en' ? en : zh; }
+function extractErrorReason(err) {
+	if (!err) return '';
+	if (err.payload && typeof err.payload === 'object') {
+		if (err.payload.message) return String(err.payload.message);
+		if (err.payload.error) return String(err.payload.error);
+	}
+	return err.message ? String(err.message) : '';
+}
 /* AI 设置防重锁：原在 launcher.js，随视图一起搬来（只有设置页用它） */
 let aiSettingsSaving = false;
 /** renderSettings 最近一次加载到的账号；bindSettings 里的切换/删除用它，避免引用 launcher 的私有变量。 */
@@ -742,7 +751,10 @@ function bindSettings(el) {
 			t.classList.toggle('on');
 			t.setAttribute('aria-checked', t.classList.contains('on') ? 'true' : 'false');
 		};
-		document.getElementById('pOk').onclick = async () => {
+		let proxySaving = false;
+		const proxyOkBtn = document.getElementById('pOk');
+		proxyOkBtn.onclick = async () => {
+			if (proxySaving || proxyOkBtn.disabled) return;
 			const payload = {
 				proxyEnabled: document.getElementById('proxyToggle').classList.contains('on'),
 				proxyHost: document.getElementById('pHost').value.trim(),
@@ -750,12 +762,24 @@ function bindSettings(el) {
 				proxyUsername: document.getElementById('pUser').value.trim(),
 				proxyPassword: document.getElementById('pPass').value,
 			};
-			D.closeModal();
+			proxySaving = true;
+			proxyOkBtn.disabled = true;
 			try {
-				await SG.api.updateConfig(payload);
-				Object.assign(D.getState().config, payload);
+				const res = await SG.api.updateConfig(payload);
+				if (res && res.ok === false) {
+					throw new Error(res.message || res.error || '');
+				}
+				const st = D.getState();
+				if (st && st.config) Object.assign(st.config, payload);
+				try { await D.loadState(true); } catch { /* 状态回读失败不掩盖已落盘 */ }
+				D.closeModal();
 				D.toast(t('set.proxySaved'));
-			} catch (err) { D.toast(t('set.proxyFailed') + (err.message || t('common.unknownError'))); }
+			} catch (err) {
+				D.toast(t('set.proxyFailed') + (extractErrorReason(err) || t('common.unknownError')));
+			} finally {
+				proxySaving = false;
+				if (proxyOkBtn.isConnected !== false) proxyOkBtn.disabled = false;
+			}
 		};
 	});
 	// AI 提供商管理
@@ -793,37 +817,68 @@ function bindSettings(el) {
 			t.setAttribute('aria-checked', t.classList.contains('on') ? 'true' : 'false');
 		};
 		bindToggle('qMin'); bindToggle('qClose'); bindToggle('qAutoBackup');
-		document.getElementById('qOk').onclick = async () => {
+		let quickSaving = false;
+		const quickOkBtn = document.getElementById('qOk');
+		quickOkBtn.onclick = async () => {
+			if (quickSaving || quickOkBtn.disabled) return;
 			const payload = {
 				minimizeOnLaunch: document.getElementById('qMin').classList.contains('on'),
 				autoCloseOnExit: document.getElementById('qClose').classList.contains('on'),
 			};
 			const wantAutoBackup = document.getElementById('qAutoBackup').classList.contains('on');
 			const needsInstanceSave = !!(selInst && wantAutoBackup !== !!selInst.autoBackupOnExit);
-			D.closeModal();
+			quickSaving = true;
+			quickOkBtn.disabled = true;
 			try {
-				await SG.api.updateConfig(payload);
-				Object.assign(D.getState().config, payload);
+				const cfgRes = await SG.api.updateConfig(payload);
+				if (cfgRes && cfgRes.ok === false) {
+					throw new Error(cfgRes.message || cfgRes.error || '');
+				}
+				const st = D.getState();
+				if (st && st.config) Object.assign(st.config, payload);
 				// D3②：实例级开关单独走 /api/instances/{id}/settings，不塞进全局 config
 				if (needsInstanceSave) {
-					await SG.api.updateInstanceSettings(selInst.id, { autoBackupOnExit: wantAutoBackup });
+					const instRes = await SG.api.updateInstanceSettings(selInst.id, { autoBackupOnExit: wantAutoBackup });
+					if (instRes && instRes.ok === false) {
+						throw new Error(instRes.message || instRes.error || '');
+					}
 					selInst.autoBackupOnExit = wantAutoBackup;
 				}
+				try { await D.loadState(true); } catch { /* 状态回读失败不掩盖已落盘 */ }
+				D.closeModal();
 				D.toast(t('set.quickSaved'));
-			} catch (err) { D.toast(t('set.quickFailed') + (err.message || t('common.unknownError'))); }
+			} catch (err) {
+				D.toast(t('set.quickFailed') + (extractErrorReason(err) || t('common.unknownError')));
+			} finally {
+				quickSaving = false;
+				if (quickOkBtn.isConnected !== false) quickOkBtn.disabled = false;
+			}
 		};
 	});
-	el.querySelector('#btnJrePath')?.addEventListener('click', () => {
+	el.querySelector('#btnJrePath')?.addEventListener('click', async () => {
+		const btn = el.querySelector('#btnJrePath');
+		if (!btn || btn.disabled) return;
 		const java = D.getState().java || [];
 		if (!java.length) { D.toast(t('set.jreNotFound')); return; }
 		const cfg = D.getState().config || {};
 		const idx = java.findIndex(j => j.path === cfg.javaPath);
 		const next = java[(idx + 1) % java.length]; // 循环切换到下一个 JDK
-		SG.api.updateConfig({ javaPath: next.path }).then(() => {
-			D.getState().config.javaPath = next.path;
-			el.querySelector('#btnJrePath').textContent = `Java ${next.versionMajor} · ${next.path}`;
+		btn.disabled = true;
+		try {
+			const res = await SG.api.updateConfig({ javaPath: next.path });
+			if (res && res.ok === false) {
+				throw new Error(res.message || res.error || '');
+			}
+			const st = D.getState();
+			if (st && st.config) st.config.javaPath = next.path;
+			try { await D.loadState(true); } catch { /* 保持已更新的本地视图 */ }
+			if (btn.isConnected !== false) btn.textContent = `Java ${next.versionMajor} · ${next.path}`;
 			D.toast(t('set.javaSwitched', { ver: next.versionText }));
-		}).catch(err => D.toast(t('set.switchFailed') + (err.message || '')));
+		} catch (err) {
+			D.toast(t('set.switchFailed') + (extractErrorReason(err) || t('common.unknownError')));
+		} finally {
+			if (btn.isConnected !== false) btn.disabled = false;
+		}
 	});
 	el.querySelector('#btnOpenThemeStudio')?.addEventListener('click', () => {
 		D.openThemeStudio();
@@ -838,14 +893,14 @@ function bindSettings(el) {
 	});
 	const cleanStorage = async (target, btn) => {
 		if (!btn || btn.disabled) return;
-		if (!confirm(t('set.storageCleanConfirm'))) return;
+		if (!D.confirm(t('set.storageCleanConfirm'))) return;
 		btn.disabled = true;
 		try {
 			const res = await SG.api.cleanStorage([target]);
 			D.toast(t('set.storageCleaned', { size: (res.freed / 1024 / 1024).toFixed(0) + ' MB' }));
 			await rerenderInPlace();
-		} catch (e) { D.toast(t('set.storageCleanFailed') + (e.message || '')); }
-		finally { if (btn.isConnected) btn.disabled = false; }
+		} catch (e) { D.toast(t('set.storageCleanFailed') + (extractErrorReason(e) || t('common.unknownError'))); }
+		finally { if (btn.isConnected !== false) btn.disabled = false; }
 	};
 	el.querySelector('#btnCleanCache')?.addEventListener('click', e => cleanStorage('cache', e.currentTarget));
 	el.querySelector('#btnCleanLogs')?.addEventListener('click', e => cleanStorage('logs', e.currentTarget));
@@ -947,10 +1002,12 @@ function bindSettings(el) {
 	el.querySelectorAll('.account-card-del').forEach(btn => {
 		btn.addEventListener('click', async e => {
 			e.stopPropagation();
+			if (btn.disabled) return;
 			const id = btn.dataset.del;
 			const target = accountCache.find(a => a.id === id);
 			if (!target) return;
-			if (!confirm(t('set.deleteConfirm', { name: target.userName }))) return;
+			if (!D.confirm(t('set.deleteConfirm', { name: target.userName }))) return;
+			btn.disabled = true;
 			try {
 				await SG.api.deleteAccount(id);
 				await D.loadAccounts(true);
@@ -958,7 +1015,11 @@ function bindSettings(el) {
 				await rerenderInPlace();
 				D.refreshSidebarAccount();
 				D.toast(t('set.accountDeleted', { name: target.userName }));
-			} catch (err) { D.toast(t('set.deleteFailed') + (err.message || '')); }
+			} catch (err) {
+				D.toast(t('set.deleteFailed') + (extractErrorReason(err) || t('common.unknownError')));
+			} finally {
+				if (btn.isConnected !== false) btn.disabled = false;
+			}
 		});
 	});
 	// 披风缩略图降级：断网 / 证书 / 非 PNG / 尺寸不符 / 404 都走同一条路——
@@ -997,17 +1058,22 @@ function bindSettings(el) {
 			const submitBtn = box && box.querySelector('#fbSubmit');
 			if (submitBtn) {
 				submitBtn.onclick = async () => {
+					if (submitBtn.disabled) return;
 					const text = (box.querySelector('#fbText') || {}).value || '';
 					const contact = (box.querySelector('#fbContact') || {}).value || '';
 					if (!text.trim()) { D.toast(t('set.feedbackEmpty')); return; }
 					submitBtn.disabled = true;
 					try {
 						const r = await SG.api.submitFeedback(text, contact);
+						if (r && r.ok === false) {
+							throw new Error(r.message || r.error || '');
+						}
 						close();
-						D.toast(t('set.feedbackSaved') + (r.path || ''));
+						D.toast(t('set.feedbackSaved') + ((r && r.path) || ''));
 					} catch (err) {
-						submitBtn.disabled = false;
-						D.toast(t('set.feedbackFailed') + (err.message || ''));
+						D.toast(t('set.feedbackFailed') + (extractErrorReason(err) || t('common.unknownError')));
+					} finally {
+						if (submitBtn.isConnected !== false) submitBtn.disabled = false;
 					}
 				};
 			}
