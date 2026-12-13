@@ -90,14 +90,14 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：66 张卡；`done` 60、`in_progress` 1（T-59）、`planned` 1（T-69 伞卡）、`review` 0、`blocked` 0、`backlog` 4（T-64/T-65/T-66/T-67）。整体卡片进度 60/66（91%）。
+统计：68 张卡；`done` 61、`in_progress` 1（T-59）、`planned` 1（T-69 伞卡）、`review` 0、`blocked` 0、`backlog` 5（T-64/T-65/T-66/T-70/T-71）。整体卡片进度 61/68（90%）。
 
-> **整体进度（v1.3/UI 质量阶段）**：阶段共 6 项（T-67 审计 → T-59 → T-64 → T-65 → T-66 → 视觉/交互打磨批），已完成 0/6，T-59 进行中。
-> ██████░░░░░░░░░░░░░░░░░░ 0%（0/6 项完成；上一阶段 v1.2.0 已发布）
+> **整体进度（v1.3/UI 质量阶段）**：阶段共 6 项（T-67 审计 → T-59 → T-64 → T-65 → T-66 → 视觉/交互打磨批），已完成 1/6，T-59 进行中。
+> ███░░░░░░░░░░░░░░░░░░░ 17%（1/6 项完成；上一阶段 v1.2.0 已发布）
 >
 > | # | 阶段工作 | 卡 | 状态 |
 > |---|---|---|---|
-> | 1 | UI 基底审计（daisyUI/Lucide/圆角/tokens） | T-67 | backlog |
+> | 1 | UI 基底审计（daisyUI/Lucide/圆角/tokens） | T-67 | done |
 > | 2 | 多宿主 P2（News 缓存、MirrorHelper 按 host） | T-59 | in_progress |
 > | 3 | 26.4 渲染兼容（Vulkan/Iris/OpenGL 一键回退） | T-64 | backlog |
 > | 4 | Java 版本不足提示（26.4 需 25） | T-65 | backlog |
@@ -271,13 +271,15 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-64 | 26.4 渲染兼容：26.4+Vulkan 默认/Iris 提示 Prefer OpenGL、崩溃一键切 OpenGL（代改 options.txt）、图形设置跟随原版 options | build | backlog | 启动前检查与崩溃提示第一条给回退动作；不透传默认值 | 市场调研 12-12 |
 | T-65 | Java 版本不足提示：已装 Java < 目标要求（如 26.4 需 25）时提示更新/自动更新 | build | backlog | 复用 GetRequiredJavaMajor；不破坏手选 Java 流程 | 市场调研 12-09 |
 | T-66 | 加载器可用性一览：按游戏版本标注各加载器当前状态，RC/快照同等展示 | ui | backlog | piston-meta 实时为准，不按日期预设；只展示不自动装 RC | 市场调研 12-10 |
-| T-67 | UI 基底审计：daisyUI 引入方式（类名/token/圆角碰撞）、Lucide 本地化与离线兜底；结论前不改三层 CSS | ui | backlog | 出审计结论：引入/不引入及渐进路径；css-tokens 133 保持绿 | UI 清单 v4 |
+| T-67 | UI 基底审计：daisyUI 引入方式（类名/token/圆角碰撞）、Lucide 本地化与离线兜底；结论前不改三层 CSS | ui | done | 审计 `6f5fea0` 已合入：daisyUI 整库不引入仅借片段；Lucide 本地子集；圆角单基底 10px；字体保留系统栈；框架保留纯HTML（Lead 裁定，见 phase 方案 §7） | UI 清单 v4 |
 | T-68 | UpdateApplyScriptPathTests 两条在真实启动器进程下假失败：改用唯一镜像名（仿 pgt54blk*），不依赖本机进程状态 | build | done | 关掉用户进程也能稳定绿；本机有人开启动器时不因镜像名被占而红 | T-63 全量 1726/2 |
 | 2026-12-13 03:55 | L0 | T-63 前端完成合入 `8d90a48`（真因是 onThemeChanged→goTo 误销毁抽屉闭包，非 fetch 挂起；_req 15s 超时、F2 竞态修复，前端 615）；CI 仅 ThemeFramingTests 在 Ubuntu 红，交 build 修探针读逻辑 |
 | 2026-12-13 04:15 | L0 | T-63 收口：前后端修复合入，四门两次 1728/615/133/closure；基线刷到 f233193（提交 9f3015a）并推送；F1/F2 真鼠标复验由 qa 补证 |
 | 2026-12-13 04:05 | L0 | ThemeFraming+T-68 完成合入 `9b5f53c`：Linux 分包读/断连重连、唯一镜像名；本机定向 10/10；qa 复验 F1/F2、L5 刷基线 |
 | 2026-12-13 13:13 | L0 | v1.2.0 发布完成（attempt 2）：tag 2a8d649、exe 53,691,873 B sha c95a15bf…；CDN 200 ETag 673f8a04…；Gitee 1.2.0 同 sha；consistency/mirror --full exit 0 |
 | T-69 | 下一阶段（UI 质量与交互）：按 phase-ui-quality-v1.3 方案排期 T-67→T-59→T-64→T-65→T-66→视觉收敛→交互打磨批 | ui/build | planned | 三门全绿 + qa 真机复验；发版另行授权 | docs/design/phase-ui-quality-v1.3.md |
+| T-70 | 主题 token 漂移修复：后端 DeriveTokens 补齐至与前端预览 69 token 同口径，移除 --input-bg/--log-bg 死键，预览=应用=冷启逐字一致 | build | backlog | apply 响应 tokens 覆盖全部高频消费 token；T-62 同款真机复验预览/冷启一致 | T-67 审计 §2.3 |
+| T-71 | 视觉收敛批：圆角单基底 10px 梯队、字号7档/字重3档、字体死声明清理、backdrop-filter 压减、Lucide 本地子集 icons.js | ui | backlog | css-tokens 133 保持绿；无 CDN 依赖；真机抽查无掉帧/无错位 | T-67 审计 §3-§6 |
 | 2026-12-13 13:30 | L0 | 下一阶段方案定稿：`docs/design/phase-ui-quality-v1.3.md`（审计先行→T-59/T-64/T-65/T-66→视觉与交互打磨）；开 T-69 伞卡 |
 | 2026-12-13 04:35 | L0 | Gitee 清单恢复：sync run 49021692437 POST 重建 1.1.1 并读回（sha d10ae57d…），mirror 并发竞态已由 concurrency 组（c445ec6）堵住；v1.2.0 待 COS 充值后 rerun |
 | 2026-12-13 04:25 | L0 | v1.2.0 Release 失败：COS 账户欠费 HTTP 451（存量 v1.1.x 读不受影响）；下游无资产不回滚、tag 保留；已手动恢复 Gitee 1.1.1 清单 run 49021692437；充值+加 concurrency 后 rerun |
