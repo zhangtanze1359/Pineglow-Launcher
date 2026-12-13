@@ -90,7 +90,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：69 张卡；`done` 64、`in_progress` 2（T-64 前端接线待派、T-66 前端）、`planned` 1（T-69 伞卡）、`review` 0、`blocked` 0、`backlog` 2（T-65、T-72）。整体卡片进度 64/69（93%）。
+统计：69 张卡；`done` 64、`in_progress` 3（T-64 前端接线、T-65 后端、T-66 前端）、`planned` 1（T-69 伞卡）、`review` 0、`blocked` 0、`backlog` 1（T-72，已排 ui 队列）。整体卡片进度 64/69（93%）。
 
 > **整体进度（v1.3/UI 质量阶段）**：阶段共 6 项（T-67 审计 → T-59 → T-64 → T-65 → T-66 → 视觉/交互打磨批），已完成 2/6，T-71 进行中；审计附带 T-70 token 漂移已修复完成。
 > ███████░░░░░░░░░░░░░ 33%（2/6 项完成；上一阶段 v1.2.0 已发布）
@@ -269,7 +269,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-59 | 多宿主 P2 收口：新闻/图片磁盘缓存按 host 根、MirrorHelper.SelectedKey 按 host | build | done | 两 host 新闻/下载源不互覆盖；缓存目录随 host 依赖根；`8284807` 合入 `d745d1c`，新增 5 条隔离测试，全量 1733/1733 | qa 复核 P2 |
 | 2026-12-13 03:10 | L0 | T-62 真机验收完成（5dbbbe9）：创建/冷启恢复/哈希三方/损坏回退全过；F1 会话卡死、F2 首入竞态转 T-63，F3/F4/F5 纸面订正；T-05 三卡收口 |
 | T-64 | 26.4 渲染兼容：26.4+Vulkan 默认/Iris 提示 Prefer OpenGL、崩溃一键切 OpenGL（代改 options.txt）、图形设置跟随原版 options | build | in_progress | 后端已完成（`9ac4321` 合入 `fc56afc`，30 条新测、全量 1764、清单 124）；前端按钮接线转 T-72 | 市场调研 12-12 |
-| T-65 | Java 版本不足提示：已装 Java < 目标要求（如 26.4 需 25）时提示更新/自动更新 | build | backlog | 复用 GetRequiredJavaMajor；不破坏手选 Java 流程 | 市场调研 12-09 |
+| T-65 | Java 版本不足提示：已装 Java < 目标要求（如 26.4 需 25）时提示更新/自动更新 | build | in_progress | 复用 GetRequiredJavaMajor；不破坏手选 Java 流程 | 市场调研 12-09 |
 | T-66 | 加载器可用性一览：按游戏版本标注各加载器当前状态，RC/快照同等展示 | ui | in_progress | piston-meta 实时为准，不按日期预设；只展示不自动装 RC | 市场调研 12-10 |
 | T-67 | UI 基底审计：daisyUI 引入方式（类名/token/圆角碰撞）、Lucide 本地化与离线兜底；结论前不改三层 CSS | ui | done | 审计 `6f5fea0` 已合入：daisyUI 整库不引入仅借片段；Lucide 本地子集；圆角单基底 10px；字体保留系统栈；框架保留纯HTML（Lead 裁定，见 phase 方案 §7） | UI 清单 v4 |
 | T-68 | UpdateApplyScriptPathTests 两条在真实启动器进程下假失败：改用唯一镜像名（仿 pgt54blk*），不依赖本机进程状态 | build | done | 关掉用户进程也能稳定绿；本机有人开启动器时不因镜像名被占而红 | T-63 全量 1726/2 |
