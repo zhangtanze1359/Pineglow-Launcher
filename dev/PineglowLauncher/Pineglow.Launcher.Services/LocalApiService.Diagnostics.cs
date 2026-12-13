@@ -244,10 +244,11 @@ public static partial class LocalApiService
 				},
 				rule = new { summary = rule.Summary, suggestions = rule.Suggestions },
 				// T-64：命中 26.4 图形 API 归因时前端渲染「切到 Prefer OpenGL」按钮（走代改端点）
+				// T-75：canFix 只要当前不是 Prefer OpenGL；current=opengl 时保留对象但 canFix=false
 				graphicsApi = rule.GraphicsApiCurrent == null ? null : new
 				{
 					current = rule.GraphicsApiCurrent,
-					canFix = true,
+					canFix = rule.GraphicsApiCurrent != "opengl",
 					fixPath = "/api/instances/" + instanceId + "/graphics-api/prefer-opengl"
 				},
 				mods = new

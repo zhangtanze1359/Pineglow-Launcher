@@ -161,10 +161,28 @@ public sealed class GraphicsApiCompatServiceTests : IDisposable
 		WriteOptions("preferredGraphicsBackend:\"vulkan\"\n");
 		Assert.Null(CrashAnalyzerService.Analyze(_root, -1, "1.21.1").GraphicsApiCurrent);
 		Assert.Null(CrashAnalyzerService.Analyze(_root, -1).GraphicsApiCurrent);
-		Assert.Null(CrashAnalyzerService.Analyze(_root, 0, "26.4").GraphicsApiCurrent);
 
 		WriteOptions("preferredGraphicsBackend:\"opengl\"\n");
-		Assert.Null(CrashAnalyzerService.Analyze(_root, -1, "26.4").GraphicsApiCurrent);
+		CrashAnalysis openGl = CrashAnalyzerService.Analyze(_root, -1, "26.4");
+		// T-75：字段仍给出当前值（opengl），但不做首条归因置顶
+		Assert.Equal("opengl", openGl.GraphicsApiCurrent);
+		Assert.DoesNotContain("第一优先", openGl.Suggestions[0]);
+	}
+
+	[Fact]
+	public void CrashAnalyzer_ExitCodeZero_StillReportsGraphicsApi_WithoutReordering()
+	{
+		// T-75：手动诊断 exitCode 缺省 0 时，graphicsApi 字段照常给出（前端按钮可达）；
+		// 但首条归因排序仍只在真崩溃（exitCode≠0）时生效。
+		WriteOptions("preferredGraphicsBackend:\"vulkan\"\n");
+
+		CrashAnalysis manual = CrashAnalyzerService.Analyze(_root, 0, "26.4");
+		Assert.Equal("vulkan", manual.GraphicsApiCurrent);
+		Assert.DoesNotContain("第一优先", manual.Suggestions[0]);
+
+		CrashAnalysis crashed = CrashAnalyzerService.Analyze(_root, -1, "26.4");
+		Assert.Equal("vulkan", crashed.GraphicsApiCurrent);
+		Assert.Contains("Prefer OpenGL", crashed.Suggestions[0]);
 	}
 
 	[Fact]
@@ -309,5 +327,89 @@ public sealed class GraphicsApiRouteTests : IAsyncLifetime
 		using JsonDocument json = JsonDocument.Parse(body);
 		Assert.False(json.RootElement.GetProperty("ok").GetBoolean());
 		Assert.Equal("options_missing", json.RootElement.GetProperty("error").GetString());
+	}
+}
+
+/// <summary>
+/// T-75 路由证据：手动诊断（不传 exitCode）时 graphicsApi 仍齐全；
+/// 非 26.4 为 null；已是 Prefer OpenGL 时 canFix=false。
+/// </summary>
+[Collection("LocalApiService")]
+public sealed class GraphicsApiDiagnoseRouteTests : IAsyncLifetime
+{
+	private LocalApiTestHarness _harness = null!;
+	private string _root = string.Empty;
+
+	public async Task InitializeAsync()
+	{
+		_root = Path.Combine(Path.GetTempPath(), "pg-gfx-diag-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+		Directory.CreateDirectory(_root);
+		WriteOptions("inst-264-vulkan", "vulkan");
+		WriteOptions("inst-121-vulkan", "vulkan");
+		WriteOptions("inst-264-opengl", "opengl");
+		var config = new AppConfig
+		{
+			GameDirectory = _root,
+			SelectedInstanceId = "inst-264-vulkan",
+			Instances = new List<GameInstance>
+			{
+				new() { Id = "inst-264-vulkan", Name = "26.4 Vulkan", GameDirectory = Path.Combine(_root, "inst-264-vulkan"), LoaderType = "Vanilla", MinecraftVersion = "26.4" },
+				new() { Id = "inst-121-vulkan", Name = "1.21 Vulkan", GameDirectory = Path.Combine(_root, "inst-121-vulkan"), LoaderType = "Vanilla", MinecraftVersion = "1.21.1" },
+				new() { Id = "inst-264-opengl", Name = "26.4 OpenGL", GameDirectory = Path.Combine(_root, "inst-264-opengl"), LoaderType = "Vanilla", MinecraftVersion = "26.4" }
+			}
+		};
+		_harness = await LocalApiTestHarness.StartAsync(config);
+	}
+
+	public async Task DisposeAsync()
+	{
+		await _harness.DisposeAsync();
+		try { if (Directory.Exists(_root)) Directory.Delete(_root, true); } catch { }
+	}
+
+	private void WriteOptions(string instanceDir, string value)
+	{
+		string dir = Path.Combine(_root, instanceDir);
+		Directory.CreateDirectory(dir);
+		File.WriteAllText(Path.Combine(dir, "options.txt"), "preferredGraphicsBackend:\"" + value + "\"\n");
+	}
+
+	private async Task<JsonElement> DiagnoseAsync(string instanceId)
+	{
+		var (status, body) = await _harness.SendAsync(HttpMethod.Post, $"/api/instances/{instanceId}/diagnose",
+			new { operationId = Guid.NewGuid().ToString("N"), localOnly = true });
+		Assert.Equal(200, status);
+		using JsonDocument json = JsonDocument.Parse(body);
+		return json.RootElement.Clone();
+	}
+
+	[Fact]
+	public async Task ManualDiagnose_NoExitCode_StillReturnsGraphicsApiCanFix()
+	{
+		JsonElement root = await DiagnoseAsync("inst-264-vulkan");
+
+		JsonElement graphicsApi = root.GetProperty("graphicsApi");
+		Assert.Equal("vulkan", graphicsApi.GetProperty("current").GetString());
+		Assert.True(graphicsApi.GetProperty("canFix").GetBoolean());
+		Assert.Contains("inst-264-vulkan", graphicsApi.GetProperty("fixPath").GetString());
+		// exitCode=0 时不做首条归因置顶（排序门槛不变）
+		string first = root.GetProperty("rule").GetProperty("suggestions")[0].GetString() ?? string.Empty;
+		Assert.DoesNotContain("第一优先", first);
+	}
+
+	[Fact]
+	public async Task ManualDiagnose_Non264_GraphicsApiIsNull()
+	{
+		JsonElement root = await DiagnoseAsync("inst-121-vulkan");
+		Assert.Equal(JsonValueKind.Null, root.GetProperty("graphicsApi").ValueKind);
+	}
+
+	[Fact]
+	public async Task ManualDiagnose_AlreadyOpenGl_CanFixFalse()
+	{
+		JsonElement root = await DiagnoseAsync("inst-264-opengl");
+		JsonElement graphicsApi = root.GetProperty("graphicsApi");
+		Assert.Equal("opengl", graphicsApi.GetProperty("current").GetString());
+		Assert.False(graphicsApi.GetProperty("canFix").GetBoolean());
 	}
 }
