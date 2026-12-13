@@ -14,8 +14,8 @@ namespace Pineglow.Launcher.Services;
 /// （调用方记日志并回退选择），校验失败的写入在调用方**零落盘**。
 /// </para>
 /// <para>
-/// 派生公式写死在本类并被单测逐字锁定（§6.1-9）；用户只能编辑 8 个语义色，
-/// 其余运行时 token 由服务端派生，不接受任意 CSS 变量名。
+/// 派生公式以前端 derivePreviewTokens 为真值源逐项移植并被单测锁定（T-70）；
+/// 用户只能编辑 8 个语义色，其余运行时 token 由服务端派生，不接受任意 CSS 变量名。
 /// </para>
 /// </summary>
 internal static class ThemeProfileStore
@@ -33,15 +33,6 @@ internal static class ThemeProfileStore
 	{
 		"accent", "bg", "surface", "surface2", "border", "text", "muted", "danger"
 	};
-
-	/// <summary>RGBA 派生公式里 accent 的强度（百分比，0-100）。</summary>
-	private const int AccentTintPercent = 16;
-
-	/// <summary>hero 遮罩强度（百分比）：bg 与黑 1:1 混色（仅取 bg 通道 35%）。</summary>
-	private const int HeroShadeBgPercent = 35;
-
-	/// <summary>scrim 基色透明度（十六进制 0x99 = 十进制 153，约 60%）：取 muted 前 3 字节 + 153。</summary>
-	private const int ScrimAlpha = 153;
 
 	private static readonly Regex ColorRegex = new Regex(@"^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$", RegexOptions.Compiled);
 
@@ -133,91 +124,188 @@ internal static class ThemeProfileStore
 	///   --log-bg                  bg 原值
 	/// 缺失语义色回退到 <see cref="DefaultTokens"/>。
 	/// </summary>
+	/// <summary>
+	/// 把 8 个语义色派生成运行时 token 全量映射（72 键）。
+	///
+	/// <para>
+	/// T-70：公式与键集与前端 <c>derivePreviewTokens</c>（ui/js/theme-studio.js）逐项对齐，
+	/// 以前端预览为公式真值源。先前版本只输出 19 键（含零消费的 --input-bg/--log-bg 死键），
+	/// 导致应用/冷启时高频 token（--hair/--fg/--hair2/--accent-t/--input 等）弹回默认。
+	/// 白名单共 76 键；其中 4 个 --pg-theme-bg-* 由前端 buildOverrideCss 在应用时补齐
+	/// （带 token 的背景 URL），故后端输出其余 72 键，与前端无背景预览逐字一致。
+	/// 每键缺失/非法时回退前端 DEFAULT_SEMANTIC_TOKENS（逐键正则校验，同前端）。
+	/// </para>
+	/// </summary>
 	internal static Dictionary<string, string> DeriveTokens(IReadOnlyDictionary<string, string>? tokens)
 	{
-		Dictionary<string, string> t = NormalizeTokens(tokens);
-		if (t.Count == 0 && tokens != null)
-		{
-			// 全部语义色缺失时用内置默认派生（空 profile 也能应用）
-			t = NormalizeTokens(DefaultTokens()) ?? t;
-		}
-
+		Dictionary<string, string> defaults = DefaultTokens();
 		string Get(string key)
 		{
-			if (t.TryGetValue(key, out string? value) && value != null) return value;
-			return DefaultTokens()[key];
+			if (tokens != null && tokens.TryGetValue(key, out string? value) && value != null && ColorRegex.IsMatch(value))
+			{
+				return value;
+			}
+			return defaults[key];
 		}
 
 		string accent = Get("accent");
 		string bg = Get("bg");
+		string surface = Get("surface");
+		string surface2 = Get("surface2");
+		string border = Get("border");
+		string text = Get("text");
 		string muted = Get("muted");
+		string danger = Get("danger");
+
+		string inkOnAccent = InkOnAccent(accent);
 
 		return new Dictionary<string, string>(StringComparer.Ordinal)
 		{
-			["--green"] = accent,
-			["--accent"] = accent,
-			["--green-dark"] = Get("border"),
-			["--accent-tint"] = MixHex(accent, bg, AccentTintPercent),
 			["--bg"] = bg,
 			["--base"] = bg,
-			["--surface"] = Get("surface"),
-			["--card"] = Get("surface"),
-			["--band"] = Get("surface"),
-			["--card-2"] = Get("surface2"),
-			["--band2"] = Get("surface2"),
-			["--border"] = Get("border"),
-			["--text"] = Get("text"),
+			["--side"] = MixHex(bg, "#000000", 0.14),
+			["--sidebar-bg"] = MixHex(bg, "#000000", 0.14),
+			["--surface"] = surface,
+			["--band"] = surface,
+			["--card"] = surface,
+			["--card-2"] = surface2,
+			["--band2"] = surface2,
+			["--surface-ink"] = MixHex(bg, "#000000", 0.28),
+			["--input"] = MixHex(bg, surface, 0.35),
+			["--input2"] = MixHex(bg, "#000000", 0.18),
+			["--log"] = MixHex(bg, "#000000", 0.24),
+			["--overlay"] = MixHex(bg, surface, 0.85),
+			["--seg-active"] = MixHex(surface2, accent, 0.10),
+			["--card-grad-top"] = MixHex(surface, "#ffffff", 0.04),
+			["--card-grad-bottom"] = MixHex(surface, bg, 0.30),
+			["--btn-grad-top"] = MixHex(surface2, "#ffffff", 0.05),
+			["--btn-grad-bottom"] = surface,
+			["--cover-top"] = MixHex(surface2, accent, 0.08),
+			["--cover-mid"] = surface,
+			["--cover-bottom"] = bg,
+			["--cover-from"] = MixHex(surface2, accent, 0.10),
+			["--cover-to"] = bg,
+			["--topbar-bg"] = HexAlpha(bg, 0.86),
+			["--pill-glass-top"] = HexAlpha(surface2, 0.90),
+			["--pill-glass-bottom"] = HexAlpha(surface, 0.94),
+			["--glass-chip"] = HexAlpha(bg, 0.68),
+			["--border"] = border,
+			["--border-hover"] = MixHex(border, "#ffffff", 0.14),
+			["--border-ink"] = border,
+			["--hairline"] = border,
+			["--line"] = border,
+			["--hair"] = border,
+			["--hair2"] = MixHex(border, "#ffffff", 0.12),
+			["--border-strong"] = MixHex(border, "#ffffff", 0.26),
+			["--fg"] = text,
+			["--text"] = text,
+			["--fg-2"] = MixHex(text, muted, 0.35),
+			["--ink2"] = MixHex(text, muted, 0.35),
 			["--muted"] = muted,
-			["--danger"] = Get("danger"),
-			["--hero-shade"] = MixHex(bg, "#000000", HeroShadeBgPercent),
-			["--scrim"] = ScrimHex(muted),
-			["--input-bg"] = Get("surface2"),
-			["--log-bg"] = bg,
+			["--meta"] = muted,
+			["--subtle"] = muted,
+			["--placeholder"] = MixHex(muted, bg, 0.35),
+			["--log-dim"] = MixHex(muted, bg, 0.30),
+			["--dot-idle"] = MixHex(muted, bg, 0.40),
+			["--accent"] = accent,
+			["--accent-hover"] = MixHex(accent, "#ffffff", 0.18),
+			["--accent-bright"] = MixHex(accent, "#ffffff", 0.34),
+			["--accent-t"] = MixHex(accent, "#ffffff", 0.22),
+			["--accent-text"] = MixHex(accent, "#ffffff", 0.18),
+			["--accent-deep"] = MixHex(accent, "#000000", 0.36),
+			["--accent-deep2"] = MixHex(accent, "#000000", 0.56),
+			["--accent-tint"] = HexAlpha(accent, 0.14),
+			["--accent-dim"] = HexAlpha(accent, 0.12),
+			["--accent-border"] = HexAlpha(accent, 0.34),
+			["--accent-border-strong"] = HexAlpha(accent, 0.56),
+			["--accent-ring"] = HexAlpha(accent, 0.18),
+			["--focus-ring"] = HexAlpha(accent, 0.20),
+			["--surface-active"] = HexAlpha(accent, 0.11),
+			["--green"] = accent,
+			["--green-dark"] = MixHex(accent, "#000000", 0.36),
+			["--ink"] = inkOnAccent,
+			["--ink-on-green"] = inkOnAccent,
+			["--bg-glow-mint"] = HexAlpha(accent, 0.065),
+			["--hero-glow-1"] = HexAlpha(accent, 0.24),
+			["--danger"] = danger,
+			["--danger-soft"] = HexAlpha(danger, 0.10),
+			["--danger-border"] = HexAlpha(danger, 0.38),
+			["--danger-t"] = MixHex(danger, "#ffffff", 0.20),
+			["--scrim"] = HexAlpha(bg, 0.72),
+			["--hero-shade"] = HexAlpha(bg, 0.80),
 		};
 	}
 
-	/// <summary>内置默认主题的 8 语义色（设计 §1.1 示例值）。</summary>
+	/// <summary>内置默认主题的 8 语义色（与前端 DEFAULT_SEMANTIC_TOKENS 逐字一致，T-70）。</summary>
 	internal static Dictionary<string, string> DefaultTokens() => new Dictionary<string, string>(StringComparer.Ordinal)
 	{
-		["accent"] = "#91d5af",
-		["bg"] = "#101414",
-		["surface"] = "#161d1c",
-		["surface2"] = "#1a2321",
-		["border"] = "#2c3e42",
-		["text"] = "#f0f4f2",
-		["muted"] = "#97a8a2",
-		["danger"] = "#ff8e86",
+		["accent"] = "#4dd8a8",
+		["bg"] = "#0a0f0f",
+		["surface"] = "#121a19",
+		["surface2"] = "#172120",
+		["border"] = "#25302e",
+		["text"] = "#f1f6f4",
+		["muted"] = "#849a93",
+		["danger"] = "#ff7b91",
 	};
 
-	/// <summary>按百分比线性混色：result = a*(1-p) + b*p（p 取 0..100）。alpha 保留 a 的。</summary>
-	internal static string MixHex(string a, string b, int percent)
+	/// <summary>与前端 mixHex 逐字对齐：a + (b-a)*w，通道四舍五入（half-up），输出小写 #rrggbb（忽略 alpha）。</summary>
+	internal static string MixHex(string a, string b, double weightB)
 	{
-		(int ar, int ag, int ab, int aa) = Parse(a);
-		(int br, int bg, int bb, _) = Parse(b);
-		double p = Math.Clamp(percent, 0, 100) / 100.0;
-		int r = (int)Math.Round(ar * (1 - p) + br * p);
-		int g = (int)Math.Round(ag * (1 - p) + bg * p);
-		int bl = (int)Math.Round(ab * (1 - p) + bb * p);
-		return aa < 0xFF
-			? $"#{r:X2}{g:X2}{bl:X2}{aa:X2}"
-			: $"#{r:X2}{g:X2}{bl:X2}";
+		if (!TryParse(a, out int ar, out int ag, out int ab) || !TryParse(b, out int br, out int bg, out int bb))
+		{
+			return a ?? "#000000";
+		}
+		double w = Math.Clamp(weightB, 0, 1);
+		int r = ClampByte(ar + (br - ar) * w);
+		int g = ClampByte(ag + (bg - ag) * w);
+		int bl = ClampByte(ab + (bb - ab) * w);
+		return $"#{r:x2}{g:x2}{bl:x2}";
 	}
 
-	internal static string ScrimHex(string muted)
+	/// <summary>与前端 hexAlpha 对齐：rgba(r, g, b, a)，a 按 JS Number(a.toFixed(3)) 格式（去尾零）。</summary>
+	internal static string HexAlpha(string hex, double alpha)
 	{
-		(int r, int g, int b, _) = Parse(muted);
-		return $"#{r:X2}{g:X2}{b:X2}{ScrimAlpha:X2}";
+		if (!TryParse(hex, out int r, out int g, out int b)) return "rgba(0, 0, 0, 0)";
+		double a = Math.Round(Math.Clamp(alpha, 0, 1), 3);
+		return $"rgba({r}, {g}, {b}, {a.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)})";
 	}
 
+	/// <summary>accent 上的文字色（与前端 inkOnAccent 一致）：亮度 &gt; 0.35 用深字，否则浅字。</summary>
+	internal static string InkOnAccent(string accent)
+	{
+		return TryParse(accent, out int r, out int g, out int b) && RelativeLuminance(r, g, b) > 0.35
+			? "#061510"
+			: "#f5faf7";
+	}
+
+	internal static double RelativeLuminance(int r, int g, int b)
+	{
+		double Lin(int v)
+		{
+			double s = v / 255.0;
+			return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
+		}
+		return 0.2126 * Lin(r) + 0.7152 * Lin(g) + 0.0722 * Lin(b);
+	}
+
+	private static int ClampByte(double value) => (int)Math.Clamp(Math.Floor(value + 0.5), 0, 255);
+
+	internal static bool TryParse(string? hex, out int r, out int g, out int b)
+	{
+		r = g = b = 0;
+		if (string.IsNullOrWhiteSpace(hex) || !ColorRegex.IsMatch(hex.Trim())) return false;
+		string raw = hex.Trim().Substring(1);
+		r = Convert.ToInt32(raw.Substring(0, 2), 16);
+		g = Convert.ToInt32(raw.Substring(2, 2), 16);
+		b = Convert.ToInt32(raw.Substring(4, 2), 16);
+		return true;
+	}
+
+	[Obsolete("改用 TryParse；保留仅为兼容旧调用点")]
 	internal static (int R, int G, int B, int A) Parse(string hex)
 	{
-		if (string.IsNullOrWhiteSpace(hex) || hex.Length < 7 || hex[0] != '#')
-		{
-			return (0, 0, 0, 0xFF);
-		}
-		int r = Convert.ToInt32(hex.Substring(1, 2), 16);
-		int g = Convert.ToInt32(hex.Substring(3, 2), 16);
-		int b = Convert.ToInt32(hex.Substring(5, 2), 16);
+		if (!TryParse(hex, out int r, out int g, out int b)) return (0, 0, 0, 0xFF);
 		int a = hex.Length >= 9 ? Convert.ToInt32(hex.Substring(7, 2), 16) : 0xFF;
 		return (r, g, b, a);
 	}
