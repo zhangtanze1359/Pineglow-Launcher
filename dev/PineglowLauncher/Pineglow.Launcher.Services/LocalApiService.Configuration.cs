@@ -116,6 +116,8 @@ public static partial class LocalApiService
 				}
 			}
 			MirrorHelper.SelectedKey = normalizedSource;
+			// T-59：同写当前 host 的域字段（请求路径按 host 读；静态保留兼容非请求路径）。
+			Host.Domains.DownloadSourceKey = normalizedSource;
 			return config;
 		}
 	}
@@ -125,6 +127,7 @@ public static partial class LocalApiService
 		lock (ConfigGate)
 		{
 			MirrorHelper.SelectedKey = MirrorHelper.Normalize(config.DownloadSource);
+			Host.Domains.DownloadSourceKey = MirrorHelper.SelectedKey;
 			// 代理变化在此生效（候选 ⑤）：一次整组替换，不再有"换字段 + 延迟销毁"的窗口。
 			Host.Dependencies.Http.ApplyProxy(OutboundHttp.ProxySettings.From(config));
 			Host.Dependencies.Store.Save(config);

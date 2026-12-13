@@ -71,7 +71,8 @@ public static partial class LocalApiService
 
 		await WriteJsonAsync(response, 200, new
 		{
-			selected = MirrorHelper.SelectedKey,
+			// T-59：按当前 host 的域字段（LoadConfig 已双写）；静态 SelectedKey 仅作回退。
+			selected = Domains.DownloadSourceKey,
 			sources = sources.Select(s => new
 			{
 				key = s.Key,

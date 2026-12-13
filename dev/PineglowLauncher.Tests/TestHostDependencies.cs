@@ -23,13 +23,15 @@ internal static class TestHostDependencies
 		string recovery = Path.Combine(Path.GetTempPath(), prefix + "-rec");
 		string bisect = Path.Combine(Path.GetTempPath(), prefix + "-bis");
 		string diagnostics = Path.Combine(Path.GetTempPath(), prefix + "-dia");
+		string newsCache = Path.Combine(Path.GetTempPath(), prefix + "-news");
 		Directory.CreateDirectory(recovery);
 		Directory.CreateDirectory(bisect);
 		Directory.CreateDirectory(diagnostics);
+		Directory.CreateDirectory(newsCache);
 
 		return new HostDependencies(
 			new RouteTestMemoryConfigStore(new AppConfig()),
-			new StorageRoots(recovery, bisect, diagnostics),
+			new StorageRoots(recovery, bisect, diagnostics, null, newsCache),
 			new OutboundHttp());
 	}
 }

@@ -43,6 +43,43 @@ internal sealed class LocalApiHost
 	/// <summary>本宿主的配置写入锁（T-60：两个 host 各持一把，不再共用进程级锁）。</summary>
 	public object ConfigGate { get; } = new object();
 
+	/// <summary>
+	/// T-59：本宿主的新闻缓存根。未配置（空）时回退 &lt;配置目录&gt;/cache，
+	/// 与磁盘缓存改为按 host 前逐字一致（单宿主零行为变化）。
+	/// </summary>
+	public string ResolveNewsCacheRoot()
+	{
+		string configured = Dependencies.Roots.NewsCache;
+		return string.IsNullOrWhiteSpace(configured)
+			? System.IO.Path.Combine(PlatformPaths.GetConfigDirectory(), "cache")
+			: configured;
+	}
+
+	/// <summary>T-59：取（或惰性构造）本宿主的新闻服务，缓存落在 <see cref="ResolveNewsCacheRoot"/>。</summary>
+	public MinecraftNewsService GetNewsService()
+	{
+		LocalApiDomains d = Domains;
+		lock (d.NewsGate)
+		{
+			return d.NewsService ??= new MinecraftNewsService(
+				new LauncherContentNewsProvider(() => Dependencies.Http.News),
+				cacheDirectory: ResolveNewsCacheRoot());
+		}
+	}
+
+	/// <summary>T-59：取（或惰性构造）本宿主的新闻图片代理，缓存落在 &lt;新闻缓存根&gt;/news-images。
+	/// fakeIpCompat 委托由调用方注入（生产路径读当前配置，fail closed）。</summary>
+	public NewsImageProxyService GetNewsImages(Func<bool> fakeIpCompat)
+	{
+		LocalApiDomains d = Domains;
+		lock (d.NewsGate)
+		{
+			return d.NewsImages ??= new NewsImageProxyService(
+				cacheDirectory: System.IO.Path.Combine(ResolveNewsCacheRoot(), "news-images"),
+				fakeIpCompat: fakeIpCompat);
+		}
+	}
+
 	/// <summary>本宿主使用的依赖（配置存储 / 三个存储根 / 出站客户端）。</summary>
 	public HostDependencies Dependencies { get; private set; }
 

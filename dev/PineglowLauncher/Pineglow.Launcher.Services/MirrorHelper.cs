@@ -40,8 +40,14 @@ public static class MirrorHelper
 
 	public static bool Enabled => !SelectedKey.Equals(Official, StringComparison.OrdinalIgnoreCase);
 
-	/// <summary>Explicit value for the currently selected source. Legacy callers use this adapter.</summary>
-	public static DownloadSource CurrentSource => new DownloadSource(Normalize(SelectedKey));
+	/// <summary>Explicit value for the currently selected source. Legacy callers use this adapter.
+	/// T-59：请求上下文优先取当前 host 的 DownloadSourceKey（LocalApiDomains），
+	/// 非请求路径回退静态 SelectedKey。公开签名不变。</summary>
+	public static DownloadSource CurrentSource => CurrentSourceFor(LocalApiService.AmbientDownloadSourceKeyOrNull());
+
+	/// <summary>按显式键解析当前源；键为 null 时回退静态 SelectedKey（单宿主/非请求路径口径）。</summary>
+	internal static DownloadSource CurrentSourceFor(string? key)
+		=> new DownloadSource(Normalize(key ?? SelectedKey));
 
 	/// <summary>
 	/// 下载源键的**规范化 + 旧值迁移**。

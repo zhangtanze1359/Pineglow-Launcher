@@ -19,13 +19,15 @@ namespace Pineglow.Launcher.Services;
 /// </summary>
 internal sealed class StorageRoots : IEquatable<StorageRoots>
 {
-	public StorageRoots(string recovery, string bisect, string diagnostics, string? themes = null)
+	public StorageRoots(string recovery, string bisect, string diagnostics, string? themes = null, string? newsCache = null)
 	{
 		Recovery = Require(recovery, nameof(recovery));
 		Bisect = Require(bisect, nameof(bisect));
 		Diagnostics = Require(diagnostics, nameof(diagnostics));
 		// T-60：themes 根可选。旧测试三参构造仍合法，缺省空=未配置，主题资产层兜底。
 		Themes = themes == null ? string.Empty : Require(themes, nameof(themes));
+		// T-59：新闻缓存根可选。缺省空=未配置，新闻服务兜底 <配置>/cache（与改动前逐字一致）。
+		NewsCache = newsCache == null ? string.Empty : Require(newsCache, nameof(newsCache));
 	}
 
 	/// <summary>恢复区（文件恢复与存档恢复共用，存档记录在它的 <c>saves/</c> 子目录）。</summary>
@@ -40,6 +42,10 @@ internal sealed class StorageRoots : IEquatable<StorageRoots>
 	/// <summary>主题资产根（T-60）。空 = 尚未配置，主题层兜底到配置目录 themes/。</summary>
 	public string Themes { get; }
 
+	/// <summary>新闻磁盘缓存根（T-59）。空 = 尚未配置，新闻服务兜底 &lt;配置目录&gt;/cache（与改动前逐字一致）；
+	/// 图片子目录为此根下的 news-images/。</summary>
+	public string NewsCache { get; }
+
 	/// <summary>生产默认：配置目录下三个并列子目录（都在游戏目录之外）。</summary>
 	public static StorageRoots Production()
 	{
@@ -48,7 +54,8 @@ internal sealed class StorageRoots : IEquatable<StorageRoots>
 			Path.Combine(config, "recovery"),
 			Path.Combine(config, "bisect"),
 			Path.Combine(config, "diagnostics"),
-			Path.Combine(config, "themes"));
+			Path.Combine(config, "themes"),
+			Path.Combine(config, "cache"));
 	}
 
 	private static string Require(string value, string name)
@@ -65,12 +72,13 @@ internal sealed class StorageRoots : IEquatable<StorageRoots>
 		&& string.Equals(Recovery, other.Recovery, StringComparison.OrdinalIgnoreCase)
 		&& string.Equals(Bisect, other.Bisect, StringComparison.OrdinalIgnoreCase)
 		&& string.Equals(Diagnostics, other.Diagnostics, StringComparison.OrdinalIgnoreCase)
-		&& string.Equals(Themes, other.Themes, StringComparison.OrdinalIgnoreCase);
+		&& string.Equals(Themes, other.Themes, StringComparison.OrdinalIgnoreCase)
+		&& string.Equals(NewsCache, other.NewsCache, StringComparison.OrdinalIgnoreCase);
 
 	public override bool Equals(object? obj) => Equals(obj as StorageRoots);
 
 	public override int GetHashCode() => HashCode.Combine(
-		Recovery.ToLowerInvariant(), Bisect.ToLowerInvariant(), Diagnostics.ToLowerInvariant(), Themes.ToLowerInvariant());
+		Recovery.ToLowerInvariant(), Bisect.ToLowerInvariant(), Diagnostics.ToLowerInvariant(), Themes.ToLowerInvariant(), NewsCache.ToLowerInvariant());
 
-	public override string ToString() => $"recovery={Recovery}; bisect={Bisect}; diagnostics={Diagnostics}; themes={Themes}";
+	public override string ToString() => $"recovery={Recovery}; bisect={Bisect}; diagnostics={Diagnostics}; themes={Themes}; newsCache={NewsCache}";
 }

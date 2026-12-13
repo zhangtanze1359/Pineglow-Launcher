@@ -88,17 +88,8 @@ public static partial class LocalApiService
 	// AI 专用客户端：每小时重新读 OutboundHttp —— AllowAutoRedirect=false（防固定首跳 allowlist 被 302/307/308 绕过）。
 	// 新闻运行时（Phase 3A）：跨请求共享内存缓存与图片 ID 映射；http 提供器按调用读当前客户端（代理切换自动生效）。
 	// T-30 第②步：三个新闻服务按 host 一份（LocalApiDomains），惰性初始化；不再进程级共享。
-	private static MinecraftNewsService NewsService
-	{
-		get
-		{
-			LocalApiDomains d = Domains;
-			lock (d.NewsGate)
-			{
-				return d.NewsService ??= new MinecraftNewsService(new LauncherContentNewsProvider(() => Host.Dependencies.Http.News));
-			}
-		}
-	}
+	// T-59：构造逻辑在 LocalApiHost（带本 host 的 NewsCache 根）；这里按当前 host 委托。
+	private static MinecraftNewsService NewsService => Host.GetNewsService();
 
 	// R2-03：新闻外链 linkId 注册表（服务端持有 URL，客户端永不提交 URL）
 	private static NewsLinkService NewsLinks => Domains.NewsLinks;
@@ -117,22 +108,18 @@ public static partial class LocalApiService
 	// R2-02 最小实现：每次图片请求读取当前已持久化配置 NewsFakeIpCompat 的窄委托，
 	// 同一进程 POST /api/config 后立即生效，不依赖重启。LoadConfig 内部 lock(ConfigGate) 保护。
 	// 任意异常一律按 false 处理（fail closed），不放大 SSRF 风险面。
-	private static NewsImageProxyService NewsImages
+	private static NewsImageProxyService NewsImages => Host.GetNewsImages(() =>
 	{
-		get
-		{
-			LocalApiDomains d = Domains;
-			lock (d.NewsGate)
-			{
-				return d.NewsImages ??= new NewsImageProxyService(
-					fakeIpCompat: () =>
-					{
-						try { return LoadConfig().NewsFakeIpCompat; }
-						catch { return false; }
-					});
-			}
-		}
-	}
+		try { return LoadConfig().NewsFakeIpCompat; }
+		catch { return false; }
+	});
+
+	/// <summary>
+	/// T-59：当前请求上下文的下载源键。非请求路径返回 null（调用方回退静态 SelectedKey）。
+	/// 供 MirrorHelper.CurrentSource 做按 host 解析，不改变其公开签名。
+	/// </summary>
+	internal static string? AmbientDownloadSourceKeyOrNull()
+		=> AmbientHost.Value != null ? AmbientHost.Value.Domains.DownloadSourceKey : null;
 
 	/// <summary>
 	/// 测试缝：把 AI 客户端换成假的，让诊断请求真实走 <c>SendAsync</c> 却不触碰外网。
