@@ -90,7 +90,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：65 张卡；`done` 61、`in_progress` 0、`planned` 0、`review` 0、`blocked` 0、`backlog` 4。
+统计：66 张卡；`done` 58、`in_progress` 0、`planned` 1、`review` 0、`blocked` 0、`backlog` 6。
 
 ## 三、阻塞与待决策
 
@@ -263,6 +263,8 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | 2026-12-13 04:15 | L0 | T-63 收口：前后端修复合入，四门两次 1728/615/133/closure；基线刷到 f233193（提交 9f3015a）并推送；F1/F2 真鼠标复验由 qa 补证 |
 | 2026-12-13 04:05 | L0 | ThemeFraming+T-68 完成合入 `9b5f53c`：Linux 分包读/断连重连、唯一镜像名；本机定向 10/10；qa 复验 F1/F2、L5 刷基线 |
 | 2026-12-13 13:13 | L0 | v1.2.0 发布完成（attempt 2）：tag 2a8d649、exe 53,691,873 B sha c95a15bf…；CDN 200 ETag 673f8a04…；Gitee 1.2.0 同 sha；consistency/mirror --full exit 0 |
+| T-69 | 下一阶段（UI 质量与交互）：按 phase-ui-quality-v1.3 方案排期 T-67→T-59→T-64→T-65→T-66→视觉收敛→交互打磨批 | ui/build | planned | 三门全绿 + qa 真机复验；发版另行授权 | docs/design/phase-ui-quality-v1.3.md |
+| 2026-12-13 13:30 | L0 | 下一阶段方案定稿：`docs/design/phase-ui-quality-v1.3.md`（审计先行→T-59/T-64/T-65/T-66→视觉与交互打磨）；开 T-69 伞卡 |
 | 2026-12-13 04:35 | L0 | Gitee 清单恢复：sync run 49021692437 POST 重建 1.1.1 并读回（sha d10ae57d…），mirror 并发竞态已由 concurrency 组（c445ec6）堵住；v1.2.0 待 COS 充值后 rerun |
 | 2026-12-13 04:25 | L0 | v1.2.0 Release 失败：COS 账户欠费 HTTP 451（存量 v1.1.x 读不受影响）；下游无资产不回滚、tag 保留；已手动恢复 Gitee 1.1.1 清单 run 49021692437；充值+加 concurrency 后 rerun |
 | 2026-12-13 04:20 | L0 | v1.2.0 抬版并触发发版：csproj 1.2.0、`release-notes/v1.2.0.md`，基线记 cfa1a88（`2a8d649`），annotated tag v1.2.0 推送，Release run 49020536976 在跑；T-64/T-65/T-66 未进本版 |
