@@ -14,18 +14,26 @@ public static class CrashAnalyzerService
 		List<string> list = new List<string>();
 		string summary;
 
-		// T-64：26.4 + 图形 API 为 Default/Vulkan 且非零退出 → 第一归因给图形 API，
-		// 并提示用一键切换（代改 options.txt，带备份）。其余规则保持原样追加在后。
+		// T-64/T-75：graphicsApi 字段与首条归因排序解耦。
+		// - 字段：26.4 且图形 API 可识别（default/vulkan/opengl）时无论 exitCode 都给出，
+		//   前端手动诊断不传 exitCode（缺省 0）也能渲染「切到 Prefer OpenGL」入口；
+		//   已是 opengl 时 canFix=false（由响应层映射），非 26.4 时为 null。
+		// - 首条归因：只有非零退出（真崩溃）时才把图形 API 顶到建议第一条。
 		string? graphicsCurrent = null;
-		if (exitCode != 0 && GraphicsApiCompatService.ResolveIs26Dot4(gameDirectory, minecraftVersion))
+		bool graphicsNeedsFix = false;
+		if (GraphicsApiCompatService.ResolveIs26Dot4(gameDirectory, minecraftVersion))
 		{
 			(GraphicsApiCompatService.GraphicsApiKind kind, _) = GraphicsApiCompatService.ReadGraphicsApi(gameDirectory);
-			if (kind is GraphicsApiCompatService.GraphicsApiKind.Default or GraphicsApiCompatService.GraphicsApiKind.Vulkan)
+			graphicsCurrent = kind switch
 			{
-				graphicsCurrent = kind == GraphicsApiCompatService.GraphicsApiKind.Default ? "default" : "vulkan";
-			}
+				GraphicsApiCompatService.GraphicsApiKind.Default => "default",
+				GraphicsApiCompatService.GraphicsApiKind.Vulkan => "vulkan",
+				GraphicsApiCompatService.GraphicsApiKind.PreferOpenGl => "opengl",
+				_ => null
+			};
+			graphicsNeedsFix = graphicsCurrent is "default" or "vulkan";
 		}
-		bool hasGraphicsAttribution = graphicsCurrent != null;
+		bool hasGraphicsAttribution = exitCode != 0 && graphicsNeedsFix;
 		if (ContainsAny(text2, "OutOfMemoryError", "GC overhead limit exceeded", "Could not reserve enough space"))
 		{
 			summary = "游戏因内存不足或内存参数不合适而退出。";
@@ -60,7 +68,7 @@ public static class CrashAnalyzerService
 				PrependGraphicsSuggestion(list),
 				text,
 				graphicsCurrent)
-			: new CrashAnalysis(summary, list, text);
+			: new CrashAnalysis(summary, list, text, graphicsCurrent);
 	}
 
 	private static List<string> PrependGraphicsSuggestion(List<string> suggestions)
