@@ -90,7 +90,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：71 张卡；`done` 71、`in_progress` 0、`planned` 0、`review` 0、`blocked` 0、`backlog` 0。整体卡片进度 71/71（100%，含 T-69 伞卡）。
+统计：72 张卡；`done` 71、`in_progress` 1（T-75）、`planned` 0、`review` 0、`blocked` 0、`backlog` 0。整体卡片进度 71/72（99%）。
 
 > **整体进度（v1.3/UI 质量阶段）**：阶段共 6 项（T-67 审计 → T-59 → T-64 → T-65 → T-66 → 视觉/交互打磨批），6 项全部完成；审计附带 T-70 token 漂移已修复完成。剩余收尾：L5 全量四门+刷基线、qa 终验 spot-check。
 > ████████████████████ 100%（6/6 项完成；上一阶段 v1.2.0 已发布）
@@ -280,6 +280,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-69 | 下一阶段（UI 质量与交互）：按 phase-ui-quality-v1.3 方案排期 T-67→T-59→T-64→T-65→T-66→视觉收敛→交互打磨批 | ui/build | done | 六项全部完成并合入 main（最新 `cd0b203`）；余收尾：L5 全量四门+刷基线、qa 终验；发版另行授权 | docs/design/phase-ui-quality-v1.3.md |
 | T-72 | T-64 前端接线：启动检查 fix-graphics-api 动作按钮、诊断抽屉一键切 OpenGL（graphicsApi 字段）、i18n 新键与前端测试 | ui | done | 启动检查与诊断抽屉双入口接线（fixPath 白名单校验、POST无body）；`8e8b615` 合入 `119b7db`，inventory 632、css/closure 绿 | T-64 后端 `9ac4321` |
 | T-74 | 交互打磨批：T-65 的 javaTooOld 动作渲染与 i18n 双键补齐；统一加载/错误/空态与危险确认（下载/日志/设置抽屉）；长列表与日志性能抽查 | ui | done | `c84d80f` 合入 `cd0b203`：Java一键安装前端接线、慢操作统一、空态/危险确认对齐；合并树三门复验 inventory 638 PASS | phase-ui-quality-v1.3 §3 |
+| T-75 | 诊断抽屉图形按钮不可达修复：后端 graphicsApi 在26.4+Default/Vulkan时不依赖exitCode返回canFix，前端透传最近退出码 | build/ui | in_progress | 手动诊断也能显示一键切OpenGL；崩溃首归因仍要求exitCode≠0；补双侧测试 | T-69 终验④ |
 | T-73 | 加载器可用性后端：聚合端点 GET /api/loaders/availability（五加载器三态+单源隔离+缓存）、OptiFine 清单接入、Forge/NeoForge Stable 修正 | build | done | GET /api/loaders/availability（五源并发+单源隔离+4分钟缓存）、OptiFine 官网清单接入、Stable 标签判定；`983e8a2` 合入 `c31f0f8`，新增18条；主线复验全量 1793/1793 | T-66 前端 `dc61e3e` |
 | T-70 | 主题 token 漂移修复：后端 DeriveTokens 补齐至与前端预览 69 token 同口径，移除 --input-bg/--log-bg 死键，预览=应用=冷启逐字一致 | build | done | 后端扩至 72 键与前端白名单对齐（4 个 bg 键由前端补、backgroundUrl 分离，Lead 裁定保持）；`143773e` 合入 `d0a7e2e`，主题组 29/29、全量 1734/1734 | T-67 审计 §2.3 |
 | T-71 | 视觉收敛批：圆角单基底 10px 梯队、字号7档/字重3档、字体死声明清理、backdrop-filter 压减、Lucide 本地子集 icons.js | ui | done | 三批合入 `1e059ba`：圆角 240 字面量清零、backdrop 28→3、字体统一系统栈字号7档字重3档、icons.js 本地子集+守卫；inventory 619、css-tokens 131 token PASS、closure PASS | T-67 审计 §3-§6 |
