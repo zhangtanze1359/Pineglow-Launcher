@@ -1,0 +1,46 @@
+{
+  "status": 200,
+  "ms": 1028,
+  "body": {
+    "ok": true,
+    "minecraftVersion": "9.9.9-nope",
+    "checkedAt": "2026-12-13T06:39:41.4523563+00:00",
+    "loaders": {
+      "fabric": {
+        "status": "error",
+        "latestBuild": "",
+        "stable": false,
+        "buildCount": 0,
+        "reason": "Minecraft 9.9.9-nope 可用 Fabric Loader请求失败：HTTP 400。请检查网络或稍后重试。"
+      },
+      "forge": {
+        "status": "unavailable",
+        "latestBuild": "",
+        "stable": false,
+        "buildCount": 0,
+        "reason": ""
+      },
+      "neoforge": {
+        "status": "unavailable",
+        "latestBuild": "",
+        "stable": false,
+        "buildCount": 0,
+        "reason": ""
+      },
+      "quilt": {
+        "status": "error",
+        "latestBuild": "",
+        "stable": false,
+        "buildCount": 0,
+        "reason": "Minecraft 9.9.9-nope 可用 Quilt Loader请求失败：HTTP 404。请检查网络或稍后重试。"
+      },
+      "optifine": {
+        "status": "unavailable",
+        "latestBuild": "",
+        "stable": false,
+        "buildCount": 0,
+        "reason": ""
+      }
+    }
+  }
+}

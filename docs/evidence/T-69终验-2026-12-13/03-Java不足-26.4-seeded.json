@@ -1,0 +1,30 @@
+{
+  "instanceId": "1cd0783ee4c748d288a6963559bc59af",
+  "name": "T69验证26.4",
+  "minecraftVersion": "26.4",
+  "status": 200,
+  "issues": [
+    {
+      "code": "java.too-old",
+      "severity": "warning",
+      "message": "当前 Java 21 低于该版本要求的 Java 25：继续启动会失败。点下方按钮可自动下载 Java 25 并应用到本实例，或在设置中手选兼容的 Java。",
+      "action": "install-required-java"
+    },
+    {
+      "code": "renderer.graphics-api-26.4",
+      "severity": "warning",
+      "message": "检测到 26.4 且图形 API 为 Default：Iris/光影在 Vulkan 下会静默不渲染，须切到 Prefer OpenGL 才会生效。",
+      "action": "fix-graphics-api"
+    }
+  ],
+  "keys": [
+    "ok",
+    "errors",
+    "warnings",
+    "issues",
+    "javaInstallMajor",
+    "maxMemoryMb",
+    "gameDir"
+  ],
+  "bodyHead": "{\"ok\":true,\"errors\":[],\"warnings\":[\"\\u5F53\\u524D Java 21 \\u4F4E\\u4E8E\\u8BE5\\u7248\\u672C\\u8981\\u6C42\\u7684 Java 25\\uFF1A\\u7EE7\\u7EED\\u542F\\u52A8\\u4F1A\\u5931\\u8D25\\u3002\\u70B9\\u4E0B\\u65B9\\u6309\\u94AE\\u53EF\\u81EA\\u52A8\\u4E0B\\u8F7D Java 25 \\u5E76\\u5E94\\u7528\\u5230\\u672C\\u5B9E\\u4F8B\\uFF0C\\u6216\\u5728\\u8B"
+}

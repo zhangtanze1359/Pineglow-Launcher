@@ -1,0 +1,17 @@
+{
+  "instanceId": "1cd0783ee4c748d288a6963559bc59af",
+  "name": "T69验证26.4",
+  "minecraftVersion": "26.4",
+  "status": 200,
+  "issues": [],
+  "keys": [
+    "ok",
+    "errors",
+    "warnings",
+    "issues",
+    "javaInstallMajor",
+    "maxMemoryMb",
+    "gameDir"
+  ],
+  "bodyHead": "{\"ok\":true,\"errors\":[],\"warnings\":[],\"issues\":[],\"javaInstallMajor\":0,\"maxMemoryMb\":4096,\"gameDir\":\"D:\\\\Projects\\\\_worktrees\\\\pg-t69-host\\\\data\\\\.minecraft\"}"
+}

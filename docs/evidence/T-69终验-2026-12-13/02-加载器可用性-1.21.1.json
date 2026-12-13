@@ -1,0 +1,46 @@
+{
+  "status": 200,
+  "ms": 1800,
+  "body": {
+    "ok": true,
+    "minecraftVersion": "1.21.1",
+    "checkedAt": "2026-12-13T06:39:13.8692203+00:00",
+    "loaders": {
+      "fabric": {
+        "status": "available",
+        "latestBuild": "0.20.1",
+        "stable": true,
+        "buildCount": 255,
+        "reason": ""
+      },
+      "forge": {
+        "status": "available",
+        "latestBuild": "52.1.9",
+        "stable": true,
+        "buildCount": 70,
+        "reason": ""
+      },
+      "neoforge": {
+        "status": "available",
+        "latestBuild": "21.1.99",
+        "stable": true,
+        "buildCount": 263,
+        "reason": ""
+      },
+      "quilt": {
+        "status": "unavailable",
+        "latestBuild": "",
+        "stable": false,
+        "buildCount": 0,
+        "reason": ""
+      },
+      "optifine": {
+        "status": "available",
+        "latestBuild": "HD_U_J1",
+        "stable": true,
+        "buildCount": 1,
+        "reason": ""
+      }
+    }
+  }
+}

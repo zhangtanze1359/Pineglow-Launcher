@@ -1,0 +1,1 @@
+(()=>{ const btns=[...document.querySelectorAll('button')].filter(b=>b.offsetParent!==null).map(b=>({id:b.id||'', text:(b.textContent||'').trim().slice(0,40), cls:(b.className||'').slice(0,50)})); return {diagButtons:btns.filter(b=>/诊断|检查|修复/.test(b.text+b.id+b.cls)), allButtons:btns.slice(0,40)}; })()

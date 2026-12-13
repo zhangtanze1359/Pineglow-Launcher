@@ -1,0 +1,16 @@
+{
+  "clicked": true,
+  "hasJava25": true,
+  "hasTooOld": true,
+  "hasGraphicsWarn": true,
+  "modalTitle": "启动前检查有警告",
+  "modalButtons": [
+    "取消",
+    "下载并使用 Java 25",
+    "仍然启动"
+  ],
+  "warnLines": [
+    "⚠ 当前 Java 21 低于该版本要求的 Java 25：继续启动会失败。点下方按钮可自动下载 Java 25 并应用到本实例，或在设置中手选兼容的 Java。",
+    "⚠ 检测到 26.4 且图形 API 为 Default：Iris/光影在 Vulkan 下会静默不渲染，须切到 Prefer OpenGL 才会生效。"
+  ]
+}

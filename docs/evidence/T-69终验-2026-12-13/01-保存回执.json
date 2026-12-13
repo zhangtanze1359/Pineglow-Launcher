@@ -1,0 +1,52 @@
+{
+  "editorGone": true,
+  "saveError": "",
+  "cards": [
+    {
+      "id": "default",
+      "name": "松光默认",
+      "selected": false,
+      "badge": false,
+      "bgMissing": false
+    },
+    {
+      "id": "tp-78fcacb7-f1ac-4ee3-aee0-65229cf6e6f4",
+      "name": "T69一致性主题",
+      "selected": true,
+      "badge": true,
+      "bgMissing": false
+    }
+  ],
+  "profilesStatus": 200,
+  "profiles": {
+    "profiles": [
+      {
+        "id": "tp-78fcacb7-f1ac-4ee3-aee0-65229cf6e6f4",
+        "name": "T69一致性主题",
+        "schemaVersion": 1,
+        "mode": "single",
+        "tokens": {
+          "accent": "#FF6B00",
+          "bg": "#12081F",
+          "surface": "#1E1030",
+          "surface2": "#2A1845",
+          "border": "#4A2A6E",
+          "text": "#FFF4EA",
+          "muted": "#B79AC6",
+          "danger": "#FF3B5C"
+        },
+        "background": {
+          "assetId": "ta-df2b03c3-9cd1-471b-a73b-640dbce34a2b",
+          "fit": "cover",
+          "dim": 0.35
+        },
+        "createdAt": "2026-12-13T06:42:35.1443705+00:00",
+        "updatedAt": "2026-12-13T06:42:35.1443705+00:00"
+      }
+    ],
+    "selectedId": "tp-78fcacb7-f1ac-4ee3-aee0-65229cf6e6f4",
+    "ignoredCorruptCount": 0
+  },
+  "cfgTheme": {},
+  "activeThemeName": "T69一致性主题"
+}

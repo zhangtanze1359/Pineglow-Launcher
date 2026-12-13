@@ -1,0 +1,1 @@
+(async()=>{ const b=document.getElementById('pcCancel'); if(b){ b.click(); } await new Promise(r=>setTimeout(r,1200)); return {cancelClicked:!!b, modalGone:!document.querySelector('.modal .modal-title'), bodyHasJava25:(document.body.innerText||'').includes('Java 25')}; })()
