@@ -348,6 +348,15 @@ test('live: getRemoteVersions → GET /api/versions/remote', async () => {
 	assertCall(lastCall(calls), 'GET', '/api/versions/remote');
 });
 
+test('live: getLoaderAvailability → GET /api/loaders/availability?minecraftVersion=...', async () => {
+	const { api, calls } = loadApi();
+	const res = await api.getLoaderAvailability('1.21.6-rc1');
+	const call = lastCall(calls);
+	assert.equal(call.method, 'GET');
+	assert.match(call.url, /\/api\/loaders\/availability\?minecraftVersion=1\.21\.6-rc1$/);
+	assert.deepEqual(Object.keys(res.loaders), ['fabric', 'forge', 'neoforge', 'quilt', 'optifine']);
+});
+
 test('live: downloadVersion → POST /api/versions/download', async () => {
 	const { api, calls } = loadApi();
 	await api.downloadVersion('1.20.1');

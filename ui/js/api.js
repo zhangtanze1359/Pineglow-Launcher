@@ -27,7 +27,7 @@ const READONLY_METHODS = new Set([
 	'getRemoteVersions', 'getMods', 'getModUpdates', 'getBatchUpdate',
 	'getResourcePacks', 'getShaderPacks',
 	'getContentTasks', 'getSources', 'getStats', 'getDownloads',
-	'getUpdateStatus', 'searchContent', 'getOnboardingCandidates', 'getLoaders', 'getStorage', 'getLogTail', 'getThemeProfiles',
+	'getUpdateStatus', 'searchContent', 'getOnboardingCandidates', 'getLoaders', 'getLoaderAvailability', 'getStorage', 'getLogTail', 'getThemeProfiles',
 ]);
 function createFallbackApi(live, mock, opts) {
 	const config = opts || {};
@@ -358,12 +358,81 @@ SG.api = (() => {
 		websiteUrl: c.websiteUrl || '',
 	});
 
+	const LOADER_AVAILABILITY_KEYS = ['fabric', 'forge', 'neoforge', 'quilt', 'optifine'];
+	const LIVE_FALLBACK_LOADERS = ['fabric', 'forge', 'neoforge', 'quilt'];
+	const PREVIEW_BUILD_RE = /(?:^|[-._\s])(alpha|beta|pre\d*|rc\d*|snapshot|dev\d*)(?:$|[-._\s])/i;
+
+	function classifyLoaderEntries(entries) {
+		const list = Array.isArray(entries) ? entries.filter(x => x && x.version) : [];
+		if (!list.length) {
+			return { status: 'unavailable', latestBuild: '', stable: false, buildCount: 0, reason: '', sourceMissing: false };
+		}
+		const stableItem = list.find(v => v.stable === true && !PREVIEW_BUILD_RE.test(String(v.version)));
+		if (stableItem) {
+			return {
+				status: 'available',
+				latestBuild: String(stableItem.version),
+				stable: true,
+				buildCount: list.length,
+				reason: '',
+				sourceMissing: false,
+			};
+		}
+		return {
+			status: 'preview',
+			latestBuild: String(list[0].version),
+			stable: false,
+			buildCount: list.length,
+			reason: '',
+			sourceMissing: false,
+		};
+	}
+
+	function normalizeLoaderAvailabilityEntry(raw) {
+		if (!raw || typeof raw !== 'object') {
+			return { status: 'unavailable', latestBuild: '', stable: false, buildCount: 0, reason: '', sourceMissing: false };
+		}
+		const latestBuild = String(raw.latestBuild || raw.latestVersion || raw.version || '').trim();
+		const buildCount = Math.max(0, Number(raw.buildCount) || (latestBuild ? 1 : 0));
+		const rawStatus = String(raw.status || '').trim().toLowerCase();
+		let status;
+		if (rawStatus === 'available' || rawStatus === 'preview' || rawStatus === 'unavailable' || rawStatus === 'error') {
+			status = rawStatus;
+		} else if (!latestBuild && buildCount === 0) {
+			status = 'unavailable';
+		} else if (raw.stable === true && !PREVIEW_BUILD_RE.test(latestBuild)) {
+			status = 'available';
+		} else {
+			status = 'preview';
+		}
+		return {
+			status,
+			latestBuild,
+			stable: status === 'available',
+			buildCount,
+			reason: String(raw.reason || raw.error || '').trim(),
+			sourceMissing: !!raw.sourceMissing,
+		};
+	}
+
+	function normalizeLoaderAvailabilityMap(rawMap) {
+		const src = rawMap && typeof rawMap === 'object' ? rawMap : {};
+		const lowered = {};
+		for (const k of Object.keys(src)) lowered[k.toLowerCase()] = src[k];
+		const out = {};
+		for (const key of LOADER_AVAILABILITY_KEYS) {
+			out[key] = normalizeLoaderAvailabilityEntry(lowered[key]);
+		}
+		return out;
+	}
+
 	const mapVersion = (v, local) => ({
 		id: v.id,
 		type: v.type === 'snapshot' ? 'snapshot' : 'release',
 		releaseTime: (v.releaseTime || '').slice(0, 10),
 		sizeText: v.sizeText || '—',
 		installed: v.installed !== undefined ? v.installed : (local || []).includes(v.id),
+		...(v.loaders && typeof v.loaders === 'object' ? { loaders: normalizeLoaderAvailabilityMap(v.loaders) } : {}),
 	});
 
 	const mapTask = t => ({
@@ -573,6 +642,64 @@ SG.api = (() => {
 			const params = new URLSearchParams({ type: type || 'fabric', minecraftVersion: minecraftVersion || '' });
 			const data = await _req('/api/loaders?' + params.toString());
 			return (data.versions || []).map(v => ({ version: v.version, stable: !!v.stable, mavenVersion: v.mavenVersion || v.version }));
+		},
+		/**
+		 * T-66：按 Minecraft 版本查询 5 大加载器（Fabric/Forge/NeoForge/Quilt/OptiFine）实时可用状态。
+		 * 优先走聚合接口 GET /api/loaders/availability?minecraftVersion=<ver>；
+		 * 若当前后端尚未实现该端点（404/405/501），则回退并行查询已有 GET /api/loaders
+		 * （Fabric/Forge/NeoForge/Quilt），OptiFine 显式标记 sourceMissing（不按日期猜测）。
+		 */
+		async getLoaderAvailability(minecraftVersion) {
+			const mc = String(minecraftVersion || '').trim();
+			if (!mc) {
+				return { minecraftVersion: '', checkedAt: '', source: 'empty', loaders: normalizeLoaderAvailabilityMap(null) };
+			}
+			const params = new URLSearchParams({ minecraftVersion: mc });
+			try {
+				const data = await _req('/api/loaders/availability?' + params.toString());
+				return {
+					minecraftVersion: (data && data.minecraftVersion) || mc,
+					checkedAt: (data && data.checkedAt) || '',
+					source: 'aggregated',
+					loaders: normalizeLoaderAvailabilityMap(data && data.loaders),
+				};
+			} catch (err) {
+				const st = err && Number(err.status);
+				if (st !== 404 && st !== 405 && st !== 501) throw err;
+				const settled = await Promise.allSettled(
+					LIVE_FALLBACK_LOADERS.map(kind => live.getLoaders(kind, mc))
+				);
+				const loaders = {};
+				LIVE_FALLBACK_LOADERS.forEach((kind, idx) => {
+					const r = settled[idx];
+					if (r.status === 'fulfilled') {
+						loaders[kind] = classifyLoaderEntries(r.value);
+					} else {
+						loaders[kind] = {
+							status: 'error',
+							latestBuild: '',
+							stable: false,
+							buildCount: 0,
+							reason: (r.reason && r.reason.message) ? String(r.reason.message) : '',
+							sourceMissing: false,
+						};
+					}
+				});
+				loaders.optifine = {
+					status: 'unavailable',
+					latestBuild: '',
+					stable: false,
+					buildCount: 0,
+					reason: '',
+					sourceMissing: true,
+				};
+				return {
+					minecraftVersion: mc,
+					checkedAt: new Date().toISOString(),
+					source: 'per-loader-fallback',
+					loaders,
+				};
+			}
 		},
 		async installLoader(instanceId, loaderType, loaderVersion) {
 			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/install-loader', {

@@ -4366,13 +4366,47 @@ button:disabled {
 /* ---------- 12. 下载 ---------- */
 .dl-layout { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .version-list { background: linear-gradient(180deg, var(--card-grad-top), var(--card-grad-bottom)); border: 1px solid var(--hair); border-radius: var(--r-card); box-shadow: var(--shadow); overflow: hidden; }
-.version-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; margin: 0; background: transparent; border: 0; border-bottom: 1px solid var(--hair); border-radius: 0; box-shadow: none; }
-.version-row:last-child { border-bottom: 0; }
+.version-item { border-bottom: 1px solid var(--hair); }
+.version-item:last-child { border-bottom: 0; }
+.version-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; margin: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
 .version-row:hover { background: var(--surface-hover); }
-.version-left { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+.version-main { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+.version-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.version-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .version-id { font-family: var(--font-d); font-size: 16px; font-weight: 600; color: var(--fg); }
-.version-type { font-family: var(--font-m); font-size: 11px; padding: 2px 7px; border-radius: var(--r-pill); border: 1px solid var(--hair); color: var(--muted); }
+.version-type { font-family: var(--font-m); font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: var(--r-pill); border: 1px solid var(--hair); color: var(--muted); }
+.version-type.is-rc, .version-type.is-preview, .version-type.is-snapshot { color: var(--warn); border-color: var(--warn); background: var(--surface); }
 .version-date { font-family: var(--font-m); font-size: 11px; color: var(--muted); }
+.version-loader-toggle { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; border-radius: var(--r-control); }
+.version-loader-toggle svg { width: 13px; height: 13px; flex-shrink: 0; }
+.version-loaders-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.loader-avail-badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: var(--r-pill); border: 1px solid var(--hair); background: var(--input); font-size: 11px; line-height: 1.4; color: var(--muted); }
+.loader-avail-badge.is-available { border-color: var(--accent-deep); background: var(--accent-tint); color: var(--fg); }
+.loader-avail-badge.is-preview { border-color: var(--warn); background: var(--surface); color: var(--warn); }
+.loader-avail-badge.is-unavailable { border-color: var(--hair); background: var(--input2); color: var(--muted); }
+.loader-avail-badge.is-error { border-color: var(--danger); background: var(--danger-soft); color: var(--danger-t); }
+.loader-avail-name { font-weight: 600; }
+.loader-avail-build { font-family: var(--font-m); font-size: 11px; color: var(--fg-2); }
+.version-loader-panel { padding: 12px 16px 14px; background: var(--input2); border-top: 1px solid var(--hair); }
+.loader-avail-panel-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.loader-avail-panel-title { font-size: 13px; font-weight: 600; color: var(--fg); }
+.loader-avail-panel-note { font-size: 11px; color: var(--muted); flex: 1; min-width: 140px; }
+.loader-avail-preview-hint { font-size: 12px; color: var(--warn); padding: 6px 10px; margin-bottom: 10px; border-radius: var(--r-control); border: 1px solid var(--hair); background: var(--surface); }
+.loader-avail-loading { font-size: 12px; color: var(--muted); padding: 10px 0; }
+.loader-avail-error { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--danger-t); padding: 8px 10px; border-radius: var(--r-control); border: 1px solid var(--danger); background: var(--danger-soft); }
+.loader-avail-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.loader-avail-card { padding: 8px 10px; border-radius: var(--radius); border: 1px solid var(--hair); background: var(--surface); display: flex; flex-direction: column; gap: 4px; }
+.loader-avail-card.is-available { border-color: var(--accent-deep); }
+.loader-avail-card.is-preview { border-color: var(--warn); }
+.loader-avail-card.is-error { border-color: var(--danger); }
+.loader-avail-card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.loader-avail-card-name { font-size: 12px; font-weight: 600; color: var(--fg); }
+.loader-avail-pill { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: var(--r-pill); border: 1px solid var(--hair); color: var(--muted); }
+.loader-avail-pill.is-available { color: var(--accent-t); border-color: var(--accent-deep); background: var(--accent-tint); }
+.loader-avail-pill.is-preview { color: var(--warn); border-color: var(--warn); }
+.loader-avail-pill.is-error { color: var(--danger-t); border-color: var(--danger); background: var(--danger-soft); }
+.loader-avail-card-evidence { font-family: var(--font-m); font-size: 11px; color: var(--fg-2); word-break: break-all; }
+.loader-avail-card-meta { font-size: 11px; color: var(--muted); }
 .download-tasks { padding: 20px; border-radius: var(--r-card); background: linear-gradient(180deg, var(--card-grad-top), var(--card-grad-bottom)); border: 1px solid var(--hair); }
 .dl-progress { height: 6px; background: var(--input2); border: 1px solid var(--hair); border-radius: var(--r-pill); }
 .dl-progress-fill { background: var(--accent); }

@@ -56,6 +56,7 @@ node ui/tests/save-recovery-ui.test.cjs
 node ui/tests/prelaunch-guide.test.cjs
 node ui/tests/playtime.test.cjs
 node ui/tests/launcher-ui-pure.test.cjs
+node ui/tests/loader-availability.test.cjs
 node ui/tests/log-viewer.test.cjs
 node ui/tests/skin3d-core.test.cjs
 node ui/tests/theme-studio.test.cjs

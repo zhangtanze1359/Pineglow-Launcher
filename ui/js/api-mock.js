@@ -130,7 +130,7 @@ SG.mock = {
 			{ m: '1.1', minors: [] },
 			{ m: '1.0', minors: [] },
 		];
-		const snaps = ['24w41a', '24w40a', '23w45a', '23w42a', '22w46a', '22w44a'];
+		const snaps = ['1.21.6-rc1', '1.21.6-pre2', '25w10a', '24w41a', '24w40a', '23w45a', '23w42a', '22w46a', '22w44a'];
 		const list = [];
 		const baseDate = new Date('2026-07-08');
 		majors.forEach((g, gi) => {
@@ -189,6 +189,58 @@ SG.mock = {
 	themeProfiles: [],
 	selectedThemeProfileId: '',
 	themeAssets: {},
+	// T-66：mock 加载器可用性契约夹具（覆盖正式版 / RC / 预发布 / 快照，以及可用 / 预览 / 暂无构建三态）
+	loaderAvailability: {
+		'1.21.6': {
+			fabric: { status: 'available', latestBuild: '0.16.14', stable: true, buildCount: 18 },
+			forge: { status: 'preview', latestBuild: '56.0.1-beta', stable: false, buildCount: 2 },
+			neoforge: { status: 'available', latestBuild: '21.6.4', stable: true, buildCount: 6 },
+			quilt: { status: 'preview', latestBuild: '0.28.0-beta.4', stable: false, buildCount: 3 },
+			optifine: { status: 'unavailable', latestBuild: '', stable: false, buildCount: 0 },
+		},
+		'1.21.5': {
+			fabric: { status: 'available', latestBuild: '0.16.14', stable: true, buildCount: 18 },
+			forge: { status: 'available', latestBuild: '55.0.21', stable: true, buildCount: 11 },
+			neoforge: { status: 'available', latestBuild: '21.5.75', stable: true, buildCount: 22 },
+			quilt: { status: 'preview', latestBuild: '0.28.0-beta.2', stable: false, buildCount: 2 },
+			optifine: { status: 'preview', latestBuild: 'HD_U_J5_pre4', stable: false, buildCount: 4 },
+		},
+		'1.21.4': {
+			fabric: { status: 'available', latestBuild: '0.16.10', stable: true, buildCount: 16 },
+			forge: { status: 'available', latestBuild: '54.1.0', stable: true, buildCount: 14 },
+			neoforge: { status: 'available', latestBuild: '21.4.124', stable: true, buildCount: 31 },
+			quilt: { status: 'unavailable', latestBuild: '', stable: false, buildCount: 0 },
+			optifine: { status: 'available', latestBuild: 'HD_U_J3', stable: true, buildCount: 3 },
+		},
+		'1.21.1': {
+			fabric: { status: 'available', latestBuild: '0.16.10', stable: true, buildCount: 24 },
+			forge: { status: 'available', latestBuild: '52.1.0', stable: true, buildCount: 19 },
+			neoforge: { status: 'available', latestBuild: '21.1.148', stable: true, buildCount: 54 },
+			quilt: { status: 'available', latestBuild: '0.27.1', stable: true, buildCount: 9 },
+			optifine: { status: 'available', latestBuild: 'HD_U_J1', stable: true, buildCount: 2 },
+		},
+		'1.21.6-rc1': {
+			fabric: { status: 'available', latestBuild: '0.16.14', stable: true, buildCount: 4 },
+			forge: { status: 'unavailable', latestBuild: '', stable: false, buildCount: 0 },
+			neoforge: { status: 'preview', latestBuild: '21.6.0-rc.1', stable: false, buildCount: 1 },
+			quilt: { status: 'unavailable', latestBuild: '', stable: false, buildCount: 0 },
+			optifine: { status: 'unavailable', latestBuild: '', stable: false, buildCount: 0 },
+		},
+		'1.21.6-pre2': {
+			fabric: { status: 'preview', latestBuild: '0.16.14-beta.1', stable: false, buildCount: 2 },
+			forge: { status: 'unavailable', latestBuild: '', stable: false, buildCount: 0 },
+			neoforge: { status: 'unavailable', latestBuild: '', stable: false, buildCount: 0 },
+			quilt: { status: 'unavailable', latestBuild: '', stable: false, buildCount: 0 },
+			optifine: { status: 'unavailable', latestBuild: '', stable: false, buildCount: 0 },
+		},
+		'25w10a': {
+			fabric: { status: 'available', latestBuild: '0.16.10', stable: true, buildCount: 3 },
+			forge: { status: 'unavailable', latestBuild: '', stable: false, buildCount: 0 },
+			neoforge: { status: 'preview', latestBuild: '21.5.0-alpha.4', stable: false, buildCount: 1 },
+			quilt: { status: 'unavailable', latestBuild: '', stable: false, buildCount: 0 },
+			optifine: { status: 'unavailable', latestBuild: '', stable: false, buildCount: 0 },
+		},
+	},
 };
 
 /* ================= mock 实现（与 live 同形状，只读写上面的内存数据） ================= */
@@ -218,8 +270,39 @@ SG.createMockApi = function (delay) {
 		async getOnboardingCandidates() {
 			return { defaultDirectory: '', candidates: [] };
 		},
-		async getLoaders() {
+		async getLoaders(type, minecraftVersion) {
+			const avail = SG.mock.loaderAvailability && SG.mock.loaderAvailability[minecraftVersion];
+			const entry = avail && avail[String(type || 'fabric').toLowerCase()];
+			if (entry) {
+				if (entry.status === 'unavailable' || !entry.latestBuild) return [];
+				return [{ version: entry.latestBuild, stable: entry.status === 'available', mavenVersion: entry.latestBuild }];
+			}
 			return [{ version: '0.16.9', stable: true, mavenVersion: '0.16.9' }];
+		},
+		async getLoaderAvailability(minecraftVersion) {
+			const mc = String(minecraftVersion || '').trim();
+			const table = SG.mock.loaderAvailability || {};
+			const preset = table[mc];
+			const fallback = {
+				fabric: { status: 'available', latestBuild: '0.16.10', stable: true, buildCount: 12 },
+				forge: { status: 'unavailable', latestBuild: '', stable: false, buildCount: 0 },
+				neoforge: { status: 'unavailable', latestBuild: '', stable: false, buildCount: 0 },
+				quilt: { status: 'unavailable', latestBuild: '', stable: false, buildCount: 0 },
+				optifine: { status: 'unavailable', latestBuild: '', stable: false, buildCount: 0 },
+			};
+			const raw = preset || fallback;
+			const loaders = {};
+			for (const k of ['fabric', 'forge', 'neoforge', 'quilt', 'optifine']) {
+				const item = raw[k] || { status: 'unavailable', latestBuild: '', stable: false, buildCount: 0 };
+				loaders[k] = { ...item };
+			}
+			return this._mock({
+				ok: true,
+				minecraftVersion: mc,
+				checkedAt: '2026-12-13T00:00:00Z',
+				source: 'mock',
+				loaders,
+			});
 		},
 		async getStorage() {
 			return { instances: 0, cache: 0, logs: 0, cacheDirectory: '', logDirectory: '' };
@@ -397,10 +480,12 @@ SG.createMockApi = function (delay) {
 		},
 		async getRemoteVersions() {
 			const installed = SG.mock.localVersions || [];
+			const availTable = SG.mock.loaderAvailability || {};
 			const list = (SG.mock.remoteVersions || []).map(v => ({
 				...v,
 				installed: installed.includes(v.id),
 				typeLabel: v.type === 'snapshot' ? '快照' : '正式版',
+				...(availTable[v.id] ? { loaders: availTable[v.id] } : {}),
 			}));
 			return this._mock(list);
 		},

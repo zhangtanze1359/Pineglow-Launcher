@@ -68,22 +68,167 @@ let dlTasks = emptySection();
 const dlRequests = { versions: 0, tasks: 0 };
 const dlPending = { versions: null, tasks: null };
 
+/* ---------------- T-66：加载器可用性一览（只读实时查询，不按日期预设） ---------------- */
+const LOADER_LIST = Object.freeze([
+	{ key: 'fabric', label: 'Fabric' },
+	{ key: 'forge', label: 'Forge' },
+	{ key: 'neoforge', label: 'NeoForge' },
+	{ key: 'quilt', label: 'Quilt' },
+	{ key: 'optifine', label: 'OptiFine' },
+]);
+const dlLoaderCache = new Map();     // versionId -> { status: 'loading'|'ready'|'error', data, error, gen }
+const dlLoaderExpanded = new Set();  // expanded versionIds
+let dlLoaderGen = 0;
+
+function classifyVersionChannel(v) {
+	if (!v || v.type !== 'snapshot') return 'release';
+	const id = String(v.id || '');
+	if (/-rc\d+/i.test(id)) return 'rc';
+	if (/-pre\d+/i.test(id)) return 'preview';
+	return 'snapshot';
+}
+
+function versionChannelLabel(channel) {
+	if (channel === 'rc') return t('dl.channel.rc');
+	if (channel === 'preview') return t('dl.channel.preview');
+	if (channel === 'snapshot') return t('dl.channel.snapshot');
+	return t('dl.channel.release');
+}
+
+function normalizeLoaderStatus(entry) {
+	if (!entry || typeof entry !== 'object') {
+		return { status: 'unavailable', latestBuild: '', buildCount: 0, reason: '', sourceMissing: false };
+	}
+	const rawStatus = String(entry.status || '').toLowerCase();
+	const status = (rawStatus === 'available' || rawStatus === 'preview' || rawStatus === 'unavailable' || rawStatus === 'error')
+		? rawStatus
+		: 'unavailable';
+	return {
+		status,
+		latestBuild: String(entry.latestBuild || '').trim(),
+		buildCount: Math.max(0, Number(entry.buildCount) || 0),
+		reason: String(entry.reason || '').trim(),
+		sourceMissing: !!entry.sourceMissing,
+	};
+}
+
+function loaderStatusLabel(status) {
+	if (status === 'available') return t('dl.loader.status.available');
+	if (status === 'preview') return t('dl.loader.status.preview');
+	if (status === 'error') return t('dl.loader.status.error');
+	return t('dl.loader.status.unavailable');
+}
+
+function loaderEvidenceText(info) {
+	if (info.status === 'available' || info.status === 'preview') {
+		return info.latestBuild ? t('dl.loader.buildEvidence', { build: info.latestBuild }) : loaderStatusLabel(info.status);
+	}
+	if (info.status === 'error') {
+		return info.reason || t('dl.loader.errorTitle');
+	}
+	return info.sourceMissing ? t('dl.loader.sourceMissing') : t('dl.loader.noBuildEvidence');
+}
+
+function loaderBadgeHtml(loader, rawEntry) {
+	const info = normalizeLoaderStatus(rawEntry);
+	const statusText = loaderStatusLabel(info.status);
+	const buildPart = (info.status === 'available' || info.status === 'preview') && info.latestBuild
+		? ` ${info.latestBuild}`
+		: '';
+	const evidence = loaderEvidenceText(info);
+	const tooltip = `${loader.label} · ${statusText} · ${evidence}`;
+	return `<span class="loader-avail-badge is-${esc(info.status)}" data-loader="${esc(loader.key)}" data-status="${esc(info.status)}" title="${esc(tooltip)}" aria-label="${esc(tooltip)}"><span class="loader-avail-name">${esc(loader.label)}</span><span class="loader-avail-state">${esc(statusText)}${buildPart ? `<code class="loader-avail-build">${esc(buildPart)}</code>` : ''}</span></span>`;
+}
+
+function resolveVersionLoaders(v) {
+	const cached = dlLoaderCache.get(v.id);
+	if (cached && cached.status === 'ready' && cached.data && cached.data.loaders) {
+		return cached.data.loaders;
+	}
+	if (v && v.loaders && typeof v.loaders === 'object') {
+		return v.loaders;
+	}
+	return null;
+}
+
+function loaderPanelHtml(v, cacheEntry) {
+	const channel = classifyVersionChannel(v);
+	const isPreviewChannel = channel !== 'release';
+	const inlineLoaders = v && v.loaders && typeof v.loaders === 'object' ? v.loaders : null;
+	const state = cacheEntry || (inlineLoaders ? { status: 'ready', data: { loaders: inlineLoaders }, error: null } : { status: 'loading', data: null, error: null });
+
+	let body = '';
+	if (state.status === 'loading') {
+		body = `<div class="loader-avail-loading">${esc(t('dl.loader.loading'))}</div>`;
+	} else if (state.status === 'error') {
+		body = `<div class="loader-avail-error" role="alert">
+			<span>${esc(t('dl.loader.errorTitle'))}${state.error ? '：' + esc(state.error) : ''}</span>
+			<button class="ui-button" type="button" data-loader-refresh="${esc(v.id)}">${esc(t('dl.retry'))}</button>
+		</div>`;
+	} else {
+		const loaders = (state.data && state.data.loaders) || {};
+		const cards = LOADER_LIST.map(loader => {
+			const info = normalizeLoaderStatus(loaders[loader.key]);
+			const statusText = loaderStatusLabel(info.status);
+			const evidence = loaderEvidenceText(info);
+			const countText = info.buildCount > 0 ? t('dl.loader.buildCount', { n: info.buildCount }) : '';
+			return `<div class="loader-avail-card is-${esc(info.status)}" data-loader-card="${esc(loader.key)}" data-status="${esc(info.status)}">
+				<div class="loader-avail-card-head">
+					<span class="loader-avail-card-name">${esc(loader.label)}</span>
+					<span class="loader-avail-pill is-${esc(info.status)}">${esc(statusText)}</span>
+				</div>
+				<div class="loader-avail-card-evidence">${esc(evidence)}</div>
+				${countText ? `<div class="loader-avail-card-meta">${esc(countText)}</div>` : ''}
+			</div>`;
+		}).join('');
+		body = `<div class="loader-avail-grid">${cards}</div>`;
+	}
+
+	return `<div class="version-loader-panel" data-loader-panel="${esc(v.id)}">
+		<div class="loader-avail-panel-head">
+			<span class="loader-avail-panel-title">${esc(t('dl.loader.panelTitle', { id: v.id }))}</span>
+			<span class="loader-avail-panel-note">${esc(t('dl.loader.liveNote'))}</span>
+			<button class="ui-button" type="button" data-loader-refresh="${esc(v.id)}">${esc(t('dl.loader.refresh'))}</button>
+		</div>
+		${isPreviewChannel ? `<div class="loader-avail-preview-hint">${esc(t('dl.loader.previewHint'))}</div>` : ''}
+		${body}
+	</div>`;
+}
+
 function versionRowHtml(v) {
 	const installed = v.installed;
+	const channel = classifyVersionChannel(v);
+	const expanded = dlLoaderExpanded.has(v.id);
+	const loaders = resolveVersionLoaders(v);
+	const badgesHtml = loaders
+		? `<div class="version-loaders-bar" role="list" aria-label="${esc(t('dl.loader.panelTitle', { id: v.id }))}">${LOADER_LIST.map(l => loaderBadgeHtml(l, loaders[l.key])).join('')}</div>`
+		: '';
+	const checkBtn = `<button class="ui-button version-loader-toggle" type="button" data-loader-check="${esc(v.id)}" aria-expanded="${expanded ? 'true' : 'false'}">${uiIcon('layers')}<span>${esc(expanded ? t('dl.loader.toggleHide') : t('dl.loader.toggle'))}</span></button>`;
 	const action = installed
-		? `<div class="version-actions" style="display:flex;align-items:center;gap:8px">
+		? `<div class="version-actions">
+			${checkBtn}
 			<button class="version-dl-btn installed" type="button" disabled>${esc(t('dl.installed'))}</button>
 			<button class="ui-button danger" type="button" data-delver="${esc(v.id)}">${esc(t('dl.delete'))}</button>
 		</div>`
-		: `<button class="version-dl-btn" type="button" data-dlver="${esc(v.id)}">${esc(t('dl.download'))}</button>`;
+		: `<div class="version-actions">
+			${checkBtn}
+			<button class="version-dl-btn" type="button" data-dlver="${esc(v.id)}">${esc(t('dl.download'))}</button>
+		</div>`;
+	const panel = expanded ? loaderPanelHtml(v, dlLoaderCache.get(v.id)) : '';
 	return `
-	<div class="version-row">
-		<div class="version-left">
-			<span class="version-id">${esc(v.id)}</span>
-			<span class="version-type ${v.type}">${v.type === 'snapshot' ? t('dl.snapshot') : t('dl.release')}</span>
-			<span class="version-date">${esc(v.releaseTime || '')}</span>
+	<div class="version-item" data-version-id="${esc(v.id)}" data-channel="${esc(channel)}">
+		<div class="version-row">
+			<div class="version-main">
+				<div class="version-left">
+					<span class="version-id">${esc(v.id)}</span>
+					<span class="version-type ${esc(v.type)} is-${esc(channel)}">${esc(versionChannelLabel(channel))}</span>
+					<span class="version-date">${esc(v.releaseTime || '')}</span>
+				</div>
+				${badgesHtml}
+			</div>
+			${action}
 		</div>
-		${action}
+		${panel}
 	</div>`;
 }
 function fmtBytes(n) {
@@ -212,9 +357,37 @@ function refreshDownloads(view) {
 function leaveDownloads() {
 	dlRequests.versions++;
 	dlRequests.tasks++;
+	dlLoaderGen++;
 	dlPending.versions = null;
 	dlPending.tasks = null;
 	stopTasksPoller();
+}
+
+async function loadLoaderAvailability(view, versionId, forceRefresh) {
+	const id = String(versionId || '').trim();
+	if (!id) return false;
+	const existing = dlLoaderCache.get(id);
+	if (!forceRefresh && existing && (existing.status === 'ready' || existing.status === 'loading')) {
+		return true;
+	}
+	const gen = ++dlLoaderGen;
+	dlLoaderCache.set(id, { status: 'loading', data: null, error: null, gen });
+	if (view) paintSection(view, 'versions');
+	try {
+		if (!SG.api || typeof SG.api.getLoaderAvailability !== 'function') {
+			throw new Error('getLoaderAvailability unavailable');
+		}
+		const data = await SG.api.getLoaderAvailability(id);
+		const cur = dlLoaderCache.get(id);
+		if (!cur || cur.gen !== gen || (view && _currentView() !== 'downloads')) return false;
+		dlLoaderCache.set(id, { status: 'ready', data, error: null, gen });
+	} catch (error) {
+		const cur = dlLoaderCache.get(id);
+		if (!cur || cur.gen !== gen || (view && _currentView() !== 'downloads')) return false;
+		dlLoaderCache.set(id, { status: 'error', data: null, error: (error && error.message) || String(error), gen });
+	}
+	if (view) paintSection(view, 'versions');
+	return true;
 }
 
 /* ---------------- N10-01/N10-02：下载任务轻轮询 ----------------
@@ -391,6 +564,35 @@ function bindDownloads(view) {
 function bindVersionList(view, list) {
 	list.querySelectorAll('[data-dl-retry]').forEach(button => button.addEventListener('click', () => {
 		return reloadSection(view, 'versions', button);
+	}));
+	list.querySelectorAll('[data-loader-check]').forEach(button => button.addEventListener('click', () => {
+		const id = button.dataset.loaderCheck;
+		if (!id) return;
+		if (dlLoaderExpanded.has(id)) {
+			dlLoaderExpanded.delete(id);
+			paintSection(view, 'versions');
+			return;
+		}
+		dlLoaderExpanded.add(id);
+		const ver = (dlVersions.items || []).find(x => x.id === id);
+		const hasInline = !!(ver && ver.loaders && typeof ver.loaders === 'object');
+		const cached = dlLoaderCache.get(id);
+		if (cached && cached.status === 'ready') {
+			paintSection(view, 'versions');
+			return;
+		}
+		if (hasInline) {
+			dlLoaderCache.set(id, { status: 'ready', data: { minecraftVersion: id, loaders: ver.loaders }, error: null, gen: dlLoaderGen });
+			paintSection(view, 'versions');
+			return;
+		}
+		return loadLoaderAvailability(view, id, false);
+	}));
+	list.querySelectorAll('[data-loader-refresh]').forEach(button => button.addEventListener('click', () => {
+		const id = button.dataset.loaderRefresh;
+		if (!id) return;
+		dlLoaderExpanded.add(id);
+		return loadLoaderAvailability(view, id, true);
 	}));
 	list.querySelectorAll('[data-delver]').forEach(button => button.addEventListener('click', () => {
 		return deleteLocalVersion(view, button);
@@ -677,11 +879,30 @@ SG.downloads = {
 		leaveDownloads();
 		dlVersions = emptySection();
 		dlTasks = emptySection();
+		dlLoaderCache.clear();
+		dlLoaderExpanded.clear();
 	},
 	// launcher.js 启动时注入基础设施（toast / currentView / navigationCounts），单向
 	__wire: wire,
 	// 纯函数区（无 DOM / 无网络 / 无状态）：供 node:test 直接断言
-	core: { versionRowHtml, dlTaskHtml, dlSourceErrorHtml, dlTasksErrorHtml, downloadsPageHtml, esc, uiIcon, fmtBytes, fmtEta, dlTaskMetaHtml },
+	core: {
+		LOADER_LIST,
+		classifyVersionChannel,
+		versionChannelLabel,
+		normalizeLoaderStatus,
+		loaderBadgeHtml,
+		loaderPanelHtml,
+		versionRowHtml,
+		dlTaskHtml,
+		dlSourceErrorHtml,
+		dlTasksErrorHtml,
+		downloadsPageHtml,
+		esc,
+		uiIcon,
+		fmtBytes,
+		fmtEta,
+		dlTaskMetaHtml,
+	},
 };
 
 if (typeof module === 'object' && module.exports) module.exports = SG.downloads.core;
