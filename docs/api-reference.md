@@ -35,7 +35,7 @@
 ### 系统
 <!-- API-TABLE-BEGIN -->
 > 口径说明：下表由 `scripts/gen-api-reference.cjs` 从
-> `LocalApiService.Routing.cs` 的 `ApiRoute` 登记逐条派生（2026-12-12 实测 123 条），"用途"列沿用旧文档可匹配行的描述、新端点暂用代码里的业务意图。
+> `LocalApiService.Routing.cs` 的 `ApiRoute` 登记逐条派生（2026-12-13 实测 124 条），"用途"列沿用旧文档可匹配行的描述、新端点暂用代码里的业务意图。
 > 参数段按位置标注（`{p2}` = 第 2 段，handlers 里即 `s[2]`）；以 `/…` 结尾的是区间兜底路由。
 >
 ### 系统
@@ -78,6 +78,7 @@
 | `/api/instances/{p2}/duplicate` | POST | 复制实例配置 |
 | `/api/instances/{p2}/export` | GET | 导出实例 |
 | `/api/instances/{p2}/export-script` | GET | 导出启动脚本 |
+| `/api/instances/{p2}/graphics-api/prefer-opengl` | POST | 切图形 API 到 Prefer OpenGL（T-64） |
 | `/api/instances/{p2}/install-loader` | POST | 给实例安装加载器 |
 | `/api/instances/{p2}/launch` | POST | 启动游戏 |
 | `/api/instances/{p2}/mods` | GET | Mod 列表 |

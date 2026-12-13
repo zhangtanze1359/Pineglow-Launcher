@@ -111,7 +111,8 @@ public static partial class LocalApiService
 		CrashAnalysis rule;
 		try
 		{
-			rule = CrashAnalyzerService.Analyze(gameDir, exitCode);
+			// T-64：带上实例版本，让 26.4 图形 API 归因能命中（含 inheritsFrom 解析）
+			rule = CrashAnalyzerService.Analyze(gameDir, exitCode, instance.MinecraftVersion);
 		}
 		catch
 		{
@@ -242,6 +243,13 @@ public static partial class LocalApiService
 					}
 				},
 				rule = new { summary = rule.Summary, suggestions = rule.Suggestions },
+				// T-64：命中 26.4 图形 API 归因时前端渲染「切到 Prefer OpenGL」按钮（走代改端点）
+				graphicsApi = rule.GraphicsApiCurrent == null ? null : new
+				{
+					current = rule.GraphicsApiCurrent,
+					canFix = true,
+					fixPath = "/api/instances/" + instanceId + "/graphics-api/prefer-opengl"
+				},
 				mods = new
 				{
 					mods.EnabledCount,

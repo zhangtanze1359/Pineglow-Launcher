@@ -62,6 +62,9 @@ public static class PrelaunchIssueCodes
 	/// <summary>VulkanMod 与 Iris/光影同时存在：Vulkan 渲染器下光影通常直接崩溃。</summary>
 	public const string RendererVulkanShaderConflict = "renderer.vulkan-shader-conflict";
 
+	/// <summary>T-64：26.4 默认 Vulkan 且崩溃后不自动降级；Iris/光影在 Vulkan 下静默不渲染。</summary>
+	public const string RendererGraphicsApi264 = "renderer.graphics-api-26.4";
+
 	/// <summary>全部已知问题码。测试用它做「新增问题码必须登记」的门槛。</summary>
 	public static readonly string[] All =
 	{
@@ -73,6 +76,7 @@ public static class PrelaunchIssueCodes
 		DiskLowSpace,
 		MemoryNearLimit,
 		RendererVulkanShaderConflict,
+		RendererGraphicsApi264,
 	};
 }
 
@@ -96,7 +100,10 @@ public static class PrelaunchActions
 	/// <summary>禁用 VulkanMod（回到 OpenGL 渲染路径）。</summary>
 	public const string DisableVulkanMod = "disable-vulkanmod";
 
-	public static readonly string[] All = { InstallVersion, SelectJava, OpenInstanceSettings, DisableVulkanMod };
+	/// <summary>T-64：一键把 options.txt 的图形 API 切到 Prefer OpenGL（后端代改，带备份）。</summary>
+	public const string FixGraphicsApi = "fix-graphics-api";
+
+	public static readonly string[] All = { InstallVersion, SelectJava, OpenInstanceSettings, DisableVulkanMod, FixGraphicsApi };
 }
 
 /// <summary>
@@ -122,6 +129,12 @@ public sealed record PrelaunchFacts(
 
 	/// <summary>是否检测到 Iris/Oculus/OptiFine 或 shaderpacks 内容。</summary>
 	public bool HasShaderMod { get; init; }
+
+	/// <summary>T-64：目标版本（含继承链）是否为 26.4 家族。</summary>
+	public bool Is26Dot4Target { get; init; }
+
+	/// <summary>T-64：options.txt 图形 API 归一化值（default / vulkan / opengl）；空 = 未知/无此行。</summary>
+	public string GraphicsApiKind { get; init; } = string.Empty;
 
 	public const long LowDiskThresholdBytes = 512L * 1024 * 1024;
 
@@ -216,6 +229,23 @@ public static class PrelaunchCheckEvaluator
 				$"检测到 VulkanMod（{facts.VulkanModFile}）与 Iris/光影同时启用。Vulkan 渲染器下光影通常直接崩溃，建议先禁用 VulkanMod 回到 OpenGL。",
 				PrelaunchActions.DisableVulkanMod,
 				"禁用 VulkanMod（回到 OpenGL）"));
+		}
+
+		// T-64：26.4 默认 Vulkan 且崩溃后不再自动降级；Iris/光影在 Vulkan 下静默不渲染。
+		// 软提示不拦截启动：装了光影、或 options 图形 API 为 Default/Vulkan 时提醒切 Prefer OpenGL。
+		if (facts.Is26Dot4Target && (facts.HasShaderMod || facts.GraphicsApiKind is "default" or "vulkan"))
+		{
+			string current = facts.GraphicsApiKind switch
+			{
+				"default" => "Default",
+				"vulkan" => "Vulkan",
+				_ => "未设置（26.4 默认 Vulkan）"
+			};
+			issues.Add(PrelaunchIssue.Warning(
+				PrelaunchIssueCodes.RendererGraphicsApi264,
+				$"检测到 26.4 且图形 API 为 {current}：Iris/光影在 Vulkan 下会静默不渲染，须切到 Prefer OpenGL 才会生效。",
+				PrelaunchActions.FixGraphicsApi,
+				"切到 Prefer OpenGL"));
 		}
 
 		return issues;
