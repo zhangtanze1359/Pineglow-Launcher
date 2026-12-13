@@ -90,9 +90,9 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：68 张卡；`done` 62、`in_progress` 1（T-70）、`planned` 1（T-69 伞卡）、`review` 0、`blocked` 0、`backlog` 4（T-64/T-65/T-66/T-71）。整体卡片进度 62/68（91%）。
+统计：68 张卡；`done` 63、`in_progress` 1（T-71）、`planned` 1（T-69 伞卡）、`review` 0、`blocked` 0、`backlog` 3（T-64/T-65/T-66）。整体卡片进度 63/68（93%）。
 
-> **整体进度（v1.3/UI 质量阶段）**：阶段共 6 项（T-67 审计 → T-59 → T-64 → T-65 → T-66 → 视觉/交互打磨批），已完成 2/6，T-70 进行中。
+> **整体进度（v1.3/UI 质量阶段）**：阶段共 6 项（T-67 审计 → T-59 → T-64 → T-65 → T-66 → 视觉/交互打磨批），已完成 2/6，T-71 进行中；审计附带 T-70 token 漂移已修复完成。
 > ███████░░░░░░░░░░░░░ 33%（2/6 项完成；上一阶段 v1.2.0 已发布）
 >
 > | # | 阶段工作 | 卡 | 状态 |
@@ -102,7 +102,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 > | 3 | 26.4 渲染兼容（Vulkan/Iris/OpenGL 一键回退） | T-64 | backlog |
 > | 4 | Java 版本不足提示（26.4 需 25） | T-65 | backlog |
 > | 5 | 加载器可用性一览 | T-66 | backlog |
-> | 6 | 视觉收敛 + 交互打磨批（token/圆角/图标、加载/错误/空态统一） | T-69 子批 | planned |
+> | 6 | 视觉收敛 + 交互打磨批（token/圆角/图标、加载/错误/空态统一） | T-71/T-69 子批 | in_progress |
 >
 > 注：T-69 为阶段伞卡，不计入分母。历史完成数以「统计」行卡数口径为准。
 
@@ -278,8 +278,8 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | 2026-12-13 04:05 | L0 | ThemeFraming+T-68 完成合入 `9b5f53c`：Linux 分包读/断连重连、唯一镜像名；本机定向 10/10；qa 复验 F1/F2、L5 刷基线 |
 | 2026-12-13 13:13 | L0 | v1.2.0 发布完成（attempt 2）：tag 2a8d649、exe 53,691,873 B sha c95a15bf…；CDN 200 ETag 673f8a04…；Gitee 1.2.0 同 sha；consistency/mirror --full exit 0 |
 | T-69 | 下一阶段（UI 质量与交互）：按 phase-ui-quality-v1.3 方案排期 T-67→T-59→T-64→T-65→T-66→视觉收敛→交互打磨批 | ui/build | planned | 三门全绿 + qa 真机复验；发版另行授权 | docs/design/phase-ui-quality-v1.3.md |
-| T-70 | 主题 token 漂移修复：后端 DeriveTokens 补齐至与前端预览 69 token 同口径，移除 --input-bg/--log-bg 死键，预览=应用=冷启逐字一致 | build | in_progress | apply 响应 tokens 覆盖全部高频消费 token；T-62 同款真机复验预览/冷启一致 | T-67 审计 §2.3 |
-| T-71 | 视觉收敛批：圆角单基底 10px 梯队、字号7档/字重3档、字体死声明清理、backdrop-filter 压减、Lucide 本地子集 icons.js | ui | backlog | css-tokens 133 保持绿；无 CDN 依赖；真机抽查无掉帧/无错位 | T-67 审计 §3-§6 |
+| T-70 | 主题 token 漂移修复：后端 DeriveTokens 补齐至与前端预览 69 token 同口径，移除 --input-bg/--log-bg 死键，预览=应用=冷启逐字一致 | build | done | 后端扩至 72 键与前端白名单对齐（4 个 bg 键由前端补、backgroundUrl 分离，Lead 裁定保持）；`143773e` 合入 `d0a7e2e`，主题组 29/29、全量 1734/1734 | T-67 审计 §2.3 |
+| T-71 | 视觉收敛批：圆角单基底 10px 梯队、字号7档/字重3档、字体死声明清理、backdrop-filter 压减、Lucide 本地子集 icons.js | ui | in_progress | css-tokens 133 保持绿；无 CDN 依赖；真机抽查无掉帧/无错位 | T-67 审计 §3-§6 |
 | 2026-12-13 13:30 | L0 | 下一阶段方案定稿：`docs/design/phase-ui-quality-v1.3.md`（审计先行→T-59/T-64/T-65/T-66→视觉与交互打磨）；开 T-69 伞卡 |
 | 2026-12-13 04:35 | L0 | Gitee 清单恢复：sync run 49021692437 POST 重建 1.1.1 并读回（sha d10ae57d…），mirror 并发竞态已由 concurrency 组（c445ec6）堵住；v1.2.0 待 COS 充值后 rerun |
 | 2026-12-13 04:25 | L0 | v1.2.0 Release 失败：COS 账户欠费 HTTP 451（存量 v1.1.x 读不受影响）；下游无资产不回滚、tag 保留；已手动恢复 Gitee 1.1.1 清单 run 49021692437；充值+加 concurrency 后 rerun |
