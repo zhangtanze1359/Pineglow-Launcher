@@ -141,6 +141,7 @@ function renderEmptyState(kind, data, errorMessage) {
 	if (kind === 'error') {
 		return '<div class="log-empty is-error" data-log-state="error">' +
 			'<b>' + esc(t('logs.loadFailed') + (errorMessage || t('common.unknownError'))) + '</b>' +
+			'<p>' + esc(t('logs.loadFailedDesc')) + '</p>' +
 			'<div class="log-empty-actions">' +
 			'<button class="modal-btn primary" id="logViewerRetry" type="button">' + esc(t('logs.retry')) + '</button>' +
 			'<button class="modal-btn ghost" id="logViewerEmptyOpenDir" type="button">' + D.uiIcon('folder') + esc(t('logs.openDir')) + '</button>' +
@@ -180,7 +181,8 @@ function renderEmptyState(kind, data, errorMessage) {
 		'<b>' + esc(t('logs.noMatchTitle')) + '</b>' +
 		'<p>' + esc(t('logs.noMatchDesc')) + '</p>' +
 		'<div class="log-empty-actions">' +
-		'<button class="modal-btn ghost" id="logViewerClearFilters" type="button">' + esc(t('logs.clearFilters')) + '</button>' +
+		'<button class="modal-btn primary" id="logViewerClearFilters" type="button">' + esc(t('logs.clearFilters')) + '</button>' +
+		'<button class="modal-btn ghost" id="logViewerEmptyOpenDir" type="button">' + D.uiIcon('folder') + esc(t('logs.openDir')) + '</button>' +
 		'</div></div>';
 }
 

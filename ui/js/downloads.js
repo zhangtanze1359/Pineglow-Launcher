@@ -32,6 +32,7 @@ let _currentView = () => null;
 let _navigationCounts = null;
 let _refreshState = () => {};
 let _getSelectedInstanceId = () => '';
+let _confirm = (msg) => (typeof root.confirm === 'function' ? root.confirm(msg) : true);
 
 function wire(deps) {
 	if (!deps) return;
@@ -44,6 +45,7 @@ function wire(deps) {
 	// N10-01：当前选中实例 id（下载完成后服务端自动关联该实例）
 	if (typeof deps.getSelectedInstanceId === 'function') _getSelectedInstanceId = deps.getSelectedInstanceId;
 	if (typeof deps.goTo === 'function') _goTo = deps.goTo;
+	if (typeof deps.confirm === 'function') _confirm = deps.confirm;
 	startPillPoller();
 }
 
@@ -162,13 +164,17 @@ function loaderPanelHtml(v, cacheEntry) {
 		body = `<div class="loader-avail-loading">${esc(t('dl.loader.loading'))}</div>`;
 	} else if (state.status === 'error') {
 		body = `<div class="loader-avail-error" role="alert">
-			<span>${esc(t('dl.loader.errorTitle'))}${state.error ? '：' + esc(state.error) : ''}</span>
+			<div>
+				<div>${esc(t('dl.loader.errorTitle'))}${state.error ? '：' + esc(state.error) : ''}</div>
+				<div class="loader-avail-card-meta">${esc(t('dl.loader.errorDesc'))}</div>
+			</div>
 			<button class="ui-button" type="button" data-loader-refresh="${esc(v.id)}">${esc(t('dl.retry'))}</button>
 		</div>`;
 	} else {
 		const loaders = (state.data && state.data.loaders) || {};
-		const cards = LOADER_LIST.map(loader => {
-			const info = normalizeLoaderStatus(loaders[loader.key]);
+		const normalized = LOADER_LIST.map(loader => ({ loader, info: normalizeLoaderStatus(loaders[loader.key]) }));
+		const allUnavailable = normalized.every(x => x.info.status === 'unavailable');
+		const cards = normalized.map(({ loader, info }) => {
 			const statusText = loaderStatusLabel(info.status);
 			const evidence = loaderEvidenceText(info);
 			const countText = info.buildCount > 0 ? t('dl.loader.buildCount', { n: info.buildCount }) : '';
@@ -181,7 +187,10 @@ function loaderPanelHtml(v, cacheEntry) {
 				${countText ? `<div class="loader-avail-card-meta">${esc(countText)}</div>` : ''}
 			</div>`;
 		}).join('');
-		body = `<div class="loader-avail-grid">${cards}</div>`;
+		const emptyNote = allUnavailable
+			? `<div class="loader-avail-card-meta" data-loader-all-unavailable="1">${esc(t('dl.loader.allUnavailableHint'))}</div>`
+			: '';
+		body = `${emptyNote}<div class="loader-avail-grid">${cards}</div>`;
 	}
 
 	return `<div class="version-loader-panel" data-loader-panel="${esc(v.id)}">
@@ -635,7 +644,7 @@ function bindVersionList(view, list) {
 async function deleteLocalVersion(view, button) {
 	const id = button.dataset.delver;
 	if (!id || button.disabled) return;
-	if (!confirm(t('dl.deleteVersionConfirm', { id }))) return;
+	if (!_confirm(t('dl.deleteVersionConfirm', { id }))) return;
 	button.disabled = true;
 	try {
 		let result;
@@ -644,7 +653,7 @@ async function deleteLocalVersion(view, button) {
 		} catch (error) {
 			if (error && error.status === 409 && error.payload && error.payload.code === 'version_in_use') {
 				const names = (error.payload.instances || []).map(x => x.name || x.id).filter(Boolean).join('、');
-				if (!confirm(t('dl.deleteVersionInUse', { names }))) return;
+				if (!_confirm(t('dl.deleteVersionInUse', { names }))) return;
 				result = await SG.api.deleteVersion(id, true);
 			} else {
 				throw error;
@@ -684,8 +693,12 @@ function bindTaskList(view, list) {
 			else if (action === 'retry') await SG.api.retryDownload(id);
 			await reloadSection(view, 'tasks');
 		} catch (error) {
-			_toast(t('dl.taskActionFailed') + (error.message || t('common.unknownError')));
-			button.disabled = false;
+			const reason = (error && error.payload && (error.payload.message || error.payload.error))
+				|| (error && error.message) || t('common.unknownError');
+			_toast(t('dl.taskActionFailed') + reason);
+		} finally {
+			// T-74：无论 reloadSection 是否跳过重绘，都必须复位 disabled，绝不永久锁死按钮。
+			if (button.isConnected !== false) button.disabled = false;
 		}
 	}));
 }

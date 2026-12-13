@@ -905,6 +905,15 @@ SG.createMockApi = function (delay) {
 				message: '已切换为 Prefer OpenGL（已备份 options.txt.bak）。',
 			});
 		},
+		async installRequiredJava(instanceId) {
+			return this._mock({
+				ok: true,
+				instanceId: instanceId || '',
+				requiredMajor: 21,
+				javaPath: 'C:/mock/jdk-21/bin/javaw.exe',
+				versionMajor: 21,
+			});
+		},
 		async deleteServer(serverId) {
 			const idx = SG.mock.servers.findIndex(x => x.id === serverId);
 			if (idx >= 0) SG.mock.servers.splice(idx, 1);

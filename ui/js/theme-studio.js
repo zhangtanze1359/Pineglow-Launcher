@@ -1222,8 +1222,9 @@ function open(options) {
 			listLoaded = false;
 			syncToolbar();
 			if (body) {
-				body.innerHTML = '<div class="theme-empty-cta is-error"><b>' + esc(t('common.loadFailed') + mapThemeError(e)) + '</b>' +
-					'<button class="modal-btn ghost" id="themeBtnReload" type="button">' + esc(t('dl.retry')) + '</button></div>';
+				body.innerHTML = '<div class="theme-empty-cta is-error" data-theme-error="true"><b>' + esc(t('common.loadFailed') + mapThemeError(e)) + '</b>' +
+					'<p>' + esc(t('theme.loadFailedDesc')) + '</p>' +
+					'<button class="modal-btn primary" id="themeBtnReload" type="button">' + esc(t('dl.retry')) + '</button></div>';
 				const reload = body.querySelector('#themeBtnReload');
 				if (reload) reload.onclick = () => void loadProfiles();
 			}

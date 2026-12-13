@@ -1574,6 +1574,13 @@ SG.api = (() => {
 				: '/api/instances/' + encodeURIComponent(instanceId || '') + '/graphics-api/prefer-opengl';
 			return await _req(safePath, { method: 'POST' });
 		},
+		/** T-65 / T-74：自动下载目标要求的 Java 主版本并应用到本实例（POST 无 body，长操作不设 15s 超时）。 */
+		async installRequiredJava(instanceId) {
+			return await _req('/api/instances/' + encodeURIComponent(instanceId || '') + '/java/install-required', {
+				method: 'POST',
+				timeoutMs: 0,
+			});
+		},
 		async deleteServer(serverId) {
 			await _post('/api/servers/' + encodeURIComponent(serverId) + '/delete', {});
 			return { ok: true };
