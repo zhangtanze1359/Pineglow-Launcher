@@ -90,10 +90,10 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：71 张卡；`done` 67、`in_progress` 3（T-66、T-73、T-74）、`planned` 1（T-69 伞卡）、`review` 0、`blocked` 0、`backlog` 0。整体卡片进度 67/71（94%）。
+统计：71 张卡；`done` 69、`in_progress` 1（T-74）、`planned` 1（T-69 伞卡）、`review` 0、`blocked` 0、`backlog` 0。整体卡片进度 69/71（97%）。
 
-> **整体进度（v1.3/UI 质量阶段）**：阶段共 6 项（T-67 审计 → T-59 → T-64 → T-65 → T-66 → 视觉/交互打磨批），已完成 4/6（T-67、T-59、T-64、T-65），T-66 剩后端在途、交互批进行中；审计附带 T-70 token 漂移已修复完成。
-> █████████████░░░░░░░ 67%（4/6 项完成；上一阶段 v1.2.0 已发布）
+> **整体进度（v1.3/UI 质量阶段）**：阶段共 6 项（T-67 审计 → T-59 → T-64 → T-65 → T-66 → 视觉/交互打磨批），已完成 5/6（T-67、T-59、T-64、T-65、T-66），仅剩交互打磨批 T-74 进行中；审计附带 T-70 token 漂移已修复完成。
+> █████████████████░░░ 83%（5/6 项完成；上一阶段 v1.2.0 已发布）
 >
 > | # | 阶段工作 | 卡 | 状态 |
 > |---|---|---|---|
@@ -101,7 +101,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 > | 2 | 多宿主 P2（News 缓存、MirrorHelper 按 host） | T-59 | done |
 > | 3 | 26.4 渲染兼容（Vulkan/Iris/OpenGL 一键回退） | T-64 | done |
 > | 4 | Java 版本不足提示（26.4 需 25） | T-65 | done |
-> | 5 | 加载器可用性一览 | T-66 | in_progress（前端✅，后端 T-73） |
+> | 5 | 加载器可用性一览 | T-66 | done |
 > | 6 | 视觉收敛 + 交互打磨批（token/圆角/图标、加载/错误/空态统一） | T-71/T-69 子批 | in_progress（视觉收敛 T-71 已完成，交互批待排） |
 >
 > 注：T-69 为阶段伞卡，不计入分母。历史完成数以「统计」行卡数口径为准。
@@ -270,7 +270,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | 2026-12-13 03:10 | L0 | T-62 真机验收完成（5dbbbe9）：创建/冷启恢复/哈希三方/损坏回退全过；F1 会话卡死、F2 首入竞态转 T-63，F3/F4/F5 纸面订正；T-05 三卡收口 |
 | T-64 | 26.4 渲染兼容：26.4+Vulkan 默认/Iris 提示 Prefer OpenGL、崩溃一键切 OpenGL（代改 options.txt）、图形设置跟随原版 options | build | done | 后端 `9ac4321` + 前端接线 T-72 `8e8b615` 均已合入（`119b7db`）；30 条后端新测、5 例前端测试；全量 1764 | 市场调研 12-12 |
 | T-65 | Java 版本不足提示：已装 Java < 目标要求（如 26.4 需 25）时提示更新/自动更新 | build | done | `java.too-old` 软提示+install-required-java 动作，自动下载正确主版本并 pin 实例（T-28手选不变）；`0d2d96e` 合入 `dfe64aa`，新增10条、全量 1774/1774；端点成功路径未做真实下载集成测（诚实标注） | 市场调研 12-09 |
-| T-66 | 加载器可用性一览：按游戏版本标注各加载器当前状态，RC/快照同等展示 | ui | in_progress | piston-meta 实时为准，不按日期预设；只展示不自动装 RC | 市场调研 12-10 |
+| T-66 | 加载器可用性一览：按游戏版本标注各加载器当前状态，RC/快照同等展示 | ui | done | 前端 `dc61e3e` + 后端聚合端点 T-73 `983e8a2` 均已合入（清单 126）；五加载器三态、单源隔离、OptiFine 官网清单、Stable 对齐 | 市场调研 12-10 |
 | T-67 | UI 基底审计：daisyUI 引入方式（类名/token/圆角碰撞）、Lucide 本地化与离线兜底；结论前不改三层 CSS | ui | done | 审计 `6f5fea0` 已合入：daisyUI 整库不引入仅借片段；Lucide 本地子集；圆角单基底 10px；字体保留系统栈；框架保留纯HTML（Lead 裁定，见 phase 方案 §7） | UI 清单 v4 |
 | T-68 | UpdateApplyScriptPathTests 两条在真实启动器进程下假失败：改用唯一镜像名（仿 pgt54blk*），不依赖本机进程状态 | build | done | 关掉用户进程也能稳定绿；本机有人开启动器时不因镜像名被占而红 | T-63 全量 1726/2 |
 | 2026-12-13 03:55 | L0 | T-63 前端完成合入 `8d90a48`（真因是 onThemeChanged→goTo 误销毁抽屉闭包，非 fetch 挂起；_req 15s 超时、F2 竞态修复，前端 615）；CI 仅 ThemeFramingTests 在 Ubuntu 红，交 build 修探针读逻辑 |
@@ -280,7 +280,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-69 | 下一阶段（UI 质量与交互）：按 phase-ui-quality-v1.3 方案排期 T-67→T-59→T-64→T-65→T-66→视觉收敛→交互打磨批 | ui/build | planned | 三门全绿 + qa 真机复验；发版另行授权 | docs/design/phase-ui-quality-v1.3.md |
 | T-72 | T-64 前端接线：启动检查 fix-graphics-api 动作按钮、诊断抽屉一键切 OpenGL（graphicsApi 字段）、i18n 新键与前端测试 | ui | done | 启动检查与诊断抽屉双入口接线（fixPath 白名单校验、POST无body）；`8e8b615` 合入 `119b7db`，inventory 632、css/closure 绿 | T-64 后端 `9ac4321` |
 | T-74 | 交互打磨批：T-65 的 javaTooOld 动作渲染与 i18n 双键补齐；统一加载/错误/空态与危险确认（下载/日志/设置抽屉）；长列表与日志性能抽查 | ui | in_progress | 慢操作超时可重试不永久disabled；删除类确认统一；三门保持绿 | phase-ui-quality-v1.3 §3 |
-| T-73 | 加载器可用性后端：聚合端点 GET /api/loaders/availability（五加载器三态+单源隔离+缓存）、OptiFine 清单接入、Forge/NeoForge Stable 修正 | build | in_progress | 契约与前端 T-66 逐项对齐（status 四枚举、latestBuild/stable/buildCount/reason）；清单同步 | T-66 前端 `dc61e3e` |
+| T-73 | 加载器可用性后端：聚合端点 GET /api/loaders/availability（五加载器三态+单源隔离+缓存）、OptiFine 清单接入、Forge/NeoForge Stable 修正 | build | done | GET /api/loaders/availability（五源并发+单源隔离+4分钟缓存）、OptiFine 官网清单接入、Stable 标签判定；`983e8a2` 合入 `c31f0f8`，新增18条；主线复验全量 1793/1793 | T-66 前端 `dc61e3e` |
 | T-70 | 主题 token 漂移修复：后端 DeriveTokens 补齐至与前端预览 69 token 同口径，移除 --input-bg/--log-bg 死键，预览=应用=冷启逐字一致 | build | done | 后端扩至 72 键与前端白名单对齐（4 个 bg 键由前端补、backgroundUrl 分离，Lead 裁定保持）；`143773e` 合入 `d0a7e2e`，主题组 29/29、全量 1734/1734 | T-67 审计 §2.3 |
 | T-71 | 视觉收敛批：圆角单基底 10px 梯队、字号7档/字重3档、字体死声明清理、backdrop-filter 压减、Lucide 本地子集 icons.js | ui | done | 三批合入 `1e059ba`：圆角 240 字面量清零、backdrop 28→3、字体统一系统栈字号7档字重3档、icons.js 本地子集+守卫；inventory 619、css-tokens 131 token PASS、closure PASS | T-67 审计 §3-§6 |
 | 2026-12-13 13:30 | L0 | 下一阶段方案定稿：`docs/design/phase-ui-quality-v1.3.md`（审计先行→T-59/T-64/T-65/T-66→视觉与交互打磨）；开 T-69 伞卡 |
