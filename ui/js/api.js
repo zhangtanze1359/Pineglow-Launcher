@@ -1567,6 +1567,13 @@ SG.api = (() => {
 				gameDir: data.gameDir || '',
 			};
 		},
+		/** T-64 / T-72：一键将实例 options.txt 图形 API 切到 Prefer OpenGL（POST 无 body）。 */
+		async fixGraphicsApiPreferOpenGl(instanceId, fixPath) {
+			const safePath = (typeof fixPath === 'string' && /^\/api\/instances\/[^/?#]+\/graphics-api\/prefer-opengl$/.test(fixPath.trim()))
+				? fixPath.trim()
+				: '/api/instances/' + encodeURIComponent(instanceId || '') + '/graphics-api/prefer-opengl';
+			return await _req(safePath, { method: 'POST' });
+		},
 		async deleteServer(serverId) {
 			await _post('/api/servers/' + encodeURIComponent(serverId) + '/delete', {});
 			return { ok: true };
