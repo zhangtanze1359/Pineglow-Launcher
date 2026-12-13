@@ -25,6 +25,7 @@ const I18N_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'i18n.js'), 'utf8');
 const LAUNCHER_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'launcher.js'), 'utf8');
 const NEWS_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'news.js'), 'utf8');
 const DOWNLOADS_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'downloads.js'), 'utf8');
+const ICONS_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'icons.js'), 'utf8');
 const SKINVIS_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'skin-visuals.js'), 'utf8');
 const SKINS_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'skins.js'), 'utf8');
 const CONTENT_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'content.js'), 'utf8');
@@ -494,7 +495,7 @@ test('Gate V2 RED-G2: __aiDiagnostics is undefined in production runtime (withou
 	vm.runInContext(API_JS, sandbox, { filename: 'api.js' });
 	vm.runInContext(NEWS_JS, sandbox, { filename: 'news.js', timeout: 8000 });
 	vm.runInContext(DOWNLOADS_JS, sandbox, { filename: 'downloads.js' });
-	vm.runInContext(SKINVIS_JS, sandbox, { filename: 'skin-visuals.js' });
+	vm.runInContext(ICONS_JS, sandbox, { filename: 'icons.js' }); vm.runInContext(SKINVIS_JS, sandbox, { filename: 'skin-visuals.js' });
 	vm.runInContext(SKINS_JS, sandbox, { filename: 'skins.js' });
 	vm.runInContext(CONTENT_JS, sandbox, { filename: 'content.js' });
 	vm.runInContext(SETTINGS_JS, sandbox, { filename: 'settings.js' });
@@ -786,7 +787,7 @@ function loadRealLauncher(ctx) {
 	vm.runInContext(API_JS, sandbox, { filename: 'api.js' });
 	vm.runInContext(NEWS_JS, sandbox, { filename: 'news.js', timeout: 8000 });
 	vm.runInContext(DOWNLOADS_JS, sandbox, { filename: 'downloads.js' });
-	vm.runInContext(SKINVIS_JS, sandbox, { filename: 'skin-visuals.js' });
+	vm.runInContext(ICONS_JS, sandbox, { filename: 'icons.js' }); vm.runInContext(SKINVIS_JS, sandbox, { filename: 'skin-visuals.js' });
 	vm.runInContext(SKINS_JS, sandbox, { filename: 'skins.js' });
 	vm.runInContext(CONTENT_JS, sandbox, { filename: 'content.js' });
 	vm.runInContext(SETTINGS_JS, sandbox, { filename: 'settings.js' });

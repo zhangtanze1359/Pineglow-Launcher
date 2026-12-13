@@ -27,6 +27,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const LAUNCHER_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'launcher.js'), 'utf8');
 const NEWS_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'news.js'), 'utf8');
 const DOWNLOADS_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'downloads.js'), 'utf8');
+const ICONS_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'icons.js'), 'utf8');
 const SKINVIS_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'skin-visuals.js'), 'utf8');
 const SKINS_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'skins.js'), 'utf8');
 const CONTENT_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'content.js'), 'utf8');
@@ -294,7 +295,7 @@ function loadV5(opts) {
 	vm.createContext(ctx);
 	vm.runInContext(I18N_JS, ctx);
 	ctx.SG.api = makeApiStub(opts);
-	try { vm.runInContext(NEWS_JS, ctx); vm.runInContext(DOWNLOADS_JS, ctx); vm.runInContext(SKINVIS_JS, ctx); vm.runInContext(SKINS_JS, ctx); vm.runInContext(CONTENT_JS, ctx); vm.runInContext(SETTINGS_JS, ctx); vm.runInContext(LAUNCHER_JS, ctx); }
+	try { vm.runInContext(NEWS_JS, ctx); vm.runInContext(DOWNLOADS_JS, ctx); vm.runInContext(ICONS_JS, ctx); vm.runInContext(SKINVIS_JS, ctx); vm.runInContext(SKINS_JS, ctx); vm.runInContext(CONTENT_JS, ctx); vm.runInContext(SETTINGS_JS, ctx); vm.runInContext(LAUNCHER_JS, ctx); }
 	catch (e) { process.stderr.write('LOAD_V5_ERROR: ' + (e && e.stack ? e.stack : e) + '\n'); throw e; }
 	if (!ctx.SG.__test__) throw new Error('SG.__test__ 未注入');
 	return { ctx, document, T: ctx.SG.__test__, api: ctx.SG.api, views };

@@ -21,10 +21,9 @@ const SG = root.SG;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const t = (k, vars) => (SG.t ? SG.t(k, vars) : k);
 
-/* uiIcon 的图标表与 launcher.js 内实现保持逐字符一致（只取本模块用到的 download）。 */
-const UI_ICON_PATHS = { download: '<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>' };
+/* T-71：UI 图标统一委托本地 Lucide 子集 SG.icons（见 ui/js/icons.js） */
 function uiIcon(name) {
-	return `<svg viewBox="0 0 24 24" aria-hidden="true">${UI_ICON_PATHS[name] || UI_ICON_PATHS.download}</svg>`;
+	return SG.icons.svg(name || 'download');
 }
 
 /* ---------------- launcher.js 基础设施（运行时经 __wire 注入） ---------------- */
