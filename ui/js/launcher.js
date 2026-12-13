@@ -2116,6 +2116,7 @@ async function openAiDiagnose(inst) {
 	// MR08：随时查看本地诊断历史（只读，不触发任何外部请求）。
 	const historyBtn = document.getElementById('dHistory');
 	if (historyBtn) historyBtn.onclick = () => { closeModal(); openDiagnoseHistory(inst); };
+	const explicitExitCode = arguments[1] && arguments[1].exitCode;
 	let mode = null; // 'ai' | 'local' | null
 
 	// Phase 3B A-07：AbortController + token 校验，关闭弹窗/切换 mode 时中止未完成请求。
@@ -2260,6 +2261,7 @@ async function openAiDiagnose(inst) {
 
 		let data;
 		try {
+			const diagExitCode = getInstanceLastExitCode(inst && inst.id, explicitExitCode);
 			data = await SG.api.diagnoseInstance(inst.id, {
 				operationId: operationId,
 				confirmAiSend: selectedMode === 'ai',
@@ -2267,6 +2269,8 @@ async function openAiDiagnose(inst) {
 				signal: controller.signal,
 				// Phase 3B LANG 透传：把当前 UI locale 一起交给 api 层，由其统一做 zh/en 白名单校验。
 				locale: SG.locale,
+				// T-75：透传该实例最近一次退出码（无记录时为 0），供后端崩溃归因与图形 API 判定。
+				exitCode: diagExitCode,
 			});
 		} catch (e) {
 			if (myToken !== token) return;
@@ -3663,10 +3667,40 @@ function openCrashActions(exit) {
 		finally { if (vulkan.isConnected) vulkan.disabled = false; }
 	};
 	const diag = document.getElementById('crashDiag');
-	if (diag) diag.onclick = () => { close(); openAiDiagnose(inst); };
+	if (diag) diag.onclick = () => { close(); openAiDiagnose(inst, { exitCode: exit && exit.exitCode }); };
+}
+
+/* T-75：记录各实例最近一次观察到的游戏退出码（供手动/崩溃打开诊断抽屉透传，未记录默认 0）。 */
+const lastExitCodeByInstance = new Map();
+
+function recordInstanceExitCodes(status) {
+	if (!status || typeof status !== 'object') return;
+	const raw = Array.isArray(status.exits)
+		? status.exits
+		: (status.lastGameExit ? [status.lastGameExit] : []);
+	const sorted = raw.slice().sort((a, b) => (Number(a && a.eventId) || 0) - (Number(b && b.eventId) || 0));
+	for (const exit of sorted) {
+		if (!exit || !exit.instanceId) continue;
+		const code = exit.exitCode;
+		if (typeof code === 'number' && Number.isInteger(code)) {
+			lastExitCodeByInstance.set(String(exit.instanceId), code);
+		}
+	}
+}
+
+function getInstanceLastExitCode(instanceId, explicitExitCode) {
+	if (typeof explicitExitCode === 'number' && Number.isInteger(explicitExitCode)) {
+		return explicitExitCode;
+	}
+	const key = String(instanceId || '');
+	if (key && lastExitCodeByInstance.has(key)) {
+		return lastExitCodeByInstance.get(key);
+	}
+	return 0;
 }
 
 function handleGameExitStatus(status) {
+	recordInstanceExitCodes(status);
 	const autoBackup = planAutoBackupNotice(status ? status.lastAutoBackup : null);
 	if (autoBackup) {
 		// 运行中的取消入口、失败/超时/取消后的重试入口、成功只报一声。
@@ -5049,6 +5083,7 @@ SG.__test__ = {
 	// N09-09 补充（游戏退出显式提示）：判定与文案是纯逻辑，直测防字错；
 	// 观察窗口生命周期供行为测试驱动。生产路径不引用 SG.__test__。
 	handleGameExitStatus,
+	getInstanceLastExitCode,
 	gameExitNoticeText,
 	planGameExitNotices,
 	getExitNoticeQueue() { return exitNoticeQueue.map(x => typeof x === 'string' ? x : x.text); },

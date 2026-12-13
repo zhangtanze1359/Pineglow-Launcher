@@ -273,3 +273,148 @@ test('T-72-4: 诊断抽屉按 graphicsApi{current,canFix,fixPath} 条件渲染�
 	assert.equal(btn.disabled, true, '成功后按钮置灰避免重复点');
 	assert.match(h.get('toast').textContent, /Prefer OpenGL/);
 });
+
+test('T-75-1: api.js diagnoseInstance 透传整数 exitCode，缺失或非法默认 0', async () => {
+	const bodies = [];
+	const ctx = {
+		console,
+		URL,
+		URLSearchParams,
+		encodeURIComponent,
+		setTimeout: (fn) => { const t = setTimeout(fn, 0); if (t.unref) t.unref(); return t; },
+		clearTimeout,
+		location: { protocol: 'http:', href: 'http://127.0.0.1:48123/', hash: '' },
+		document: {
+			documentElement: { getAttribute: (k) => (k === 'data-pineglow-product' ? 'true' : null) },
+			querySelector: (sel) => (String(sel).includes('pineglow-session-token') ? { content: 'TOK-T75' } : null),
+		},
+		navigator: { language: 'zh-CN' },
+		localStorage: { getItem: () => null, setItem: () => {} },
+		SG: { apiToken: 'TOK-T75', locale: 'zh' },
+		fetch: async (_url, init) => {
+			bodies.push(JSON.parse(init.body));
+			return {
+				ok: true,
+				status: 200,
+				headers: { get: () => 'application/json' },
+				json: async () => ({ ok: true, rule: { summary: '', suggestions: [] }, mods: { issues: [] } }),
+			};
+		},
+	};
+	ctx.window = ctx;
+	vm.createContext(ctx);
+	vm.runInContext(API_MOCK_JS, ctx, { filename: 'api-mock.js' });
+	vm.runInContext(API_JS, ctx, { filename: 'api.js' });
+
+	await ctx.SG.api.diagnoseInstance('inst-1', { operationId: 'op-12345678', localOnly: true, exitCode: 1 });
+	await ctx.SG.api.diagnoseInstance('inst-1', { operationId: 'op-12345679', localOnly: true, exitCode: -1073741819 });
+	await ctx.SG.api.diagnoseInstance('inst-1', { operationId: 'op-12345680', localOnly: true });
+	await ctx.SG.api.diagnoseInstance('inst-1', { operationId: 'op-12345681', localOnly: true, exitCode: 'bad' });
+
+	assert.equal(bodies[0].exitCode, 1);
+	assert.equal(bodies[1].exitCode, -1073741819);
+	assert.equal(bodies[2].exitCode, 0, '缺省 exitCode 必须传 0');
+	assert.equal(bodies[3].exitCode, 0, '非法 exitCode 必须安全归零');
+});
+
+test('T-75-2: 诊断抽屉自动透传该实例最近退出码（带非零 exitCode 与无退出记录 exitCode=0 均按新契约渲染切换按钮）', async () => {
+	const diagBodies = [];
+	const h = liveLauncher({
+		respond: async (pathname, init) => {
+			if (pathname === '/api/instances/b/diagnose' || pathname === '/api/instances/a/diagnose') {
+				const body = init && init.body ? JSON.parse(init.body) : {};
+				diagBodies.push({ pathname, body });
+				const instId = pathname.includes('/b/') ? 'b' : 'a';
+				return {
+					ok: true,
+					configured: false,
+					localOnly: true,
+					rule: {
+						summary: body.exitCode !== 0 ? '游戏异常退出' : '手动诊断',
+						suggestions: body.exitCode !== 0 ? ['图形 API 归因：建议切到 Prefer OpenGL'] : [],
+					},
+					// 后端新契约：26.4 + Default/Vulkan 即使 exitCode=0 也返回 canFix=true
+					graphicsApi: {
+						current: 'Vulkan',
+						canFix: true,
+						fixPath: `/api/instances/${instId}/graphics-api/prefer-opengl`,
+					},
+					mods: { issues: [] },
+					suspectMods: [],
+				};
+			}
+			return undefined;
+		},
+	});
+	h.ctx.AbortController = AbortController;
+
+	// 记录实例 b 最近一次非零退出码 137；实例 a 无退出记录
+	h.T.handleGameExitStatus({
+		exits: [{ eventId: 42, instanceId: 'b', exitCode: 137, durationMs: 2500, needsNotice: false }],
+		lastEventId: 42,
+	});
+	assert.equal(h.T.getInstanceLastExitCode('b'), 137);
+	assert.equal(h.T.getInstanceLastExitCode('a'), 0);
+
+	async function openLocalDiagFor(inst) {
+		const anchor = h.document.createElement('button');
+		h.T.openInstanceMenu(inst, anchor);
+		await h.flush();
+		await h.click(h.document.getElementById('mDiagnose'));
+		await h.flush();
+		const modalHost = h.get('modalHost');
+		await h.click(modalHost.querySelector('#dConfirmLocal'));
+		await h.flush();
+		return modalHost.querySelector('#diagContent');
+	}
+
+	// ① 带 exitCode=137 的诊断：请求体透传 137，且渲染切换按钮
+	const contentB = await openLocalDiagFor({ id: 'b', name: 'Instance B' });
+	assert.equal(diagBodies[0].body.exitCode, 137, '应透传该实例最近退出码 137');
+	assert.ok(contentB.querySelector('#dFixGraphicsApi'), '带非零 exitCode 时必须渲染图形切换按钮');
+
+	// ② 无退出记录的实例 a（手动诊断 exitCode=0）：请求体传 0，后端新契约下同样渲染切换按钮
+	const contentA = await openLocalDiagFor({ id: 'a', name: 'Instance A' });
+	assert.equal(diagBodies[1].body.exitCode, 0, '无退出记录时应传 exitCode=0');
+	assert.ok(contentA.querySelector('#dFixGraphicsApi'), 'exitCode=0 在后端新契约 canFix=true 下同样渲染按钮');
+});
+
+test('T-75-3: mock diagnoseInstance 对齐新后端契约（26.4 在 exitCode=0 返回 canFix=true；崩溃首归因仅在 exitCode≠0 出现）', async () => {
+	const ctx = {
+		console,
+		URL,
+		URLSearchParams,
+		encodeURIComponent,
+		setTimeout: (fn) => { const t = setTimeout(fn, 0); if (t.unref) t.unref(); return t; },
+		clearTimeout,
+		location: { protocol: 'file:', href: 'file:///index.html', hash: '' },
+		document: {
+			documentElement: { getAttribute: () => null },
+			querySelector: () => null,
+		},
+		navigator: { language: 'zh-CN' },
+		localStorage: { getItem: () => null, setItem: () => {} },
+		SG: {},
+	};
+	ctx.window = ctx;
+	vm.createContext(ctx);
+	vm.runInContext(API_MOCK_JS, ctx, { filename: 'api-mock.js' });
+	vm.runInContext(API_JS, ctx, { filename: 'api.js' });
+
+	ctx.SG.mock.instances.push({ id: 'inst-264', name: 'MC 26.4', loader: 'Fabric', version: '26.4' });
+
+	// 手动诊断（exitCode=0）：graphicsApi.canFix=true，但不触发崩溃首归因
+	const manual = await ctx.SG.api.diagnoseInstance('inst-264', { localOnly: true, exitCode: 0 });
+	assert.equal(manual.graphicsApi && manual.graphicsApi.canFix, true);
+	assert.equal(manual.graphicsApi.fixPath, '/api/instances/inst-264/graphics-api/prefer-opengl');
+	assert.doesNotMatch((manual.rule.suggestions || [])[0] || '', /26\.4 默认使用 Vulkan/);
+
+	// 崩溃诊断（exitCode=1）：graphicsApi.canFix=true，且第一条建议为 26.4 图形 API 归因
+	const crash = await ctx.SG.api.diagnoseInstance('inst-264', { localOnly: true, exitCode: 1 });
+	assert.equal(crash.graphicsApi && crash.graphicsApi.canFix, true);
+	assert.match((crash.rule.suggestions || [])[0] || '', /26\.4 默认使用 Vulkan/);
+
+	// 非 26.4 实例（1.21.1）：不返回 graphicsApi
+	const other = await ctx.SG.api.diagnoseInstance('a1', { localOnly: true, exitCode: 1 });
+	assert.equal(other.graphicsApi, null);
+});
