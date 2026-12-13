@@ -7,12 +7,25 @@ namespace Pineglow.Launcher.Services;
 
 public static class CrashAnalyzerService
 {
-	public static CrashAnalysis Analyze(string gameDirectory, int exitCode)
+	public static CrashAnalysis Analyze(string gameDirectory, int exitCode, string? minecraftVersion = null)
 	{
 		string text = FindNewestDiagnosticFile(gameDirectory);
 		string text2 = ((text == null) ? string.Empty : ReadTail(text, 524288));
 		List<string> list = new List<string>();
 		string summary;
+
+		// T-64：26.4 + 图形 API 为 Default/Vulkan 且非零退出 → 第一归因给图形 API，
+		// 并提示用一键切换（代改 options.txt，带备份）。其余规则保持原样追加在后。
+		string? graphicsCurrent = null;
+		if (exitCode != 0 && GraphicsApiCompatService.ResolveIs26Dot4(gameDirectory, minecraftVersion))
+		{
+			(GraphicsApiCompatService.GraphicsApiKind kind, _) = GraphicsApiCompatService.ReadGraphicsApi(gameDirectory);
+			if (kind is GraphicsApiCompatService.GraphicsApiKind.Default or GraphicsApiCompatService.GraphicsApiKind.Vulkan)
+			{
+				graphicsCurrent = kind == GraphicsApiCompatService.GraphicsApiKind.Default ? "default" : "vulkan";
+			}
+		}
+		bool hasGraphicsAttribution = graphicsCurrent != null;
 		if (ContainsAny(text2, "OutOfMemoryError", "GC overhead limit exceeded", "Could not reserve enough space"))
 		{
 			summary = "游戏因内存不足或内存参数不合适而退出。";
@@ -41,7 +54,23 @@ public static class CrashAnalyzerService
 			summary = $"游戏异常退出，退出代码为 {exitCode}。";
 			list.Add("打开日志页查看退出前的错误，并尝试验证或修复当前版本。");
 		}
-		return new CrashAnalysis(summary, list, text);
+		return hasGraphicsAttribution
+			? new CrashAnalysis(
+				$"26.4 在图形 API“{GraphicsApiCompatService.DisplayName(graphicsCurrent == "default" ? GraphicsApiCompatService.GraphicsApiKind.Default : GraphicsApiCompatService.GraphicsApiKind.Vulkan)}”下启动即崩。Iris/光影在 Vulkan 下静默不渲染，先把图形 API 切到 Prefer OpenGL 再重启。",
+				PrependGraphicsSuggestion(list),
+				text,
+				graphicsCurrent)
+			: new CrashAnalysis(summary, list, text);
+	}
+
+	private static List<string> PrependGraphicsSuggestion(List<string> suggestions)
+	{
+		var result = new List<string>
+		{
+			"第一优先：把 options.txt 的 preferredGraphicsBackend 切到 Prefer OpenGL（opengl）后重启。可用诊断里的「切到 Prefer OpenGL」代改（会自动备份 options.txt.bak，只改这一行）。",
+		};
+		result.AddRange(suggestions);
+		return result;
 	}
 
 	/// <summary>读取最新诊断文件（latest.log 或 crash-reports）的尾部，供 AI 诊断等复用。</summary>

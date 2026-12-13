@@ -285,6 +285,20 @@ public static partial class LocalApiService
 		{
 		}
 
+		// T-64：26.4 图形 API 软提示的事实采集（只读，不改 options.txt）。
+		bool is26Dot4 = GraphicsApiCompatService.ResolveIs26Dot4(gameDir, instance.MinecraftVersion);
+		string graphicsApiKind = string.Empty;
+		if (is26Dot4)
+		{
+			graphicsApiKind = GraphicsApiCompatService.ReadGraphicsApi(gameDir).Kind switch
+			{
+				GraphicsApiCompatService.GraphicsApiKind.Default => "default",
+				GraphicsApiCompatService.GraphicsApiKind.Vulkan => "vulkan",
+				GraphicsApiCompatService.GraphicsApiKind.PreferOpenGl => "opengl",
+				_ => string.Empty
+			};
+		}
+
 		// 版本文件是否真的存在：选了版本不等于装了版本。缺这个判定会让
 		// “实例指向一个从没下载过的版本”一路放行，直到真正启动时才抛 JSON 错误。
 		bool versionFileExists = string.IsNullOrWhiteSpace(instance.MinecraftVersion)
@@ -304,7 +318,9 @@ public static partial class LocalApiService
 		{
 			JavaInstallMajor = javaInstallMajor,
 			VulkanModFile = vulkanModFile,
-			HasShaderMod = hasShaderContent
+			HasShaderMod = hasShaderContent,
+			Is26Dot4Target = is26Dot4,
+			GraphicsApiKind = graphicsApiKind
 		};
 
 		List<PrelaunchIssue> issues = PrelaunchCheckEvaluator.Evaluate(facts);

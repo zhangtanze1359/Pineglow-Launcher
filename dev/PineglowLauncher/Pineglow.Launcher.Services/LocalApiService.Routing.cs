@@ -90,6 +90,7 @@ public static partial class LocalApiService
 		// 复制配置：只复制配置项，不复制文件，共用原配置的游戏目录。
 		r.Add(ApiRoute.Exact("POST", 4, "复制实例配置", (ctx, s) => HandleDuplicateInstanceAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "duplicate")));
 		r.Add(ApiRoute.Exact("POST", 4, "打开实例游戏目录", (ctx, s) => HandleOpenInstanceDirectoryAsync(ctx.Response, s[2]), (1, "instances"), (3, "open-directory")));
+		r.Add(ApiRoute.Exact("POST", 5, "切图形 API 到 Prefer OpenGL（T-64）", (ctx, s) => HandleFixGraphicsApiPreferOpenGlAsync(ctx.Response, s[2]), (1, "instances"), (3, "graphics-api"), (4, "prefer-opengl")));
 		r.Add(ApiRoute.Exact("POST", 4, "补齐实例运行文件", (ctx, s) => HandleRepairInstanceAsync(ctx.Response, s[2]), (1, "instances"), (3, "repair")));
 		r.Add(ApiRoute.Exact("GET", 4, "导出实例", (ctx, s) => HandleExportInstanceAsync(ctx.Response, s[2]), (1, "instances"), (3, "export")));
 		// T-26：导出启动脚本（只允许离线账号；在线账号 409 + 明确原因）。
