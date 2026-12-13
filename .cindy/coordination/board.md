@@ -90,7 +90,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：69 张卡；`done` 64、`in_progress` 3（T-64 前端接线、T-65 后端、T-66 前端）、`planned` 1（T-69 伞卡）、`review` 0、`blocked` 0、`backlog` 1（T-72，已排 ui 队列）。整体卡片进度 64/69（93%）。
+统计：70 张卡；`done` 64、`in_progress` 4（T-64、T-65、T-66、T-72）、`planned` 1（T-69 伞卡）、`review` 0、`blocked` 0、`backlog` 1（T-73 已排 build 队列）。整体卡片进度 64/70（91%）。
 
 > **整体进度（v1.3/UI 质量阶段）**：阶段共 6 项（T-67 审计 → T-59 → T-64 → T-65 → T-66 → 视觉/交互打磨批），已完成 2/6，T-71 进行中；审计附带 T-70 token 漂移已修复完成。
 > ███████░░░░░░░░░░░░░ 33%（2/6 项完成；上一阶段 v1.2.0 已发布）
@@ -278,7 +278,8 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | 2026-12-13 04:05 | L0 | ThemeFraming+T-68 完成合入 `9b5f53c`：Linux 分包读/断连重连、唯一镜像名；本机定向 10/10；qa 复验 F1/F2、L5 刷基线 |
 | 2026-12-13 13:13 | L0 | v1.2.0 发布完成（attempt 2）：tag 2a8d649、exe 53,691,873 B sha c95a15bf…；CDN 200 ETag 673f8a04…；Gitee 1.2.0 同 sha；consistency/mirror --full exit 0 |
 | T-69 | 下一阶段（UI 质量与交互）：按 phase-ui-quality-v1.3 方案排期 T-67→T-59→T-64→T-65→T-66→视觉收敛→交互打磨批 | ui/build | planned | 三门全绿 + qa 真机复验；发版另行授权 | docs/design/phase-ui-quality-v1.3.md |
-| T-72 | T-64 前端接线：启动检查 fix-graphics-api 动作按钮、诊断抽屉一键切 OpenGL（graphicsApi 字段）、i18n 新键与前端测试 | ui | backlog | 后端文案/端点已就位；按钮可达、失败展示后端 message、成功 toast；前端全量不降 | T-64 后端 `9ac4321` |
+| T-72 | T-64 前端接线：启动检查 fix-graphics-api 动作按钮、诊断抽屉一键切 OpenGL（graphicsApi 字段）、i18n 新键与前端测试 | ui | in_progress | 后端文案/端点已就位；按钮可达、失败展示后端 message、成功 toast；前端全量不降 | T-64 后端 `9ac4321` |
+| T-73 | 加载器可用性后端：聚合端点 GET /api/loaders/availability（五加载器三态+单源隔离+缓存）、OptiFine 清单接入、Forge/NeoForge Stable 修正 | build | backlog | 契约与前端 T-66 逐项对齐（status 四枚举、latestBuild/stable/buildCount/reason）；清单同步 | T-66 前端 `dc61e3e` |
 | T-70 | 主题 token 漂移修复：后端 DeriveTokens 补齐至与前端预览 69 token 同口径，移除 --input-bg/--log-bg 死键，预览=应用=冷启逐字一致 | build | done | 后端扩至 72 键与前端白名单对齐（4 个 bg 键由前端补、backgroundUrl 分离，Lead 裁定保持）；`143773e` 合入 `d0a7e2e`，主题组 29/29、全量 1734/1734 | T-67 审计 §2.3 |
 | T-71 | 视觉收敛批：圆角单基底 10px 梯队、字号7档/字重3档、字体死声明清理、backdrop-filter 压减、Lucide 本地子集 icons.js | ui | done | 三批合入 `1e059ba`：圆角 240 字面量清零、backdrop 28→3、字体统一系统栈字号7档字重3档、icons.js 本地子集+守卫；inventory 619、css-tokens 131 token PASS、closure PASS | T-67 审计 §3-§6 |
 | 2026-12-13 13:30 | L0 | 下一阶段方案定稿：`docs/design/phase-ui-quality-v1.3.md`（审计先行→T-59/T-64/T-65/T-66→视觉与交互打磨）；开 T-69 伞卡 |
