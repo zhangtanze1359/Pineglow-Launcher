@@ -90,7 +90,21 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：66 张卡；`done` 58、`in_progress` 0、`planned` 1、`review` 0、`blocked` 0、`backlog` 6。
+统计：66 张卡；`done` 58、`in_progress` 1（T-59）、`planned` 1（T-69 伞卡，不重复计数阶段卡）、`review` 0、`blocked` 0、`backlog` 4（T-64/T-65/T-66/T-67，T-59 已转 in_progress）。
+
+> **整体进度（v1.3/UI 质量阶段）**：阶段共 6 项（T-67 审计 → T-59 → T-64 → T-65 → T-66 → 视觉/交互打磨批），已完成 0/6，T-59 进行中。
+> ██████░░░░░░░░░░░░░░░░░░ 0%（0/6 项完成；上一阶段 v1.2.0 已发布）
+>
+> | # | 阶段工作 | 卡 | 状态 |
+> |---|---|---|---|
+> | 1 | UI 基底审计（daisyUI/Lucide/圆角/tokens） | T-67 | backlog |
+> | 2 | 多宿主 P2（News 缓存、MirrorHelper 按 host） | T-59 | in_progress |
+> | 3 | 26.4 渲染兼容（Vulkan/Iris/OpenGL 一键回退） | T-64 | backlog |
+> | 4 | Java 版本不足提示（26.4 需 25） | T-65 | backlog |
+> | 5 | 加载器可用性一览 | T-66 | backlog |
+> | 6 | 视觉收敛 + 交互打磨批（token/圆角/图标、加载/错误/空态统一） | T-69 子批 | planned |
+>
+> 注：T-69 为阶段伞卡，不计入分母。历史完成数以「统计」行卡数口径为准。
 
 ## 三、阻塞与待决策
 
