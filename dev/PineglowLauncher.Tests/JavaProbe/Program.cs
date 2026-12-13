@@ -2,7 +2,7 @@
 string mode = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "mode.txt")).Trim();
 string pidPath = Path.Combine(AppContext.BaseDirectory, "pid.txt");
 File.WriteAllText(pidPath + ".tmp", Environment.ProcessId.ToString());
-File.Move(pidPath + ".tmp", pidPath);
+File.Move(pidPath + ".tmp", pidPath, overwrite: true); // T-65：同一夹具可被重复验证（prelaunch 二次探测），pid.txt 必须可覆盖
 if (mode == "slow") await Task.Delay(TimeSpan.FromSeconds(15));
 if (mode == "flood")
 {

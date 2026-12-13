@@ -299,6 +299,48 @@ public static partial class LocalApiService
 			};
 		}
 
+		// T-65：实际将用的 Java 主版本 vs 目标要求（纯比较在评估器，这里只采集 + 抑制旧错误）。
+		// 手选优先：与 FindLaunchJavaAsync 同口径（实例覆盖优先于全局，javaw 探兄弟 java.exe）。
+		// 手选主版本低于要求时 FindLaunchJavaAsync 会抛错进 javaError；那不是“无法识别”，
+		// 若压成错误会与 T-65 软提示重复且失去一键修复入口——清掉错误，交给评估器出软提示。
+		// 高于要求保持原错误路径（行为不变）。
+		bool javaRequirementKnown = false;
+		int requiredJavaMajor = 0;
+		int actualJavaMajor = 0;
+		if (!string.IsNullOrWhiteSpace(instance.MinecraftVersion))
+		{
+			javaRequirementKnown = JavaVersionMatcher.TryGetRequiredJavaMajor(instance.MinecraftVersion, gameDir, out requiredJavaMajor);
+			string configuredJava = !string.IsNullOrWhiteSpace(instance.JavaPath) ? instance.JavaPath : config.JavaPath;
+			string? probeForActual = null;
+			if (!string.IsNullOrWhiteSpace(configuredJava))
+			{
+				probeForActual = configuredJava;
+				if (OperatingSystem.IsWindows() && File.Exists(configuredJava)
+					&& Path.GetFileName(configuredJava).Equals("javaw.exe", StringComparison.OrdinalIgnoreCase))
+				{
+					string consoleJava = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(configuredJava))!, "java.exe");
+					if (File.Exists(consoleJava)) probeForActual = consoleJava;
+				}
+			}
+			else if (!string.IsNullOrWhiteSpace(javaPath))
+			{
+				probeForActual = javaPath;
+			}
+			if (probeForActual != null)
+			{
+				JavaInstallation? probed = await JavaLocator.ValidateInstallationAsync(probeForActual);
+				if (probed != null) actualJavaMajor = probed.VersionMajor;
+			}
+			if (javaRequirementKnown && actualJavaMajor > 0 && actualJavaMajor < requiredJavaMajor
+				&& !string.IsNullOrWhiteSpace(javaError))
+			{
+				javaError = string.Empty;
+				// 已验证可运行的只是版本太旧：回填存在性，避免评估器再报 java.missing。
+				javaExists = true;
+				if (string.IsNullOrWhiteSpace(javaPath)) javaPath = probeForActual ?? string.Empty;
+			}
+		}
+
 		// 版本文件是否真的存在：选了版本不等于装了版本。缺这个判定会让
 		// “实例指向一个从没下载过的版本”一路放行，直到真正启动时才抛 JSON 错误。
 		bool versionFileExists = string.IsNullOrWhiteSpace(instance.MinecraftVersion)
@@ -320,7 +362,10 @@ public static partial class LocalApiService
 			VulkanModFile = vulkanModFile,
 			HasShaderMod = hasShaderContent,
 			Is26Dot4Target = is26Dot4,
-			GraphicsApiKind = graphicsApiKind
+			GraphicsApiKind = graphicsApiKind,
+			RequiredJavaMajor = requiredJavaMajor,
+			ActualJavaMajor = actualJavaMajor,
+			JavaRequirementKnown = javaRequirementKnown
 		};
 
 		List<PrelaunchIssue> issues = PrelaunchCheckEvaluator.Evaluate(facts);

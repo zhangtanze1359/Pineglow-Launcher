@@ -56,6 +56,28 @@ public static class JavaVersionMatcher
 		return 17;
 	}
 
+	/// <summary>
+	/// T-65：尝试解析目标要求主版本，无法识别时返回 false（不误报地回退默认 17 的调用方不要走这里）。
+	/// 识别口径：版本元数据链给出值，或版本串是快照（26w04a）/数字 dotted 形式（如 26.4、1.21.1）。
+	/// </summary>
+	public static bool TryGetRequiredJavaMajor(string? minecraftVersion, string? gameDirectory, out int requiredMajor)
+	{
+		requiredMajor = 17;
+		if (string.IsNullOrWhiteSpace(minecraftVersion)) return false;
+		int meta = ReadRequiredMajorFromVersionMetadata(minecraftVersion, gameDirectory, null);
+		if (meta > 0)
+		{
+			requiredMajor = meta;
+			return true;
+		}
+		string input = minecraftVersion.Trim();
+		bool recognized = Regex.IsMatch(input, "^\\d{2}w\\d{2}[a-z]$", RegexOptions.IgnoreCase)
+			|| Regex.IsMatch(input, "^\\d+\\.\\d+");
+		if (!recognized) return false;
+		requiredMajor = GetRequiredJavaMajor(input);
+		return true;
+	}
+
 	public static int GetRequiredJavaMajor(string? minecraftVersion, string? gameDirectory, Action<string>? log = null)
 	{
 		int num = ReadRequiredMajorFromVersionMetadata(minecraftVersion, gameDirectory, log);

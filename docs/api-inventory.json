@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-13T05:47:23.607Z",
+  "generated": "2026-12-13T05:53:49.021Z",
   "source": "dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs",
   "routes": [
     {
@@ -121,6 +121,12 @@
       "method": "POST",
       "segments": "4",
       "label": "打开实例游戏目录"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "5",
+      "label": "下载并应用要求的 Java（T-65）"
     },
     {
       "kind": "Exact",
