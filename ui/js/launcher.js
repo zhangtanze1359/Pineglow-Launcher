@@ -1230,10 +1230,18 @@ async function runPrelaunchCheckOnly(inst) {
 	}
 	const warns = issues.filter(x => x.severity === 'warning');
 	if (warns.length) {
+		const firstWarn = warns.find(x => x.action);
 		openModal(`<div class="modal-title">${esc(t('launch.checkWarnTitle'))}</div>
 			<div class="prelaunch-issues">${warns.map(x => `<div class="check-line warn">⚠ ${esc(x.message)}</div>`).join('')}</div>
-			<div class="modal-actions"><button class="modal-btn primary" id="pcClose">${esc(t('common.close'))}</button></div>`);
+			<div class="modal-actions">
+				${firstWarn ? `<button class="modal-btn" id="pcFix">${esc(prelaunchFixButtonLabel(firstWarn))}</button>` : ''}
+				<button class="modal-btn primary" id="pcClose">${esc(t('common.close'))}</button>
+			</div>`);
 		document.getElementById('pcClose').onclick = closeModal;
+		const warnFix = document.getElementById('pcFix');
+		if (warnFix && firstWarn) {
+			warnFix.onclick = () => { closeModal(); runPrelaunchAction(firstWarn.action, inst.id, firstWarn.code); };
+		}
 		return;
 	}
 	toast(uiText('启动前检查通过', 'Pre-launch check passed'));
@@ -2384,6 +2392,12 @@ async function openAiDiagnose(inst) {
 		if ((rule.suggestions || []).length) {
 			html += `<ul class="diag-list">${(rule.suggestions || []).map(s => `<li>${esc(s)}</li>`).join('')}</ul>`;
 		}
+		// T-64 / T-72：诊断命中 26.4 图形 API 归因时渲染一键切 Prefer OpenGL 按钮（与 AI 配置无关，本地分析同样可用）
+		const ga = data.graphicsApi;
+		if (ga && typeof ga === 'object' && ga.canFix === true && isSafeGraphicsFixPath(ga.fixPath)) {
+			const currentLabel = ga.current || 'Default';
+			html += `<div class="diag-suspect-row diag-graphics-api" data-graphics-api-row="1"><span>${esc(t('diag.graphicsApiCurrent', { current: currentLabel }))}</span><button class="modal-btn small primary" type="button" id="dFixGraphicsApi" data-fix-graphics-api="${esc(ga.fixPath.trim())}">${esc(t('diag.fixGraphicsApi'))}</button></div>`;
+		}
 		if (!aiConfigured) {
 			html += `<div class="diag-local-only-hint"><div class="diag-local-only-banner">${esc(t('diag.localOnlyUpsell'))}</div></div>`;
 		}
@@ -2476,6 +2490,23 @@ async function openAiDiagnose(inst) {
 			} catch (err) {
 				btn.disabled = false;
 				toast(t('diag.modDisableFailed') + (err.message || ''));
+			}
+		}));
+		content.querySelectorAll('[data-fix-graphics-api]').forEach(btn => btn.addEventListener('click', async () => {
+			const fixPath = btn.dataset.fixGraphicsApi;
+			if (!isSafeGraphicsFixPath(fixPath) || btn.disabled) return;
+			btn.disabled = true;
+			try {
+				const res = await SG.api.fixGraphicsApiPreferOpenGl(inst.id, fixPath);
+				if (!res || res.ok === false) {
+					throw new Error((res && (res.message || res.error)) || '');
+				}
+				toast(t('diag.graphicsApiFixed'));
+				btn.textContent = t('diag.graphicsApiFixed');
+			} catch (err) {
+				btn.disabled = false;
+				const msg = extractApiErrorMessage(err);
+				toast(msg || t('common.unknownError'));
 			}
 		}));
 		content.querySelectorAll('[data-suspect]').forEach(btn => btn.addEventListener('click', async () => {
@@ -3187,6 +3218,25 @@ function openThemeStudio(options) {
 	return null;
 }
 
+function isSafeGraphicsFixPath(p) {
+	return typeof p === 'string' && /^\/api\/instances\/[^/?#]+\/graphics-api\/prefer-opengl$/.test(p.trim());
+}
+
+function extractApiErrorMessage(err) {
+	if (!err) return '';
+	if (err.payload && typeof err.payload === 'object') {
+		if (err.payload.message) return String(err.payload.message);
+		if (err.payload.error) return String(err.payload.error);
+	}
+	return err.message ? String(err.message) : '';
+}
+
+function prelaunchFixButtonLabel(issue) {
+	if (issue && issue.actionLabel) return issue.actionLabel;
+	if (issue && issue.action === 'fix-graphics-api') return t('launch.fixGraphicsApi');
+	return t('launch.fix');
+}
+
 async function disableVulkanMod(instanceId) {
 	const mods = await SG.api.getMods(instanceId);
 	const target = (mods || []).find(m => m && m.enabled && /vulkan/i.test(String(m.fileName || '') + ' ' + String(m.displayName || '')));
@@ -3196,6 +3246,20 @@ async function disableVulkanMod(instanceId) {
 }
 
 function runPrelaunchAction(action, instanceId, code) {
+	if (action === 'fix-graphics-api') {
+		return (async () => {
+			try {
+				const res = await SG.api.fixGraphicsApiPreferOpenGl(instanceId);
+				if (!res || res.ok === false) {
+					throw new Error((res && (res.message || res.error)) || '');
+				}
+				toast(t('diag.graphicsApiFixed'));
+			} catch (e) {
+				const msg = extractApiErrorMessage(e);
+				toast(msg || t('launch.fixHint'));
+			}
+		})();
+	}
 	if (action === 'disable-vulkanmod') {
 		(async () => {
 			try {
@@ -3280,7 +3344,7 @@ async function doLaunch(instanceId, label, options) {
 			${first ? `<p class="ui-muted">${esc(t('launch.fixHint'))}</p>` : ''}
 			<div class="modal-actions">
 				<button class="modal-btn" id="pcClose">${esc(t('common.close'))}</button>
-				${first ? `<button class="modal-btn primary" id="pcFix">${esc(first.actionLabel || t('launch.fix'))}</button>` : ''}
+				${first ? `<button class="modal-btn primary" id="pcFix">${esc(prelaunchFixButtonLabel(first))}</button>` : ''}
 			</div>`);
 		document.getElementById('pcClose').onclick = closeModal;
 		const fixBtn = document.getElementById('pcFix');
@@ -3301,7 +3365,7 @@ async function doLaunch(instanceId, label, options) {
 			<div class="prelaunch-issues">${warns}</div>
 			<div class="modal-actions">
 				<button class="modal-btn" id="pcCancel">${esc(t('common.cancel'))}</button>
-				${firstWarn ? `<button class="modal-btn" id="pcFix">${esc(firstWarn.actionLabel || t('launch.fix'))}</button>` : ''}
+				${firstWarn ? `<button class="modal-btn" id="pcFix">${esc(prelaunchFixButtonLabel(firstWarn))}</button>` : ''}
 				<button class="modal-btn primary" id="pcOk">${esc(t('launch.continue'))}</button>
 			</div>`);
 		document.getElementById('pcCancel').onclick = closeModal;

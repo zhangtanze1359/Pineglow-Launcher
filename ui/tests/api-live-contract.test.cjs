@@ -185,6 +185,14 @@ test('live: prelaunchCheck → GET /api/instances/{id}/prelaunch-check', async (
 	assertCall(lastCall(calls), 'GET', '/api/instances/abc123/prelaunch-check');
 });
 
+test('live: fixGraphicsApiPreferOpenGl → POST /api/instances/{id}/graphics-api/prefer-opengl（无 body）', async () => {
+	const { api, calls } = loadApi();
+	await api.fixGraphicsApiPreferOpenGl('abc123', '/api/instances/abc123/graphics-api/prefer-opengl');
+	const call = lastCall(calls);
+	assertCall(call, 'POST', '/api/instances/abc123/graphics-api/prefer-opengl');
+	assert.equal(call.body, undefined, 'T-64 代改端点不得发送 body');
+});
+
 test('live: getMods → GET /api/instances/{id}/mods', async () => {
 	const { api, calls } = loadApi();
 	await api.getMods('abc123');

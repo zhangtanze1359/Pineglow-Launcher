@@ -895,6 +895,16 @@ SG.createMockApi = function (delay) {
 		async prelaunchCheck(instanceId) {
 			return this._mock({ ok: true, errors: [], warnings: [], maxMemoryMb: 4096, gameDir: '[游戏目录]' });
 		},
+		async fixGraphicsApiPreferOpenGl(instanceId) {
+			return this._mock({
+				ok: true,
+				alreadyPreferOpenGl: false,
+				previousValue: 'vulkan',
+				graphicsApi: 'opengl',
+				backupFile: 'options.txt.bak',
+				message: '已切换为 Prefer OpenGL（已备份 options.txt.bak）。',
+			});
+		},
 		async deleteServer(serverId) {
 			const idx = SG.mock.servers.findIndex(x => x.id === serverId);
 			if (idx >= 0) SG.mock.servers.splice(idx, 1);

@@ -36,6 +36,7 @@ node ui/tests/mod-manager.test.cjs
 node ui/tests/pack-manager.test.cjs
 node ui/tests/feature-state-regression.test.cjs
 node ui/tests/game-exit-notice.test.cjs
+node ui/tests/graphics-api-fix.test.cjs
 node ui/tests/goal-core-flow.test.cjs
 node ui/tests/import-cancel.test.cjs
 node ui/tests/instance-export-script.test.cjs
