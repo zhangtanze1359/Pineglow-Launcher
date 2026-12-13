@@ -1,0 +1,1 @@
+(async()=>{ const javaPath='JAVA_PATH_HERE'; const r=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json','X-Pineglow-Token':SG.apiToken},body:JSON.stringify({javaPath})}); const t=await r.text(); return {status:r.status, bodyHead:t.slice(0,400)}; })()

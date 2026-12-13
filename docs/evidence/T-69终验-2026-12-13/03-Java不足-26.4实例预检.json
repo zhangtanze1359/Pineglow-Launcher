@@ -1,0 +1,30 @@
+{
+  "instanceId": "1cd0783ee4c748d288a6963559bc59af",
+  "name": "T69验证26.4",
+  "minecraftVersion": "26.4",
+  "status": 200,
+  "issues": [
+    {
+      "code": "version.missing",
+      "severity": "error",
+      "message": "实例关联的游戏版本「26.4」未安装或版本文件缺失，请先在下载页安装该版本后再启动。",
+      "action": "install-version"
+    },
+    {
+      "code": "java.too-old",
+      "severity": "warning",
+      "message": "当前 Java 21 低于该版本要求的 Java 25：继续启动会失败。点下方按钮可自动下载 Java 25 并应用到本实例，或在设置中手选兼容的 Java。",
+      "action": "install-required-java"
+    }
+  ],
+  "keys": [
+    "ok",
+    "errors",
+    "warnings",
+    "issues",
+    "javaInstallMajor",
+    "maxMemoryMb",
+    "gameDir"
+  ],
+  "bodyHead": "{\"ok\":false,\"errors\":[\"\\u5B9E\\u4F8B\\u5173\\u8054\\u7684\\u6E38\\u620F\\u7248\\u672C\\u300C26.4\\u300D\\u672A\\u5B89\\u88C5\\u6216\\u7248\\u672C\\u6587\\u4EF6\\u7F3A\\u5931\\uFF0C\\u8BF7\\u5148\\u5728\\u4E0B\\u8F7D\\u9875\\u5B89\\u88C5\\u8BE5\\u7248\\u672C\\u540E\\u518D\\u542F\\u52A8\\u3002\"],\"warnings\":[\"\\u5F53\\u524D Java 21 \\u4F4E\\u"
+}

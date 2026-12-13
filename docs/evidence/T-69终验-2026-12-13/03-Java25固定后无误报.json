@@ -1,0 +1,24 @@
+{
+  "instanceId": "1cd0783ee4c748d288a6963559bc59af",
+  "name": "T69验证26.4",
+  "minecraftVersion": "26.4",
+  "status": 200,
+  "issues": [
+    {
+      "code": "renderer.graphics-api-26.4",
+      "severity": "warning",
+      "message": "检测到 26.4 且图形 API 为 Default：Iris/光影在 Vulkan 下会静默不渲染，须切到 Prefer OpenGL 才会生效。",
+      "action": "fix-graphics-api"
+    }
+  ],
+  "keys": [
+    "ok",
+    "errors",
+    "warnings",
+    "issues",
+    "javaInstallMajor",
+    "maxMemoryMb",
+    "gameDir"
+  ],
+  "bodyHead": "{\"ok\":true,\"errors\":[],\"warnings\":[\"\\u68C0\\u6D4B\\u5230 26.4 \\u4E14\\u56FE\\u5F62 API \\u4E3A Default\\uFF1AIris/\\u5149\\u5F71\\u5728 Vulkan \\u4E0B\\u4F1A\\u9759\\u9ED8\\u4E0D\\u6E32\\u67D3\\uFF0C\\u987B\\u5207\\u5230 Prefer OpenGL \\u624D\\u4F1A\\u751F\\u6548\\u3002\"],\"issues\":[{\"code\":\"renderer.graphics-api-26.4\",\"seve"
+}

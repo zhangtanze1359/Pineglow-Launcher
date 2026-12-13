@@ -1,0 +1,1 @@
+(async()=>{ const btns=[...document.querySelectorAll('.modal-actions button')].filter(b=>b.offsetParent!==null&&/取消|关闭/.test((b.textContent||'').trim())); if(btns.length) btns[0].click(); await new Promise(r=>setTimeout(r,1000)); return {clicked:btns.length?(btns[0].textContent||'').trim():null, modalPresent:!!document.querySelector('.modal .modal-title')}; })()

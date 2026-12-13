@@ -1,0 +1,1 @@
+(async()=>{ const b=document.getElementById('launchMore'); if(!b) return {error:'launchMore missing'}; b.click(); await new Promise(r=>setTimeout(r,900)); const btns=[...document.querySelectorAll('button')].filter(x=>x.offsetParent!==null).map(x=>(x.textContent||'').trim()).filter(Boolean); return {buttons:btns.filter(t=>/诊断|检查|修复|日志|设置|启动/.test(t)).slice(0,20)}; })()

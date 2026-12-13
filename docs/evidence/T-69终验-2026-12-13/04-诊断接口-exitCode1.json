@@ -1,0 +1,23 @@
+{
+  "status": 200,
+  "graphicsApi": {
+    "current": "default",
+    "canFix": true,
+    "fixPath": "/api/instances/1cd0783ee4c748d288a6963559bc59af/graphics-api/prefer-opengl"
+  },
+  "ruleSummary": "26.4 在图形 API“Default”下启动即崩。Iris/光影在 Vulkan 下静默不渲染，先把图形 API 切到 Prefer OpenGL 再重启。",
+  "keys": [
+    "ok",
+    "hasTail",
+    "snapshot",
+    "rule",
+    "graphicsApi",
+    "mods",
+    "ai",
+    "aiResult",
+    "aiError",
+    "aiDispatch",
+    "configured",
+    "suspectMods"
+  ]
+}
