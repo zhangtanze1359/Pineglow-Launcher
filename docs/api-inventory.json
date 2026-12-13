@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-13T05:53:49.021Z",
+  "generated": "2026-12-13T06:01:35.415Z",
   "source": "dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs",
   "routes": [
     {
@@ -517,6 +517,12 @@
       "method": "DELETE",
       "segments": "3",
       "label": "删除本地版本"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "3",
+      "label": "加载器可用性聚合（T-73）"
     },
     {
       "kind": "Exact",

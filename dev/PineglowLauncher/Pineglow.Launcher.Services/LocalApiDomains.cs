@@ -96,6 +96,10 @@ internal sealed class LocalApiDomains
 
 	public NewsImageProxyService? NewsImages { get; set; }
 
+	/* ---------------- 加载器可用性聚合（T-73：按 host 一份，含短 TTL 缓存） ---------------- */
+
+	public LoaderAvailabilityService? LoaderAvailability { get; set; }
+
 	/* ---------------- 下载源选择（T-59：按 host 一份） ---------------- */
 
 	/// <summary>本 host 当前选中的下载源键（normalize 后）。LoadConfig/SaveConfig 双写：

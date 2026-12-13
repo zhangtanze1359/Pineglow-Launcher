@@ -190,6 +190,7 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("GET", 3, "远端版本列表", (ctx, _) => HandleListRemoteVersionsAsync(ctx.Response), (1, "versions"), (2, "remote")));
 		r.Add(ApiRoute.Exact("POST", 3, "下载版本", (ctx, _) => HandleDownloadVersionAsync(ctx.Request, ctx.Response), (1, "versions"), (2, "download")));
 		r.Add(ApiRoute.Exact("DELETE", 3, "删除本地版本", (ctx, s) => HandleDeleteVersionAsync(ctx.Request, ctx.Response, s[2]), (1, "versions")));
+		r.Add(ApiRoute.Exact("GET", 3, "加载器可用性聚合（T-73）", (ctx, _) => HandleLoaderAvailabilityAsync(ctx.Request, ctx.Response), (1, "loaders"), (2, "availability")));
 		r.Add(ApiRoute.Exact("GET", 2, "加载器版本列表", (ctx, _) => HandleListLoadersAsync(ctx.Request, ctx.Response), (1, "loaders")));
 		r.Add(ApiRoute.Exact("GET", 2, "下载任务列表", (ctx, _) => HandleListDownloadsAsync(ctx.Response), (1, "downloads")));
 		r.Add(ApiRoute.Exact("POST", 4, "暂停下载", (ctx, s) => HandlePauseDownloadAsync(ctx.Response, s[2]), (1, "downloads"), (3, "pause")));
