@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Xml;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Pineglow.Launcher.Models;
 
@@ -13,6 +14,17 @@ namespace Pineglow.Launcher.Services;
 
 public abstract class InstallerLoaderService
 {
+	/// <summary>
+	/// T-73：构建号预览标签判定，与前端 PREVIEW_BUILD_RE 逐字对齐
+	///（alpha/beta/pre/rc/snapshot/dev 后缀视为非稳定）。修复先前 Forge/NeoForge 硬编码 Stable=true。
+	/// </summary>
+	private static readonly Regex PreviewBuildRegex = new Regex(
+		@"(?:^|[-._\s])(alpha|beta|pre\d*|rc\d*|snapshot|dev\d*)(?:$|[-._\s])",
+		RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+	internal static bool IsStableLoaderLabel(string? label)
+		=> !string.IsNullOrWhiteSpace(label) && !PreviewBuildRegex.IsMatch(label.Trim());
+
 	private readonly string _metadataUrl;
 
 	private readonly string _artifactBaseUrl;
@@ -52,7 +64,7 @@ public abstract class InstallerLoaderService
 			select new LoaderGameVersion
 			{
 				Version = x,
-				Stable = true
+				Stable = IsStableLoaderLabel(x)
 			}).ToList();
 	}
 
@@ -66,7 +78,7 @@ public abstract class InstallerLoaderService
 			select new LoaderVersionEntry
 			{
 				Version = GetDisplayLoaderVersion(v, minecraftVersion),
-				Stable = true,
+				Stable = IsStableLoaderLabel(GetDisplayLoaderVersion(v, minecraftVersion)),
 				MavenVersion = v,
 				DownloadUrl = GetInstallerUrl(v)
 			}).ToList();

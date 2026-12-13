@@ -59,9 +59,76 @@ public static partial class LocalApiService
 				.GetLoaderVersionEntriesAsync(minecraftVersion),
 			ModLoaderKind.NeoForge => await new NeoForgeService(Outbound.Api, gameDir, downloader, LauncherLog.Info)
 				.GetLoaderVersionEntriesAsync(minecraftVersion),
+			// T-73：OptiFine 只读清单（官方渠道，不下载不安装）
+			ModLoaderKind.OptiFine => await new OptiFineService(Outbound.Api, LauncherLog.Info)
+				.GetVersionEntriesAsync(minecraftVersion),
 			_ => throw new InvalidOperationException("不支持的加载器：" + kind)
 		};
 	}
+
+	/// <summary>
+	/// T-73：GET /api/loaders/availability?minecraftVersion=&lt;ver&gt;
+	/// 并发拉五源 + 单源隔离 + 短 TTL 缓存（LoaderAvailabilityService）；整体只读不安装。
+	/// </summary>
+	private static async Task HandleLoaderAvailabilityAsync(HttpListenerRequest request, HttpListenerResponse response)
+	{
+		string minecraftVersion = (request.QueryString["minecraftVersion"] ?? string.Empty).Trim();
+		if (string.IsNullOrWhiteSpace(minecraftVersion))
+		{
+			throw new InvalidOperationException("请先选择 Minecraft 版本。");
+		}
+
+		LoaderAvailabilityService service = Host.Domains.LoaderAvailability ??= new LoaderAvailabilityService(
+			(kind, ver, ct) => ListLoaderEntriesAsync(
+				kind, ver, PlatformPaths.GetDefaultMinecraftDirectory(),
+				new MinecraftDownloader(Outbound.Download, LauncherLog.Info)));
+
+		ModLoaderKind[] kinds =
+		{
+			ModLoaderKind.Fabric, ModLoaderKind.Forge, ModLoaderKind.NeoForge, ModLoaderKind.Quilt, ModLoaderKind.OptiFine
+		};
+		string[] keys = { "fabric", "forge", "neoforge", "quilt", "optifine" };
+
+		using CancellationTokenSource cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+		LoaderAvailabilityService.Item[] items = await Task.WhenAll(kinds.Select(async kind =>
+		{
+			try
+			{
+				return await service.GetAsync(kind, minecraftVersion, cts.Token)
+					.WaitAsync(TimeSpan.FromSeconds(30), cts.Token)
+					.ConfigureAwait(false);
+			}
+			catch (Exception ex)
+			{
+				return new LoaderAvailabilityService.Item("error", string.Empty, false, 0, ex.Message);
+			}
+		}));
+
+		await WriteJsonAsync(response, 200, new
+		{
+			ok = true,
+			minecraftVersion,
+			checkedAt = DateTimeOffset.UtcNow.ToString("o"),
+			loaders = new
+			{
+				fabric = AvailabilityJson(items[0]),
+				forge = AvailabilityJson(items[1]),
+				neoforge = AvailabilityJson(items[2]),
+				quilt = AvailabilityJson(items[3]),
+				optifine = AvailabilityJson(items[4])
+			}
+		});
+		_ = keys;
+	}
+
+	private static object AvailabilityJson(LoaderAvailabilityService.Item item) => new
+	{
+		status = item.Status,
+		latestBuild = item.LatestBuild,
+		stable = item.Stable,
+		buildCount = item.BuildCount,
+		reason = item.Reason
+	};
 
 	private static async Task HandleInstallLoaderAsync(HttpListenerRequest request, HttpListenerResponse response, string instanceId)
 	{

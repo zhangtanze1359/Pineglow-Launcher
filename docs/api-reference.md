@@ -35,7 +35,7 @@
 ### 系统
 <!-- API-TABLE-BEGIN -->
 > 口径说明：下表由 `scripts/gen-api-reference.cjs` 从
-> `LocalApiService.Routing.cs` 的 `ApiRoute` 登记逐条派生（2026-12-13 实测 125 条），"用途"列沿用旧文档可匹配行的描述、新端点暂用代码里的业务意图。
+> `LocalApiService.Routing.cs` 的 `ApiRoute` 登记逐条派生（2026-12-13 实测 126 条），"用途"列沿用旧文档可匹配行的描述、新端点暂用代码里的业务意图。
 > 参数段按位置标注（`{p2}` = 第 2 段，handlers 里即 `s[2]`）；以 `/…` 结尾的是区间兜底路由。
 >
 ### 系统
@@ -199,6 +199,7 @@
 | 端点 | 方法 | 用途 |
 |---|---|---|
 | `/api/loaders` | GET | 加载器版本列表 |
+| `/api/loaders/availability` | GET | 加载器可用性聚合（T-73） |
 
 ### 其他（`news-image`）
 | 端点 | 方法 | 用途 |
