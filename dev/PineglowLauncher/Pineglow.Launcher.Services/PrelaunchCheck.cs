@@ -65,6 +65,9 @@ public static class PrelaunchIssueCodes
 	/// <summary>T-64：26.4 默认 Vulkan 且崩溃后不自动降级；Iris/光影在 Vulkan 下静默不渲染。</summary>
 	public const string RendererGraphicsApi264 = "renderer.graphics-api-26.4";
 
+	/// <summary>T-65：实际将用的 Java 主版本低于目标要求（软提示，可一键自动下载正确版本）。</summary>
+	public const string JavaTooOld = "java.too-old";
+
 	/// <summary>全部已知问题码。测试用它做「新增问题码必须登记」的门槛。</summary>
 	public static readonly string[] All =
 	{
@@ -77,6 +80,7 @@ public static class PrelaunchIssueCodes
 		MemoryNearLimit,
 		RendererVulkanShaderConflict,
 		RendererGraphicsApi264,
+		JavaTooOld,
 	};
 }
 
@@ -103,7 +107,10 @@ public static class PrelaunchActions
 	/// <summary>T-64：一键把 options.txt 的图形 API 切到 Prefer OpenGL（后端代改，带备份）。</summary>
 	public const string FixGraphicsApi = "fix-graphics-api";
 
-	public static readonly string[] All = { InstallVersion, SelectJava, OpenInstanceSettings, DisableVulkanMod, FixGraphicsApi };
+	/// <summary>T-65：自动下载目标要求的 Java 主版本并应用到本实例（不破坏手选流程，之后仍可改选）。</summary>
+	public const string InstallRequiredJava = "install-required-java";
+
+	public static readonly string[] All = { InstallVersion, SelectJava, OpenInstanceSettings, DisableVulkanMod, FixGraphicsApi, InstallRequiredJava };
 }
 
 /// <summary>
@@ -135,6 +142,15 @@ public sealed record PrelaunchFacts(
 
 	/// <summary>T-64：options.txt 图形 API 归一化值（default / vulkan / opengl）；空 = 未知/无此行。</summary>
 	public string GraphicsApiKind { get; init; } = string.Empty;
+
+	/// <summary>T-65：目标版本要求的 Java 主版本（仅 JavaRequirementKnown 时有意义）。</summary>
+	public int RequiredJavaMajor { get; init; }
+
+	/// <summary>T-65：实际将用的 Java 主版本（手选优先，其次自动探测结果）；0 = 未检出/不可用。</summary>
+	public int ActualJavaMajor { get; init; }
+
+	/// <summary>T-65：要求主版本是否可识别。不可识别时不误报（回退默认 17 的旧逻辑不变）。</summary>
+	public bool JavaRequirementKnown { get; init; }
 
 	public const long LowDiskThresholdBytes = 512L * 1024 * 1024;
 
@@ -229,6 +245,18 @@ public static class PrelaunchCheckEvaluator
 				$"检测到 VulkanMod（{facts.VulkanModFile}）与 Iris/光影同时启用。Vulkan 渲染器下光影通常直接崩溃，建议先禁用 VulkanMod 回到 OpenGL。",
 				PrelaunchActions.DisableVulkanMod,
 				"禁用 VulkanMod（回到 OpenGL）"));
+		}
+
+		// T-65：实际 Java 主版本低于要求 → 软提示（不拦截），可一键自动下载正确主版本并应用到本实例。
+		// 高于要求不提示；要求不可识别时不误报（ActualJavaMajor<=0 也视为未知，不提示）。
+		if (facts.JavaRequirementKnown && facts.RequiredJavaMajor > 0
+			&& facts.ActualJavaMajor > 0 && facts.ActualJavaMajor < facts.RequiredJavaMajor)
+		{
+			issues.Add(PrelaunchIssue.Warning(
+				PrelaunchIssueCodes.JavaTooOld,
+				$"当前 Java {facts.ActualJavaMajor} 低于该版本要求的 Java {facts.RequiredJavaMajor}：继续启动会失败。点下方按钮可自动下载 Java {facts.RequiredJavaMajor} 并应用到本实例，或在设置中手选兼容的 Java。",
+				PrelaunchActions.InstallRequiredJava,
+				$"下载并使用 Java {facts.RequiredJavaMajor}"));
 		}
 
 		// T-64：26.4 默认 Vulkan 且崩溃后不再自动降级；Iris/光影在 Vulkan 下静默不渲染。
