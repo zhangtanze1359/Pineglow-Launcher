@@ -44,9 +44,9 @@ function wire(deps) {
 const t = (k, vars) => (SG.t ? SG.t(k, vars) : k);
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function uiText(zh, en) { return SG.locale === 'en' ? en : zh; }
+/* T-71：UI 图标统一委托本地 Lucide 子集 SG.icons（见 ui/js/icons.js） */
 function uiIcon(name) {
-	const paths = { user: '<circle cx="12" cy="8" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/>' };
-	return `<svg viewBox="0 0 24 24" aria-hidden="true">${paths[name] || paths.user}</svg>`;
+	return SG.icons.svg(name || 'user');
 }
 /* 视觉辅助来自 skin-visuals.js（跨视图共享层）；缺失时直接抛错，暴露接线问题 */
 const sv = () => SG.skinVisuals;

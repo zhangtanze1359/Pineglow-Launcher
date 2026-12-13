@@ -24,6 +24,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const LAUNCHER_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'launcher.js'), 'utf8');
 const NEWS_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'news.js'), 'utf8');
 const DOWNLOADS_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'downloads.js'), 'utf8');
+const ICONS_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'icons.js'), 'utf8');
 const SKINVIS_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'skin-visuals.js'), 'utf8');
 const SKINS_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'skins.js'), 'utf8');
 const CONTENT_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'content.js'), 'utf8');
@@ -463,7 +464,7 @@ function loadGoalLauncher(apiOverrides, options) {
 	vm.runInContext('SG.apiMode = "live"; SG.apiToken = "test-token";\n' + I18N_JS, ctx);
 	vm.runInContext(NEWS_JS, ctx, { filename: 'news.js' });
 	vm.runInContext(DOWNLOADS_JS, ctx, { filename: 'downloads.js' });
-	vm.runInContext(SKINVIS_JS, ctx, { filename: 'skin-visuals.js' });
+	vm.runInContext(ICONS_JS, ctx, { filename: 'icons.js' }); vm.runInContext(SKINVIS_JS, ctx, { filename: 'skin-visuals.js' });
 	vm.runInContext(SKINS_JS, ctx, { filename: 'skins.js' });
 	vm.runInContext(CONTENT_JS, ctx, { filename: 'content.js' });
 	vm.runInContext(SETTINGS_JS, ctx, { filename: 'settings.js' });
