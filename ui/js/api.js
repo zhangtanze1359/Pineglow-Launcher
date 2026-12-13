@@ -1361,6 +1361,9 @@ SG.api = (() => {
 				? opts.locale
 				: (typeof SG !== 'undefined' && SG ? SG.locale : undefined);
 			const safeLocale = (candidate === 'zh' || candidate === 'en') ? candidate : 'zh';
+			// T-75：透传实例最近一次退出码（仅接受有限整数，缺失/非法默认 0）。
+			const rawExitCode = opts.exitCode;
+			const exitCode = (typeof rawExitCode === 'number' && Number.isInteger(rawExitCode)) ? rawExitCode : 0;
 			return await _post('/api/instances/' + encodeURIComponent(instanceId) + '/diagnose', {
 				// Phase 3B v4 步骤 3 P0 修复：把客户端生成的 operationId 一并写入 diagnose body，
 				// 否则后端按 v3 报告对缺 ID 请求返回 400。
@@ -1368,6 +1371,7 @@ SG.api = (() => {
 				confirmAiSend: !!opts.confirmAiSend,
 				localOnly: !!opts.localOnly,
 				locale: safeLocale,
+				exitCode,
 			}, reqOpts);
 		},
 		async cancelDiagnoseInstance(instanceId, operationId, options) {

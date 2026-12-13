@@ -747,13 +747,38 @@ SG.createMockApi = function (delay) {
 			if (opts.signal && opts.signal.aborted) {
 				throw new DOMException('aborted', 'AbortError');
 			}
+			const exitCode = (typeof opts.exitCode === 'number' && Number.isInteger(opts.exitCode)) ? opts.exitCode : 0;
+			const inst = (SG.mock.instances || []).find(i => i.id === instanceId);
+			const is264 = !!(inst && /^26\.4(?:\b|[-._])/i.test(String(inst.version || '')));
+			const explicitGa = SG.mock.diagnose && SG.mock.diagnose.graphicsApi;
+			// T-75 新契约：26.4 + Default/Vulkan 即使 exitCode=0 也返回 graphicsApi.canFix=true；
+			// 崩溃第一归因建议仍只在 exitCode!==0 时前置。
+			const graphicsApi = explicitGa !== undefined
+				? explicitGa
+				: (is264 ? {
+					current: 'Vulkan',
+					canFix: true,
+					fixPath: '/api/instances/' + encodeURIComponent(instanceId || '') + '/graphics-api/prefer-opengl',
+				} : null);
+			const baseRule = SG.mock.diagnose.rule || { summary: '', suggestions: [] };
+			const rule = (graphicsApi && graphicsApi.canFix && exitCode !== 0)
+				? {
+					summary: baseRule.summary,
+					suggestions: [
+						'26.4 默认使用 Vulkan 且崩溃后不自动降级，建议点击下方按钮切到 Prefer OpenGL。',
+						...(baseRule.suggestions || []),
+					],
+				}
+				: baseRule;
+
 			// mock 端 fail-closed：无 confirmAiSend 也不要求 localOnly 时，按 confirmation_required 返回。
 			if (!opts.confirmAiSend && !opts.localOnly) {
 				return this._mock({
 					ok: true,
 					hasTail: true,
 					snapshot: null,
-					rule: SG.mock.diagnose.rule,
+					rule,
+					graphicsApi,
 					mods: SG.mock.diagnose.mods,
 					aiResult: {
 						ok: false,
@@ -776,14 +801,15 @@ SG.createMockApi = function (delay) {
 					ok: true,
 					hasTail: true,
 					snapshot: null,
-					rule: SG.mock.diagnose.rule,
+					rule,
+					graphicsApi,
 					mods: SG.mock.diagnose.mods,
 					aiResult: {
 						ok: true,
 						status: 'insufficient_information',
 						confidence: 1.0,
-						summary: SG.mock.diagnose.rule.summary || '本地分析',
-						causes: [{ title: '本地规则', description: SG.mock.diagnose.rule.summary || '', kind: 'fact', confidence: 1.0, evidence: SG.mock.diagnose.rule.suggestions || [] }],
+						summary: rule.summary || '本地分析',
+						causes: [{ title: '本地规则', description: rule.summary || '', kind: 'fact', confidence: 1.0, evidence: rule.suggestions || [] }],
 						actions: [],
 						warnings: ['未发送至 AI；显示本地规则与 Mod 健康分析'],
 						missingInformation: ['ai_provider', 'user_confirmation'],
@@ -796,7 +822,7 @@ SG.createMockApi = function (delay) {
 			}
 			// 模拟网络延迟以允许 abort
 			return await new Promise((resolve, reject) => {
-				const timer = setTimeout(() => resolve(this._mockSync(SG.mock.diagnose)), 100);
+				const timer = setTimeout(() => resolve(this._mockSync(Object.assign({}, SG.mock.diagnose, { rule, graphicsApi }))), 100);
 				if (opts.signal) {
 					opts.signal.addEventListener('abort', () => {
 						clearTimeout(timer);
