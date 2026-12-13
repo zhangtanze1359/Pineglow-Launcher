@@ -95,6 +95,12 @@ internal sealed class LocalApiDomains
 	public NewsLinkService NewsLinks { get; } = new NewsLinkService();
 
 	public NewsImageProxyService? NewsImages { get; set; }
+
+	/* ---------------- 下载源选择（T-59：按 host 一份） ---------------- */
+
+	/// <summary>本 host 当前选中的下载源键（normalize 后）。LoadConfig/SaveConfig 双写：
+	/// 静态 MirrorHelper.SelectedKey 保留兼容，非请求路径仍读静态；请求路径读这里。</summary>
+	public string DownloadSourceKey { get; set; } = "official";
 }
 
 /// <summary>下载任务条目（T-30 第 ① 步从 <see cref="LocalApiService"/> 私有嵌套类提出来，

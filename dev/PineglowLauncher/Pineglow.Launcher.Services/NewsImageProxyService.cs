@@ -84,6 +84,9 @@ public sealed class NewsImageProxyService
     /// <summary>测试专用：运行时切换 fake-ip 兼容开关。</summary>
     internal bool TestFakeIpCompat { get; set; }
 
+    /// <summary>测试专用：本实例实际使用的磁盘缓存目录（T-59 按 host 隔离的断言入口）。</summary>
+    internal string CacheDirectoryForTest => _cacheDirectory;
+
     /// <summary>注册官方图片 URL，返回稳定 ID；URL 未通过策略时返回 null。</summary>
     public string? RegisterImageUrl(string? url)
     {

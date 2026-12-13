@@ -191,7 +191,9 @@ internal sealed class LocalApiTestHarness : IAsyncDisposable
 
 		string themesRoot = Path.Combine(Path.GetTempPath(), "pineglow-themes-test-" + Guid.NewGuid().ToString("N"));
 		Directory.CreateDirectory(themesRoot);
-		StorageRoots roots = new StorageRoots(recoveryRoot, bisectRoot, diagnosticRoot, themesRoot);
+		string newsCacheRoot = Path.Combine(Path.GetTempPath(), "pineglow-news-cache-test-" + Guid.NewGuid().ToString("N"));
+		Directory.CreateDirectory(newsCacheRoot);
+		StorageRoots roots = new StorageRoots(recoveryRoot, bisectRoot, diagnosticRoot, themesRoot, newsCacheRoot);
 		IDisposable scope = LocalApiService.OverrideHostDependenciesForTest(dependencies =>
 		{
 			HostDependencies next = dependencies.WithStore(store).WithRoots(roots);
@@ -251,6 +253,7 @@ internal sealed class LocalApiTestHarness : IAsyncDisposable
 		try { if (Directory.Exists(_roots.Bisect)) Directory.Delete(_roots.Bisect, true); } catch { }
 		try { if (Directory.Exists(_roots.Diagnostics)) Directory.Delete(_roots.Diagnostics, true); } catch { }
 		try { if (!string.IsNullOrWhiteSpace(_roots.Themes) && Directory.Exists(_roots.Themes)) Directory.Delete(_roots.Themes, true); } catch { }
+		try { if (!string.IsNullOrWhiteSpace(_roots.NewsCache) && Directory.Exists(_roots.NewsCache)) Directory.Delete(_roots.NewsCache, true); } catch { }
 
 		RealConfigGuard post = RealConfigGuard.Capture();
 		if (!_pre.Equals(post))
