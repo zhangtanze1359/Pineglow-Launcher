@@ -451,12 +451,18 @@ function bindListSearch(el,id,selector) {
  input.addEventListener('input',apply);el.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',apply));
 }
 
+function formatLastPlayedShort(raw) {
+ const s = String(raw || '').trim();
+ if (!s) return uiText('从未游玩', 'Never played');
+ return s.replace(/(刚刚|分钟前|小时前|今天|昨天|天前|周前|个月前)游玩$/, '$1');
+}
+
 function redesignedHome(insts, sel, options, totalPlaySeconds, totalPlayCount) {
  const name = esc(sel ? sel.name : t('home.noInstances'));
  const version = sel ? esc(sel.version || '—') : '—';
  const loader = sel ? esc(loaderDisplayName(sel.loader)) : '—';
  const mods = sel ? (sel.modsCount || 0) : 0;
- const lastPlayed = sel && sel.lastPlayed ? esc(sel.lastPlayed) : uiText('从未游玩', 'Never played');
+ const lastPlayed = sel && sel.lastPlayed ? esc(formatLastPlayedShort(sel.lastPlayed)) : uiText('从未游玩', 'Never played');
  const mem = ((STATE.config && STATE.config.maxMemoryMb) || 4096) / 1024;
  const continueTitle = sel ? (uiText('继续上次：', 'Continue: ') + esc(sel.name)) : uiText('还没有实例', 'No instance yet');
  const continueSub = sel

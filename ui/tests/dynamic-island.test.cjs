@@ -332,30 +332,33 @@ test('T-77-3: 五场景（下载/游戏运行+极简/更新/备份/一般提示�
 
 /* ==================== 4. 无事件 3s 自动淡出 ==================== */
 
-test('T-77-4: 无事件持续 3s 自动淡出，新事件到达立即唤醒', () => {
+test('T-77-4: 冷启无事件直接隐藏不显占位文案；新事件到达唤醒，结束后收为极简圆点并 3s 自动淡出', () => {
 	const { document, island, clock } = makeIslandEnv();
 	island.mount();
 	const el = document.getElementById('pgIslandHost').querySelector('.pg-island');
 
-	assert.equal(island.isFaded(), false);
-	clock.advance(2000);
-	assert.equal(island.isFaded(), false, '未满 3s 不应提前淡出');
-	clock.advance(1000);
-	assert.equal(island.isFaded(), true, '无事件满 3s 后必须淡出');
+	// 冷启无事件：直接隐藏（faded），且不得出现「状态空闲」占位文案
+	assert.equal(island.isFaded(), true, '冷启无事件时必须直接隐藏待命');
 	assert.equal(el.getAttribute('data-state'), 'faded');
 	assert.equal(el.getAttribute('aria-hidden'), 'true');
+	assert.doesNotMatch(el.innerHTML, /状态空闲|Idle/, '无事件时不得渲染占位文案');
 
 	// 新事件到达立即唤醒
 	island.notify({ id: 'wake-1', title: '新事件唤醒', ttlMs: 2000 });
 	assert.equal(island.isFaded(), false);
 	assert.equal(el.getAttribute('data-state'), 'active');
 
-	// 通知过期（2s）后再过 3s 再次淡出
+	// 通知过期（2s）后收为极简圆点（无占位文字），未满 3s 不提前淡出，满 3s 自动淡出
 	clock.advance(2000);
 	assert.equal(island.getActiveItem(), null);
 	assert.equal(island.isFaded(), false);
-	clock.advance(3000);
-	assert.equal(island.isFaded(), true);
+	assert.doesNotMatch(el.innerHTML, /状态空闲|Idle/, '空闲缓冲期只能收为极简圆点，不得显示占位文字');
+	clock.advance(2000);
+	assert.equal(island.isFaded(), false, '未满 3s 不应提前淡出');
+	clock.advance(1000);
+	assert.equal(island.isFaded(), true, '无事件满 3s 后必须淡出');
+	assert.equal(el.getAttribute('data-state'), 'faded');
+	assert.equal(el.getAttribute('aria-hidden'), 'true');
 
 	island.unmount();
 });
