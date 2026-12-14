@@ -1,0 +1,8 @@
+{
+  "hasTest": true,
+  "fixBtnPresent": true,
+  "fixBtnText": "切到 Prefer OpenGL",
+  "rowPresent": true,
+  "rowText": "当前图形 API：default（26.4 默认 Vulkan 可能导致光影不渲染或崩溃）切到 Prefer OpenGL",
+  "modalHead": "AI 崩溃诊断\nMinecraft — · Vanilla\n规则引擎分析\n游戏异常退出，退出代码为 0。\n打开日志页查看退出前的错误，并尝试验证或修复当前版本。\n当前图形 API：default（26.4 默认 Vulkan 可能导致光影不渲染或崩溃）切到 Prefer OpenGL\n以上结论全部来自本地规则，不联网、不需要 Key。想更进一步，可以在设置里配置 AI 服务商后点「深度分析」。\n未发送至 AI；以下仅为本地规则与 Mod 健康分析。\nAI 分析\n未配置 AI（请在设置中开启）。当前仅显示规则分析结果。\n崩溃日志可能包含用户名与绝对路径，仅发送至你所选择的模型。\n发送给 AI\n仅本地分析\n诊断历史\n取消"
+}

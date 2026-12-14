@@ -1,0 +1,5 @@
+fullscreen:false
+preferredGraphicsBackend:"opengl"
+renderDistance:12
+fov:0.75
+gamma:1.0

@@ -1,0 +1,17 @@
+{
+  "instanceId": "1372a541d2044b0abdc5faabfc372d57",
+  "name": "T75验证26.4",
+  "minecraftVersion": "26.4",
+  "status": 200,
+  "issues": [],
+  "keys": [
+    "ok",
+    "errors",
+    "warnings",
+    "issues",
+    "javaInstallMajor",
+    "maxMemoryMb",
+    "gameDir"
+  ],
+  "bodyHead": "{\"ok\":true,\"errors\":[],\"warnings\":[],\"issues\":[],\"javaInstallMajor\":0,\"maxMemoryMb\":4096,\"gameDir\":\"D:\\\\Projects\\\\_worktrees\\\\pg-t75-host\\\\data\\\\.minecraft\"}"
+}

@@ -1,0 +1,1 @@
+(()=>{ const m=document.getElementById('mDiagnose'); const b=document.getElementById('btnHomeInstances'); return {mDiagnosePresent:!!m, expanded:b?b.getAttribute('aria-expanded'):null, menuText:(()=>{const p=document.querySelector('.inst-menu-panel'); return p?(p.innerText||'').slice(0,400):'';})()}; })()
