@@ -71,7 +71,7 @@
 
 	function iconSvg(name, size) {
 		if (SG.icons && typeof SG.icons.svg === 'function') {
-			return SG.icons.svg(name, { size: size || 14, strokeWidth: 1.85, className: 'pg-island-ico' });
+			return SG.icons.svg(name, { size: size || 14, strokeWidth: 1.6, className: 'pg-island-ico' });
 		}
 		return '';
 	}
@@ -492,6 +492,13 @@
 	}
 
 	/* ---------------- DOM 挂载与更新 ---------------- */
+	function syncDocFlag() {
+		const docEl = root.document && root.document.documentElement;
+		if (docEl && typeof docEl.setAttribute === 'function') {
+			docEl.setAttribute('data-pg-island', (enabled && mounted) ? 'on' : 'off');
+		}
+	}
+
 	function hostEl() {
 		return root.document ? root.document.getElementById(HOST_ID) : null;
 	}
@@ -813,6 +820,7 @@
 			root.document.addEventListener('keydown', onDocumentKeydown);
 			startTick();
 		}
+		syncDocFlag();
 		render();
 		return host;
 	}
@@ -835,6 +843,7 @@
 		hovered = false;
 		tickPaused = false;
 		lastRenderKey = '';
+		syncDocFlag();
 	}
 
 	function setEnabled(next) {

@@ -65,6 +65,7 @@ node ui/tests/skin3d-core.test.cjs
 node ui/tests/theme-studio.test.cjs
 node ui/tests/update-recovery.test.cjs
 node ui/tests/update-monitor.test.cjs
+node ui/tests/visual-polish-t78.test.cjs
 project dev/PineglowLauncher.Tests/Pineglow.Launcher.Tests.csproj
 
 # ---- R5-05：发布线独有的 C# 测试随该 project 行一起执行（2026-11-07 合流）----

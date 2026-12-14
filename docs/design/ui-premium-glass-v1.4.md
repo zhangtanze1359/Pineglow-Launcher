@@ -5,7 +5,7 @@
 > - 纯 HTML/CSS/原生 JS，零构建链、零 CDN、单文件 EXE 可离线；
 > - 只用 `:root` token，css-tokens 门禁（当前 131 token）保持绿，新增 token 一并登记；
 > - 圆角阶梯：`--r-xs 4 / --r-control 8 / --radius 10 / --r-card 14 / --r-pill 999`；
-> - 字号 7 档（11/12/13/14/16/20/28）、字重 3 档（400/600/700）；
+> - 字号 7+1 档（保留 T-71 全部 7 档 11/12/13/14/16/20/28，T-78 新增 34px 展示档 `--fs-display` 仅用于 Hero 主标题）、字重 3 档（400/600/700）；
 > - `backdrop-filter` 预算：当前 3 处，本轮**上限 6 处**，只给「浮在内容之上的层」，列表/正文一律不用；
 > - 动效只用 `transform`/`opacity`，一屏至多一处主次动效，`prefers-reduced-motion` 全关。
 
