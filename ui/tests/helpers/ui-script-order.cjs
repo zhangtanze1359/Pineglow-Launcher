@@ -60,6 +60,7 @@ const SCRIPT_ORDER = [
 	'js/instance-settings.js',
 	'js/log-viewer.js',
 	'js/theme-studio.js',
+	'js/dynamic-island.js',
 	'js/settings.js',
 	'js/sidebar-resize.js',
 	'js/sidebar-instances.js',
