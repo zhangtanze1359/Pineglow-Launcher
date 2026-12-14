@@ -37,12 +37,12 @@ SG.mock = {
 	},
 	memoryRecommendation: { minimumMb: 2048, recommendedMb: 4096, maximumMb: 16384, formatText: '4 GB · 智能' },
 	instances: [
-		{ id: 'a1', name: 'Fabulously Optimized', loader: 'Fabric', version: '1.21.1', icon: '🌳', iconBg: 'linear-gradient(135deg,#4db6ac,#2e7d6b)', lastPlayed: '2 天前游玩', recent: true, modsCount: 87, savesCount: 3, gameDir: 'D:\\games\\.minecraft' },
-		{ id: 'a2', name: 'ATM9: To the Sky', loader: 'Forge', version: '1.20.1', icon: '🎈', iconBg: 'linear-gradient(135deg,#f9a8d4,#be185d)', lastPlayed: '昨天游玩', recent: true, modsCount: 214, savesCount: 2, gameDir: 'D:\\games\\.minecraft' },
-		{ id: 'a3', name: 'Create: Above and Beyond', loader: 'Forge', version: '1.18.2', icon: '⚙️', iconBg: 'linear-gradient(135deg,#90c4ff,#1f5ff1)', lastPlayed: '3 天前游玩', recent: true, modsCount: 168, savesCount: 4, gameDir: 'D:\\games\\.minecraft' },
-		{ id: 'a4', name: 'Vanilla', loader: 'Vanilla', version: '1.21.4', icon: '⛏️', iconBg: 'linear-gradient(135deg,#81f4af,#0faa4f)', lastPlayed: '5 天前游玩', recent: true, modsCount: 0, savesCount: 1, gameDir: 'D:\\games\\.minecraft' },
-		{ id: 'a5', name: 'SkyFactory 5', loader: 'NeoForge', version: '1.21.1', icon: '🌌', iconBg: 'linear-gradient(135deg,#dab2ff,#821ed2)', lastPlayed: '1 周前游玩', recent: false, modsCount: 122, savesCount: 1, gameDir: 'D:\\games\\.minecraft' },
-		{ id: 'a6', name: 'Better MC', loader: 'Forge', version: '1.20.1', icon: '🏰', iconBg: 'linear-gradient(135deg,#ffc171,#ef6307)', lastPlayed: '1 周前游玩', recent: false, modsCount: 145, savesCount: 5, gameDir: 'D:\\games\\.minecraft' },
+		{ id: 'a1', name: 'Fabulously Optimized', loader: 'Fabric', version: '1.21.1', icon: '🌳', iconBg: 'linear-gradient(135deg,#4db6ac,#2e7d6b)', lastPlayed: '2 天前', recent: true, modsCount: 87, savesCount: 3, gameDir: 'D:\\games\\.minecraft' },
+		{ id: 'a2', name: 'ATM9: To the Sky', loader: 'Forge', version: '1.20.1', icon: '🎈', iconBg: 'linear-gradient(135deg,#f9a8d4,#be185d)', lastPlayed: '昨天', recent: true, modsCount: 214, savesCount: 2, gameDir: 'D:\\games\\.minecraft' },
+		{ id: 'a3', name: 'Create: Above and Beyond', loader: 'Forge', version: '1.18.2', icon: '⚙️', iconBg: 'linear-gradient(135deg,#90c4ff,#1f5ff1)', lastPlayed: '3 天前', recent: true, modsCount: 168, savesCount: 4, gameDir: 'D:\\games\\.minecraft' },
+		{ id: 'a4', name: 'Vanilla', loader: 'Vanilla', version: '1.21.4', icon: '⛏️', iconBg: 'linear-gradient(135deg,#81f4af,#0faa4f)', lastPlayed: '5 天前', recent: true, modsCount: 0, savesCount: 1, gameDir: 'D:\\games\\.minecraft' },
+		{ id: 'a5', name: 'SkyFactory 5', loader: 'NeoForge', version: '1.21.1', icon: '🌌', iconBg: 'linear-gradient(135deg,#dab2ff,#821ed2)', lastPlayed: '1 周前', recent: false, modsCount: 122, savesCount: 1, gameDir: 'D:\\games\\.minecraft' },
+		{ id: 'a6', name: 'Better MC', loader: 'Forge', version: '1.20.1', icon: '🏰', iconBg: 'linear-gradient(135deg,#ffc171,#ef6307)', lastPlayed: '1 周前', recent: false, modsCount: 145, savesCount: 5, gameDir: 'D:\\games\\.minecraft' },
 	],
 	worlds: [
 		{ name: '我的生存世界', instance: 'Fabulously Optimized', icon: '🏡', iconBg: 'linear-gradient(135deg,#b8fad2,#0f8642)', lastPlayed: '2 天前', size: '1.2 GB' },

@@ -282,8 +282,8 @@
 		if (!item) {
 			return {
 				kind: 'idle',
-				minimal: false,
-				pillHtml: `<span class="pg-island-dot is-idle" aria-hidden="true"></span><span class="pg-island-label">${esc(t('island.idle'))}</span>`,
+				minimal: true,
+				pillHtml: `<span class="pg-island-dot is-idle" aria-hidden="true"></span>`,
 				panelHtml: '',
 			};
 		}
@@ -814,7 +814,14 @@
 		if (!mounted) {
 			mounted = true;
 			lastRenderKey = '';
-			if (idleSince === null && !getActiveItem()) idleSince = clock.now();
+			if (!getActiveItem()) {
+				// 冷启无事件时不展示占位胶囊，直接淡出待命，仅在真实事件到达时显现
+				faded = true;
+				idleSince = clock.now() - IDLE_FADE_MS;
+			} else {
+				faded = false;
+				idleSince = null;
+			}
 			root.document.addEventListener('visibilitychange', onVisibilityChange);
 			root.document.addEventListener('click', onDocumentClick);
 			root.document.addEventListener('keydown', onDocumentKeydown);
@@ -853,8 +860,9 @@
 		if (!flag) {
 			unmount();
 		} else {
-			faded = false;
-			idleSince = getActiveItem() ? null : clock.now();
+			const hasActive = !!getActiveItem();
+			faded = !hasActive;
+			idleSince = hasActive ? null : (clock.now() - IDLE_FADE_MS);
 			mount();
 		}
 		return enabled;

@@ -124,3 +124,17 @@ test('VC-6: 设置子导航具备稳定 data-sub 选择器并与 docs/feature-ma
 	assert.doesNotMatch(FEATURE_MAP, /#toggleIsland\b/, 'feature-map.md 不得保留错误的旧选择器 #toggleIsland');
 	assert.match(FEATURE_MAP, /#toggleDynamicIsland\b/, 'feature-map.md 必须登记真实开关选择器 #toggleDynamicIsland');
 });
+
+test('VC-7: Hero 悬浮卡时间人类化不重复动词（无「X 天前游玩」），且灵动岛空闲态无占位文案', () => {
+	const apiJs = fs.readFileSync(path.join(JS_DIR, 'api.js'), 'utf8');
+	const apiMockJs = fs.readFileSync(path.join(JS_DIR, 'api-mock.js'), 'utf8');
+	assert.doesNotMatch(apiJs, /(今天|昨天|天前|周前|个月前)游玩/, 'api.js fmtLastPlayed 不得拼接重复动词「游玩」');
+	assert.doesNotMatch(apiMockJs, /(今天|昨天|天前|周前|个月前)游玩/, 'api-mock.js 示例数据不得包含重复动词「游玩」');
+	assert.match(apiJs, /'刚刚'/, 'api.js 相对时间应覆盖「刚刚」');
+	assert.match(apiJs, /'昨天'/, 'api.js 相对时间应覆盖「昨天」');
+
+	const island = require(path.join(JS_DIR, 'dynamic-island.js'));
+	const idleView = island.core.renderItemView(null, 0, Date.now());
+	assert.equal(idleView.kind, 'idle');
+	assert.doesNotMatch(idleView.pillHtml, /pg-island-label|状态空闲|Idle/, '灵动岛空闲态不得渲染占位文字');
+});

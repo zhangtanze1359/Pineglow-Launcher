@@ -193,13 +193,17 @@ SG.api = (() => {
 		if (!iso) return '从未游玩';
 		const t = new Date(iso);
 		if (isNaN(t.getTime())) return '从未游玩';
-		const diff = Date.now() - t.getTime();
+		const diff = Math.max(0, Date.now() - t.getTime());
+		const min = 60000;
+		const hour = 3600000;
 		const day = 86400000;
-		if (diff < day) return '今天游玩';
-		if (diff < 2 * day) return '昨天游玩';
-		if (diff < 7 * day) return Math.floor(diff / day) + ' 天前游玩';
-		if (diff < 30 * day) return Math.floor(diff / (7 * day)) + ' 周前游玩';
-		return Math.floor(diff / (30 * day)) + ' 个月前游玩';
+		if (diff < 5 * min) return '刚刚';
+		if (diff < hour) return Math.floor(diff / min) + ' 分钟前';
+		if (diff < day) return Math.floor(diff / hour) + ' 小时前';
+		if (diff < 2 * day) return '昨天';
+		if (diff < 7 * day) return Math.floor(diff / day) + ' 天前';
+		if (diff < 30 * day) return Math.floor(diff / (7 * day)) + ' 周前';
+		return Math.floor(diff / (30 * day)) + ' 个月前';
 	};
 
 	const LOADER_GRADIENTS = {
