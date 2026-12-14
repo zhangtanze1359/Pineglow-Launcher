@@ -90,7 +90,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：76 张卡；`done` 75、`in_progress` 1（T-79 视觉终验）、`planned` 0、`review` 0、`blocked` 0、`backlog` 0。整体卡片进度 75/76（99%）。 当前 main=079d8c3（T-78 小修已合入，inventory 660）。
+统计：77 张卡；`done` 75、`in_progress` 2（T-79 待复验、T-80 修复中）、`planned` 0、`review` 0、`blocked` 0、`backlog` 0。整体卡片进度 75/77（97%）。
 
 > **整体进度（v1.3/UI 质量阶段）**：阶段共 6 项（T-67 审计 → T-59 → T-64 → T-65 → T-66 → 视觉/交互打磨批），6 项全部完成；审计附带 T-70 token 漂移已修复完成。剩余收尾：L5 全量四门+刷基线、qa 终验 spot-check。
 > ████████████████████ 100%（6/6 项完成；上一阶段 v1.2.0 已发布）
@@ -282,6 +282,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-77 | 灵动岛（批B）：顶部悬浮胶囊，下载/启动运行/更新/备份/提示五场景+优先级与关闭开关 | ui | in_progress | 五场景截图、关闭开关生效、无事件不打扰、前端全量不降 | 同上 §4 |
 | T-78 | 细节打磨（批C）：焦点/悬浮统一、按钮输入框质感、图标线宽1.6、深浅对比复核 | ui | done | 视觉抽查项逐项过 | 同上 §5 |
 | T-79 | 视觉终验（批D）：qa真机抽查玻璃档位/灵动岛/动效开关/对比度/掉帧 | qa | in_progress | 对账记录，Lead裁定 | 同上 §6 |
+| T-80 | 视觉终验修复：hover 统一-1px、reduced-motion none、主题联动月/ sparkline/玻璃底、玻璃开关、@supports回退顺序、主按钮对比度 | ui | in_progress | 六项修复+断言，qa 只复验这六项 | T-79 终验 |
 | T-72 | T-64 前端接线：启动检查 fix-graphics-api 动作按钮、诊断抽屉一键切 OpenGL（graphicsApi 字段）、i18n 新键与前端测试 | ui | done | 启动检查与诊断抽屉双入口接线（fixPath 白名单校验、POST无body）；`8e8b615` 合入 `119b7db`，inventory 632、css/closure 绿 | T-64 后端 `9ac4321` |
 | T-74 | 交互打磨批：T-65 的 javaTooOld 动作渲染与 i18n 双键补齐；统一加载/错误/空态与危险确认（下载/日志/设置抽屉）；长列表与日志性能抽查 | ui | done | `c84d80f` 合入 `cd0b203`：Java一键安装前端接线、慢操作统一、空态/危险确认对齐；合并树三门复验 inventory 638 PASS | phase-ui-quality-v1.3 §3 |
 | T-75 | 诊断抽屉图形按钮不可达修复：后端 graphicsApi 在26.4+Default/Vulkan时不依赖exitCode返回canFix，前端透传最近退出码 | build/ui | done | 双侧已合入（后端 `ef1492c`、前端 `0fff83e`→`fc5b56c`，inventory 641）；qa 复验④通过（`fc5b56c` 全新隔离构建）：抽屉按钮出现、点击后仅改一行+.bak逐字节一致+复查零警告；证据 T-75复验-2026-12-13 | T-69 终验④ |
