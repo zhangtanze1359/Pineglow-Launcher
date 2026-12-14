@@ -447,15 +447,15 @@ async function renderSettings() {
 		<div class="page-head"><div><h1 class="page-title">${esc(t('nav.settings'))}</h1><p class="page-sub">${uiText('Java、下载、账户、更新与存储。', 'Java, downloads, accounts, updates and storage.')}</p></div></div>
 		<div class="settings-search"><input type="search" id="settingsSearch" placeholder="${esc(t('set.searchPlaceholder'))}" aria-label="${esc(t('set.searchPlaceholder'))}"></div>
 		<div class="settings-subnav" role="navigation" aria-label="${esc(t('set.navLabel'))}">
-			<button type="button" data-settings-jump="set-appearance">${esc(t('set.appearanceSection'))}</button>
-			<button type="button" data-settings-jump="set-java">${esc(t('set.javaSection'))}</button>
-			<button type="button" data-settings-jump="set-download">${esc(t('set.downloadSection'))}</button>
-			<button type="button" data-settings-jump="set-account">${esc(t('set.accountSection'))}</button>
-			<button type="button" data-settings-jump="set-ai">${esc(t('set.aiSection'))}</button>
-			<button type="button" data-settings-jump="set-update">${esc(t('set.updateSection'))}</button>
-			<button type="button" data-settings-jump="set-storage">${esc(t('set.storageName'))}</button>
-			<button type="button" data-settings-jump="set-logs">${esc(t('set.logsName'))}</button>
-			<button type="button" data-settings-jump="set-advanced">${esc(t('set.advancedSection'))}</button>
+			<button type="button" data-sub="appearance" data-settings-jump="set-appearance">${esc(t('set.appearanceSection'))}</button>
+			<button type="button" data-sub="java" data-settings-jump="set-java">${esc(t('set.javaSection'))}</button>
+			<button type="button" data-sub="download" data-settings-jump="set-download">${esc(t('set.downloadSection'))}</button>
+			<button type="button" data-sub="account" data-settings-jump="set-account">${esc(t('set.accountSection'))}</button>
+			<button type="button" data-sub="ai" data-settings-jump="set-ai">${esc(t('set.aiSection'))}</button>
+			<button type="button" data-sub="update" data-settings-jump="set-update">${esc(t('set.updateSection'))}</button>
+			<button type="button" data-sub="storage" data-settings-jump="set-storage">${esc(t('set.storageName'))}</button>
+			<button type="button" data-sub="logs" data-settings-jump="set-logs">${esc(t('set.logsName'))}</button>
+			<button type="button" data-sub="advanced" data-settings-jump="set-advanced">${esc(t('set.advancedSection'))}</button>
 		</div>
 		<div class="settings-grid">
 		<section class="settings-section settings-appearance" id="set-appearance">
