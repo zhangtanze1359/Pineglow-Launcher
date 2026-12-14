@@ -20,30 +20,31 @@
 
 | 场景 | 如何触发 | 稳定选择器 | 期望 |
 |---|---|---|---|
-| 收起态（运行中） | 启动实例后 | `#pgIslandHost .pg-island` | 高 36px、胶囊圆角 `--r-island`、含时长 `MM:SS` |
-| 运行中极简 | 游戏运行中 | `.pg-island[data-minimal="true"]` | 只显示时长，不展开任务 |
-| 下载进行中 | 下载任务开始（mock 或真实） | `.pg-island .pg-island-bar` / 进度环 | 文案含「下载」「%」；展开含任务列表与「全部暂停」 |
-| 更新可用 | 有新版提示 | `.pg-island .pg-island-dot` | 文案含「有新版本」 |
+| 收起态（运行中） | 启动实例后 | `#pgIslandHost .pg-island` / `.pg-island-pill` | 高 36px、胶囊圆角 `--r-pill`、左侧 22px 圆形图标 + 呼吸点 + `游戏中｜MM:SS｜内存` |
+| 运行中极简 | 游戏运行中 | `.pg-island[data-minimal="true"]` | 只显示时长与内存，不展开任务 |
+| 下载进行中 | 下载任务开始（mock 或真实） | `.pg-island .pg-island-ring` / `.pg-island .pg-island-bar` | 文案含「下载」「%」；展开含任务列表与「全部暂停」 |
+| 更新可用 | 有新版提示 | `.pg-island .pg-island-dot.is-update` | 文案含「有新版本」与版本号 |
 | 备份 / 恢复 | 触发自动备份或手动恢复 | `.pg-island .pg-island-bar` | 文案含「备份 n/m」或「恢复 n/m」 |
 | 一般提示 | `SG.island.notify(...)` 或 toast 镜像 | `.pg-island` | 一行文案，展开有详情 |
-| 展开面板 | 点击胶囊 / hover | `.pg-island-ie-head`、`.pg-island-ie-grid`、`.pg-island-ie-actions` | 宽 384px、三格数据（时长/内存/FPS）、三个按钮且危险色只在「结束进程」 |
-| 关闭开关 | 设置 → 外观 → 显示状态胶囊 | `#toggleDynamicIsland` | 关闭后 `#pgIslandHost` 从 DOM 移除，tick 停止 |
+| 展开面板 | 点击胶囊 / hover | `.pg-island-ie-head`、`.pg-island-ie-grid`、`.pg-island-ie-actions` | 宽 384px、圆角 `--r-island`（22px）、三格数据（时长/内存/FPS）、底部按钮（打开日志/打开目录/危险色仅「结束进程」） |
+| 关闭开关 | 设置 → 外观 → 显示状态胶囊 | `#toggleDynamicIsland` | 关闭后 `#pgIslandHost` 从 DOM 移除、tick 停止、`html[data-pg-island="off"]` 恢复旧 `.dl-pill-wrap` |
 
 测试对应：`ui/tests/dynamic-island.test.cjs`；截图目录 `docs/evidence/T-77-灵动岛-*`。
 
 ## 3. 设置子分区（`ui/js/settings.js` 动态渲染）
 
-| 分区 | 稳定选择器 | 期望 |
-|---|---|---|
-| 外观 | `#set-appearance` | 主题卡（默认 + 自定义）、`#toggleIsland` 家族开关、主题工作室入口 `#btnOpenThemeStudio` |
-| Java 与内存 | `#set-java` | Java 路径、内存滑杆、手选 Java 按钮 |
-| 下载与更新 | `#set-download` / `#set-update` | 下载源、自动检查更新、检查更新按钮 |
-| 账号 | `#set-account` | 账号卡列表、删除按钮走确认框 |
-| 日志 | `#set-logs` | 打开日志目录、日志查看器入口 |
-| 存储 | `#set-storage` | 占用统计、清理按钮走确认框 |
-| 高级 / AI / 快捷 | `#set-advanced` / `#set-ai` / `#set-quick` | 各自开关与表单 |
-
-> 子导航选择器 `待补`：settings 子导航目前由 JS 生成，若需稳定点击请让实现方补 `data-sub` 属性后回填本表。
+| 分区 | 子导航选择器 | 内容区选择器 | 期望 |
+|---|---|---|---|
+| 外观 | `.settings-subnav [data-sub="appearance"]` | `#set-appearance` | 当前主题名、主题工作室入口 `#btnOpenThemeStudio`、状态胶囊开关 `#toggleDynamicIsland` |
+| Java 与内存 | `.settings-subnav [data-sub="java"]` | `#set-java` | 内存滑杆 `#memSlider`、自动内存开关、Java 选择 `#btnJrePath` |
+| 下载与网络 | `.settings-subnav [data-sub="download"]` | `#set-download` | TUN/fake-IP 开关、代理配置 `#btnProxy` |
+| 账号 | `.settings-subnav [data-sub="account"]` | `#set-account` | 账号卡列表、添加/登录、删除按钮走确认框 |
+| AI 诊断 | `.settings-subnav [data-sub="ai"]` | `#set-ai` | AI 诊断开关与提供商管理 `#btnAiManage` |
+| 更新 | `.settings-subnav [data-sub="update"]` | `#set-update` | 当前版本、检查更新 `#btnCheckUpdate`、更新信任状态 |
+| 存储与清理 | `.settings-subnav [data-sub="storage"]` | `#set-storage` | 占用统计、清理缓存/日志（走确认框） |
+| 运行日志 | `.settings-subnav [data-sub="logs"]` | `#set-logs` | 日志查看器入口 `#btnViewLogs`、打开日志目录 `#btnOpenLogs` |
+| 高级设置 | `.settings-subnav [data-sub="advanced"]` | `#set-advanced` | 下载源切换 `#btnSourceChange` 等高级项 |
+| 快捷操作 | （页内独立卡） | `#set-quick` | 启动后最小化 / 退出关闭 / 自动备份开关弹窗 `#btnQuick` |
 
 ## 4. 主题工作室（抽屉）
 
@@ -58,5 +59,4 @@
 ## 5. 已知不稳定/待补
 
 - 实例右键菜单：需 `SG.__test__.openInstanceMenu` 或真实点击（JS 点击有冒泡自关干扰，qa 已在证据里记录）。
-- 设置子导航：缺 `data-sub`，见 §3 备注。
 - 新闻/下载依赖网络，离线时按骨架/错误态断言，不按真实数据断言。
