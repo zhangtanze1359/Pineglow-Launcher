@@ -2,6 +2,51 @@
 'use strict';
 if (!root || !root.SG) return;
 const SG = root.SG;
+
+/* T-80：玻璃质感开关（默认开，localStorage 持久化，写入 html[data-glass="on"|"off"]） */
+const GLASS_STORAGE_KEY = 'pineglow.glass.enabled';
+function readGlassPref() {
+	try {
+		const ls = root.localStorage;
+		if (!ls || typeof ls.getItem !== 'function') return true;
+		const raw = ls.getItem(GLASS_STORAGE_KEY);
+		if (raw === '0' || raw === 'false') return false;
+		return true;
+	} catch (e) {
+		return true;
+	}
+}
+function writeGlassPref(enabled) {
+	try {
+		const ls = root.localStorage;
+		if (ls && typeof ls.setItem === 'function') {
+			ls.setItem(GLASS_STORAGE_KEY, enabled ? '1' : '0');
+		}
+	} catch (e) { /* ignore storage errors */ }
+}
+function applyGlassAttr(enabled) {
+	const doc = root.document;
+	if (doc && doc.documentElement) {
+		doc.documentElement.setAttribute('data-glass', enabled ? 'on' : 'off');
+	}
+}
+let glassEnabled = readGlassPref();
+applyGlassAttr(glassEnabled);
+SG.glass = {
+	STORAGE_KEY: GLASS_STORAGE_KEY,
+	isEnabled() { return glassEnabled; },
+	setEnabled(next) {
+		glassEnabled = !!next;
+		writeGlassPref(glassEnabled);
+		applyGlassAttr(glassEnabled);
+		return glassEnabled;
+	},
+	apply() {
+		glassEnabled = readGlassPref();
+		applyGlassAttr(glassEnabled);
+		return glassEnabled;
+	},
+};
 /* ================================================================
    settings.js —— Settings 设置页（M1-3 第三步最后一个视图）
    ================================================================
@@ -435,6 +480,8 @@ async function renderSettings() {
 	const newsFakeIp = !!cfg.newsFakeIpCompat;
 	// T-77：灵动岛状态胶囊开关（默认开，存 localStorage）
 	const islandEnabled = !(SG.island && typeof SG.island.isEnabled === 'function' && !SG.island.isEnabled());
+	// T-80：玻璃质感开关（默认开，存 localStorage）
+	const glassOn = !(SG.glass && typeof SG.glass.isEnabled === 'function' && !SG.glass.isEnabled());
 
 	const currentJava = java.find(j => j.path === cfg.javaPath);
 	const javaLabel = cfg.javaPath
@@ -475,6 +522,14 @@ async function renderSettings() {
 						<span class="setting-desc">${esc(t('set.islandDesc'))}</span>
 					</div>
 					<button class="toggle ${islandEnabled ? 'on' : ''}" id="toggleDynamicIsland" data-toggle="dynamicIsland" aria-label="${esc(t('set.islandName'))}" role="switch" aria-checked="${islandEnabled}"></button>
+				</div>
+				<div class="setting-divider"></div>
+				<div class="setting-row">
+					<div class="setting-info">
+						<span class="setting-name">${esc(t('set.glassName'))}</span>
+						<span class="setting-desc">${esc(t('set.glassDesc'))}</span>
+					</div>
+					<button class="toggle ${glassOn ? 'on' : ''}" id="toggleGlass" data-toggle="glassEffect" aria-label="${esc(t('set.glassName'))}" role="switch" aria-checked="${glassOn}"></button>
 				</div>
 			</div>
 		</section>
@@ -737,6 +792,13 @@ function bindSettings(el) {
 				toggle.setAttribute('aria-checked', on ? 'true' : 'false');
 				if (SG.island && typeof SG.island.setEnabled === 'function') {
 					SG.island.setEnabled(on);
+				}
+			} else if (key === 'glassEffect') {
+				const on = !toggle.classList.contains('on');
+				toggle.classList.toggle('on', on);
+				toggle.setAttribute('aria-checked', on ? 'true' : 'false');
+				if (SG.glass && typeof SG.glass.setEnabled === 'function') {
+					SG.glass.setEnabled(on);
 				}
 			}
 		});

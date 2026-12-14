@@ -4754,6 +4754,9 @@ async function init() {
 		try { await loadState(); } catch (e) { /* loadState 内部已降级 */ }
 	}
 	// T-61 冷启恢复：在首屏视图渲染前注入已保存的主题覆盖层（§3.3 / §6.2-6）。
+	if (SG.glass && typeof SG.glass.apply === 'function') {
+		SG.glass.apply();
+	}
 	if (SG.themeStudio && typeof SG.themeStudio.restoreOnBoot === 'function') {
 		await SG.themeStudio.restoreOnBoot();
 	}

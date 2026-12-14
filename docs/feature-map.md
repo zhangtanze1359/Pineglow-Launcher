@@ -35,7 +35,7 @@
 
 | 分区 | 子导航选择器 | 内容区选择器 | 期望 |
 |---|---|---|---|
-| 外观 | `.settings-subnav [data-sub="appearance"]` | `#set-appearance` | 当前主题名、主题工作室入口 `#btnOpenThemeStudio`、状态胶囊开关 `#toggleDynamicIsland` |
+| 外观 | `.settings-subnav [data-sub="appearance"]` | `#set-appearance` | 当前主题名、主题工作室入口 `#btnOpenThemeStudio`、状态胶囊开关 `#toggleDynamicIsland`、玻璃质感开关 `#toggleGlass`（`html[data-glass="on"|"off"]`） |
 | Java 与内存 | `.settings-subnav [data-sub="java"]` | `#set-java` | 内存滑杆 `#memSlider`、自动内存开关、Java 选择 `#btnJrePath` |
 | 下载与网络 | `.settings-subnav [data-sub="download"]` | `#set-download` | TUN/fake-IP 开关、代理配置 `#btnProxy` |
 | 账号 | `.settings-subnav [data-sub="account"]` | `#set-account` | 账号卡列表、添加/登录、删除按钮走确认框 |

@@ -386,6 +386,6 @@ select option { background: var(--card); color: var(--text); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   .play-btn:hover, .skin-card:hover, .mod-card:hover, .news-card:hover, .account-card:hover { transform: none; }
 }

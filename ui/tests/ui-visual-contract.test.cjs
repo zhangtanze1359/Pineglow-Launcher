@@ -17,6 +17,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { liveLauncher } = require('./helpers/live-launcher.cjs');
+
 const ROOT = path.resolve(__dirname, '..', '..');
 const UI_DIR = path.join(ROOT, 'ui');
 const CSS_DIR = path.join(UI_DIR, 'css');
@@ -137,4 +139,140 @@ test('VC-7: Hero 悬浮卡时间人类化不重复动词（无「X 天前游玩�
 	const idleView = island.core.renderItemView(null, 0, Date.now());
 	assert.equal(idleView.kind, 'idle');
 	assert.doesNotMatch(idleView.pillHtml, /pg-island-label|状态空闲|Idle/, '灵动岛空闲态不得渲染占位文字');
+});
+
+test('VC-8: T-80 Hover 悬浮位移统一为 -1px，四层 CSS 零 translateY(-2px)', () => {
+	const violations = [];
+	for (const file of CSS_FILES) {
+		const clean = stripComments(fs.readFileSync(path.join(CSS_DIR, file), 'utf8'));
+		if (/translateY\(\s*-2px\s*\)/.test(clean)) violations.push(file);
+	}
+	assert.deepEqual(violations, [], '四层 CSS 均不得残留 translateY(-2px) 悬浮位移');
+	assert.match(VISUAL_OVERLAY, /\.mod-card:hover\s*\{[\s\S]*?transform:\s*translateY\(-1px\);/);
+	assert.match(VISUAL_OVERLAY, /\.news-full-card:hover\s*\{[\s\S]*?transform:\s*translateY\(-1px\);/);
+});
+
+test('VC-9: T-80 prefers-reduced-motion 使用 none，四层 CSS 零 0.01ms 瞬跳残留', () => {
+	const violations = [];
+	for (const file of CSS_FILES) {
+		const clean = stripComments(fs.readFileSync(path.join(CSS_DIR, file), 'utf8'));
+		if (/0?\.01ms/.test(clean)) violations.push(file);
+	}
+	assert.deepEqual(violations, [], '四层 CSS 在 prefers-reduced-motion 下不得使用 0.01ms 瞬跳');
+	assert.match(
+		VISUAL_OVERLAY,
+		/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\*,\s*\*::before,\s*\*::after\s*\{[\s\S]*?animation:\s*none\s*!important;[\s\S]*?transition:\s*none\s*!important;/,
+		'visual-overlay.css 必须在 prefers-reduced-motion 的通配规则中将 animation/transition 置为 none !important'
+	);
+});
+
+test('VC-10: T-80 主题联动派生：--moon-gold、count/instances sparkline、--glass-*-base 均走 color-mix()', () => {
+	assert.match(
+		VISUAL_OVERLAY,
+		/--moon-gold:\s*color-mix\([^;]*var\(--accent\)[^;]*\);/,
+		'--moon-gold 必须由 color-mix() 结合 var(--accent) 派生'
+	);
+	assert.match(
+		VISUAL_OVERLAY,
+		/\.pg-stat-spark\[data-spark="count"\]\s*\{[\s\S]*?color-mix\([^;]*var\(--accent\)[^;]*\)/,
+		'count sparkline 必须由 color-mix() 含 var(--accent) 派生'
+	);
+	assert.match(
+		VISUAL_OVERLAY,
+		/\.pg-stat-spark\[data-spark="instances"\]\s*\{[\s\S]*?color-mix\([^;]*var\(--accent\)[^;]*\)/,
+		'instances sparkline 必须由 color-mix() 含 var(--accent) 派生'
+	);
+	for (const [label, css] of [['visual-overlay.css', VISUAL_OVERLAY], ['redesign.css', REDESIGN]]) {
+		assert.match(css, /--glass-subtle-base:\s*color-mix\([^;]*var\(--(?:bg|surface)\)[^;]*\);/, `${label} --glass-subtle-base 必须随主题 --bg/--surface 派生`);
+		assert.match(css, /--glass-standard-base:\s*color-mix\([^;]*var\(--(?:bg|surface)\)[^;]*\);/, `${label} --glass-standard-base 必须随主题 --bg/--surface 派生`);
+		assert.match(css, /--glass-elevated-base:\s*color-mix\([^;]*var\(--(?:bg|surface)\)[^;]*\);/, `${label} --glass-elevated-base 必须随主题 --bg/--surface 派生`);
+	}
+});
+
+test('VC-11: T-80 玻璃质感开关（html[data-glass="off"] 无 blur + 实色）与 @supports 回退顺序在 .modal 背景之后', async () => {
+	// 1. 静态规则与层叠顺序断言
+	assert.match(
+		VISUAL_OVERLAY,
+		/html\[data-glass="off"\][\s\S]*?backdrop-filter:\s*none;/,
+		'html[data-glass="off"] 必须将 backdrop-filter 置为 none'
+	);
+	assert.match(
+		VISUAL_OVERLAY,
+		/html\[data-glass="off"\][\s\S]*?background:\s*var\(--surface\);[\s\S]*?background-image:\s*none;/,
+		'html[data-glass="off"] 必须回退实色 var(--surface) 并清除 background-image'
+	);
+	assert.match(
+		VISUAL_OVERLAY,
+		/@supports not \(backdrop-filter: blur\(1px\)\)\s*\{[\s\S]*?\.modal,[\s\S]*?\.modal-box,[\s\S]*?background:\s*var\(--surface\);[\s\S]*?background-image:\s*none;/,
+		'@supports not 回退必须包含 .modal/.modal-box 且清除 background-image'
+	);
+
+	const modalGradIdx = VISUAL_OVERLAY.indexOf('.modal,\n.modal-box {\n  border: 1px solid transparent;\n  background-image:');
+	const modalGradIdxCrlf = VISUAL_OVERLAY.indexOf('.modal,\r\n.modal-box {\r\n  border: 1px solid transparent;\r\n  background-image:');
+	const modalBgIdx = Math.max(modalGradIdx, modalGradIdxCrlf);
+	const glassOffIdx = VISUAL_OVERLAY.indexOf('html[data-glass="off"] .pg-topbar');
+	const supportsIdx = VISUAL_OVERLAY.indexOf('@supports not (backdrop-filter: blur(1px))');
+	assert.ok(modalBgIdx > 0, '必须定位到 .modal, .modal-box 的渐变 background-image 声明');
+	assert.ok(glassOffIdx > modalBgIdx, 'html[data-glass="off"] 回退规则必须位于 .modal/.modal-box 渐变声明之后');
+	assert.ok(supportsIdx > modalBgIdx, '@supports not 回退规则必须位于 .modal/.modal-box 渐变声明之后');
+
+	// 2. 设置页入口、i18n 与 feature-map 登记
+	const i18nJs = fs.readFileSync(path.join(JS_DIR, 'i18n.js'), 'utf8');
+	assert.match(i18nJs, /'set\.glassName':\s*'玻璃质感'/);
+	assert.match(i18nJs, /'set\.glassName':\s*'Glass Material'/);
+	assert.match(FEATURE_MAP, /#toggleGlass\b/, 'docs/feature-map.md 必须登记 #toggleGlass');
+
+	// 3. 实时开关与 localStorage 持久化（含冷启恢复）
+	const app = liveLauncher();
+	const store = new Map();
+	app.ctx.localStorage = {
+		getItem(k) { return store.has(k) ? store.get(k) : null; },
+		setItem(k, v) { store.set(k, String(v)); },
+	};
+	assert.equal(app.document.documentElement.getAttribute('data-glass'), 'on', '默认应开启玻璃质感 data-glass="on"');
+	await app.go('settings');
+	const toggle = app.get('toggleGlass');
+	assert.ok(toggle, '设置 → 外观必须渲染 #toggleGlass 开关');
+	assert.equal(toggle.getAttribute('aria-checked'), 'true');
+
+	await app.click(toggle);
+	assert.equal(toggle.getAttribute('aria-checked'), 'false');
+	assert.equal(app.document.documentElement.getAttribute('data-glass'), 'off', '关闭后必须设置 html[data-glass="off"]');
+	assert.equal(store.get('pineglow.glass.enabled'), '0', '关闭状态必须持久化到 localStorage');
+
+	assert.equal(app.ctx.SG.glass.apply(), false, '冷启 apply() 必须读回持久化关闭态');
+	assert.equal(app.document.documentElement.getAttribute('data-glass'), 'off');
+
+	await app.click(toggle);
+	assert.equal(toggle.getAttribute('aria-checked'), 'true');
+	assert.equal(app.document.documentElement.getAttribute('data-glass'), 'on', '重新开启后必须恢复 html[data-glass="on"]');
+	assert.equal(store.get('pineglow.glass.enabled'), '1', '开启状态必须持久化到 localStorage');
+});
+
+test('VC-12: T-80 主按钮文字色按 WCAG 对比度派生（浅 accent #B07CFF 取深色 ink，对比度 ≥ 4.5）', () => {
+	const themeCore = require(path.join(JS_DIR, 'theme-studio.js'));
+
+	const purpleTokens = themeCore.derivePreviewTokens({ accent: '#B07CFF' });
+	assert.equal(purpleTokens['--ink'], '#061510', '浅紫 #B07CFF 必须派生深色 --ink，禁止落到低对比白字');
+	assert.equal(purpleTokens['--ink-on-green'], '#061510');
+	assert.ok(
+		themeCore.contrastRatio('#B07CFF', purpleTokens['--ink']) >= 4.5,
+		`#B07CFF 与 ${purpleTokens['--ink']} 对比度必须 ≥ 4.5`
+	);
+
+	const deepBlueTokens = themeCore.derivePreviewTokens({ accent: '#2563EB' });
+	assert.equal(deepBlueTokens['--ink'], '#f5faf7', '深蓝 #2563EB 必须派生浅色 --ink');
+	assert.ok(
+		themeCore.contrastRatio('#2563EB', deepBlueTokens['--ink']) >= 4.5,
+		`#2563EB 与 ${deepBlueTokens['--ink']} 对比度必须 ≥ 4.5`
+	);
+
+	// 即使后端旧逻辑下发了低对比白字 --ink，前端 buildOverrideCss 也必须自动矫正
+	const patchedCss = themeCore.buildOverrideCss({
+		'--accent': '#B07CFF',
+		'--ink': '#f5faf7',
+		'--ink-on-green': '#f5faf7',
+	});
+	assert.match(patchedCss, /--ink:\s*#061510;/, 'buildOverrideCss 必须矫正 #B07CFF 的低对比白字 --ink');
+	assert.match(patchedCss, /--ink-on-green:\s*#061510;/, 'buildOverrideCss 必须矫正 #B07CFF 的低对比白字 --ink-on-green');
 });
