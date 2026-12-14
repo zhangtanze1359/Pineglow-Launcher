@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>松光启动器 · v1.3 视觉升级草图 v2</title>
+<style>
+  :root{
+    --bg:#06090a; --bg2:#080c0d;
+    --surface:#0d1314; --surface2:#111819; --card:#0f1617;
+    --fg:#f2f8f5; --text:#e9f2ee; --muted:#8fa39d; --subtle:#61756f;
+    --hair:rgba(255,255,255,.075); --hair-soft:rgba(255,255,255,.04);
+    --accent:#4fe3a6; --accent2:#39c98e; --accent-ink:#04241a;
+    --accent-t:rgba(79,227,166,.14);
+    --iris:#78a8ff; --iris-t:rgba(120,168,255,.14);
+    --danger:#ff7a90; --warn:#ffc46b;
+    --radius:10px; --r-card:16px; --r-pill:999px; --r-control:9px;
+    --shadow-1:0 1px 2px rgba(0,0,0,.4);
+    --shadow-2:0 14px 40px rgba(0,0,0,.55), 0 3px 10px rgba(0,0,0,.35);
+    --glass-tint:rgba(255,255,255,.055); --glass-hi:rgba(255,255,255,.10);
+    --font-head:"Segoe UI Variable Display","Microsoft YaHei UI",system-ui,sans-serif;
+    --font-body:"Segoe UI Variable Text","Microsoft YaHei UI",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1200px 560px at 50% -12%, rgba(79,227,166,.10), transparent 62%),
+      radial-gradient(820px 460px at 92% 6%, rgba(120,168,255,.07), transparent 60%),
+      radial-gradient(700px 420px at 6% 68%, rgba(79,227,166,.05), transparent 65%),
+      var(--bg);
+    color:var(--text); font-family:var(--font-body); padding:44px 32px 72px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .board{width:1320px;margin:0 auto}
+  .boardhead{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:30px}
+  .boardhead h1{font-family:var(--font-head);font-size:22px;font-weight:600;letter-spacing:-.2px}
+  .boardhead h1 b{color:var(--accent)}
+  .boardhead p{font-size:12px;color:var(--muted)}
+  .frame-label{display:flex;align-items:center;gap:10px;margin:38px 0 14px}
+  .frame-label b{font-size:13px;font-weight:600;letter-spacing:.2px}
+  .frame-label span{font-size:11px;color:var(--subtle)}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px rgba(79,227,166,.12)}
+
+  /* 窗口 */
+  .win{
+    width:1320px;height:760px;border-radius:18px;overflow:hidden;position:relative;
+    background:linear-gradient(180deg,#0a1011,#070b0c 62%);
+    box-shadow:0 30px 90px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,255,255,.055);
+    display:grid;grid-template-rows:56px 1fr;grid-template-columns:236px 1fr;
+    grid-template-areas:"top top" "side main";
+  }
+  .win::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(900px 420px at 50% 0%, rgba(79,227,166,.05), transparent 60%);}
+
+  /* 顶栏 glass-subtle */
+  .topbar{grid-area:top;display:flex;align-items:center;gap:20px;padding:0 18px;z-index:20;
+    background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.02));
+    backdrop-filter:blur(14px) saturate(1.2);
+    border-bottom:1px solid var(--hair-soft);}
+  .brand{display:flex;align-items:center;gap:10px;min-width:150px}
+  .mark{width:24px;height:24px;border-radius:8px;position:relative;
+    background:linear-gradient(150deg,#7bf5c8,#2fae84 70%);
+    box-shadow:0 4px 14px rgba(79,227,166,.35), inset 0 1px 0 rgba(255,255,255,.5), inset 0 -6px 12px rgba(0,60,40,.35)}
+  .mark::after{content:"";position:absolute;left:6px;top:6px;width:5px;height:5px;border-radius:2px;background:rgba(255,255,255,.9)}
+  .brand b{font-family:var(--font-head);font-size:13.5px;font-weight:700;letter-spacing:.3px}
+  .brand i{font-style:normal;font-size:9.5px;color:var(--subtle);letter-spacing:1.6px;margin-left:2px}
+  .nav{display:flex;gap:2px;padding:3px;border-radius:var(--r-pill);background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px var(--hair-soft)}
+  .nav a{font-size:12.5px;color:var(--muted);padding:6px 14px;border-radius:var(--r-pill);text-decoration:none;transition:color .15s}
+  .nav a.on{color:var(--fg);background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.045));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.12), 0 1px 3px rgba(0,0,0,.35)}
+  .topright{margin-left:auto;display:flex;align-items:center;gap:14px}
+  .udot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px rgba(79,227,166,.12),0 0 12px rgba(79,227,166,.6)}
+  .avatar{width:28px;height:28px;border-radius:50%;background:linear-gradient(145deg,#22302d,#121b1a);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.1), 0 1px 2px rgba(0,0,0,.4)}
+
+  /* 灵动岛 glass-elevated */
+  .island{
+    position:absolute;top:66px;left:50%;transform:translateX(-50%);z-index:30;
+    display:flex;align-items:center;gap:10px;height:36px;padding:0 16px 0 13px;
+    border-radius:var(--r-pill);
+    background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.04)),rgba(8,13,13,.55);
+    backdrop-filter:blur(26px) saturate(1.35);
+    box-shadow:0 14px 40px rgba(0,0,0,.55), 0 1px 0 rgba(255,255,255,.06),
+      inset 0 1px 0 rgba(255,255,255,.18), inset 0 0 0 1px rgba(255,255,255,.07);
+    font-size:12.5px;color:var(--fg);
+  }
+  .island .ico{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:10px;
+    background:radial-gradient(circle at 32% 28%, rgba(79,227,166,.5), rgba(79,227,166,.12));
+    box-shadow:inset 0 0 0 1px rgba(79,227,166,.35)}
+  .island .pulse{width:7px;height:7px;border-radius:50%;background:var(--accent);
+    box-shadow:0 0 0 4px rgba(79,227,166,.14), 0 0 10px rgba(79,227,166,.8)}
+  .island .t{font-variant-numeric:tabular-nums;font-weight:600;letter-spacing:.2px}
+  .island .sep{width:1px;height:15px;background:linear-gradient(180deg,transparent,rgba(255,255,255,.16),transparent)}
+  .island .sub{color:var(--muted);font-size:11px}
+  .island-expanded{
+    position:absolute;top:66px;left:50%;transform:translateX(-50%);z-index:30;width:384px;
+    border-radius:22px;padding:16px 18px 15px;
+    background:linear-gradient(180deg,rgba(255,255,255,.15),rgba(255,255,255,.035)),rgba(8,13,13,.62);
+    backdrop-filter:blur(26px) saturate(1.35);
+    box-shadow:0 24px 64px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.18), inset 0 0 0 1px rgba(255,255,255,.07);
+  }
+  .ie-head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+  .ie-ico{width:30px;height:30px;border-radius:10px;background:linear-gradient(150deg,rgba(79,227,166,.35),rgba(79,227,166,.08));
+    box-shadow:inset 0 0 0 1px rgba(79,227,166,.28)}
+  .ie-head .name{font-size:13.5px;font-weight:600}
+  .ie-head .sub{display:block;font-size:10.5px;color:var(--subtle);margin-top:2px}
+  .ie-head .pill{margin-left:auto;font-size:10px;color:var(--accent);background:var(--accent-t);
+    padding:4px 10px;border-radius:var(--r-pill);box-shadow:inset 0 0 0 1px rgba(79,227,166,.22)}
+  .ie-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+  .ie-cell{background:rgba(255,255,255,.045);border-radius:12px;padding:10px 12px;box-shadow:inset 0 0 0 1px var(--hair-soft)}
+  .ie-cell small{display:block;font-size:10px;color:var(--subtle);margin-bottom:4px;letter-spacing:.3px}
+  .ie-cell b{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.2px}
+  .ie-actions{display:flex;gap:8px}
+  .btn{font-size:12px;padding:8px 13px;border-radius:var(--r-control);border:1px solid var(--hair);
+    background:rgba(255,255,255,.04);color:var(--text);cursor:default;transition:transform .12s}
+  .btn.primary{background:linear-gradient(180deg,#6ff0be,#33bb8c);color:var(--accent-ink);border-color:transparent;font-weight:600;
+    box-shadow:0 6px 20px rgba(79,227,166,.28), inset 0 1px 0 rgba(255,255,255,.45)}
+  .btn.ghost{background:transparent;border-color:transparent;color:var(--muted)}
+
+  /* 侧栏 */
+  .side{grid-area:side;display:flex;flex-direction:column;padding:16px 12px 12px;gap:4px;z-index:10;
+    border-right:1px solid var(--hair-soft);background:linear-gradient(180deg,rgba(255,255,255,.012),transparent 40%)}
+  .side h4{font-size:10px;letter-spacing:1.2px;color:var(--subtle);font-weight:600;padding:8px 10px 6px}
+  .inst{display:flex;align-items:center;gap:11px;padding:9px 10px;border-radius:12px;position:relative}
+  .inst.on{background:linear-gradient(180deg,rgba(79,227,166,.10),rgba(79,227,166,.05));
+    box-shadow:inset 0 0 0 1px rgba(79,227,166,.16), 0 6px 18px rgba(0,0,0,.25)}
+  .inst.on::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:2px;border-radius:2px;
+    background:linear-gradient(180deg,#7bf5c8,#2fae84);box-shadow:0 0 10px rgba(79,227,166,.7)}
+  .inst .ico{width:28px;height:28px;border-radius:9px;background:linear-gradient(150deg,#1d2a28,#131c1b);
+    box-shadow:inset 0 0 0 1px var(--hair-soft), inset 0 1px 0 rgba(255,255,255,.06)}
+  .inst.on .ico{background:linear-gradient(150deg,rgba(79,227,166,.28),rgba(79,227,166,.06))}
+  .inst .nm{font-size:12.5px;line-height:1.35;letter-spacing:.1px}
+  .inst .nm small{display:block;font-size:10.5px;color:var(--subtle);margin-top:2px}
+  .side .grow{flex:1}
+  .sidefoot{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:12px;
+    background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.025));
+    backdrop-filter:blur(14px);
+    box-shadow:inset 0 1px 0 var(--glass-hi), inset 0 0 0 1px var(--hair-soft);
+    font-size:11px;color:var(--muted)}
+  .sidefoot b{color:var(--fg);font-weight:600}
+  .sidefoot .bar{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden}
+  .sidefoot .bar i{display:block;height:100%;width:62%;background:linear-gradient(90deg,#39c98e,#7bf5c8)}
+
+  /* 主区 */
+  .main{grid-area:main;padding:24px 26px;display:flex;flex-direction:column;gap:18px;overflow:hidden;z-index:5}
+
+  /* Hero */
+  .hero{position:relative;border-radius:20px;padding:26px 28px;min-height:250px;
+    background:
+      radial-gradient(680px 320px at 78% 12%, rgba(79,227,166,.22), transparent 60%),
+      radial-gradient(420px 240px at 88% 88%, rgba(120,168,255,.14), transparent 65%),
+      linear-gradient(118deg,#0f1a18 0%, #0b1414 52%, #080e0f 100%);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.06), inset 0 1px 0 rgba(255,255,255,.09), var(--shadow-2);
+    display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;isolation:isolate}
+  .hero .art{position:absolute;inset:0;z-index:-1;opacity:.9;
+    background:
+      radial-gradient(300px 170px at 74% 46%, rgba(79,227,166,.20), transparent 70%),
+      radial-gradient(240px 140px at 88% 40%, rgba(120,168,255,.14), transparent 72%),
+      repeating-linear-gradient(115deg, rgba(255,255,255,.022) 0 1px, transparent 1px 46px);}
+  .hero .vign{position:absolute;inset:0;z-index:-1;
+    background:radial-gradient(120% 90% at 50% 50%, transparent 40%, rgba(4,7,7,.55) 100%)}
+  .eyebrow{font-size:10.5px;letter-spacing:1.6px;color:var(--accent);font-weight:600;margin-bottom:10px}
+  .hero h2{font-family:var(--font-head);font-size:34px;font-weight:600;letter-spacing:-.6px;line-height:1.15;margin-bottom:8px;
+    text-shadow:0 2px 24px rgba(0,0,0,.5)}
+  .hero p{font-size:12.5px;color:var(--muted);margin-bottom:20px}
+  .hero .row{display:flex;align-items:center;gap:12px}
+  .hero .cta{padding:11px 22px;font-size:13.5px;border-radius:12px}
+  .chips{display:flex;gap:6px;margin-left:4px}
+  .chip{font-size:10.5px;color:var(--muted);padding:5px 10px;border-radius:var(--r-pill);
+    background:rgba(255,255,255,.045);box-shadow:inset 0 0 0 1px var(--hair-soft)}
+  .hero .float{position:absolute;right:26px;top:26px;padding:12px 14px;border-radius:14px;
+    background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.03));
+    backdrop-filter:blur(16px);box-shadow:inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 1px var(--hair-soft), 0 10px 30px rgba(0,0,0,.35);
+    font-size:10.5px;color:var(--muted);min-width:132px}
+  .hero .float b{display:block;font-size:14px;color:var(--fg);font-weight:600;margin-top:3px;letter-spacing:-.2px}
+
+  /* 统计条 */
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .stat{position:relative;overflow:hidden;border-radius:14px;padding:13px 15px;
+    background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015));
+    box-shadow:inset 0 0 0 1px var(--hair-soft), inset 0 1px 0 rgba(255,255,255,.06)}
+  .stat small{font-size:10px;letter-spacing:.6px;color:var(--subtle)}
+  .stat b{display:block;font-family:var(--font-head);font-size:22px;font-weight:600;letter-spacing:-.4px;margin:5px 0 0}
+  .stat b i{font-style:normal;font-size:11px;color:var(--muted);font-weight:400;margin-left:3px}
+  .stat svg{position:absolute;right:0;bottom:0;width:110px;height:46px;opacity:.55}
+
+  /* 面板 */
+  .cols{display:grid;grid-template-columns:1fr 320px;gap:16px;min-height:0}
+  .panel{border-radius:18px;padding:17px 18px;
+    background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.008)),var(--surface);
+    box-shadow:inset 0 0 0 1px var(--hair-soft), inset 0 1px 0 rgba(255,255,255,.05)}
+  .panel h3{font-family:var(--font-head);font-size:13.5px;font-weight:600;margin-bottom:13px;display:flex;align-items:center;gap:8px;letter-spacing:.1px}
+  .panel h3 small{font-weight:400;font-size:11px;color:var(--subtle);margin-left:auto;letter-spacing:0}
+  .list{display:flex;flex-direction:column;gap:6px}
+  .item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;transition:background .15s}
+  .item:hover{background:rgba(255,255,255,.03)}
+  .item .sq{width:32px;height:32px;border-radius:10px;background:linear-gradient(150deg,#1e2b28,#141d1c);
+    box-shadow:inset 0 0 0 1px var(--hair-soft);position:relative;flex:none}
+  .item .sq::after{content:"";position:absolute;left:10px;top:10px;width:12px;height:12px;border-radius:3px;
+    background:linear-gradient(150deg,rgba(79,227,166,.6),rgba(79,227,166,.18))}
+  .item.blue .sq::after{background:linear-gradient(150deg,rgba(120,168,255,.6),rgba(120,168,255,.18))}
+  .item.amber .sq::after{background:linear-gradient(150deg,rgba(255,196,107,.6),rgba(255,196,107,.18))}
+  .item .tx{font-size:12.5px;line-height:1.45;letter-spacing:.1px}
+  .item .tx small{display:block;color:var(--subtle);font-size:10.5px;margin-top:2px}
+  .item .go{margin-left:auto;font-size:11px;color:var(--accent);opacity:.9;padding-left:10px}
+
+  .news{display:flex;gap:11px;padding:10px 0;border-top:1px solid var(--hair-soft)}
+  .news:first-of-type{border-top:0;padding-top:0}
+  .news .thumb{width:52px;height:38px;border-radius:9px;flex:none;position:relative;overflow:hidden;
+    background:linear-gradient(140deg,#1b2a27,#111a19)}
+  .news .thumb::after{content:"";position:absolute;inset:0;
+    background:radial-gradient(60px 40px at 30% 30%, rgba(79,227,166,.35), transparent 70%)}
+  .news .t{font-size:11.5px;line-height:1.5;color:var(--text)}
+  .news .d{font-size:10px;color:var(--subtle);margin-top:3px}
+
+  /* 设置 */
+  .settings{grid-area:main;display:grid;grid-template-columns:190px 1fr;gap:24px;padding:24px 26px}
+  .subnav{display:flex;flex-direction:column;gap:2px;padding-right:16px;border-right:1px solid var(--hair-soft)}
+  .subnav a{font-size:12.5px;color:var(--muted);text-decoration:none;padding:8px 12px;border-radius:10px}
+  .subnav a.on{color:var(--fg);background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.03));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08), inset 0 0 0 1px var(--hair-soft)}
+  .setpane h2{font-family:var(--font-head);font-size:22px;font-weight:600;letter-spacing:-.3px;margin-bottom:6px}
+  .setpane>p{font-size:12px;color:var(--muted);margin-bottom:20px}
+  .group{border-radius:16px;padding:17px 18px;margin-bottom:14px;
+    background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,.006)),var(--surface);
+    box-shadow:inset 0 0 0 1px var(--hair-soft), inset 0 1px 0 rgba(255,255,255,.05)}
+  .group h3{font-size:13px;font-weight:600;margin-bottom:4px}
+  .group .desc{font-size:11px;color:var(--subtle);margin-bottom:15px;line-height:1.5}
+  .themes{display:flex;gap:10px}
+  .theme{width:118px;border-radius:12px;padding:9px;position:relative;
+    background:rgba(255,255,255,.025);box-shadow:inset 0 0 0 1px var(--hair-soft)}
+  .theme.sel{box-shadow:inset 0 0 0 1px rgba(79,227,166,.45), 0 0 0 3px rgba(79,227,166,.07), 0 8px 20px rgba(0,0,0,.3)}
+  .swatch{height:58px;border-radius:9px;margin-bottom:9px;position:relative;overflow:hidden;
+    background:linear-gradient(150deg,#1b2624 0%,#101a18 55%,#0b1211 100%)}
+  .theme.sel .swatch{background:linear-gradient(150deg,#12d18b 0%,#0b1026 44%,#232c52 100%)}
+  .swatch::after{content:"";position:absolute;inset:0;background:radial-gradient(50px 30px at 25% 20%, rgba(255,255,255,.18), transparent 70%)}
+  .theme b{font-size:11px;font-weight:600;display:block;letter-spacing:.1px}
+  .theme small{font-size:9.5px;color:var(--subtle);display:block;margin-top:2px}
+  .theme .ok{position:absolute;top:7px;right:7px;width:16px;height:16px;border-radius:50%;background:var(--accent);
+    color:var(--accent-ink);font-size:9px;display:grid;place-items:center;font-weight:700;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+  .switchrow{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--hair-soft)}
+  .switchrow:first-of-type{border-top:0;padding-top:2px}
+  .switchrow .lbl{font-size:12.5px}
+  .switchrow .lbl small{display:block;font-size:10.5px;color:var(--subtle);margin-top:3px;line-height:1.5}
+  .sw{margin-left:auto;width:40px;height:23px;border-radius:var(--r-pill);flex:none;position:relative;
+    background:linear-gradient(180deg,rgba(79,227,166,.32),rgba(79,227,166,.18));
+    box-shadow:inset 0 0 0 1px rgba(79,227,166,.38), inset 0 1px 2px rgba(0,0,0,.2)}
+  .sw::after{content:"";position:absolute;top:3px;right:3px;width:17px;height:17px;border-radius:50%;
+    background:linear-gradient(180deg,#d9fff1,#7bf5c8);box-shadow:0 1px 4px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.8)}
+  .sw.off{background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px var(--hair)}
+  .sw.off::after{right:auto;left:3px;background:linear-gradient(180deg,#9fb3ad,#7d918b)}
+
+  /* 抽屉 glass-standard */
+  .scrim{position:absolute;inset:56px 0 0 236px;background:rgba(3,6,6,.42);backdrop-filter:blur(3px);z-index:15}
+  .drawer{position:absolute;top:74px;right:20px;bottom:20px;width:410px;z-index:16;border-radius:22px;padding:19px;
+    display:flex;flex-direction:column;gap:15px;
+    background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.03)),rgba(8,13,13,.66);
+    backdrop-filter:blur(22px) saturate(1.3);
+    box-shadow:0 30px 80px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.16), inset 0 0 0 1px rgba(255,255,255,.07)}
+  .dr-head{display:flex;align-items:center;gap:10px}
+  .dr-head b{font-size:14px;font-weight:600;letter-spacing:.1px}
+  .dr-head .x{margin-left:auto;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;
+    background:rgba(255,255,255,.06);color:var(--muted);font-size:12px;box-shadow:inset 0 0 0 1px var(--hair-soft)}
+  .colorGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+  .cchip{border-radius:11px;padding:8px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px var(--hair-soft)}
+  .cchip i{display:block;height:30px;border-radius:7px;margin-bottom:7px;box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+  .cchip small{font-size:9.5px;color:var(--subtle);display:block}
+  .cchip b{font-size:10px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.2px}
+  .bgprev{height:104px;border-radius:12px;position:relative;overflow:hidden;
+    background:linear-gradient(140deg,#12203a,#0a1020 60%,#16213c);
+    box-shadow:inset 0 0 0 1px var(--hair-soft)}
+  .bgprev::after{content:"T62 验收主题 · cover · dim 35%";position:absolute;left:11px;bottom:9px;
+    font-size:10px;color:rgba(255,255,255,.75);text-shadow:0 1px 6px rgba(0,0,0,.7)}
+  .dr-actions{display:flex;gap:8px;margin-top:auto}
+
+  /* 岛状态一览 */
+  .islands-demo{border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:13px;
+    background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,.006)),var(--surface);
+    box-shadow:inset 0 0 0 1px var(--hair-soft), inset 0 1px 0 rgba(255,255,255,.05)}
+  .island-row{display:flex;align-items:center;gap:16px}
+  .island-row .cap{width:136px;font-size:11.5px;color:var(--muted)}
+  .pill-static{display:inline-flex;align-items:center;gap:9px;height:34px;padding:0 15px 0 12px;border-radius:var(--r-pill);
+    background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.04)),rgba(8,13,13,.6);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.17), inset 0 0 0 1px rgba(255,255,255,.07), 0 8px 24px rgba(0,0,0,.45);
+    font-size:12px}
+  .ring{width:15px;height:15px;border-radius:50%;position:relative;
+    background:conic-gradient(from 200deg, #7bf5c8 42%, rgba(255,255,255,.10) 0)}
+  .ring::after{content:"";position:absolute;inset:3px;border-radius:50%;background:#0b1112}
+  .bar{width:70px;height:4px;border-radius:2px;background:rgba(255,255,255,.10);overflow:hidden}
+  .bar i{display:block;height:100%;width:32%;border-radius:2px;background:linear-gradient(90deg,#39c98e,#7bf5c8)}
+  .legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:8px}
+  .legend span{font-size:11px;color:var(--muted)}
+  .legend b{color:var(--text);font-weight:600}
+  .note{margin-top:8px;font-size:11px;color:var(--subtle);line-height:1.8}
+</style>
+</head>
+<body>
+<div class="board">
+  <div class="boardhead">
+    <h1>松光启动器 · v1.3 视觉升级 <b>v2</b></h1>
+    <p>极光氛围底 · 精致玻璃 · 大字号层级 · 灵动岛精修</p>
+  </div>
+
+  <!-- 屏幕 1 -->
+  <div class="frame-label"><i class="dot"></i><b>屏幕 1 · 主页</b><span>氛围底光 / Hero 大字 / 三段统计 / 悬浮岛</span></div>
+  <div class="win">
+    <div class="topbar">
+      <div class="brand"><span class="mark"></span><span><b>松光</b><i>LAUNCHER</i></span></div>
+      <nav class="nav"><a class="on" href="#">主页</a><a href="#">下载</a><a href="#">实例</a><a href="#">资源</a><a href="#">设置</a></nav>
+      <div class="topright"><span class="udot"></span><span class="avatar"></span></div>
+    </div>
+    <div class="island"><span class="ico">▶</span><span class="pulse"></span><span>游戏中</span><span class="sep"></span><span class="t">12:34</span><span class="sep"></span><span class="sub">1.8G</span></div>
+
+    <aside class="side">
+      <h4>我的实例</h4>
+      <div class="inst on"><span class="ico"></span><span class="nm">T62 验收主题<small>26.4 · Fabric · 运行中</small></span></div>
+      <div class="inst"><span class="ico"></span><span class="nm">生存 · 光影<small>26.4 · NeoForge</small></span></div>
+      <div class="inst"><span class="ico"></span><span class="nm">红石测试场<small>1.21.1 · Forge</small></span></div>
+      <div class="grow"></div>
+      <div class="sidefoot"><span>Java <b>25</b></span><div class="bar"><i></i></div><span><b>4.0</b>G</span></div>
+    </aside>
+
+    <main class="main">
+      <section class="hero">
+        <div class="art"></div><div class="vign"></div>
+        <div class="float">上次存档<b>2 分钟前</b></div>
+        <div class="eyebrow">继 续 游 戏</div>
+        <h2>T62 验收主题</h2>
+        <p>26.4 · Fabric 0.20.1 · 上次游玩 2 小时前</p>
+        <div class="row">
+          <button class="btn primary cta">启动游戏</button>
+          <button class="btn ghost">打开目录</button>
+          <div class="chips"><span class="chip">48.2 h</span><span class="chip">37 Mod</span><span class="chip">已备份</span></div>
+        </div>
+      </section>
+
+      <div class="stats">
+        <div class="stat"><small>本周游玩</small><b>9.4<i>h</i></b>
+          <svg viewBox="0 0 110 46" preserveAspectRatio="none"><path d="M0,34 L14,30 L28,33 L42,22 L56,26 L70,16 L84,20 L98,10 L110,13" fill="none" stroke="rgba(79,227,166,.85)" stroke-width="1.6" stroke-linecap="round"/><path d="M0,34 L14,30 L28,33 L42,22 L56,26 L70,16 L84,20 L98,10 L110,13 L110,46 L0,46 Z" fill="rgba(79,227,166,.10)"/></svg>
+        </div>
+        <div class="stat"><small>最近备份</small><b>412<i>MB</i></b>
+          <svg viewBox="0 0 110 46" preserveAspectRatio="none"><path d="M0,38 L18,36 L36,33 L54,28 L72,20 L90,16 L110,9" fill="none" stroke="rgba(120,168,255,.8)" stroke-width="1.6" stroke-linecap="round"/><path d="M0,38 L18,36 L36,33 L54,28 L72,20 L90,16 L110,9 L110,46 L0,46 Z" fill="rgba(120,168,255,.10)"/></svg>
+        </div>
+        <div class="stat"><small>Mod 健康</small><b>37<i>/37</i></b>
+          <svg viewBox="0 0 110 46" preserveAspectRatio="none"><path d="M0,24 L110,24" stroke="rgba(255,255,255,.08)" stroke-width="1"/><path d="M0,24 L20,22 L40,25 L60,20 L80,23 L100,21 L110,21" fill="none" stroke="rgba(255,196,107,.8)" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </div>
+      </div>
+
+      <div class="cols">
+        <section class="panel">
+          <h3>最近动态 <small>下载 / 备份 / 更新</small></h3>
+          <div class="list">
+            <div class="item"><span class="sq"></span><span class="tx">Sodium 0.9.4 已安装<small>26.4 · Fabric · 2 分钟前</small></span><span class="go">查看</span></div>
+            <div class="item blue"><span class="sq"></span><span class="tx">退出自动备份完成<small>10 个存档 · 412 MB · 今天 12:40</small></span><span class="go">恢复</span></div>
+            <div class="item amber"><span class="sq"></span><span class="tx">v1.3.0 可用<small>视觉升级与灵动岛 · 12 分钟前</small></span><span class="go">更新</span></div>
+          </div>
+        </section>
+        <aside class="panel">
+          <h3>社区新闻 <small>今天</small></h3>
+          <div class="news"><span class="thumb"></span><span><div class="t">26.4.1 RC1：Realms 支持 5GB 以上世界上传</div><div class="d">2 小时前 · Mojang</div></span></div>
+          <div class="news"><span class="thumb"></span><span><div class="t">Iris 1.12.4 更新，仍仅支持 OpenGL</div><div class="d">昨天 · Iris</div></span></div>
+          <div class="news"><span class="thumb"></span><span><div class="t">Fabric API 0.169.3 适配 26.4.1</div><div class="d">昨天 · Fabric</div></span></div>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <!-- 屏幕 2 -->
+  <div class="frame-label"><i class="dot"></i><b>屏幕 2 · 灵动岛展开</b><span>双行头部 / 三段数据 / 危险操作靠右</span></div>
+  <div class="win">
+    <div class="topbar">
+      <div class="brand"><span class="mark"></span><span><b>松光</b><i>LAUNCHER</i></span></div>
+      <nav class="nav"><a class="on" href="#">主页</a><a href="#">下载</a><a href="#">实例</a><a href="#">资源</a><a href="#">设置</a></nav>
+      <div class="topright"><span class="udot"></span><span class="avatar"></span></div>
+    </div>
+    <aside class="side">
+      <h4>我的实例</h4>
+      <div class="inst on"><span class="ico"></span><span class="nm">T62 验收主题<small>26.4 · Fabric · 运行中</small></span></div>
+      <div class="inst"><span class="ico"></span><span class="nm">生存 · 光影<small>26.4 · NeoForge</small></span></div>
+      <div class="grow"></div>
+      <div class="sidefoot"><span>Java <b>25</b></span><div class="bar"><i></i></div><span><b>4.0</b>G</span></div>
+    </aside>
+    <main class="main" style="filter:saturate(.85) brightness(.9)">
+      <section class="hero" style="min-height:230px">
+        <div class="art"></div><div class="vign"></div>
+        <div class="eyebrow">运 行 中</div>
+        <h2>T62 验收主题</h2>
+        <p>26.4 · Fabric 0.20.1 · PID 29184</p>
+        <div class="row"><button class="btn primary cta">打开游戏窗口</button><button class="btn ghost">结束进程</button></div>
+      </section>
+      <div class="stats">
+        <div class="stat"><small>本次时长</small><b>12<i>m 34s</i></b></div>
+        <div class="stat"><small>内存占用</small><b>1.8<i>GB</i></b></div>
+        <div class="stat"><small>FPS</small><b>144<i>fps</i></b></div>
+      </div>
+      <div class="cols">
+        <section class="panel"><h3>最近动态</h3>
+          <div class="list"><div class="item"><span class="sq"></span><span class="tx">Sodium 0.9.4 已安装<small>26.4 · Fabric</small></span></div></div>
+        </section>
+        <aside class="panel"><h3>社区新闻</h3>
+          <div class="news"><span class="thumb"></span><span><div class="t">26.4.1 RC1 发布</div><div class="d">2 小时前</div></span></div>
+        </aside>
+      </div>
+    </main>
+    <div class="scrim" style="background:rgba(3,6,6,.3)"></div>
+    <div class="island-expanded">
+      <div class="ie-head"><span class="ie-ico"></span><span><span class="name">T62 验收主题</span><span class="sub">26.4 · Fabric 0.20.1</span></span><span class="pill">运行中</span></div>
+      <div class="ie-grid">
+        <div class="ie-cell"><small>时长</small><b>12:34</b></div>
+        <div class="ie-cell"><small>内存</small><b>1.8 G</b></div>
+        <div class="ie-cell"><small>FPS</small><b>144</b></div>
+      </div>
+      <div class="ie-actions"><button class="btn">打开日志</button><button class="btn">打开目录</button><button class="btn ghost" style="margin-left:auto;color:var(--danger)">结束进程</button></div>
+    </div>
+  </div>
+
+  <!-- 屏幕 3 -->
+  <div class="frame-label"><i class="dot"></i><b>屏幕 3 · 设置 / 主题工作室</b><span>玻璃抽屉 + 分段开关 + 主题卡高光</span></div>
+  <div class="win">
+    <div class="topbar">
+      <div class="brand"><span class="mark"></span><span><b>松光</b><i>LAUNCHER</i></span></div>
+      <nav class="nav"><a href="#">主页</a><a href="#">下载</a><a href="#">实例</a><a href="#">资源</a><a class="on" href="#">设置</a></nav>
+      <div class="topright"><span class="udot"></span><span class="avatar"></span></div>
+    </div>
+    <aside class="side">
+      <h4>设置</h4>
+      <div class="inst on"><span class="ico"></span><span class="nm">外观<small>主题 / 状态胶囊</small></span></div>
+      <div class="inst"><span class="ico"></span><span class="nm">Java 与内存<small>Java 25 · 4 GB</small></span></div>
+      <div class="inst"><span class="ico"></span><span class="nm">下载与更新<small>官方源 · 自动检查</small></span></div>
+      <div class="grow"></div>
+      <div class="sidefoot"><span>v<b>1.3.0</b></span><div class="bar"><i style="width:100%"></i></div><span><b>最新</b></span></div>
+    </aside>
+    <div class="settings">
+      <nav class="subnav"><a class="on" href="#">外观</a><a href="#">通用</a><a href="#">Java</a><a href="#">下载</a><a href="#">账号</a><a href="#">高级</a></nav>
+      <div class="setpane">
+        <h2>外观</h2>
+        <p>主题、状态胶囊与动效偏好。改动即时生效，可随时恢复默认。</p>
+        <div class="group">
+          <h3>主题</h3><div class="desc">8 个语义色 + 本地背景图，冷启自动恢复</div>
+          <div class="themes">
+            <div class="theme"><div class="swatch"></div><b>松光默认</b><small>内置 · 只读</small></div>
+            <div class="theme sel"><span class="ok">✓</span><div class="swatch"></div><b>T62 验收主题</b><small>自定义 · 已应用</small></div>
+            <div class="theme"><div class="swatch" style="background:linear-gradient(150deg,#2c1f30 0%,#150f1e 55%,#0d0a14 100%)"></div><b>夜雾</b><small>自定义</small></div>
+          </div>
+        </div>
+        <div class="group">
+          <h3>交互</h3><div class="desc">全部遵循系统「减少动态效果」设置</div>
+          <div class="switchrow"><span class="lbl">显示状态胶囊<small>顶部居中，显示下载 / 运行 / 更新 / 备份</small></span><span class="sw"></span></div>
+          <div class="switchrow"><span class="lbl">玻璃质感<small>浮层使用背景模糊；关闭后退回纯色，更省电</small></span><span class="sw"></span></div>
+          <div class="switchrow"><span class="lbl">界面动效<small>进场与悬浮微动效，一屏最多一处</small></span><span class="sw off"></span></div>
+        </div>
+      </div>
+    </div>
+    <div class="scrim"></div>
+    <div class="drawer">
+      <div class="dr-head"><b>主题工作室</b><span class="x">✕</span></div>
+      <div class="colorGrid">
+        <div class="cchip"><i style="background:#12d18b"></i><small>主色</small><b>#12D18B</b></div>
+        <div class="cchip"><i style="background:#0b1026"></i><small>背景</small><b>#0B1026</b></div>
+        <div class="cchip"><i style="background:#1b2340"></i><small>卡片面</small><b>#1B2340</b></div>
+        <div class="cchip"><i style="background:#232c52"></i><small>次级面</small><b>#232C52</b></div>
+        <div class="cchip"><i style="background:#3b4a8a"></i><small>边框</small><b>#3B4A8A</b></div>
+        <div class="cchip"><i style="background:#f2f5ff"></i><small>文字</small><b>#F2F5FF</b></div>
+        <div class="cchip"><i style="background:#9aa7d6"></i><small>次级文字</small><b>#9AA7D6</b></div>
+        <div class="cchip"><i style="background:#ff5c7a"></i><small>危险色</small><b>#FF5C7A</b></div>
+      </div>
+      <div class="bgprev"></div>
+      <div class="dr-actions"><button class="btn ghost">取消</button><button class="btn">恢复默认</button><button class="btn primary" style="margin-left:auto">保存并应用</button></div>
+    </div>
+  </div>
+
+  <!-- 岛状态一览 -->
+  <div class="frame-label"><i class="dot"></i><b>灵动岛 · 五种状态</b><span>优先级：错误 &gt; 下载 &gt; 运行 &gt; 更新 &gt; 提示</span></div>
+  <div class="islands-demo">
+    <div class="island-row"><span class="cap">下载进行中</span><span class="pill-static"><span class="ring"></span><span class="t">3 项下载 42%</span><span class="bar"><i></i></span></span></div>
+    <div class="island-row"><span class="cap">启动 / 运行</span><span class="pill-static"><span class="pulse"></span><span>启动中…</span><span class="sep"></span><span class="sub">Fabric 0.20.1</span></span><span class="pill-static"><span class="pulse"></span><span>游戏中</span><span class="sep"></span><span class="t">12:34</span></span></div>
+    <div class="island-row"><span class="cap">更新可用</span><span class="pill-static"><span style="width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px rgba(79,227,166,.14),0 0 10px rgba(79,227,166,.7)"></span><span>有新版本 1.3.0</span></span></div>
+    <div class="island-row"><span class="cap">备份进行中</span><span class="pill-static"><span class="bar" style="width:60px"><i style="width:30%"></i></span><span>备份 3/10</span></span></div>
+    <div class="island-row"><span class="cap">提示 / 错误</span><span class="pill-static"><span style="width:7px;height:7px;border-radius:50%;background:var(--warn);box-shadow:0 0 0 4px rgba(255,196,107,.12)"></span><span>图形 API 为 Vulkan，光影不渲染</span></span></div>
+    <div class="legend">
+      <span><b>收起</b> 36px 胶囊</span><span><b>展开</b> 384px 弹性面板</span><span><b>移出</b> 1.2s 收起</span><span><b>无事</b> 3s 淡出</span><span><b>游戏运行</b> 降为极简</span><span><b>可关闭</b> 设置→外观</span>
+    </div>
+    <div class="note">玻璃仅用于顶栏、侧栏底条、抽屉与岛（backdrop 共 5 处 / 上限 6）；正文实色，靠氛围光与留白分层；不支持模糊时退回纯色。</div>
+  </div>
+</div>
+
+<script>
+(function(){var h=location.hash;if(!h)return;var n=parseInt(h.slice(2),10);if(!(n>=1&&n<=4))return;var L=[].slice.call(document.querySelectorAll(".frame-label"));var W=[].slice.call(document.querySelectorAll(".win"));L.forEach(function(el,i){el.style.display=(i===n-1)?"":"none"});W.forEach(function(el,i){el.style.display=(i===n-1)?"":"none"});var d=document.querySelector(".islands-demo");if(n!==4&&d)d.style.display="none";var bh=document.querySelector(".boardhead");if(bh)bh.style.display="none";document.body.style.padding="24px";document.querySelector(".board").style.width="1440px";})();
+</script>
+</body>
+</html>
