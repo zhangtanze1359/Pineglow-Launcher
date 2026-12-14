@@ -1,0 +1,1 @@
+(()=>{ const b=document.getElementById('btnHomeInstances'); if(!b) return {error:'missing'}; const r=b.getBoundingClientRect(); return {x:r.x+r.width/2, y:r.y+r.height/2, w:r.width, h:r.height, expanded:b.getAttribute('aria-expanded')}; })()

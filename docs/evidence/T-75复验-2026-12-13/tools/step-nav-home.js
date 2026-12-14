@@ -1,0 +1,1 @@
+(async()=>{ location.hash='home'; await new Promise(r=>setTimeout(r,2500)); const more=document.getElementById('btnHomeInstances'); const play=document.getElementById('btnPlay'); return {url:location.href, homeTitle:(document.getElementById('homeTitle')||{}).textContent||'', moreVisible:!!more&&more.offsetParent!==null, playVisible:!!play&&play.offsetParent!==null}; })()
