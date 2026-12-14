@@ -1,0 +1,25 @@
+{
+  "baseUrl": "http://127.0.0.1:4173",
+  "viewport": { "width": 1280, "height": 820 },
+  "scenarios": [
+    {
+      "name": "app shell loads",
+      "steps": [
+        { "goto": "/" },
+        { "waitFor": "[data-testid='app']", "timeoutMs": 15000 },
+        { "assertVisible": "[data-testid='app']" },
+        { "screenshot": "home.png" }
+      ]
+    },
+    {
+      "name": "navigate to library and see content",
+      "steps": [
+        { "goto": "/" },
+        { "click": "[data-nav='library'], [data-testid='nav-library']" },
+        { "waitForText": { "selector": "h1, h2", "includes": "游戏库" }, "timeoutMs": 10000 },
+        { "assertCount": { "selector": "main *, [role='main'] *", "min": 1 } },
+        { "screenshot": "library.png" }
+      ]
+    }
+  ]
+}
