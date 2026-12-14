@@ -163,9 +163,11 @@
 	--r-xs: 4px;
 	--r-control: 8px;
 	--r-card: 14px;
+	--r-hero: 20px;
 	--r-island: 22px;
 	--r-btn: var(--r-control);
 	--r-pill: 999px;
+	--fs-display: 34px;
 	/* T-76：4px 基数间距阶梯 */
 	--space-1: 4px;
 	--space-2: 8px;

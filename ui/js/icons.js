@@ -78,7 +78,7 @@
 		const key = resolveKey(name);
 		const o = opts && typeof opts === 'object' ? opts : null;
 		const cls = o && o.className ? ` class="${String(o.className).replace(/"/g, '&quot;')}"` : '';
-		const sw = o && Number.isFinite(Number(o.strokeWidth)) ? Number(o.strokeWidth) : 1.85;
+		const sw = o && Number.isFinite(Number(o.strokeWidth)) ? Number(o.strokeWidth) : 1.6;
 		const sizeAttr = o && Number.isFinite(Number(o.size)) ? ` width="${Number(o.size)}" height="${Number(o.size)}"` : '';
 		return `<svg viewBox="0 0 24 24"${sizeAttr}${cls} fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[key]}</svg>`;
 	}

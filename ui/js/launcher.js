@@ -463,11 +463,18 @@ function redesignedHome(insts, sel, options, totalPlaySeconds, totalPlayCount) {
    ? uiText('上次游玩 ', 'Last played ') + lastPlayed + uiText(' · 点一下就进，不用再找', ' · One click to jump back in')
    : uiText('先在左侧选一个实例，或添加一个新的开始', 'Select an instance on the left, or add a new one');
  return `<div class="new-home pg-workspace">
-  <div class="pg-continue panel"><div class="grow"><b id="continueTitle">${continueTitle}</b><div class="sub" id="continueSub">${continueSub}</div></div><button class="btn sm primary" id="btnContinueLast" type="button"${sel ? '' : ' disabled'}>${uiText('继续玩', 'Continue')}</button><button class="btn sm ghost" id="btnPickAnother" type="button">${uiText('换一个', 'Switch')}</button></div>
+  <div class="pg-continue panel"><div class="grow"><b id="continueTitle">${continueTitle}</b><div class="sub" id="continueSub">${continueSub}</div></div><button class="btn sm ghost" id="btnContinueLast" type="button"${sel ? '' : ' disabled'}>${uiText('继续玩', 'Continue')}</button><button class="btn sm ghost" id="btnPickAnother" type="button">${uiText('换一个', 'Switch')}</button></div>
   <section class="home-hero pg-hero">
-   <div class="pg-cover"><div class="pg-hero-grid"><span class="chip">${uiText('整合包', 'Modpack')} · ${mods} Mods</span><span class="chip" id="heroPlay">${uiText('上次游玩 ', 'Last played ')}${lastPlayed}</span></div><div class="pg-hero-steps" aria-hidden="true"><span${sel ? ' class="done"' : ''}>1 ${sel ? uiText('已选实例', 'Selected') : uiText('未选实例', 'No instance')}</span><span id="step2">2 ${sel ? uiText('待启动', 'Ready') : uiText('先添加实例', 'Add one')}</span><span id="step3">3 ${uiText('后台空闲', 'Idle')}</span></div></div>
+   <div class="pg-cover">
+    <div class="pg-hero-scene" aria-hidden="true"><span class="pg-scene-stars"></span><span class="pg-scene-mountains"></span><span class="pg-scene-forest"></span></div>
+    <div class="pg-hero-cover-top">
+     <div class="pg-hero-eyebrow">${sel ? uiText('继 续 游 戏', 'CONTINUE PLAYING') : uiText('开 始 冒 险', 'GET STARTED')}</div>
+     <div class="pg-hero-float"><span>${uiText('上次游玩', 'Last played')}</span><b id="heroPlay">${lastPlayed}</b></div>
+    </div>
+    <div class="pg-hero-grid"><span class="chip">${version} · ${loader}</span><span class="chip">${mods} Mods</span><span class="chip">${insts.length} ${uiText('个实例', 'instances')}</span></div>
+   </div>
    <div class="pg-hero-body">
-    <div class="pg-hero-info"><h1 class="home-game-title" id="homeTitle">${name}</h1><div class="pg-hero-meta"><span><b>${version}</b> · <span>${loader}</span></span><span>${insts.length} ${uiText('个实例', 'instances')}</span><button class="btn sm ghost pg-more" id="btnHomeInstances" type="button" aria-haspopup="menu" aria-expanded="false">${uiText('⋯ 更多', '⋯ More')}</button></div></div>
+    <div class="pg-hero-info"><h1 class="home-game-title" id="homeTitle">${name}</h1><div class="pg-hero-meta"><span><b>${version}</b> · <span>${loader}</span></span><span>${mods} Mods · ${mem}G</span><button class="btn sm ghost pg-more" id="btnHomeInstances" type="button" aria-haspopup="menu" aria-expanded="false">${uiText('⋯ 更多', '⋯ More')}</button></div></div>
     <div class="pg-launch-box">
      <div class="pg-launch-row"><button class="btn primary play-btn" id="btnPlay"${sel ? '' : ' disabled'}><span class="hold-fill" aria-hidden="true"></span>${uiIcon('play')}<span>${esc(t('home.holdToPlay'))}</span></button><button class="btn pg-launch-more" id="launchMore" type="button" aria-label="更多启动选项" aria-haspopup="menu" aria-expanded="false">▾</button></div>
      <div class="progress pg-progress" aria-hidden="true"><i id="launchBar"></i></div>
@@ -478,7 +485,7 @@ function redesignedHome(insts, sel, options, totalPlaySeconds, totalPlayCount) {
   </section>
   <div id="homeTabsSlot"></div>
   <div class="home-bottom pg-overview">
-   <div class="cards home-stats"><div class="card"><div class="stat-num"><b>${uiPlayTime(totalPlaySeconds)}</b></div><div class="stat-cap">${esc(t('home.statsPlayTime'))}</div></div><div class="card"><div class="stat-num"><b>${totalPlayCount}</b></div><div class="stat-cap">${esc(t('home.statsPlayCount'))}</div></div><div class="card"><div class="stat-num">${insts.length}</div><div class="stat-cap">${esc(t('home.statsInstances'))}</div></div></div>
+   <div class="cards home-stats"><div class="card pg-stat-accent"><div class="stat-cap">${esc(t('home.statsPlayTime'))}</div><div class="stat-num"><b>${uiPlayTime(totalPlaySeconds)}</b></div><span class="pg-stat-spark" data-spark="playtime" aria-hidden="true"></span></div><div class="card pg-stat-iris"><div class="stat-cap">${esc(t('home.statsPlayCount'))}</div><div class="stat-num"><b>${totalPlayCount}</b></div><span class="pg-stat-spark" data-spark="count" aria-hidden="true"></span></div><div class="card pg-stat-amber"><div class="stat-cap">${esc(t('home.statsInstances'))}</div><div class="stat-num">${insts.length}</div><span class="pg-stat-spark" data-spark="instances" aria-hidden="true"></span></div></div>
    <section class="panel"><div class="panel-head"><h3>${esc(t('shell.queue'))}</h3><button class="news-more" id="homeAllDownloads" type="button">${esc(t('shell.allTasks'))}</button></div><div id="homeDownloadQueue" class="ui-muted">${esc(t('common.loading'))}</div></section>
    <section class="panel news-section"><div class="panel-head"><h3>${esc(t('home.recentNews'))}</h3><button class="news-more" id="newsMore" type="button">${esc(t('home.newsMore'))}</button></div><div class="news-grid" id="homeNewsSection">${SG.news.homeNewsInnerHtml()}</div></section>
   </div>
