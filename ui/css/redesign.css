@@ -45,6 +45,7 @@
 	--line: #25302e;
 	--hair: #25302e;
 	--hair2: #2e3b38;
+	--hair-soft: rgba(206, 238, 226, 0.045);
 	--border-strong: #43534f;
 	--focus-ring: rgba(82, 209, 168, 0.15);
 
@@ -103,14 +104,38 @@
 	--chip-bg: rgba(27, 36, 34, 0.92);
 	--scrim: rgba(8, 12, 11, 0.82);
 
-	--shadow: 0 10px 28px rgba(3, 7, 6, 0.28);
-	--shadow-sm: 0 1px 0 rgba(255, 255, 255, 0.04) inset;
-	--shadow-lg: 0 16px 40px rgba(3, 7, 6, 0.50);
-	--shadow-pill: 0 14px 36px rgba(3, 7, 6, 0.45);
+	/* T-76：阴影两级（深色底用黑 + 低透明），旧别名统一收口 */
+	--shadow-1: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 4px 14px rgba(0, 0, 0, 0.24);
+	--shadow-2: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 16px 40px rgba(0, 0, 0, 0.44);
+	--shadow: var(--shadow-1);
+	--shadow-sm: var(--shadow-1);
+	--shadow-lg: var(--shadow-2);
+	--shadow-pill: var(--shadow-2);
 	--comic-shadow-mint: none;
 	--comic-shadow-pink: none;
 	--glow-mint: none;
 	--glow-pink: none;
+
+	/* T-76：三档玻璃 token（subtle / standard / elevated），统一公式换值不换式 */
+	--glass-subtle-tint: rgba(255, 255, 255, 0.08);
+	--glass-subtle-base: rgba(12, 18, 17, 0.78);
+	--glass-subtle-blur: 12px;
+	--glass-subtle-hi: rgba(255, 255, 255, 0.10);
+	--glass-subtle-shadow: inset 0 1px 0 var(--glass-subtle-hi);
+	--glass-standard-tint: rgba(255, 255, 255, 0.10);
+	--glass-standard-base: rgba(14, 22, 21, 0.84);
+	--glass-standard-blur: 18px;
+	--glass-standard-hi: rgba(255, 255, 255, 0.14);
+	--glass-standard-shadow: inset 0 1px 0 var(--glass-standard-hi), var(--shadow-2);
+	--glass-elevated-tint: rgba(255, 255, 255, 0.12);
+	--glass-elevated-base: rgba(16, 25, 23, 0.88);
+	--glass-elevated-blur: 24px;
+	--glass-elevated-hi: rgba(255, 255, 255, 0.18);
+	--glass-elevated-shadow: inset 0 1px 0 var(--glass-elevated-hi), var(--shadow-2);
+	--glass-tint: var(--glass-standard-tint);
+	--glass-blur: var(--glass-standard-blur);
+	--glass-hi: var(--glass-standard-hi);
+	--glass-shadow: var(--glass-standard-shadow);
 
 	/* 兼容底层样式与 JS 图标/新闻/播放时长变量 */
 	--card-grad-top: #18211f;
@@ -140,10 +165,18 @@
 	--r-card: 14px;
 	--r-btn: var(--r-control);
 	--r-pill: 999px;
-	--space: 24px;
+	/* T-76：4px 基数间距阶梯 */
+	--space-1: 4px;
+	--space-2: 8px;
+	--space-3: 12px;
+	--space-4: 16px;
+	--space-5: 20px;
+	--space-6: 24px;
+	--space-8: 32px;
+	--space: var(--space-6);
 	--side-w: 288px;
 	--splitter-w: 6px;
-	--content-pad: 28px;
+	--content-pad: var(--space-6);
 	--font-head: "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
 	--font-body: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
 	--font-mono: "Cascadia Mono", Consolas, monospace;
@@ -155,10 +188,14 @@
 	--mono: var(--font-mono);
 
 	/* 动效 token（冻结旧层、只在此收敛）：时长 + 缓动统一入口 */
-	--motion-fast: .15s;
-	--motion-med: .2s;
-	--motion-slow: .25s;
-	--ease-out: cubic-bezier(.2, .9, .3, 1);
+	--dur-fast: 120ms;
+	--dur-base: 200ms;
+	--dur-slow: 320ms;
+	--ease-out-soft: cubic-bezier(0.22, 0.61, 0.36, 1);
+	--motion-fast: var(--dur-fast);
+	--motion-med: var(--dur-base);
+	--motion-slow: var(--dur-slow);
+	--ease-out: var(--ease-out-soft);
 }
 
 * { box-sizing: border-box; }
@@ -1141,7 +1178,7 @@ svg { flex-shrink: 0; }
 	margin: 0;
 	font-family: var(--font-display);
 	font-size: 20px;
-	font-weight: 700;
+	font-weight: 600;
 	color: var(--fg);
 }
 .page-sub {
@@ -1973,7 +2010,7 @@ svg { flex-shrink: 0; }
 	font-weight: 700;
 }
 .news-date { color: var(--muted); }
-.news-full-title { font-family: var(--font-head); font-size: 14px; font-weight: 700; color: var(--fg); }
+.news-full-title { font-family: var(--font-head); font-size: 14px; font-weight: 600; color: var(--fg); }
 .news-full-desc { font-size: 12px; color: var(--fg-2); line-height: 1.55; }
 
 /* ==================== 设置与账户 ==================== */
@@ -2086,7 +2123,7 @@ svg { flex-shrink: 0; }
 	background: var(--pink-soft);
 	color: var(--fg);
 }
-.state-title { font-family: var(--font-head); font-size: 14px; font-weight: 700; color: var(--fg); }
+.state-title { font-family: var(--font-head); font-size: 14px; font-weight: 600; color: var(--fg); }
 .state-desc { font-size: 12px; color: var(--muted); margin-top: 6px; }
 .state-actions { margin-top: 12px; display: flex; justify-content: center; gap: 8px; }
 /* 弹窗内错误复用：替代散落的 style="padding:24px;color:var(--danger…)" 内联样式 */
@@ -2124,7 +2161,7 @@ svg { flex-shrink: 0; }
 	margin: 0 0 12px;
 	font-family: var(--font-display);
 	font-size: 16px;
-	font-weight: 700;
+	font-weight: 600;
 	color: var(--fg);
 }
 .modal-label {
@@ -2842,7 +2879,7 @@ svg { flex-shrink: 0; }
 	border-color: var(--accent-hover);
 	color: var(--ink);
 	font-weight: 700;
-	box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25) inset, 0 8px 22px rgba(82, 209, 168, 0.25);
+	box-shadow: var(--shadow-1);
 }
 .ui-button.primary:hover, .setting-btn.primary:hover, .btn-new:hover,
 .mod-install:hover, .inst-play:hover, .skin-btn.primary:hover, .modal-btn.primary:hover {
@@ -2893,14 +2930,14 @@ svg { flex-shrink: 0; }
 .rec-row, .diag-block, .skin-local-preview {
 	background: linear-gradient(180deg, var(--card-grad-top), var(--card-grad-bottom));
 	border: 1px solid var(--hair);
-	box-shadow: 0 10px 28px rgba(3, 7, 6, 0.28);
+	box-shadow: var(--shadow-1);
 }
 .ui-card { padding: 20px; border-radius: var(--r-card); }
 .inst-card, .world-card, .server-card, .settings-section, .news-full-card { border-radius: var(--r-card); }
 .mod-card, .dl-task, .source-option, .mod-updates, .inventory-panel { border-radius: var(--r-card); }
 .skin-card, .account-card, .quick-opt { border-radius: var(--r-card); }
 .inst-card:hover, .world-card:hover, .server-card:hover, .mod-card:hover,
-.news-full-card:hover, .ui-card:hover { border-color: var(--hair2); box-shadow: 0 10px 28px rgba(3, 7, 6, 0.28); transform: none; }
+.news-full-card:hover, .ui-card:hover { border-color: var(--hair2); box-shadow: var(--shadow-2); transform: none; }
 .inst-card.active, .source-option.active, .skin-card.selected, .account-card.active {
 	background: var(--accent-tint);
 	border-color: rgba(82, 209, 168, 0.35);
@@ -2922,7 +2959,7 @@ svg { flex-shrink: 0; }
 	border-radius: var(--r-card);
 	border: 1px solid var(--hair);
 	background: linear-gradient(180deg, var(--btn-grad-top), var(--overlay) 70%);
-	box-shadow: 0 10px 28px rgba(3, 7, 6, 0.28);
+	box-shadow: var(--shadow-1);
 	clip-path: none;
 }
 .home-hero-art {
@@ -2976,7 +3013,7 @@ svg { flex-shrink: 0; }
 	font-size: 14px;
 	font-weight: 700;
 	letter-spacing: 0;
-	box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25) inset, 0 8px 22px rgba(82, 209, 168, 0.25);
+	box-shadow: var(--shadow-1);
 }
 .play-btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.04); }
 .play-btn:active:not(:disabled) { transform: translateY(0); }
@@ -2997,7 +3034,7 @@ svg { flex-shrink: 0; }
 	border: 1px solid var(--hair);
 	border-top: 1px solid var(--hair);
 	border-radius: var(--r-card);
-	box-shadow: 0 10px 28px rgba(3, 7, 6, 0.28);
+	box-shadow: var(--shadow-1);
 	font-family: var(--font-m);
 	font-size: 11px;
 	font-weight: 400;
@@ -3062,7 +3099,7 @@ svg { flex-shrink: 0; }
 	border-radius: var(--radius);
 	color: var(--fg);
 	font-size: 14px;
-	box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+	box-shadow: var(--shadow-1);
 }
 .modal-input:focus, .modal-select:focus, .modal-textarea:focus,
 .settings-search input:focus, .mod-search:focus, #modSearch:focus,
@@ -4762,7 +4799,7 @@ button:disabled {
 	background: var(--surface);
 	border: 1px solid var(--line);
 	border-radius: var(--radius);
-	box-shadow: 0 18px 48px rgba(0, 0, 0, .46), 0 2px 8px rgba(0, 0, 0, .28);
+	box-shadow: var(--shadow-2);
 }
 .inst-menu-panel.centered {
 	left: 50%;
