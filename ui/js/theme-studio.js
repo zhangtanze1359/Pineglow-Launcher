@@ -151,6 +151,17 @@ function contrastRatio(hexA, hexB) {
 	return (lighter + 0.05) / (darker + 0.05);
 }
 
+const INK_DARK = '#061510';
+const INK_LIGHT = '#f5faf7';
+
+/** 选择在指定主色上 WCAG 对比度更高的前景色（浅主色如 #B07CFF 自动取深色 ink，保证对比度 ≥ 4.5）。 */
+function pickAccessibleInk(accentHex) {
+	if (!HEX_COLOR_RE.test(accentHex)) return INK_DARK;
+	const darkCr = contrastRatio(accentHex, INK_DARK);
+	const lightCr = contrastRatio(accentHex, INK_LIGHT);
+	return darkCr >= lightCr ? INK_DARK : INK_LIGHT;
+}
+
 /** 根据 8 个语义色派生预览用的白名单 token 映射（仅用于编辑器实时预览与 mock）。 */
 function derivePreviewTokens(semanticTokens, background) {
 	const src = { ...DEFAULT_SEMANTIC_TOKENS, ...(semanticTokens || {}) };
@@ -163,8 +174,7 @@ function derivePreviewTokens(semanticTokens, background) {
 	const muted = HEX_COLOR_RE.test(src.muted) ? src.muted : DEFAULT_SEMANTIC_TOKENS.muted;
 	const danger = HEX_COLOR_RE.test(src.danger) ? src.danger : DEFAULT_SEMANTIC_TOKENS.danger;
 
-	const accentRgb = parseHexRgb(accent);
-	const inkOnAccent = accentRgb && relativeLuminance(accentRgb) > 0.35 ? '#061510' : '#f5faf7';
+	const inkOnAccent = pickAccessibleInk(accent);
 
 	const out = {
 		'--bg': bg,
@@ -305,10 +315,29 @@ function isSafeCssTokenValue(key, rawValue) {
 function buildOverrideCss(tokenMap, background) {
 	const lines = [];
 	const seen = new Set();
-	if (tokenMap && typeof tokenMap === 'object') {
-		for (const key of Object.keys(tokenMap)) {
+	// T-80：主按钮前景 ink 对比度兜底（后端若按旧 0.35 亮度阈值返回浅色白字导致对比度 < 4.5，前端自动矫正为高对比 ink）
+	let resolved = tokenMap;
+	if (tokenMap && typeof tokenMap === 'object' && typeof tokenMap['--accent'] === 'string') {
+		const accentVal = tokenMap['--accent'].trim();
+		if (HEX_COLOR_RE.test(accentVal)) {
+			const bestInk = pickAccessibleInk(accentVal);
+			const bestCr = contrastRatio(accentVal, bestInk);
+			let patched = null;
+			for (const inkKey of ['--ink', '--ink-on-green']) {
+				const cur = typeof tokenMap[inkKey] === 'string' ? tokenMap[inkKey].trim() : '';
+				const curCr = HEX_COLOR_RE.test(cur) ? contrastRatio(accentVal, cur) : 0;
+				if (!cur || (curCr < 4.5 && bestCr > curCr)) {
+					if (!patched) patched = { ...tokenMap };
+					patched[inkKey] = bestInk;
+				}
+			}
+			if (patched) resolved = patched;
+		}
+	}
+	if (resolved && typeof resolved === 'object') {
+		for (const key of Object.keys(resolved)) {
 			if (!ALLOWED_CSS_TOKENS.has(key) || seen.has(key)) continue;
-			const val = String(tokenMap[key]).trim();
+			const val = String(resolved[key]).trim();
 			if (!isSafeCssTokenValue(key, val)) continue;
 			seen.add(key);
 			lines.push(`  ${key}: ${val};`);
@@ -1276,6 +1305,7 @@ SG.themeStudio = {
 		ALLOWED_CSS_TOKENS,
 		parseHexRgb,
 		contrastRatio,
+		pickAccessibleInk,
 		derivePreviewTokens,
 		isSafeThemeBackgroundUrl,
 		isSafeCssTokenValue,

@@ -116,19 +116,19 @@
 	--glow-mint: none;
 	--glow-pink: none;
 
-	/* T-76：三档玻璃 token（subtle / standard / elevated），统一公式换值不换式 */
+	/* T-76 / T-80：三档玻璃 token（subtle / standard / elevated），底色随主题 --bg/--surface 派生 */
 	--glass-subtle-tint: rgba(255, 255, 255, 0.08);
-	--glass-subtle-base: rgba(12, 18, 17, 0.78);
+	--glass-subtle-base: color-mix(in srgb, var(--bg) 78%, transparent);
 	--glass-subtle-blur: 12px;
 	--glass-subtle-hi: rgba(255, 255, 255, 0.10);
 	--glass-subtle-shadow: inset 0 1px 0 var(--glass-subtle-hi);
 	--glass-standard-tint: rgba(255, 255, 255, 0.10);
-	--glass-standard-base: rgba(14, 22, 21, 0.84);
+	--glass-standard-base: color-mix(in srgb, var(--surface) 84%, transparent);
 	--glass-standard-blur: 18px;
 	--glass-standard-hi: rgba(255, 255, 255, 0.14);
 	--glass-standard-shadow: inset 0 1px 0 var(--glass-standard-hi), var(--shadow-2);
 	--glass-elevated-tint: rgba(255, 255, 255, 0.12);
-	--glass-elevated-base: rgba(16, 25, 23, 0.88);
+	--glass-elevated-base: color-mix(in srgb, var(--surface) 88%, transparent);
 	--glass-elevated-blur: 24px;
 	--glass-elevated-hi: rgba(255, 255, 255, 0.18);
 	--glass-elevated-shadow: inset 0 1px 0 var(--glass-elevated-hi), var(--shadow-2);
@@ -1941,9 +1941,8 @@ svg { flex-shrink: 0; }
 /* 全站兜底：reduce 下一律停动画去过渡（旧层各自的 reduce 规则逐步向此处收敛） */
 @media (prefers-reduced-motion: reduce) {
 	*, *::before, *::after {
-		animation-duration: .01ms !important;
-		animation-iteration-count: 1 !important;
-		transition-duration: .01ms !important;
+		animation: none !important;
+		transition: none !important;
 	}
 }
 
@@ -4620,7 +4619,7 @@ button:disabled {
 	.page-title, .content-view .content-library-title, .list-heading { font-size: 20px; }
 }
 @media (prefers-reduced-motion: reduce) {
-	*, *::before, *::after { transition-duration: .01ms; animation-duration: .01ms; }
+	*, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
 /* ---------- 16. 右侧抽屉（2026-12-03 UI 收尾） ---------- */
