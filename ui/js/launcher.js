@@ -27,6 +27,15 @@ function toast(msg, durationMs, onClick) {
 	// durationMs 可选：退出提示这类需要读完的消息用更长停留，其余沿用 2.2 秒
 	const ms = Number.isFinite(durationMs) && durationMs > 0 ? durationMs : 2200;
 	toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+	if (window.SG && SG.island && typeof SG.island.notify === 'function' && SG.island.isEnabled()) {
+		SG.island.notify({
+			kind: 'notice',
+			title: msg,
+			detail: msg,
+			ttlMs: ms,
+			onAction: typeof onClick === 'function' ? onClick : undefined,
+		});
+	}
 }
 window.SG = window.SG || {};
 SG.toast = toast;
@@ -2751,6 +2760,9 @@ async function openWorldActions(instanceId, folderName, name) {
 		const btn = document.getElementById('waBackup');
 		btn.disabled = true;
 		btn.textContent = t('worlds.backingUp');
+		if (SG.island && typeof SG.island.setBackupState === 'function') {
+			SG.island.setBackupState({ mode: 'backup', done: 0, total: 1, currentFile: folderName, instanceId, cancelable: false });
+		}
 		try {
 			await SG.api.createSaveBackup(instanceId, folderName);
 			toast(t('worlds.backupDone'));
@@ -2758,6 +2770,7 @@ async function openWorldActions(instanceId, folderName, name) {
 		} catch (err) {
 			toast(t('worlds.backupFailed') + (err.message || t('common.unknownError')));
 		} finally {
+			if (SG.island && typeof SG.island.setBackupState === 'function') SG.island.setBackupState(null);
 			btn.disabled = false;
 			btn.textContent = t('worlds.backup');
 		}
@@ -2785,6 +2798,9 @@ async function openWorldActions(instanceId, folderName, name) {
 			const backupName = b.dataset.restore;
 			if (!confirm(t('worlds.restoreConfirm', { name: backupName }))) return;
 			b.disabled = true;
+			if (SG.island && typeof SG.island.setBackupState === 'function') {
+				SG.island.setBackupState({ mode: 'restore', done: 0, total: 1, currentFile: backupName, instanceId, cancelable: false });
+			}
 			try {
 				await SG.api.restoreSaveBackup(instanceId, folderName, backupName);
 				toast(t('worlds.restored'));
@@ -2792,6 +2808,8 @@ async function openWorldActions(instanceId, folderName, name) {
 			} catch (err) {
 				toast(t('worlds.restoreFailed') + (err.message || t('common.unknownError')));
 				b.disabled = false;
+			} finally {
+				if (SG.island && typeof SG.island.setBackupState === 'function') SG.island.setBackupState(null);
 			}
 		}));
 	}
@@ -3486,6 +3504,7 @@ function doStopGame(instanceId) {
 				toast(t('launch.stopped'));
 				gameRunningPid = 0;
 				refreshPlayButton();
+				if (SG.island && typeof SG.island.setGameState === 'function') SG.island.setGameState(null);
 				// 立刻查一次退出状态，让观察窗口尽早收摊（正常退出通知仍由既有逻辑发出）
 				void gameExitTick();
 				return true;
@@ -3510,6 +3529,12 @@ function doLaunchInternal(instanceId, label, javaInstallMajor, allowReauth = tru
 		: t('launch.starting', { name: label || t('launch.game') });
 	toast(message);
 	setPlayLaunching(true, false, message);
+	const launchInst = (STATE && Array.isArray(STATE.instances) ? STATE.instances : []).find(i => i.id === instanceId) || null;
+	const launchMemMb = (launchInst && Number(launchInst.maxMemoryMb)) || (STATE && STATE.config && Number(STATE.config.maxMemoryMb)) || 4096;
+	const launchName = label || (launchInst && launchInst.name) || instanceId;
+	if (SG.island && typeof SG.island.setGameState === 'function') {
+		SG.island.setGameState({ phase: 'launching', instanceId, instanceName: launchName, memoryMb: launchMemMb });
+	}
 	return SG.api.launchInstance(instanceId, options)
 		.then(r => {
 			setPlayLaunching(false, !!(r && r.ok));
@@ -3522,18 +3547,43 @@ function doLaunchInternal(instanceId, label, javaInstallMajor, allowReauth = tru
 				// D3：记下运行态，首页按钮切成「结束游戏」（pid 缺失时用 -1 表示"在跑但没拿到号"）
 				gameRunningPid = Number(r.pid) || -1;
 				refreshPlayButton();
+				if (SG.island && typeof SG.island.setGameState === 'function') {
+					SG.island.setGameState({
+						phase: 'running',
+						instanceId,
+						instanceName: launchName,
+						pid: Number(r.pid) || 0,
+						memoryMb: launchMemMb,
+						startedAt: Date.now(),
+					});
+				}
 				// 快捷操作：启动后最小化启动器
 				const cfg = STATE.config || {};
 				if (cfg.minimizeOnLaunch) {
 					if (NATIVE_SHELL) sendNative({ type: 'window-control', action: 'minimize' });
 					else { try { if (window.parent && window.parent.minimizeWindow) window.parent.minimizeWindow(); } catch (e) {} }
 				}
-			} else toast((r && r.message) || t('launch.failed'));
+			} else {
+				const errText = (r && r.message) || t('launch.failed');
+				toast(errText);
+				if (SG.island) {
+					if (typeof SG.island.setGameState === 'function') SG.island.setGameState(null);
+					if (typeof SG.island.notify === 'function') {
+						SG.island.notify({
+							kind: 'error',
+							title: errText,
+							actionLabel: t('island.gameLogs'),
+							onAction: () => openLogViewer({ source: 'game', instanceId }),
+						});
+					}
+				}
+			}
 			return !!(r && r.ok);
 		})
 		.catch(async err => {
 			if (isReauthRequired(err) && allowReauth) {
 				setPlayLaunching(false);
+				if (SG.island && typeof SG.island.setGameState === 'function') SG.island.setGameState(null);
 				toast(t('launch.reauthRequired'));
 				const ok = await SG.settings.openMicrosoftLogin();
 				if (ok) {
@@ -3544,7 +3594,19 @@ function doLaunchInternal(instanceId, label, javaInstallMajor, allowReauth = tru
 				return false;
 			}
 			setPlayLaunching(false);
-			toast(t('launch.failedPrefix') + ((err && err.message) || t('common.unknownError')));
+			const errMsg = t('launch.failedPrefix') + ((err && err.message) || t('common.unknownError'));
+			toast(errMsg);
+			if (SG.island) {
+				if (typeof SG.island.setGameState === 'function') SG.island.setGameState(null);
+				if (typeof SG.island.notify === 'function') {
+					SG.island.notify({
+						kind: 'error',
+						title: errMsg,
+						actionLabel: t('island.gameLogs'),
+						onAction: () => openLogViewer({ source: 'game', instanceId }),
+					});
+				}
+			}
 			return false;
 		});
 }
@@ -3701,7 +3763,25 @@ function getInstanceLastExitCode(instanceId, explicitExitCode) {
 
 function handleGameExitStatus(status) {
 	recordInstanceExitCodes(status);
-	const autoBackup = planAutoBackupNotice(status ? status.lastAutoBackup : null);
+	const rawBackup = status ? status.lastAutoBackup : null;
+	if (SG.island && typeof SG.island.setBackupState === 'function' && rawBackup) {
+		const bState = String(rawBackup.state || '');
+		if (bState === 'running' || bState === 'cancelling') {
+			SG.island.setBackupState({
+				mode: 'backup',
+				done: Number(rawBackup.backedUpCount) || 0,
+				total: Number(rawBackup.totalCount) || 0,
+				currentFile: rawBackup.currentWorld || rawBackup.message || '',
+				instanceId: rawBackup.instanceId || '',
+				updateId: Number(rawBackup.updateId) || 0,
+				cancelable: bState === 'running',
+				onCancel: () => cancelExitAutoBackup(rawBackup.instanceId, rawBackup.updateId),
+			});
+		} else if (bState) {
+			SG.island.setBackupState(null);
+		}
+	}
+	const autoBackup = planAutoBackupNotice(rawBackup);
 	if (autoBackup) {
 		// 运行中的取消入口、失败/超时/取消后的重试入口、成功只报一声。
 		if (autoBackup.cancelable) {
@@ -3816,6 +3896,7 @@ function stopGameExitWatch() {
 	// D3：观察窗口收摊 = 没有游戏在跑，按钮恢复「开始游戏」
 	gameRunningPid = 0;
 	refreshPlayButton();
+	if (SG.island && typeof SG.island.setGameState === 'function') SG.island.setGameState(null);
 }
 
 function scheduleGameExitTick(delayMs) {
@@ -4370,6 +4451,9 @@ let latestUpdateInfo = null;
 function renderUpdateNotice(result) {
 	if (!result || result.error) return;
 	latestUpdateInfo = result.enabled && result.updateAvailable ? result : null;
+	if (SG.island && typeof SG.island.setUpdateState === 'function') {
+		SG.island.setUpdateState(latestUpdateInfo);
+	}
 	let banner = document.getElementById('updateNotice');
 	if (!latestUpdateInfo) { if (banner) banner.remove(); return; }
 	if (!banner) {
@@ -4629,6 +4713,7 @@ SG.onLocaleChange = () => {
 	refreshSidebarAccount();
 	if (latestUpdateInfo) renderUpdateNotice(latestUpdateInfo);
 	if (SG.refreshDownloadPill) SG.refreshDownloadPill();
+	if (SG.island && typeof SG.island.refreshLocale === 'function') SG.island.refreshLocale();
 	Object.keys(VIEWS).forEach(invalidate);
 	if (currentView) {
 		const nav = currentView;
@@ -4656,6 +4741,9 @@ async function init() {
 	// T-61 冷启恢复：在首屏视图渲染前注入已保存的主题覆盖层（§3.3 / §6.2-6）。
 	if (SG.themeStudio && typeof SG.themeStudio.restoreOnBoot === 'function') {
 		await SG.themeStudio.restoreOnBoot();
+	}
+	if (SG.island && typeof SG.island.mount === 'function') {
+		SG.island.mount();
 	}
 	if (startNav === 'downloads') void goTo(startNav);
 	else await goTo(VIEWS[startNav] ? startNav : 'home');
@@ -4949,6 +5037,32 @@ if (SG.logViewer) {
 		getState: () => STATE,
 		getSelectedInstanceId: () => selectedInstanceId,
 		uiIcon,
+	});
+}
+
+if (SG.island) {
+	SG.island.__wire({
+		goTo,
+		pauseAllDownloads: async (tasks) => {
+			for (const task of (tasks || [])) {
+				if (task && task.id) await SG.api.pauseDownload(task.id);
+			}
+			if (SG.refreshDownloadPill) SG.refreshDownloadPill();
+			if (currentView === 'downloads' && SG.downloads && SG.downloads.refresh) {
+				const v = document.getElementById('view-downloads');
+				if (v) SG.downloads.refresh(v);
+			}
+		},
+		stopGame: (instanceId) => doStopGame(instanceId),
+		openLogs: (instanceId) => openLogViewer({ source: instanceId ? 'game' : 'launcher', instanceId: instanceId || '' }),
+		openUpdate: (info) => {
+			if (info && showUpdateAnnouncement(info) !== false) return;
+			void goTo('settings').then(() => { document.getElementById('btnCheckUpdate')?.click(); });
+		},
+		cancelBackup: (b) => (b && b.instanceId && b.updateId ? cancelExitAutoBackup(b.instanceId, b.updateId) : undefined),
+		getState: () => STATE,
+		getSelectedInstanceId: () => selectedInstanceId,
+		toast,
 	});
 }
 

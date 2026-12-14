@@ -1699,7 +1699,14 @@ input[type="range"]::-webkit-slider-thumb:hover {
   align-items: flex-end;
   max-width: min(440px, calc(100vw - 32px));
 }
-/* Floating status capsule — glass-elevated (backdrop-filter #4, reserved for T-77 Dynamic Island) */
+/* Floating status capsule + T-77 Dynamic Island — glass-elevated (backdrop-filter #4) */
+.dl-pill,
+.pill,
+.pg-island {
+  background: linear-gradient(180deg, var(--glass-elevated-tint), transparent 45%), var(--glass-elevated-base);
+  box-shadow: var(--glass-elevated-shadow);
+  backdrop-filter: blur(var(--glass-elevated-blur));
+}
 .dl-pill,
 .pill {
   display: inline-flex;
@@ -1707,10 +1714,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
   gap: var(--space-3);
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
   border-radius: var(--r-pill);
-  background: linear-gradient(180deg, var(--glass-elevated-tint), transparent 45%), var(--glass-elevated-base);
   border: 1px solid var(--accent-border);
-  box-shadow: var(--glass-elevated-shadow);
-  backdrop-filter: blur(var(--glass-elevated-blur));
 }
 .dl-pill.is-idle {
   padding: 5px 6px 5px 12px;
@@ -3737,9 +3741,17 @@ input[type="range"]::-webkit-slider-thumb:hover {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+  .pg-island,
+  .pg-island-panel,
+  .pg-island-dot,
+  .pg-island-bar i,
+  .pg-island-progress-track i {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
-/* T-76 Opaque Solid Fallback when backdrop-filter is unsupported (low-end / RDP) */
+/* T-76 / T-77 Opaque Solid Fallback when backdrop-filter is unsupported (low-end / RDP) */
 @supports not (backdrop-filter: blur(1px)) {
   .pg-topbar,
   .pg-side .sidebar-footer,
@@ -3747,10 +3759,378 @@ input[type="range"]::-webkit-slider-thumb:hover {
   .modal-box,
   #modalHost[data-drawer="true"] .modal,
   .dl-pill,
-  .pill {
+  .pill,
+  .pg-island {
     background: var(--surface);
     box-shadow: var(--shadow-2);
   }
+}
+
+/* ============================================================================
+   T-77 Dynamic Island (Floating Top-Center Status Capsule)
+   ============================================================================ */
+.pg-island-host {
+  position: fixed;
+  top: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 820;
+  pointer-events: none;
+  display: flex;
+  justify-content: center;
+  width: min(360px, calc(100vw - 32px));
+  max-width: 360px;
+}
+
+.pg-island {
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
+  display: flex;
+  flex-direction: column;
+  width: fit-content;
+  max-width: 100%;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--hair2);
+  color: var(--text);
+  overflow: hidden;
+  transform: translateY(0) scale(1);
+  opacity: 1;
+  transition: transform var(--dur-base) var(--ease-out-soft), opacity var(--dur-base) var(--ease-out-soft);
+}
+
+.pg-island.is-animating {
+  will-change: transform, opacity;
+}
+
+.pg-island.is-expanded {
+  width: 344px;
+  max-width: 100%;
+  border-radius: var(--r-card);
+  border-color: var(--border-strong);
+  transform: translateY(2px) scale(1);
+  transition: transform var(--dur-slow) cubic-bezier(0.2, 0.9, 0.2, 1.05), opacity var(--dur-base) var(--ease-out-soft);
+}
+
+.pg-island.is-minimal {
+  opacity: 0.92;
+  border-color: var(--hair);
+}
+
+.pg-island.is-minimal:hover {
+  opacity: 1;
+}
+
+.pg-island.is-faded {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-6px) scale(0.94);
+}
+
+.pg-island[data-kind="error"] {
+  border-color: var(--danger-border);
+}
+
+.pg-island[data-kind="download"],
+.pg-island[data-kind="update"] {
+  border-color: var(--accent-border);
+}
+
+.pg-island-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 28px;
+  padding: var(--space-1) var(--space-3);
+  background: transparent;
+  border: 0;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.pg-island.is-expanded .pg-island-pill {
+  justify-content: flex-start;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--hair-soft);
+}
+
+.pg-island.is-minimal .pg-island-pill {
+  min-height: 26px;
+  padding: 2px var(--space-3);
+  font-size: 11px;
+}
+
+.pg-island-pill:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.pg-island-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 240px;
+}
+
+.pg-island-num {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pg-island-ico {
+  flex: 0 0 auto;
+  color: var(--accent);
+}
+
+.pg-island[data-kind="error"] .pg-island-ico {
+  color: var(--danger);
+}
+
+.pg-island-queue {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  background: var(--accent-dim);
+  color: var(--accent-t);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pg-island-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dot-idle);
+}
+
+.pg-island-dot.is-live {
+  background: var(--success);
+  animation: pg-island-breathe 1.8s var(--ease-out-soft) infinite;
+}
+
+.pg-island-dot.is-launching {
+  background: var(--warn);
+  animation: pg-island-breathe 1.2s var(--ease-out-soft) infinite;
+}
+
+.pg-island-dot.is-update {
+  background: var(--accent);
+}
+
+@keyframes pg-island-breathe {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+}
+
+.pg-island-ring {
+  position: relative;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) var(--island-progress, 0%), var(--hair2) 0);
+}
+
+.pg-island-ring::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.pg-island-bar {
+  position: relative;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--hair2);
+  overflow: hidden;
+}
+
+.pg-island-bar i,
+.pg-island-progress-track i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  transform-origin: left center;
+  transition: transform var(--dur-base) var(--ease-out-soft);
+}
+
+.pg-island-progress-track {
+  width: 100%;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--hair2);
+  overflow: hidden;
+}
+
+.pg-island-panel {
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  animation: pg-island-panel-in var(--dur-base) var(--ease-out-soft) 80ms both;
+}
+
+.pg-island-panel[hidden] {
+  display: none;
+}
+
+@keyframes pg-island-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.pg-island-head-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.pg-island-head-line.is-error {
+  color: var(--danger-t);
+}
+
+.pg-island-detail {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--muted);
+  word-break: break-word;
+}
+
+.pg-island-list,
+.pg-island-kv {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.pg-island-row,
+.pg-island-kv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.pg-island-row-name {
+  color: var(--text);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.pg-island-row-meta {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pg-island-kv-row span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.pg-island-kv-row b {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pg-island-more {
+  font-size: 11px;
+  color: var(--muted);
+  text-align: right;
+}
+
+.pg-island-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.pg-island-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 28px;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-control);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--hair2);
+  background: var(--surface-hover);
+  color: var(--text);
+  transition: transform var(--dur-fast) var(--ease-out-soft), opacity var(--dur-fast) var(--ease-out-soft);
+}
+
+.pg-island-btn:active {
+  transform: scale(0.985);
+}
+
+.pg-island-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pg-island-btn.primary {
+  background: var(--accent);
+  border-color: var(--accent-border-strong);
+  color: var(--ink);
+}
+
+.pg-island-btn.primary .pg-island-ico {
+  color: var(--ink);
+}
+
+.pg-island-btn.danger {
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+  color: var(--danger-t);
+}
+
+.pg-island-btn.danger .pg-island-ico {
+  color: var(--danger-t);
 }
 
 /* T-61 Theme Studio runtime background image + dim scrim overlay */

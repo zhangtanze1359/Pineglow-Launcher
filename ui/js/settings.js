@@ -433,6 +433,8 @@ async function renderSettings() {
 	const dlSource = cfg.downloadSource || 'official';
 	// R2-02：新闻图片 fake-ip/TUN 兼容开关（默认 false，fail closed）
 	const newsFakeIp = !!cfg.newsFakeIpCompat;
+	// T-77：灵动岛状态胶囊开关（默认开，存 localStorage）
+	const islandEnabled = !(SG.island && typeof SG.island.isEnabled === 'function' && !SG.island.isEnabled());
 
 	const currentJava = java.find(j => j.path === cfg.javaPath);
 	const javaLabel = cfg.javaPath
@@ -465,6 +467,14 @@ async function renderSettings() {
 						<span class="setting-desc">${esc(t('set.appearanceDesc'))}</span>
 					</div>
 					<button class="setting-btn primary" id="btnOpenThemeStudio" type="button">${esc(t('set.appearanceOpen'))}</button>
+				</div>
+				<div class="setting-divider"></div>
+				<div class="setting-row">
+					<div class="setting-info">
+						<span class="setting-name">${esc(t('set.islandName'))}</span>
+						<span class="setting-desc">${esc(t('set.islandDesc'))}</span>
+					</div>
+					<button class="toggle ${islandEnabled ? 'on' : ''}" id="toggleDynamicIsland" data-toggle="dynamicIsland" aria-label="${esc(t('set.islandName'))}" role="switch" aria-checked="${islandEnabled}"></button>
 				</div>
 			</div>
 		</section>
@@ -721,6 +731,13 @@ function bindSettings(el) {
 						toggle.disabled = false;
 						D.toast(t('set.fakeIpSaveFailed') + (err && err.message ? err.message : t('common.unknownError')));
 					});
+			} else if (key === 'dynamicIsland') {
+				const on = !toggle.classList.contains('on');
+				toggle.classList.toggle('on', on);
+				toggle.setAttribute('aria-checked', on ? 'true' : 'false');
+				if (SG.island && typeof SG.island.setEnabled === 'function') {
+					SG.island.setEnabled(on);
+				}
 			}
 		});
 	});

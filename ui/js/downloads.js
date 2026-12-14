@@ -339,7 +339,12 @@ async function loadSection(section, view = null) {
 	}
 	if (generation !== dlRequests[section] || (view && _currentView() !== 'downloads')) return false;
 	if (isVersions) dlVersions = state;
-	else dlTasks = state;
+	else {
+		dlTasks = state;
+		if (state.status === 'ready' && SG.island && typeof SG.island.setDownloadTasks === 'function') {
+			SG.island.setDownloadTasks(state.items);
+		}
+	}
 	if (view) paintSection(view, section);
 	return true;
 }
@@ -802,6 +807,9 @@ SG.refreshDownloadPill = function () {
 };
 
 function renderPill(tasks) {
+	if (SG.island && typeof SG.island.setDownloadTasks === 'function') {
+		SG.island.setDownloadTasks(tasks);
+	}
 	const els = ensurePill();
 	if (!els) return;
 	const active = activePillTasks(tasks);
