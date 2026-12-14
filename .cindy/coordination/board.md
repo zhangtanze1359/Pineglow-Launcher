@@ -289,6 +289,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-70 | 主题 token 漂移修复：后端 DeriveTokens 补齐至与前端预览 69 token 同口径，移除 --input-bg/--log-bg 死键，预览=应用=冷启逐字一致 | build | done | 后端扩至 72 键与前端白名单对齐（4 个 bg 键由前端补、backgroundUrl 分离，Lead 裁定保持）；`143773e` 合入 `d0a7e2e`，主题组 29/29、全量 1734/1734 | T-67 审计 §2.3 |
 | T-71 | 视觉收敛批：圆角单基底 10px 梯队、字号7档/字重3档、字体死声明清理、backdrop-filter 压减、Lucide 本地子集 icons.js | ui | done | 三批合入 `1e059ba`：圆角 240 字面量清零、backdrop 28→3、字体统一系统栈字号7档字重3档、icons.js 本地子集+守卫；inventory 619、css-tokens 131 token PASS、closure PASS | T-67 审计 §3-§6 |
 | 2026-12-15 01:45 | L0 | 新增发版前视觉升级：方案 docs/design/ui-premium-glass-v1.4.md，开 T-76（玻璃基底）/T-77（灵动岛）/T-78（细节）/T-79（视觉终验） |
+| 2026-12-15 07:55 | L0 | v1.3.0 发布完成：run 49422609196 success；tag 01ad122；exe 53,741,025 B sha 5ab72ae7…；CDN 200 ETag b94563a3…；Gitee 1.3.0 同 sha；consistency/mirror --full exit 0 |
 | 2026-12-13 13:30 | L0 | 下一阶段方案定稿：`docs/design/phase-ui-quality-v1.3.md`（审计先行→T-59/T-64/T-65/T-66→视觉与交互打磨）；开 T-69 伞卡 |
 | 2026-12-13 04:35 | L0 | Gitee 清单恢复：sync run 49021692437 POST 重建 1.1.1 并读回（sha d10ae57d…），mirror 并发竞态已由 concurrency 组（c445ec6）堵住；v1.2.0 待 COS 充值后 rerun |
 | 2026-12-13 04:25 | L0 | v1.2.0 Release 失败：COS 账户欠费 HTTP 451（存量 v1.1.x 读不受影响）；下游无资产不回滚、tag 保留；已手动恢复 Gitee 1.1.1 清单 run 49021692437；充值+加 concurrency 后 rerun |
