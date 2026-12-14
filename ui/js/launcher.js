@@ -3532,8 +3532,9 @@ function doLaunchInternal(instanceId, label, javaInstallMajor, allowReauth = tru
 	const launchInst = (STATE && Array.isArray(STATE.instances) ? STATE.instances : []).find(i => i.id === instanceId) || null;
 	const launchMemMb = (launchInst && Number(launchInst.maxMemoryMb)) || (STATE && STATE.config && Number(STATE.config.maxMemoryMb)) || 4096;
 	const launchName = label || (launchInst && launchInst.name) || instanceId;
+	const launchSubtitle = launchInst ? [launchInst.minecraftVersion, launchInst.loaderType].filter(Boolean).join(' · ') : '';
 	if (SG.island && typeof SG.island.setGameState === 'function') {
-		SG.island.setGameState({ phase: 'launching', instanceId, instanceName: launchName, memoryMb: launchMemMb });
+		SG.island.setGameState({ phase: 'launching', instanceId, instanceName: launchName, subtitle: launchSubtitle, memoryMb: launchMemMb });
 	}
 	return SG.api.launchInstance(instanceId, options)
 		.then(r => {
@@ -3552,6 +3553,7 @@ function doLaunchInternal(instanceId, label, javaInstallMajor, allowReauth = tru
 						phase: 'running',
 						instanceId,
 						instanceName: launchName,
+						subtitle: launchSubtitle,
 						pid: Number(r.pid) || 0,
 						memoryMb: launchMemMb,
 						startedAt: Date.now(),
@@ -5055,6 +5057,16 @@ if (SG.island) {
 		},
 		stopGame: (instanceId) => doStopGame(instanceId),
 		openLogs: (instanceId) => openLogViewer({ source: instanceId ? 'game' : 'launcher', instanceId: instanceId || '' }),
+		openFolder: async (instanceId) => {
+			const id = instanceId || selectedInstanceId;
+			if (!id || !SG.api || typeof SG.api.openInstanceDirectory !== 'function') return;
+			try {
+				const res = await SG.api.openInstanceDirectory(id);
+				if (res && res.ok === false) toast(res.message || t('inst.openFolderFailed'));
+			} catch (err) {
+				toast(t('inst.openFolderFailed') + ((err && err.message) || ''));
+			}
+		},
 		openUpdate: (info) => {
 			if (info && showUpdateAnnouncement(info) !== false) return;
 			void goTo('settings').then(() => { document.getElementById('btnCheckUpdate')?.click(); });

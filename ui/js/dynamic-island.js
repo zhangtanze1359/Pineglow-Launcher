@@ -44,6 +44,7 @@
 		pauseAllDownloads: NOOP,
 		stopGame: NOOP,
 		openLogs: NOOP,
+		openFolder: NOOP,
 		openUpdate: NOOP,
 		cancelBackup: NOOP,
 		getState: () => null,
@@ -101,11 +102,14 @@
 		return m < 60 ? `${m}m${s ? s + 's' : ''}` : `${Math.floor(m / 60)}h${m % 60}m`;
 	}
 
-	function fmtMemoryMb(mb) {
+	function fmtMemoryMb(mb, compact) {
 		const v = Number(mb) || 0;
 		if (v <= 0) return '—';
-		if (v >= 1024) return (v / 1024).toFixed(1) + ' GB';
-		return Math.round(v) + ' MB';
+		if (v >= 1024) {
+			const g = (v / 1024).toFixed(1);
+			return compact ? (g + 'G') : (g + ' G');
+		}
+		return Math.round(v) + (compact ? 'M' : ' MB');
 	}
 
 	function truncate(text, max) {
@@ -302,15 +306,25 @@
 			const more = d.tasks.length > 4
 				? `<div class="pg-island-more">${esc(t('island.dlMore', { n: d.tasks.length - 4 }))}</div>`
 				: '';
+			const leadName = d.tasks[0] ? truncate(d.tasks[0].name || d.tasks[0].id || '', 26) : '';
 			return {
 				kind: 'download',
 				minimal: false,
 				pillHtml: `<span class="pg-island-ring" style="--island-progress:${pct}%" aria-hidden="true"></span>
-					<span class="pg-island-label">${esc(t('island.dlTitle', { n: d.count, pct }))}</span>${queueBadge}`,
-				panelHtml: `<div class="pg-island-list">${rows}${more}</div>
-					<div class="pg-island-actions">
-						<button type="button" class="pg-island-btn ghost" data-island-action="pause-all"${d.runningCount === 0 ? ' disabled' : ''}>${iconSvg('pause', 12)}<span>${esc(t('island.dlPauseAll'))}</span></button>
-						<button type="button" class="pg-island-btn primary" data-island-action="open-downloads">${iconSvg('download', 12)}<span>${esc(t('island.dlOpen'))}</span></button>
+					<span class="pg-island-label pg-island-t">${esc(t('island.dlTitle', { n: d.count, pct }))}</span>
+					<span class="pg-island-bar" aria-hidden="true"><i style="transform:scaleX(${(pct / 100).toFixed(3)})"></i></span>${queueBadge}`,
+				panelHtml: `<div class="pg-island-ie-head" data-island-toggle="true">
+						<span class="pg-island-ie-ico" aria-hidden="true">${iconSvg('download', 15)}</span>
+						<span class="pg-island-ie-meta">
+							<span class="pg-island-ie-name">${esc(t('island.dlTitle', { n: d.count, pct }))}</span>
+							<span class="pg-island-ie-sub">${esc(leadName)}</span>
+						</span>
+						<span class="pg-island-ie-chip">${esc(t('island.dlChip'))}</span>
+					</div>
+					<div class="pg-island-list">${rows}${more}</div>
+					<div class="pg-island-ie-actions">
+						<button type="button" class="pg-island-btn" data-island-action="pause-all"${d.runningCount === 0 ? ' disabled' : ''}>${iconSvg('pause', 12)}<span>${esc(t('island.dlPauseAll'))}</span></button>
+						<button type="button" class="pg-island-btn primary pg-island-btn-end" data-island-action="open-downloads">${iconSvg('download', 12)}<span>${esc(t('island.dlOpen'))}</span></button>
 					</div>`,
 			};
 		}
@@ -320,24 +334,46 @@
 			const running = g.phase === 'running';
 			const elapsedSec = running && g.startedAt ? Math.max(0, Math.floor((now - g.startedAt) / 1000)) : 0;
 			const timeStr = fmtDuration(elapsedSec);
-			const pillText = running ? t('island.gameRunning', { time: timeStr }) : t('island.gameLaunching');
-			const pidText = g.pid > 0 ? String(g.pid) : '—';
-			const memText = fmtMemoryMb(g.memoryMb);
+			const memCompact = fmtMemoryMb(g.memoryMb, true);
+			const memCell = fmtMemoryMb(g.memoryMb, false);
+			const fpsText = Number(g.fps) > 0 ? String(Math.round(Number(g.fps))) : '—';
 			const instName = g.instanceName || g.instanceId || 'Minecraft';
+			const subParts = [];
+			if (g.subtitle) subParts.push(g.subtitle);
+			if (g.pid > 0) subParts.push('PID ' + g.pid);
+			const subText = subParts.join(' · ') || (running ? t('island.gameRunningChip') : t('island.gameLaunchingChip'));
+			const pillHtml = running
+				? `<span class="pg-island-ico-circle" aria-hidden="true">${iconSvg('play', 11)}</span>
+					<span class="pg-island-dot is-live" aria-hidden="true"></span>
+					<span class="pg-island-label">${esc(t('island.gamePlayingLabel'))}</span>
+					<span class="pg-island-sep" aria-hidden="true"></span>
+					<span class="pg-island-t" data-island-game-time="true">${esc(timeStr)}</span>
+					${g.memoryMb > 0 ? `<span class="pg-island-sep" aria-hidden="true"></span><span class="pg-island-sub">${esc(memCompact)}</span>` : ''}${queueBadge}`
+				: `<span class="pg-island-ico-circle is-launching" aria-hidden="true">${iconSvg('play', 11)}</span>
+					<span class="pg-island-dot is-launching" aria-hidden="true"></span>
+					<span class="pg-island-label">${esc(t('island.gameLaunching'))}</span>
+					${g.subtitle ? `<span class="pg-island-sep" aria-hidden="true"></span><span class="pg-island-sub">${esc(truncate(g.subtitle, 18))}</span>` : ''}${queueBadge}`;
 			return {
 				kind: 'game',
 				minimal: running,
-				pillHtml: `<span class="pg-island-dot ${running ? 'is-live' : 'is-launching'}" aria-hidden="true"></span>
-					<span class="pg-island-label pg-island-num" data-island-game-time="true">${esc(pillText)}</span>${queueBadge}`,
-				panelHtml: `<div class="pg-island-kv">
-						<div class="pg-island-kv-row"><span>${esc(t('island.gameInstance'))}</span><b>${esc(truncate(instName, 24))}</b></div>
-						<div class="pg-island-kv-row"><span>${esc(t('island.gamePid'))}</span><b class="pg-island-num">${esc(pidText)}</b></div>
-						<div class="pg-island-kv-row"><span>${esc(t('island.gameDuration'))}</span><b class="pg-island-num" data-island-game-elapsed="true">${esc(timeStr)}</b></div>
-						<div class="pg-island-kv-row"><span>${esc(t('island.gameMemory'))}</span><b class="pg-island-num">${esc(memText)}</b></div>
+				pillHtml,
+				panelHtml: `<div class="pg-island-ie-head" data-island-toggle="true">
+						<span class="pg-island-ie-ico" aria-hidden="true">${iconSvg('play', 15)}</span>
+						<span class="pg-island-ie-meta">
+							<span class="pg-island-ie-name">${esc(truncate(instName, 24))}</span>
+							<span class="pg-island-ie-sub">${esc(truncate(subText, 34))}</span>
+						</span>
+						<span class="pg-island-ie-chip${running ? '' : ' is-warn'}">${esc(running ? t('island.gameRunningChip') : t('island.gameLaunchingChip'))}</span>
 					</div>
-					<div class="pg-island-actions">
-						${running ? `<button type="button" class="pg-island-btn danger" data-island-action="stop-game">${iconSvg('square', 12)}<span>${esc(t('island.gameStop'))}</span></button>` : ''}
-						<button type="button" class="pg-island-btn ghost" data-island-action="open-logs">${iconSvg('file-text', 12)}<span>${esc(t('island.gameLogs'))}</span></button>
+					<div class="pg-island-ie-grid">
+						<div class="pg-island-ie-cell"><small>${esc(t('island.gameDuration'))}</small><b data-island-game-elapsed="true">${esc(timeStr)}</b></div>
+						<div class="pg-island-ie-cell"><small>${esc(t('island.gameMemory'))}</small><b>${esc(memCell)}</b></div>
+						<div class="pg-island-ie-cell"><small>${esc(t('island.gameFps'))}</small><b>${esc(fpsText)}</b></div>
+					</div>
+					<div class="pg-island-ie-actions">
+						<button type="button" class="pg-island-btn" data-island-action="open-logs">${iconSvg('file-text', 12)}<span>${esc(t('island.gameLogs'))}</span></button>
+						<button type="button" class="pg-island-btn" data-island-action="open-folder">${iconSvg('folder', 12)}<span>${esc(t('island.gameOpenFolder'))}</span></button>
+						${running ? `<button type="button" class="pg-island-btn ghost danger pg-island-btn-end" data-island-action="stop-game"><span>${esc(t('island.gameStop'))}</span></button>` : ''}
 					</div>`,
 			};
 		}
@@ -357,14 +393,22 @@
 				kind: 'backup',
 				minimal: false,
 				pillHtml: `<span class="pg-island-bar" aria-hidden="true"><i style="transform:scaleX(${(pct / 100).toFixed(3)})"></i></span>
-					<span class="pg-island-label">${esc(label)}</span>${queueBadge}`,
-				panelHtml: `<div class="pg-island-kv">
+					<span class="pg-island-label pg-island-t">${esc(label)}</span>${queueBadge}`,
+				panelHtml: `<div class="pg-island-ie-head" data-island-toggle="true">
+						<span class="pg-island-ie-ico" aria-hidden="true">${iconSvg('archive', 15)}</span>
+						<span class="pg-island-ie-meta">
+							<span class="pg-island-ie-name">${esc(label)}</span>
+							<span class="pg-island-ie-sub">${esc(truncate(curFile, 32))}</span>
+						</span>
+						<span class="pg-island-ie-chip">${esc(isRestore ? t('island.restoreChip') : t('island.backupChip'))}</span>
+					</div>
+					<div class="pg-island-kv">
 						<div class="pg-island-kv-row"><span>${esc(t('island.backupCurrent'))}</span><b>${esc(truncate(curFile, 26))}</b></div>
-						${total > 0 ? `<div class="pg-island-kv-row"><span>${esc(t('island.backupRemaining', { n: remaining }))}</span><b class="pg-island-num">${pct}%</b></div>` : ''}
+						${total > 0 ? `<div class="pg-island-kv-row"><span>${esc(t('island.backupRemaining', { n: remaining }))}</span><b class="pg-island-t">${pct}%</b></div>` : ''}
 					</div>
 					<div class="pg-island-progress-track" aria-hidden="true"><i style="transform:scaleX(${(pct / 100).toFixed(3)})"></i></div>
-					<div class="pg-island-actions">
-						${b.cancelable !== false ? `<button type="button" class="pg-island-btn ghost" data-island-action="cancel-backup">${iconSvg('x', 12)}<span>${esc(t('island.backupCancel'))}</span></button>` : ''}
+					<div class="pg-island-ie-actions">
+						${b.cancelable !== false ? `<button type="button" class="pg-island-btn ghost danger pg-island-btn-end" data-island-action="cancel-backup">${iconSvg('x', 12)}<span>${esc(t('island.backupCancel'))}</span></button>` : ''}
 					</div>`,
 			};
 		}
@@ -377,12 +421,20 @@
 				kind: 'update',
 				minimal: false,
 				pillHtml: `<span class="pg-island-dot is-update" aria-hidden="true"></span>
-					<span class="pg-island-label">${esc(t('island.updateBadge'))}</span>${queueBadge}`,
-				panelHtml: `<div class="pg-island-head-line">${iconSvg('arrow-up-circle', 14)}<b>${esc(t('island.updateTitle', { ver }))}</b></div>
+					<span class="pg-island-label">${esc(t('island.updateBadge'))}</span>
+					${ver ? `<span class="pg-island-sep" aria-hidden="true"></span><span class="pg-island-t">${esc(ver)}</span>` : ''}${queueBadge}`,
+				panelHtml: `<div class="pg-island-ie-head" data-island-toggle="true">
+						<span class="pg-island-ie-ico" aria-hidden="true">${iconSvg('arrow-up-circle', 15)}</span>
+						<span class="pg-island-ie-meta">
+							<span class="pg-island-ie-name">${esc(t('island.updateTitle', { ver }))}</span>
+							<span class="pg-island-ie-sub">${esc(u.currentVersion ? (u.currentVersion + ' → ' + ver) : ver)}</span>
+						</span>
+						<span class="pg-island-ie-chip">${esc(t('island.updateChip'))}</span>
+					</div>
 					<p class="pg-island-detail">${esc(summary)}</p>
-					<div class="pg-island-actions">
+					<div class="pg-island-ie-actions">
 						<button type="button" class="pg-island-btn ghost" data-island-action="dismiss-update">${esc(t('island.dismiss'))}</button>
-						<button type="button" class="pg-island-btn primary" data-island-action="open-update">${esc(t('island.updateGo'))}</button>
+						<button type="button" class="pg-island-btn primary pg-island-btn-end" data-island-action="open-update">${esc(t('island.updateGo'))}</button>
 					</div>`,
 			};
 		}
@@ -395,12 +447,20 @@
 			return {
 				kind: 'error',
 				minimal: false,
-				pillHtml: `${iconSvg('alert-circle', 14)}<span class="pg-island-label">${esc(title)}</span>${queueBadge}`,
-				panelHtml: `<div class="pg-island-head-line is-error">${iconSvg('alert-circle', 14)}<b>${esc(e.title || t('island.errorTitle'))}</b></div>
+				pillHtml: `<span class="pg-island-dot is-error" aria-hidden="true"></span>
+					<span class="pg-island-label">${esc(title)}</span>${queueBadge}`,
+				panelHtml: `<div class="pg-island-ie-head" data-island-toggle="true">
+						<span class="pg-island-ie-ico is-error" aria-hidden="true">${iconSvg('alert-circle', 15)}</span>
+						<span class="pg-island-ie-meta">
+							<span class="pg-island-ie-name">${esc(e.title || t('island.errorTitle'))}</span>
+							<span class="pg-island-ie-sub">${esc(t('island.errorChip'))}</span>
+						</span>
+						<span class="pg-island-ie-chip is-error">${esc(t('island.errorChip'))}</span>
+					</div>
 					${detail && detail !== e.title ? `<p class="pg-island-detail">${esc(truncate(detail, 140))}</p>` : ''}
-					<div class="pg-island-actions">
+					<div class="pg-island-ie-actions">
 						<button type="button" class="pg-island-btn ghost" data-island-action="dismiss-notice" data-notice-id="${esc(e.id)}">${esc(t('island.dismiss'))}</button>
-						${hasAction ? `<button type="button" class="pg-island-btn danger" data-island-action="notice-action" data-notice-id="${esc(e.id)}">${esc(e.actionLabel || t('island.noticeOpen'))}</button>` : ''}
+						${hasAction ? `<button type="button" class="pg-island-btn ghost danger pg-island-btn-end" data-island-action="notice-action" data-notice-id="${esc(e.id)}">${esc(e.actionLabel || t('island.noticeOpen'))}</button>` : ''}
 					</div>`,
 			};
 		}
@@ -413,11 +473,20 @@
 		return {
 			kind: 'notice',
 			minimal: false,
-			pillHtml: `${iconSvg(n.icon || 'bell', 14)}<span class="pg-island-label">${esc(title)}</span>${queueBadge}`,
-			panelHtml: `<p class="pg-island-detail">${esc(truncate(detail, 160))}</p>
-				<div class="pg-island-actions">
+			pillHtml: `<span class="pg-island-dot is-warn" aria-hidden="true"></span>
+				<span class="pg-island-label">${esc(title)}</span>${queueBadge}`,
+			panelHtml: `<div class="pg-island-ie-head" data-island-toggle="true">
+					<span class="pg-island-ie-ico" aria-hidden="true">${iconSvg(n.icon || 'bell', 15)}</span>
+					<span class="pg-island-ie-meta">
+						<span class="pg-island-ie-name">${esc(title)}</span>
+						<span class="pg-island-ie-sub">${esc(t('island.noticeChip'))}</span>
+					</span>
+					<span class="pg-island-ie-chip">${esc(t('island.noticeChip'))}</span>
+				</div>
+				<p class="pg-island-detail">${esc(truncate(detail, 160))}</p>
+				<div class="pg-island-ie-actions">
 					<button type="button" class="pg-island-btn ghost" data-island-action="dismiss-notice" data-notice-id="${esc(n.id)}">${esc(t('island.dismiss'))}</button>
-					${hasAction ? `<button type="button" class="pg-island-btn primary" data-island-action="notice-action" data-notice-id="${esc(n.id)}">${esc(n.actionLabel || t('island.noticeOpen'))}</button>` : ''}
+					${hasAction ? `<button type="button" class="pg-island-btn primary pg-island-btn-end" data-island-action="notice-action" data-notice-id="${esc(n.id)}">${esc(n.actionLabel || t('island.noticeOpen'))}</button>` : ''}
 				</div>`,
 		};
 	}
@@ -566,6 +635,13 @@
 			const instId = (g && g.instanceId) || D.getSelectedInstanceId() || '';
 			collapse();
 			D.openLogs(instId);
+			return;
+		}
+		if (action === 'open-folder') {
+			const g = sources.game;
+			const instId = (g && g.instanceId) || D.getSelectedInstanceId() || '';
+			collapse();
+			await D.openFolder(instId);
 			return;
 		}
 		if (action === 'open-update') {
@@ -719,7 +795,7 @@
 					return;
 				}
 				const pillBtn = target && typeof target.closest === 'function'
-					? target.closest('.pg-island-pill')
+					? (target.closest('.pg-island-pill') || target.closest('[data-island-toggle]'))
 					: (target && target.className && String(target.className).includes('pg-island-pill') ? target : null);
 				if (pillBtn) {
 					if (typeof e.stopPropagation === 'function') e.stopPropagation();
@@ -847,8 +923,10 @@
 			phase: info.phase,
 			instanceId: String(info.instanceId || ''),
 			instanceName: String(info.instanceName || info.instanceId || 'Minecraft'),
+			subtitle: String(info.subtitle || ''),
 			pid: Number(info.pid) || 0,
 			memoryMb: Number(info.memoryMb) || 0,
+			fps: Number(info.fps) || 0,
 			startedAt,
 		};
 		sources.gameUpdatedAt = clock.now();

@@ -128,6 +128,7 @@ function makeIslandEnv(opts = {}) {
 		pauseAllDownloads: async (tasks) => calls.push(['pauseAll', tasks.map(x => x.id)]),
 		stopGame: async (id) => calls.push(['stopGame', id]),
 		openLogs: (id) => calls.push(['openLogs', id]),
+		openFolder: async (id) => calls.push(['openFolder', id]),
 		openUpdate: (u) => calls.push(['openUpdate', u && u.latestVersion]),
 		cancelBackup: async (b) => calls.push(['cancelBackup', b && b.currentFile]),
 	});
@@ -264,27 +265,36 @@ test('T-77-3: 五场景（下载/游戏运行+极简/更新/备份/一般提示�
 	assert.deepEqual(calls.slice(0, 2), [['pauseAll', ['d1', 'd2']], ['goTo', 'downloads']]);
 	island.setDownloadTasks([]);
 
-	// 场景 2：启动中 → 运行中（自动降为极简 + 1s tick 推进 MM:SS + 结束进程/打开日志）
-	island.setGameState({ phase: 'launching', instanceId: 'i1', instanceName: 'FO Pack', memoryMb: 4096 });
+	// 场景 2：启动中 → 运行中（v2 收起：22px 圆形图标+呼吸点+游戏中|MM:SS|内存，展开：双行头+3段ie-cell+日志/目录/结束进程）
+	island.setGameState({ phase: 'launching', instanceId: 'i1', instanceName: 'FO Pack', subtitle: '1.21.1 · Fabric', memoryMb: 1843 });
 	assert.equal(el.getAttribute('data-minimal'), 'false');
 	assert.match(host.querySelector('.pg-island-pill').innerHTML, /启动中…/);
 
-	island.setGameState({ phase: 'running', instanceId: 'i1', instanceName: 'FO Pack', pid: 9527, memoryMb: 4096, startedAt: clock.now() });
+	island.setGameState({ phase: 'running', instanceId: 'i1', instanceName: 'FO Pack', subtitle: '1.21.1 · Fabric', pid: 9527, memoryMb: 1843, fps: 144, startedAt: clock.now() });
 	assert.equal(el.getAttribute('data-minimal'), 'true', '游戏运行时收起态必须自动降为极简');
-	assert.match(host.querySelector('.pg-island-pill').innerHTML, /游戏中 00:00/);
+	const runPillHtml = host.querySelector('.pg-island-pill').innerHTML;
+	assert.match(runPillHtml, /pg-island-ico-circle/, 'v2 左侧必须含 22px 圆形图标');
+	assert.match(runPillHtml, /pg-island-sep/, 'v2 必须含渐变竖分隔线');
+	assert.match(runPillHtml, /游戏中[\s\S]*00:00[\s\S]*1\.8G/);
 	clock.advance(65000);
-	assert.match(host.querySelector('.pg-island-pill').innerHTML, /游戏中 01:05/, '1s tick 应准确推进运行时长');
+	assert.match(host.querySelector('.pg-island-pill').innerHTML, /01:05/, '1s tick 应准确推进运行时长');
 
 	island.expand(true);
 	assert.equal(el.getAttribute('data-minimal'), 'false', '展开后显示完整面板');
 	const panelHtml = host.querySelector('.pg-island-panel').innerHTML;
+	assert.match(panelHtml, /pg-island-ie-head/, 'v2 展开态必须含双行头部');
+	assert.match(panelHtml, /pg-island-ie-chip/, 'v2 头部右侧必须含状态 chip');
+	assert.equal((panelHtml.match(/pg-island-ie-cell/g) || []).length, 3, 'v2 展开态必须含三段 ie-cell（时长/内存/FPS）');
 	assert.match(panelHtml, /FO Pack/);
 	assert.match(panelHtml, /9527/);
-	assert.match(panelHtml, /4\.0 GB/);
+	assert.match(panelHtml, /1\.8 G/);
+	assert.match(panelHtml, /144/);
+	emit(host, 'click', { target: host.querySelector('[data-island-action="open-logs"]') });
+	emit(host, 'click', { target: host.querySelector('[data-island-action="open-folder"]') });
+	await flush();
 	emit(host, 'click', { target: host.querySelector('[data-island-action="stop-game"]') });
 	await flush();
-	emit(host, 'click', { target: host.querySelector('[data-island-action="open-logs"]') });
-	assert.deepEqual(calls.slice(2, 4), [['stopGame', 'i1'], ['openLogs', 'i1']]);
+	assert.deepEqual(calls.slice(2, 5), [['openLogs', 'i1'], ['openFolder', 'i1'], ['stopGame', 'i1']]);
 	island.setGameState(null);
 
 	// 场景 3：更新可用（小圆点 + 有新版本 → 版本号/摘要 + 去更新）
@@ -294,7 +304,7 @@ test('T-77-3: 五场景（下载/游戏运行+极简/更新/备份/一般提示�
 	island.expand(true);
 	assert.match(host.querySelector('.pg-island-panel').innerHTML, /1\.2\.0/);
 	emit(host, 'click', { target: host.querySelector('[data-island-action="open-update"]') });
-	assert.deepEqual(calls[4], ['openUpdate', '1.2.0']);
+	assert.deepEqual(calls[5], ['openUpdate', '1.2.0']);
 	island.setUpdateState(null);
 
 	// 场景 4：备份/恢复进行中（进度条 + n/m → 当前文件/剩余 + 取消）
@@ -306,7 +316,7 @@ test('T-77-3: 五场景（下载/游戏运行+极简/更新/备份/一般提示�
 	assert.match(host.querySelector('.pg-island-panel').innerHTML, /剩余 7 项/);
 	emit(host, 'click', { target: host.querySelector('[data-island-action="cancel-backup"]') });
 	await flush();
-	assert.deepEqual(calls[5], ['cancelBackup', 'region/r.0.0.mca']);
+	assert.deepEqual(calls[6], ['cancelBackup', 'region/r.0.0.mca']);
 	island.setBackupState(null);
 
 	// 场景 5：一般提示（图标 + 一行 → 详情 + 跳转）
@@ -315,7 +325,7 @@ test('T-77-3: 五场景（下载/游戏运行+极简/更新/备份/一般提示�
 	island.expand(true);
 	assert.match(host.querySelector('.pg-island-panel').innerHTML, /已将 Survival 世界恢复到原位置/);
 	emit(host, 'click', { target: host.querySelector('[data-island-action="notice-action"]') });
-	assert.deepEqual(calls[6], ['goTo', 'worlds']);
+	assert.deepEqual(calls[7], ['goTo', 'worlds']);
 
 	island.unmount();
 });
@@ -443,6 +453,10 @@ test('T-77-7: 样式走 glass-elevated、backdrop-filter ≤ 6、reduced-motion 
 	const tail = css.slice(css.indexOf('T-77 Dynamic Island'));
 	assert.ok(tail.length > 0);
 	assert.doesNotMatch(tail, /#[0-9a-fA-F]{3,8}\b/, 'T-77 新增样式不得出现任何字面 #hex 色值');
+	assert.match(tail, /height:\s*36px;/, 'v2 收起胶囊高度必须为 36px');
+	assert.match(tail, /width:\s*384px;/, 'v2 展开面板宽度必须为 384px');
+	assert.match(tail, /border-radius:\s*var\(--r-island\);/, 'v2 展开面板圆角必须走 --r-island (22px)');
+	assert.match(tail, /conic-gradient\(/, 'v2 下载进度环必须使用 conic-gradient');
 
 	// 中英 i18n 全键检查
 	const { ctx } = makeIslandEnv();
