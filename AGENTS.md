@@ -125,6 +125,12 @@ dotnet 门槛需要把 `C:\Windows\System32;C:\Windows` 前置于 PATH（否则 
 - 测试数必须与 `scripts/test-inventory.txt` 双向断言一致；「大致一致」= FAIL。
 - 首次编译慢是 11-07 清过 `bin/obj` 的后果，不许写进性能结论。
 
+## UI 改动的完成前验证（verify-ui，2026-12-15 起）
+
+- 任何 `ui/**` 改动（CSS / JS / HTML / 测试）在声称「改好了 / 可以合入 / 可以提交」之前，先读并执行 `.agents/skills/verify-ui/SKILL.md`：入口、稳定选择器与期望状态查 `docs/feature-map.md`（别翻代码猜）；在 `_worktrees/` 里跑 `node scripts/gates.cjs --only inventory,css-tokens,closure`；纯前端用 `node scripts/ui-smoke.mjs --scenario <场景json> --base-url <url> --out-dir <截图目录> --json <报告.json>`（本地 mock `/api/*` 的静态服务），真实 WebView2 用 `node scripts/verify-ui-pages-live.cjs --app <EXE>`；回给 lead/qa 的报告必须写清「未验证什么」。
+- 可判定的评审意见 → 硬断言：视觉/交互规则进 `ui/tests/ui-visual-contract.test.cjs`（或 `scripts/ui-smoke.mjs` 场景），不要只留在评论里；同一类问题被指出第二次必须变成断言。
+- 主观审美（「高级感」、氛围）才留给人工 / qa 截图抽查，两者不要互相冒充；浏览器预览绿 ≠ 单文件 EXE / WebView2 验收。
+
 ## 多 agent 协作
 
 用 **`orchestrate`** 技能，不靠静态角色卡。按工作形状选策略：调研取证用 research swarm，独立模块并行用 epic parallel build，改共享文件或前后依赖用 sequential pipeline，同一种改法扫多模块用 parallel sweep，同一份代码多角度审用 multi-dimensional audit。
