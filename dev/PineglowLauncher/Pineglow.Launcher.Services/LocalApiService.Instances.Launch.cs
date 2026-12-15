@@ -194,7 +194,8 @@ public static partial class LocalApiService
 				// 界面观察窗口按事件号去重后，对「秒退 / 退出码非 0」给一条持久提示。
 				int? gameExitCode;
 				try { gameExitCode = process.ExitCode; } catch { gameExitCode = null; }
-				RunningInstanceRegistry.GameExitInfo exitInfo = RunningInstanceRegistry.RecordGameExit(instanceId, gameExitCode, playStartedAt, DateTimeOffset.Now);
+				string? exitDumpPath = gameExitCode is int code && code != 0 ? CrashDumpService.TryWrite(gameDir, instanceId, instance?.Name ?? instanceId, process.Id, code, playStartedAt, DateTimeOffset.Now) : null;
+				RunningInstanceRegistry.GameExitInfo exitInfo = RunningInstanceRegistry.RecordGameExit(instanceId, gameExitCode, playStartedAt, DateTimeOffset.Now, exitDumpPath);
 				lock (ConfigGate)
 				{
 					AppConfig latest = LoadConfig();
@@ -366,8 +367,7 @@ public static partial class LocalApiService
 				exitCode = exit.ExitCode,
 				durationMs = exit.DurationMs,
 				quickExit = exit.QuickExit,
-				needsNotice = exit.NeedsNotice
-			});
+				needsNotice = exit.NeedsNotice, dumpPath = exit.DumpPath });
 		}
 
 		RunningInstanceRegistry.GameExitInfo? last = RunningInstanceRegistry.LastGameExit;
@@ -380,8 +380,7 @@ public static partial class LocalApiService
 				exitCode = last.ExitCode,
 				durationMs = last.DurationMs,
 				quickExit = last.QuickExit,
-				needsNotice = last.NeedsNotice
-			};
+				needsNotice = last.NeedsNotice, dumpPath = last.DumpPath };
 
 		AutoBackupStatus? backup = AutoBackupStatusRegistry.Last;
 		object? lastAutoBackup = backup == null
