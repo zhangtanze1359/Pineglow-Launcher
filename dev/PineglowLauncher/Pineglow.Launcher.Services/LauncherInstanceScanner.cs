@@ -251,6 +251,7 @@ public static class LauncherInstanceScanner
 				"forge" => ModLoaderInfo.DisplayName(ModLoaderKind.Forge),
 				"neoforge" => ModLoaderInfo.DisplayName(ModLoaderKind.NeoForge),
 				"optifine" => ModLoaderInfo.DisplayName(ModLoaderKind.OptiFine),
+				"cleanroom" => ModLoaderInfo.DisplayName(ModLoaderKind.Cleanroom),
 				_ => string.Empty,
 			};
 		}

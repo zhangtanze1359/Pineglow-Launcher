@@ -6,5 +6,6 @@ public enum ModLoaderKind
 	Forge,
 	NeoForge,
 	Quilt,
-	OptiFine
+	OptiFine,
+	Cleanroom
 }

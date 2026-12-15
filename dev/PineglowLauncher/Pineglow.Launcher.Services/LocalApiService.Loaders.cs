@@ -15,6 +15,18 @@ namespace Pineglow.Launcher.Services;
 /// </summary>
 public static partial class LocalApiService
 {
+	private static async Task<InstalledLoaderProfile> InstallCleanroomAsync(
+		GameInstance instance, string mcVersion, string loaderVersion, string? javaPath, MinecraftDownloader downloader)
+	{
+		if (!string.Equals(mcVersion, CleanroomService.SupportedMinecraftVersion, StringComparison.OrdinalIgnoreCase))
+		{
+			throw new InvalidOperationException(
+				$"Cleanroom 仅支持 Minecraft {CleanroomService.SupportedMinecraftVersion}（当前为 {mcVersion}），不下载也不拼接其他版本的安装包。");
+		}
+		return await new CleanroomService(Outbound.Api, instance.GameDirectory, downloader, LauncherLog.Info)
+			.InstallProfileAsync(instance, mcVersion, new LoaderVersionEntry { Version = loaderVersion, MavenVersion = loaderVersion }, javaPath ?? string.Empty, new Progress<string>());
+	}
+
 	private static async Task HandleListLoadersAsync(HttpListenerRequest request, HttpListenerResponse response)
 	{
 		string type = (request.QueryString["type"] ?? "fabric").Trim();
@@ -62,6 +74,9 @@ public static partial class LocalApiService
 			// T-73：OptiFine 只读清单（官方渠道，不下载不安装）
 			ModLoaderKind.OptiFine => await new OptiFineService(Outbound.Api, LauncherLog.Info)
 				.GetVersionEntriesAsync(minecraftVersion),
+			// T-83：Cleanroom（仅 1.12.2；Forge 同构 installer）
+			ModLoaderKind.Cleanroom => await new CleanroomService(Outbound.Api, gameDir, downloader, LauncherLog.Info)
+				.GetLoaderVersionEntriesAsync(minecraftVersion),
 			_ => throw new InvalidOperationException("不支持的加载器：" + kind)
 		};
 	}
@@ -184,6 +199,7 @@ public static partial class LocalApiService
 					Version = loaderVersion,
 					MavenVersion = loaderVersion
 				}, javaPath ?? string.Empty, new Progress<string>()),
+			ModLoaderKind.Cleanroom => await InstallCleanroomAsync(instance, mcVersion, loaderVersion, javaPath, downloader),
 			_ => throw new InvalidOperationException("不支持的加载器：" + kind)
 		};
 

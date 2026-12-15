@@ -502,6 +502,16 @@ public sealed class InstancePackService
 			{
 				progress(msg);
 			})), 
+			ModLoaderKind.Cleanroom => mcVersion.Equals(CleanroomService.SupportedMinecraftVersion, StringComparison.OrdinalIgnoreCase)
+				? await new CleanroomService(_http, gameDir, downloader, _log).InstallProfileAsync(instance, mcVersion, new LoaderVersionEntry
+				{
+					Version = loaderVersion,
+					MavenVersion = loaderVersion
+				}, javaPath, new Progress<string>(delegate(string msg)
+				{
+					progress(msg);
+				}))
+				: throw new InvalidOperationException($"Cleanroom 仅支持 Minecraft {CleanroomService.SupportedMinecraftVersion}（当前为 {mcVersion}）。"), 
 			_ => throw new InvalidOperationException($"不支持的加载器：{kind}"), 
 		};
 	}

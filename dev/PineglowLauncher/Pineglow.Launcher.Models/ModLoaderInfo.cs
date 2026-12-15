@@ -4,13 +4,14 @@ namespace Pineglow.Launcher.Models;
 
 public static class ModLoaderInfo
 {
-	public static readonly ModLoaderKind[] SupportedKinds = new ModLoaderKind[5]
+	public static readonly ModLoaderKind[] SupportedKinds = new ModLoaderKind[6]
 	{
 		ModLoaderKind.Fabric,
 		ModLoaderKind.Forge,
 		ModLoaderKind.NeoForge,
 		ModLoaderKind.Quilt,
-		ModLoaderKind.OptiFine
+		ModLoaderKind.OptiFine,
+		ModLoaderKind.Cleanroom
 	};
 
 	public static string DisplayName(ModLoaderKind kind)
