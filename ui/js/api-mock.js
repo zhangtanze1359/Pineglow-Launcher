@@ -99,6 +99,30 @@ SG.mock = {
 		{ id: 'cp1', name: '松光披风', alias: '周年纪念披风', isActive: true },
 		{ id: 'cp2', name: 'Mojang 经典披风', alias: '经典披风', isActive: false },
 	],
+	screenshots: {
+		'a1': [
+			{
+				fileName: '2026-12-14_20.15.32' + '.png',
+				sizeBytes: 1843200,
+				createdAt: '2026-12-14T20:15:32+08:00',
+				modifiedAt: '2026-12-14T20:15:32+08:00',
+				width: 1920,
+				height: 1080,
+				thumbnailUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+				imageUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+			},
+			{
+				fileName: '2026-12-13_18.42.10' + '.png',
+				sizeBytes: 962560,
+				createdAt: '2026-12-13T18:42:10+08:00',
+				modifiedAt: '2026-12-13T18:42:10+08:00',
+				width: 1280,
+				height: 720,
+				thumbnailUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+				imageUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+			},
+		],
+	},
 	java: [
 		{ path: 'C:\\Program Files\\Java\\jdk-21', versionMajor: 21, versionText: '21.0.5+11', vendor: 'Oracle', valid: true },
 		{ path: 'C:\\Program Files\\Java\\jdk-17', versionMajor: 17, versionText: '17.0.13+11', vendor: 'Oracle', valid: true },
@@ -944,6 +968,29 @@ SG.createMockApi = function (delay) {
 			const idx = SG.mock.servers.findIndex(x => x.id === serverId);
 			if (idx >= 0) SG.mock.servers.splice(idx, 1);
 			return this._mock({ ok: true });
+		},
+		async listScreenshots(instanceId) {
+			const list = (SG.mock.screenshots && SG.mock.screenshots[instanceId]) || [];
+			return this._mock({
+				instanceId,
+				directory: 'D:\\games\\.minecraft\\screenshots',
+				items: list.map(x => ({ ...x })),
+			});
+		},
+		async openScreenshot(instanceId, fileName) {
+			return this._mock({ ok: true, path: 'D:\\games\\.minecraft\\screenshots' + (fileName ? '\\' + fileName : '') });
+		},
+		async deleteScreenshots(instanceId, fileNames) {
+			const list = (SG.mock.screenshots && SG.mock.screenshots[instanceId]) || [];
+			const targets = new Set(Array.isArray(fileNames) ? fileNames : []);
+			const deleted = [];
+			for (let i = list.length - 1; i >= 0; i--) {
+				if (targets.has(list[i].fileName)) {
+					deleted.push(list[i].fileName);
+					list.splice(i, 1);
+				}
+			}
+			return this._mock({ ok: true, deleted, failed: [] });
 		},
 	};
 	return mock;

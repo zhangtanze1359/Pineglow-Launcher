@@ -4531,6 +4531,155 @@ html[data-glass="off"] .pg-island {
   color: var(--danger);
 }
 
+/* T-86 Instance Screenshots Manager Drawer */
+.ss-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+  flex: 1 1 auto;
+}
+.ss-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ss-toolbar-spacer {
+  flex: 1 1 auto;
+}
+.ss-selected-meta {
+  font-size: 12px;
+  color: var(--accent-t);
+  font-weight: 600;
+}
+.ss-body {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: auto;
+}
+.ss-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.ss-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  border: 1px solid var(--hair-soft);
+  overflow: hidden;
+  transition: transform var(--dur-fast) var(--ease-out-soft), border-color var(--dur-fast) var(--ease-out-soft);
+}
+.ss-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent-border);
+}
+.ss-card.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent-border);
+}
+.ss-thumb {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: var(--input2);
+  overflow: hidden;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.ss-thumb-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.ss-thumb-fallback {
+  color: var(--muted);
+}
+.ss-check-wrap {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-xs);
+  background: var(--scrim);
+  border: 1px solid var(--hair2);
+  cursor: pointer;
+}
+.ss-check {
+  margin: 0;
+  width: 14px;
+  height: 14px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.ss-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 12px;
+}
+.ss-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ss-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.ss-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: 2px;
+}
+.ss-actions .ui-button {
+  flex: 1 1 0;
+  justify-content: center;
+}
+.ss-empty,
+.ss-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--space-2);
+  padding: 36px 20px;
+  border-radius: var(--r-card);
+  border: 1px dashed var(--hair2);
+  background: var(--input);
+}
+.ss-empty-ico {
+  color: var(--muted);
+}
+.ss-empty b,
+.ss-error b {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.ss-empty p,
+.ss-error p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  max-width: 340px;
+}
+
 /* T-61 Theme Studio runtime background image + dim scrim overlay */
 html[data-pg-theme-bg="true"] .win {
   position: relative;

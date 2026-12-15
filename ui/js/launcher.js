@@ -1060,6 +1060,7 @@ function openInstanceMenu(inst, anchor) {
 			<button class="menu-item" role="menuitem" id="mRepair">${esc(t('inst.repair'))}</button>
 			<button class="menu-item" role="menuitem" id="mMods">${esc(t('inst.manageMods'))}</button>
 			<button class="menu-item" role="menuitem" id="mPacks">${esc(t('inst.managePacks'))}</button>
+			<button class="menu-item" role="menuitem" id="mScreenshots">${esc(t('ss.menu'))}</button>
 			<button class="menu-item" role="menuitem" id="mDiagnose">${esc(t('diag.button'))}</button>
 			<button class="menu-item" role="menuitem" id="mLogs">${esc(t('set.viewLogs'))}</button>
 			<button class="menu-item" role="menuitem" id="mBisect">${esc(t('bisec.button'))}</button>
@@ -1159,6 +1160,7 @@ function openInstanceMenu(inst, anchor) {
 		}
 		document.getElementById('mMods').onclick = () => { closeMenuPanel(); openModManager(inst); };
 		document.getElementById('mPacks').onclick = () => { closeMenuPanel(); openPackManager(inst); };
+		document.getElementById('mScreenshots').onclick = () => { closeMenuPanel(); openScreenshots(inst); };
 		document.getElementById('mDiagnose').onclick = () => { closeMenuPanel(); openAiDiagnose(inst); };
 		document.getElementById('mLogs').onclick = () => { closeMenuPanel(); openLogViewer({ source: 'game', instanceId: inst.id }); };
 		document.getElementById('mBisect').onclick = () => { closeMenuPanel(); openModBisect(inst); };
@@ -1205,6 +1207,7 @@ function openLaunchMenu(inst, anchor) {
 			<button class="menu-item" role="menuitem" id="lmCheck">${esc(uiText('启动前检查', 'Pre-launch check'))}</button>
 			<button class="menu-item" role="menuitem" id="lmSettings">${esc(t('iset.open'))}</button>
 			<button class="menu-item" role="menuitem" id="lmLogs">${esc(t('set.viewLogs'))}</button>
+			<button class="menu-item" role="menuitem" id="lmScreenshots">${esc(t('ss.menu'))}</button>
 			<button class="menu-item" role="menuitem" id="lmFolder">${esc(uiText('打开游戏目录', 'Open game folder'))}</button>
 		</div>`, () => {
 		document.getElementById('lmCheck').onclick = () => { closeMenuPanel(); void runPrelaunchCheckOnly(inst); };
@@ -1212,6 +1215,10 @@ function openLaunchMenu(inst, anchor) {
 		document.getElementById('lmLogs').onclick = () => {
 			closeMenuPanel();
 			openLogViewer({ source: 'game', instanceId: inst.id });
+		};
+		document.getElementById('lmScreenshots').onclick = () => {
+			closeMenuPanel();
+			openScreenshots(inst);
 		};
 		document.getElementById('lmFolder').onclick = async () => {
 			try {
@@ -3253,6 +3260,19 @@ function openThemeStudio(options) {
 	return null;
 }
 
+function openScreenshots(inst) {
+	if (SG.screenshots && typeof SG.screenshots.open === 'function') {
+		const target = inst || (STATE && STATE.instances || []).find(i => i.id === selectedInstanceId) || null;
+		const handle = SG.screenshots.open(target);
+		if (handle && handle.host && typeof handle.dispose === 'function') {
+			const gen = parseInt(handle.host.dataset.modalGeneration || '0', 10);
+			if (gen > 0) registerModalAborter(gen, handle.dispose);
+		}
+		return handle;
+	}
+	return null;
+}
+
 function isSafeGraphicsFixPath(p) {
 	return typeof p === 'string' && /^\/api\/instances\/[^/?#]+\/graphics-api\/prefer-opengl$/.test(p.trim());
 }
@@ -4126,6 +4146,7 @@ function openCommandPalette() {
 	const entries = Object.keys(SHELL_PAGES).filter(nav => nav !== 'home').map(nav => ({name:t('shell.open') + ' · ' + t(SHELL_PAGES[nav][0]), run:()=>goTo(nav)}));
 	entries.push({name:t('home.play'),run:()=>{const i=(STATE&&STATE.instances||[]).find(x=>x.id===selectedInstanceId);if(i)doLaunch(i.id,i.name);else goTo('installations');}});
 	entries.push({name:t('set.appearanceOpen'),run:()=>openThemeStudio()});
+	entries.push({name:t('ss.menu'),run:()=>openScreenshots()});
 	entries.push({name:t('set.viewLogs'),run:()=>openLogViewer({source:selectedInstanceId?'game':'launcher',instanceId:selectedInstanceId||''})});
 	entries.push({name:t('set.openLogs'),run:()=>SG.api.openLogDirectory()});
 	entries.push({name:t('set.checkUpdate'),run:async()=>{await goTo('settings');document.getElementById('btnCheckUpdate')?.click();}});
@@ -5058,6 +5079,16 @@ if (SG.logViewer) {
 	});
 }
 
+if (SG.screenshots) {
+	SG.screenshots.__wire({
+		openModal,
+		closeModal,
+		toast,
+		confirm: (msg) => (typeof confirm === 'function' ? confirm(msg) : true),
+		uiIcon,
+	});
+}
+
 if (SG.island) {
 	SG.island.__wire({
 		goTo,
@@ -5222,6 +5253,7 @@ SG.__test__ = {
 	renderUpdateReady,
 	renderInstallations,
 	openInstanceMenu,
+	openScreenshots,
 	// N09-09 补充（游戏退出显式提示）：判定与文案是纯逻辑，直测防字错；
 	// 观察窗口生命周期供行为测试驱动。生产路径不引用 SG.__test__。
 	handleGameExitStatus,
