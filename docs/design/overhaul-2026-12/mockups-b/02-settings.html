@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>松光启动器 · B-2 松夜静室 · 全局设置</title>
+<link rel="stylesheet" href="concept-b.css">
+<style>
+  /* B-2 页面级微调（不改 concept-b.css，保持 5 个保全草稿文件原样） */
+  .settings-layout { grid-template-columns: 188px minmax(0, 740px); gap: 40px; flex: 1 1 auto; min-height: 0; align-content: start; overflow: hidden; }
+  .settings-layout > aside { min-width: 0; }
+  .search-pill { width: 236px; }
+  .srow-ctl .input { width: 246px; }
+  .srow-ctl .btn .ico-right { color: var(--muted); }
+  .settings-content .group .srow { min-height: 58px; }
+  .settings-content .set-sec-head { margin-bottom: 8px; }
+  .settings-content { gap: 22px; }
+</style>
+</head>
+<body>
+<div class="win">
+
+  <!-- 灵动岛 · 收起态 · 更新可用（玻璃浮层之一） -->
+  <div class="island" role="status" aria-label="有新版本 v1.5.0，可查看更新">
+    <span class="udot" aria-hidden="true"></span>
+    <b>有新版本</b>
+    <span class="num">v1.5.0</span>
+    <span class="sep" aria-hidden="true"></span>
+    <span class="go">查看更新</span>
+  </div>
+
+  <!-- 标题栏 -->
+  <header class="titlebar">
+    <div class="brand"><span class="mark" aria-hidden="true">松</span><b>松光启动器</b></div>
+    <div class="crumb" aria-hidden="true"><i></i><span>全局设置</span><i></i><b>外观</b></div>
+    <div class="titlebar-right">
+      <button class="wc" aria-label="最小化"><span data-ico="minus" data-size="12" data-sw="1.8"></span></button>
+      <button class="wc" aria-label="最大化"><span data-ico="square" data-size="11" data-sw="1.8"></span></button>
+      <button class="wc close" aria-label="关闭"><span data-ico="x" data-size="12" data-sw="1.8"></span></button>
+    </div>
+  </header>
+
+  <div class="shell">
+    <!-- 侧栏（与 01 实例工作台同一外壳） -->
+    <aside class="sidebar">
+      <button class="cmd-trigger" type="button" aria-label="快速操作 Ctrl K">
+        <span data-ico="search" data-size="14"></span>
+        <span class="label">搜索或跳转…</span>
+        <span class="kbds"><span class="kbd">Ctrl</span><span class="kbd">K</span></span>
+      </button>
+
+      <nav class="nav" aria-label="主导航">
+        <button class="nav-item"><span data-ico="layout-grid" data-size="17"></span><span>实例工作台</span></button>
+        <button class="nav-item"><span data-ico="compass" data-size="17"></span><span>发现 Mod</span></button>
+        <button class="nav-item"><span data-ico="clock" data-size="17"></span><span>游戏时长</span></button>
+        <button class="nav-item"><span data-ico="gem" data-size="17"></span><span>皮肤 3D</span></button>
+        <button class="nav-item"><span data-ico="newspaper" data-size="17"></span><span>新闻</span></button>
+        <button class="nav-item"><span data-ico="download" data-size="17"></span><span>下载队列</span><span class="count">2</span></button>
+        <button class="nav-item active" aria-current="page"><span data-ico="settings" data-size="17"></span><span>全局设置</span></button>
+      </nav>
+
+      <div class="side-sec">
+        <div class="side-sec-head"><span>实例</span><em>4</em></div>
+        <button class="side-inst sel" style="--loader:var(--loader-fabric)"><span class="dot"></span><span class="nm">松林夜行</span><span class="ver">1.21.4</span></button>
+        <button class="side-inst" style="--loader:var(--loader-forge)"><span class="dot"></span><span class="nm">暮色矿工</span><span class="ver">1.20.1</span></button>
+        <button class="side-inst" style="--loader:var(--loader-vanilla)"><span class="dot"></span><span class="nm">云上原版</span><span class="ver">1.21.4</span></button>
+        <button class="side-inst" style="--loader:var(--loader-neoforge)"><span class="dot"></span><span class="nm">极光整合</span><span class="ver">1.21.1</span></button>
+      </div>
+
+      <div class="side-foot">
+        <div class="account">
+          <span class="avatar" aria-hidden="true">旅</span>
+          <div class="who"><b>旅人_01</b><span>Microsoft · 在线</span></div>
+          <span data-ico="chevron-down" data-size="14"></span>
+        </div>
+        <div class="lang-row">
+          <span class="lang on">中文</span><span class="lang">EN</span>
+          <span class="ver-note">v1.5.0</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 主画布 -->
+    <main class="main">
+      <div class="page-head">
+        <div>
+          <h1>全局设置</h1>
+          <p class="page-sub">外观、Java 与内存、下载与网络；更改即时生效并保存在本机。</p>
+        </div>
+        <div class="head-actions">
+          <div class="search-pill" role="search" aria-label="搜索设置项">
+            <span data-ico="search" data-size="14"></span>
+            <span>搜索设置项…</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-layout">
+        <!-- 左栏：子分区（名称与 feature-map §3 一致） -->
+        <aside aria-label="设置分区">
+          <nav class="subnav">
+            <button class="subnav-item on" aria-current="page"><span data-ico="palette" data-size="16"></span>外观</button>
+            <button class="subnav-item"><span data-ico="cpu" data-size="16"></span>Java 与内存</button>
+            <button class="subnav-item"><span data-ico="download" data-size="16"></span>下载与网络</button>
+            <button class="subnav-item"><span data-ico="user" data-size="16"></span>账号</button>
+            <button class="subnav-item"><span data-ico="sparkles" data-size="16"></span>AI 诊断</button>
+            <button class="subnav-item"><span data-ico="arrow-up-circle" data-size="16"></span>更新</button>
+            <button class="subnav-item"><span data-ico="hard-drive" data-size="16"></span>存储与清理</button>
+            <button class="subnav-item"><span data-ico="terminal" data-size="16"></span>运行日志</button>
+            <button class="subnav-item"><span data-ico="sliders" data-size="16"></span>高级设置</button>
+          </nav>
+          <div class="subnav-foot">
+            <span>更改即时生效并保存在本机</span>
+            <span class="mono">v1.5.0 · 9 个子分区</span>
+          </div>
+        </aside>
+
+        <!-- 右栏：单列分组卡片（不发散为双栏瀑布流） -->
+        <div class="settings-content">
+          <section aria-labelledby="sec-appearance">
+            <div class="set-sec-head">
+              <h2 id="sec-appearance">外观</h2>
+              <p>主题、状态胶囊与玻璃质感，全部通过 token 实时生效。</p>
+            </div>
+            <div class="group">
+              <div class="srow">
+                <div class="srow-info">
+                  <div class="srow-title">主题方案</div>
+                  <div class="srow-desc">松光夜林 · 暗色默认。可在主题工作室编辑 8 个语义色、亮暗配对与 .pgtheme 导入导出。</div>
+                </div>
+                <div class="srow-ctl">
+                  <span class="swatch" aria-hidden="true"><i style="background:#0f1616"></i><i style="background:#4dd8a8"></i><i style="background:#e9d3a0"></i><i style="background:#7bc7ff"></i></span>
+                  <button class="btn btn-sm btn-secondary">打开主题工作室<span data-ico="arrow-up-right" data-size="13"></span></button>
+                </div>
+              </div>
+              <div class="srow">
+                <div class="srow-info">
+                  <div class="srow-title">显示状态胶囊</div>
+                  <div class="srow-desc">在窗口顶部居中显示下载、运行、更新与备份进度；关闭后回退为下载队列提示。</div>
+                </div>
+                <div class="srow-ctl">
+                  <button class="switch on" type="button" role="switch" aria-checked="true" aria-label="显示状态胶囊"></button>
+                </div>
+              </div>
+              <div class="srow">
+                <div class="srow-info">
+                  <div class="srow-title">玻璃质感</div>
+                  <div class="srow-desc">仅为状态胶囊、命令面板与菜单启用背景模糊；关闭后回退为实色面板。</div>
+                </div>
+                <div class="srow-ctl">
+                  <button class="switch on" type="button" role="switch" aria-checked="true" aria-label="玻璃质感"></button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section aria-labelledby="sec-java">
+            <div class="set-sec-head">
+              <h2 id="sec-java">Java 与内存</h2>
+              <p>启动器的默认内存与运行时，可被单个实例的设置覆盖。</p>
+            </div>
+            <div class="group">
+              <div class="srow">
+                <div class="srow-info">
+                  <div class="srow-title">全局内存上限</div>
+                  <div class="srow-desc">16 GB 物理内存 · 推荐 4.0 GB。已开启自动分配，单实例可单独调整。</div>
+                </div>
+                <div class="srow-ctl">
+                  <div class="slider" role="slider" tabindex="0" aria-label="全局内存上限" aria-valuemin="1024" aria-valuemax="8192" aria-valuenow="4096" aria-valuetext="4.0 GB"></div>
+                  <span class="val">4.0 GB</span>
+                </div>
+              </div>
+              <div class="srow">
+                <div class="srow-info">
+                  <div class="srow-title">自动内存分配</div>
+                  <div class="srow-desc">由启动器根据系统内存自动选择合适上限；关闭后可手动拖动滑杆。</div>
+                </div>
+                <div class="srow-ctl">
+                  <button class="switch on" type="button" role="switch" aria-checked="true" aria-label="自动内存分配"></button>
+                </div>
+              </div>
+              <div class="srow">
+                <div class="srow-info">
+                  <div class="srow-title">Java 运行时</div>
+                  <div class="srow-desc">已自动检测到 Java 21 · Temurin 21.0.5；可指定自定义路径。</div>
+                </div>
+                <div class="srow-ctl">
+                  <div class="input mono" role="button" tabindex="0" aria-label="选择 Java 运行时">
+                    <span>Java 21 · Temurin</span>
+                    <span class="trail"><span data-ico="chevron-down" data-size="14"></span></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="save-note"><span data-ico="check" data-size="13"></span>已自动保存 · 更改会立即写入本机配置</div>
+          </section>
+
+          <section aria-labelledby="sec-download">
+            <div class="set-sec-head">
+              <h2 id="sec-download">下载与网络</h2>
+              <p>默认使用官方下载源；镜像源仅作为手动高级项，测速只给推荐。</p>
+            </div>
+            <div class="group">
+              <div class="srow">
+                <div class="srow-info">
+                  <div class="srow-title">默认下载源</div>
+                  <div class="srow-desc">官方源（Mojang）· 82 ms。不会自动切换镜像源，可在高级设置中手动选择。</div>
+                </div>
+                <div class="srow-ctl">
+                  <button class="btn btn-sm btn-secondary">管理下载源<span data-ico="chevron-right" data-size="13"></span></button>
+                </div>
+              </div>
+              <div class="srow">
+                <div class="srow-info">
+                  <div class="srow-title">TUN/fake-IP 图片兼容</div>
+                  <div class="srow-desc">默认关闭；仅当 TUN/fake-IP 模式导致官方新闻图片无法加载时开启。</div>
+                </div>
+                <div class="srow-ctl">
+                  <button class="switch" type="button" role="switch" aria-checked="false" aria-label="TUN/fake-IP 图片兼容"></button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script src="../../../../ui/js/icons.js"></script>
+<script src="hero-art.js"></script>
+<script src="mock-b.js"></script>
+</body>
+</html>

@@ -4,6 +4,7 @@
 > 基线：主工作区 `main@32f67f5`；现有 token 值以 `ui/css/visual-overlay.css`、`ui/css/redesign.css`、`ui/css/figma.css` 在 `32f67f5` 的内容为准。
 > 用法：实现时把 token 写入 `ui/css/visual-overlay.css` 的 `:root` 与浅色覆盖块（或现有主题覆盖层），组件样式沿用 `ui/` 已有稳定选择器；新增 token 必须同步登记到 `ui/js/theme-studio.js` 的白名单（第 57–74 行）与 `scripts/gates.cjs` 的 css-tokens 门禁。本文只给规范，**不改 `ui/` 业务代码**。
 > 证据口径：色值/尺寸/圆角/阴影/玻璃除特别注明外，均逐条取自 `mockups/` 的 HTML `<style>` 与 `:root`（行号写明）；凡与现有 `ui/` token 同名不同值的，在表里列出「现有值 → 目标值」，落地时须一次性切换并同步主题工作室默认值。
+> 修订（2026-12-16，随 T-108 收口）：按白砚复核意见新增 §2.6「导航、页面标题与设置子分区命名口径」；在 §9.1/§9.8 注明设计稿顶栏 6 项为演示、落地按 feature-map/总方案；修正 §2.5 `--danger-t` on `--surface`（暗）对比度为 9.22（原 7.22）。详见 `docs/evidence/v15/T-108/交付说明.md` §2。
 
 ## 1. 视觉语言与六条硬规则
 
@@ -104,9 +105,22 @@
 | `--accent` on `--surface` | 9.95 | 3.54（仅大字号/UI 图形 ≥3） | 浅色下 `--accent` 不用于小字正文，只用于图形/大字/边框 |
 | `--ink` on `--accent`（主按钮） | 9.91 | **3.54** | 暗色通过；浅色不达 AA 正文 4.5。浅色主按钮须用 `--accent-deep #0b7855` 作底（白字 5.48）或改用深色字 `#10201b` on `#0f9b6e`（4.77） |
 | `--info` on `--bg` | 10.37 | **4.12** | 浅色下 info 色小字不达标：仅限图标/大字，正文信息说明用 `--fg-2` |
-| `--danger-t` on `--surface`（暗） | 7.22 | 未定义 | 通过 AA |
+| `--danger-t` on `--surface`（暗） | 9.22 | 未定义 | 通过 AA |
 
 > 说明：上表是规范落地前能预先发现的真实可达性缺口；浅色三处不达标必须在实现浅色主题时按结论修正，不能因为「mockup 看起来好看」直接照搬。
+
+### 2.6 导航、页面标题与设置子分区命名口径
+
+**唯一权威**：一级导航项集合与路由 id、页面标题、设置子分区名称，最终以 `docs/feature-map.md`（§1 一级导航 7 项、§3 设置子分区 10 项）与总方案定稿为准。视觉稿只决定布局、样式与组件；**不另立与 feature-map 冲突的第二套导航/子分区名称**。方向 A 的 5 份 mockup 是视觉演示稿：其顶栏统一只画了 6 个演示项（实例 / 发现 / 下载 / 时长 / 皮肤 / 设置，未画「新闻」），04 的左栏 10 个子分区名也是草稿演示名，均不构成增删导航项或改名的依据。
+
+| 对象 | `docs/feature-map.md` 口径（权威） | 现状截图/设计稿里的演示叫法（仅草稿） | 落地规则 |
+|---|---|---|---|
+| 一级导航（7 项） | §1：`installations` 实例、`content` 资源、`playtime` 游玩统计、`skins` 皮肤、`news` 新闻、`downloads` 下载、`settings` 设置 | 现状截图：实例工作台 / 发现 Mod / 游玩时长 / 皮肤 3D / 新闻 / 下载队列 / 全局设置；方向 A 01–04 草稿顶栏 6 项：实例 / 发现 / 下载 / 时长 / 皮肤 / 设置（无「新闻」）；方向 B 01 草稿 7 项：实例工作台 / 发现 Mod / 游戏时长 / 皮肤 3D / 新闻 / 下载队列 / 全局设置 | 导航项集合、顺序与 `data-nav` id 按 feature-map §1；界面显示文案由总方案统一后一次性回写 `i18n.js`，测试选择器仍用 `.nav-item[data-nav]` |
+| 页面标题 H1 | 与当前导航项同名；可加一句副标题说明 | 现状冲突：内容页 H1 内容库、新闻页 H1 官方动态、下载页 H1 下载、实例页 H1 你的游戏实例；方向 A mockup 02 页头「版本下载与一键装机」（导航仍是「发现」「下载」两个独立项，未合并） | H1 用导航名，展示性短语放副标题（如「下载」+「版本下载与一键装机」）；统一 28px 页面标题档（§3.2） |
+| 设置子分区（10 项） | §3：外观、Java 与内存、下载与网络、账号、AI 诊断、更新、存储与清理、运行日志、高级设置、快捷操作（页面内独立卡） | 现状截图 9 个横排标签：外观 / 主题工作室、Java / 系统分配、下载与网络、账户、AI 诊断、更新、存储与清理、运行日志、高级设置；方向 A mockup 04 左栏 10 项草稿名：外观与主题、语言与启动行为、运行环境、Java 与内存、下载与网络、账户管理、诊断与维护、AI 崩溃诊断、存储与清理、运行日志与更新 | 子分区名与顺序按 feature-map §3；设置页子导航选择器维持 `.settings-subnav [data-sub]` 与 `#set-*` 稳定 id；草稿名不进入实现 |
+| 命令面板索引范围 | §9.8：7 个一级视图 + 15 个 `data-menu-action` + feature-map §3 的 10 个设置子分区（含快捷操作）+ 最近实例 | 方向 A mockup 05 只演示了其中常用的几条命令（启动/切换实例、主题、诊断、前往版本下载） | 数量与名称按 feature-map 定稿，不因演示稿少画而删减 |
+
+> 说明：方向 A 设计稿（`mockups/02-downloads-discover` 等）没有把「发现」与「下载」合并为同一个导航项；把两页能力组织在同一个「下载与发现」页面属于信息架构调整议题，需由总方案 / T-105 决策，本规范与体检清单均不预设已合并。方向 B 的概念页 `mockups-b/02-settings.html` 已按 feature-map §3 的 9 个子分区名绘制（快捷操作作为页内独立卡，首屏未展开）。
 
 ## 3. 字体与数字
 
@@ -270,7 +284,7 @@
 
 - 结构：高度 54px；`grid-template-columns: 236px auto minmax(0, 1fr) auto`（01 行 117–127：品牌区 + 主导航 + 灵动岛区 + 右侧动作，gap 12）；或 `236px minmax(0, 1fr) auto`（02–04）。背景 `--surface`（玻璃档 `glass-subtle`，blur 12，底边 `--hair-soft`）。
 - 品牌：`.brand-mark` 28×28、`border-radius: var(--r-control)`、`linear-gradient(145deg, var(--accent-hover), var(--accent-deep))`、字 `--ink` 14/700；`.brand-name` 14/700；版本号 11px mono `--muted`。落地对应现有 `index.html` 品牌区，去掉「Avalonia + WebView2」用户可见文案。
-- 主导航：`.nav-pill` 高 30px、padding 0 12、`--r-pill`、12/600、默认 `--muted`；hover `--fg` + `--surface-hover`；active `--accent-dim` 底 + `--accent-t` 字 + `inset 0 0 0 1px var(--accent-border)`（01 行 154–164）。目标沿用现有 `.nav-item[data-nav]`（feature-map §1），仅换 token。
+- 主导航：`.nav-pill` 高 30px、padding 0 12、`--r-pill`、12/600、默认 `--muted`；hover `--fg` + `--surface-hover`；active `--accent-dim` 底 + `--accent-t` 字 + `inset 0 0 0 1px var(--accent-border)`（01 行 154–164）。目标沿用现有 `.nav-item[data-nav]`（feature-map §1），仅换 token；导航项集合与名称按 feature-map §1 与总方案（见 §2.6；01 草稿顶栏只演示了 6 项，未画「新闻」）。
 - 右区：`.cmd-trigger` 高 30px、`--r-control`、`--input` 底 + `--hair` 边（01 行 195–200），内嵌 `.kbd`（11px mono、padding 1 5、`--r-xs`、`--card` 底）；`.icon-btn` 30×30、radius 8、`--input` 底 + `--hair` 边；`.avatar-pill` 高 30px 胶囊（padding 0 10 0 4、`--card` 底 + `--hair`）；窗口按钮 `.win-btn` 26×26。现状 `.workspace-actions.pg-top-actions` 的「音效/恢复区/打开目录」按体检 S9 收敛：音效用 `.icon-btn` 切换态，其余进菜单或图标按钮。新选择器建议：`.pg-topbar`、`.pg-cmd-trigger`（复用 `.cmd-trigger` 样式）。
 
 ### 9.2 侧栏 Rail
@@ -347,7 +361,7 @@
 - 分组：`.cmd-group` 11/600 `--muted`、padding 6px 10px 4px、字距 0.04em；行 `.cmd-row` padding 9px 10px、radius 8、gap 12；左侧 26px 图标块 `.cmd-ico`（radius 4、`--input` 底 + `--hair` 边 + `--accent-t` 字），标题 13/600，副说明 11px `--muted`；右侧 `.kbd`（Enter / Ctrl 2 / Alt T / G D）。
 - 选中态 `.cmd-row.selected`：`--accent-dim` 底 + `inset 0 0 0 1px var(--accent-border)`；**不做重排位移动画**（T-103 Avoid），方向键移动只换选中背景。
 - 底部 `.cmd-foot`：padding 9px 14px、`--input` 底、顶边 `--hair-soft`、11px `--muted`，左侧「↑↓ 选择 Enter 执行 Tab 预览实例」，右侧「松光命令面板 · 全键盘可达」。
-- 交互与动作来源：索引 7 个一级视图 + 15 个 `data-menu-action`（`feature-map` §6 原 ID 与回调不变）+ 10 个设置子分区 + 最近实例；Esc 关最上层、焦点回触发元素；与抽屉互斥。目标选择器：`#pgPalette.pg-palette`（新，T-105 定稿）。
+- 交互与动作来源：索引 7 个一级视图 + 15 个 `data-menu-action`（`feature-map` §6 原 ID 与回调不变）+ 10 个设置子分区（`feature-map` §3）+ 最近实例（数量与名称以 feature-map 与总方案为准，见 §2.6）；Esc 关最上层、焦点回触发元素；与抽屉互斥。目标选择器：`#pgPalette.pg-palette`（新，T-105 定稿）。
 
 **B. 灵动岛展开态（05 行 55–79）**
 
