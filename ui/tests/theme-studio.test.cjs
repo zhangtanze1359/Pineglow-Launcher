@@ -185,6 +185,8 @@ function createStudioSandbox(apiOverrides, extraOpts) {
 		confirm: opts.confirm || (() => true),
 		onThemeChanged: info => themeChanges.push(info),
 		readFileBase64: opts.readFileBase64 || (async () => 'iVBORw0KGgo='),
+		readFileText: opts.readFileText || (async (file) => String((file && file._text) || '')),
+		downloadBlob: opts.downloadBlob || (() => {}),
 	});
 
 	return { ctx, doc, host, elements, toasts, themeChanges, closed, stateObj };
@@ -956,4 +958,237 @@ test('T-81 快路径竞态：0ms 快速点击创建强制 await 列表就绪 + �
 	resolveDisposed({ profiles: [], selectedId: '', ignoredCorruptCount: 0 });
 	assert.equal(await pendingP, false, '抽屉销毁后排队中的 enterEditor 必须中止');
 	assert.equal(sb2.doc.getElementById('pg-theme-override'), null);
+});
+
+test('T-89-1: 亮/暗成对模式最小 UI（模式切换、双套 8 色独立编辑预览、跨方案校验与保存契约）', async () => {
+	let savedPayload = null;
+	const applyCalls = [];
+	const { ctx, doc, host } = createStudioSandbox({
+		async getThemeProfiles() {
+			return { profiles: [], selectedId: '', ignoredCorruptCount: 0 };
+		},
+		async createThemeProfile(payload) {
+			savedPayload = payload;
+			return { profile: { id: 'tp-pair-1', ...payload } };
+		},
+		async applyThemeProfile(id, opts) {
+			applyCalls.push({ id, opts: opts || null });
+			const isLight = opts && opts.variant === 'light';
+			return {
+				selectedId: id,
+				variant: isLight ? 'light' : 'dark',
+				tokens: isLight ? { '--accent': '#0a7c5a', '--bg': '#f4f7f6' } : { '--accent': '#12d18b', '--bg': '#0a0f0f' },
+				backgroundUrl: '',
+				backgroundMissing: false,
+			};
+		},
+	});
+
+	const handle = ctx.SG.themeStudio.open();
+	await new Promise(r => setImmediate(r));
+	await handle.enterEditor(null, false);
+
+	const nameInput = host.querySelector('#themeEditName');
+	nameInput.value = '晨雾松林';
+	nameInput.oninput();
+
+	// 1) 切换到亮/暗成对模式：显示暗/亮切换页签
+	const pairBtn = host.querySelector('#themeModePair');
+	const variantTabs = host.querySelector('#themeVariantTabs');
+	pairBtn.onclick();
+	assert.equal(variantTabs.hidden, false, '切到 pair 模式后必须显示暗/亮方案切换栏');
+
+	// 2) 在暗色方案修改主色，切到亮色方案应独立显示亮色默认并设置 html[data-theme-variant="light"]
+	host.querySelector('#themeColorHex_accent').value = '#12d18b';
+	host.querySelector('#themeColorHex_accent').oninput();
+
+	host.querySelector('#themeVariantLight').onclick();
+	assert.equal(doc.documentElement.getAttribute('data-theme-variant'), 'light', '预览亮色方案时必须标记 data-theme-variant="light"');
+	assert.equal(host.querySelector('#themeColorHex_accent').value, ctx.SG.themeStudio.core.DEFAULT_LIGHT_SEMANTIC_TOKENS.accent);
+
+	// 3) 亮色方案填非法 hex 后切回暗色页签：跨方案校验必须阻断保存并提示另一套存在错误
+	host.querySelector('#themeColorHex_accent').value = 'not-a-hex';
+	host.querySelector('#themeColorHex_accent').oninput();
+	host.querySelector('#themeVariantDark').onclick();
+	assert.equal(host.querySelector('#themeBtnSave').disabled, true, '亮色方案含非法颜色时切回暗色页签也不得允许保存');
+	assert.equal(host.querySelector('#themeOtherVariantError').hidden, false);
+
+	// 4) 切回亮色修正合法 hex 并保存：payload 携带 schemaVersion=2, mode="pair", tokens + lightTokens
+	host.querySelector('#themeVariantLight').onclick();
+	host.querySelector('#themeColorHex_accent').value = '#0a7c5a';
+	host.querySelector('#themeColorHex_accent').oninput();
+	assert.equal(host.querySelector('#themeBtnSave').disabled, false);
+
+	host.querySelector('#themeBtnSave').onclick();
+	await new Promise(r => setImmediate(r));
+	assert.ok(savedPayload);
+	assert.equal(savedPayload.schemaVersion, 2);
+	assert.equal(savedPayload.mode, 'pair');
+	assert.equal(savedPayload.tokens.accent, '#12d18b');
+	assert.equal(savedPayload.lightTokens.accent, '#0a7c5a');
+
+	// 5) 列表卡展示成对徽记与快捷切换按钮，点击透传 variant
+	const body = host.querySelector('#themeStudioBody');
+	assert.match(body.innerHTML, /data-theme-pair-badge="true"/);
+	assert.match(body.innerHTML, /data-theme-toggle-variant="tp-pair-1"/);
+	host.querySelector('#themeProfileList').onclick({
+		target: {
+			closest(sel) {
+				if (sel === '[data-theme-toggle-variant]') {
+					return {
+						getAttribute(k) {
+							if (k === 'data-theme-toggle-variant') return 'tp-pair-1';
+							if (k === 'data-next-variant') return 'light';
+							return null;
+						},
+					};
+				}
+				return null;
+			},
+		},
+	});
+	await new Promise(r => setImmediate(r));
+	assert.equal(applyCalls[applyCalls.length - 1].id, 'tp-pair-1');
+	assert.equal(applyCalls[applyCalls.length - 1].opts && applyCalls[applyCalls.length - 1].opts.variant, 'light');
+
+	handle.dispose();
+});
+
+test('T-89-2: .pgtheme 导出下载与导入严格校验（失败明确提示零请求，合法包正常导入）', async () => {
+	const downloads = [];
+	const importCalls = [];
+	const existing = {
+		id: 'tp-exp-1',
+		name: '松林夜色',
+		schemaVersion: 2,
+		mode: 'pair',
+		activeVariant: 'dark',
+		tokens: { accent: '#4dd8a8', bg: '#0a0f0f', surface: '#121a19', surface2: '#172120', border: '#25302e', text: '#f1f6f4', muted: '#849a93', danger: '#ff7b91' },
+		lightTokens: { accent: '#0f9f75', bg: '#f4f7f6', surface: '#ffffff', surface2: '#ebf1ef', border: '#cbd8d4', text: '#10211d', muted: '#556e67', danger: '#d93855' },
+		background: null,
+	};
+	const { ctx, host, toasts } = createStudioSandbox({
+		async getThemeProfiles() {
+			return { profiles: [existing], selectedId: '', ignoredCorruptCount: 0 };
+		},
+		async exportThemePackage() {
+			const err = new Error('not_found');
+			err.status = 404;
+			throw err;
+		},
+		async importThemePackage(fileName, content) {
+			importCalls.push({ fileName, content });
+			const parsed = JSON.parse(content);
+			return { profile: { id: 'tp-imp-1', ...parsed } };
+		},
+	}, {
+		downloadBlob(blob, fileName) { downloads.push({ blob, fileName }); },
+	});
+
+	const handle = ctx.SG.themeStudio.open();
+	await new Promise(r => setImmediate(r));
+
+	// 1) 点击卡片导出：后端 404 时优雅降级为前端 serializePgTheme 下载，且内容可 round-trip 通过校验
+	host.querySelector('#themeProfileList').onclick({
+		target: { closest: sel => sel === '[data-theme-export]' ? { getAttribute: () => 'tp-exp-1' } : null },
+	});
+	await new Promise(r => setImmediate(r));
+	assert.equal(downloads.length, 1);
+	assert.match(downloads[0].fileName, /\.pgtheme$/);
+	const exportedText = ctx.SG.themeStudio.core.serializePgTheme(existing);
+	const roundTrip = ctx.SG.themeStudio.core.parseAndValidatePgTheme(exportedText);
+	assert.equal(roundTrip.ok, true);
+	assert.equal(roundTrip.payload.mode, 'pair');
+	assert.equal(roundTrip.payload.lightTokens.accent, '#0f9f75');
+
+	// 2) 导入非法扩展名 → 前端直接拦截，显示 #themePkgError 且零请求
+	const pkgInput = host.querySelector('#themePkgFileInput');
+	const pkgErr = host.querySelector('#themePkgError');
+	pkgInput.files = [{ name: 'bad.txt', size: 120, _text: exportedText }];
+	pkgInput.onchange();
+	await new Promise(r => setImmediate(r));
+	assert.equal(importCalls.length, 0);
+	assert.equal(pkgErr.hidden, false);
+	assert.match(pkgErr.textContent, /\.pgtheme/);
+
+	// 3) 导入损坏 JSON / 注入非法 token → 前端直接拦截，零请求
+	pkgInput.files = [{ name: 'broken.pgtheme', size: 100, _text: '{broken json' }];
+	pkgInput.onchange();
+	await new Promise(r => setImmediate(r));
+	assert.equal(importCalls.length, 0);
+	assert.match(pkgErr.textContent, /JSON/);
+
+	const evilPkg = JSON.stringify({
+		format: 'pineglow-theme',
+		schemaVersion: 1,
+		name: '恶意包',
+		mode: 'single',
+		tokens: { accent: '#4dd8a8', bg: '#0a0f0f', surface: '#121a19', surface2: '#172120', border: '#25302e', text: '#f1f6f4', muted: '#849a93', evil: 'url(http://evil)' },
+	});
+	pkgInput.files = [{ name: 'evil.pgtheme', size: evilPkg.length, _text: evilPkg }];
+	pkgInput.onchange();
+	await new Promise(r => setImmediate(r));
+	assert.equal(importCalls.length, 0, '含未知键或非法值的 .pgtheme 绝不能发往服务端');
+	assert.equal(pkgErr.hidden, false);
+
+	// 4) 导入合法 .pgtheme → 调 importThemePackage、清空错误并入列表
+	pkgInput.files = [{ name: 'forest.pgtheme', size: exportedText.length, _text: exportedText }];
+	pkgInput.onchange();
+	await new Promise(r => setImmediate(r));
+	assert.equal(importCalls.length, 1);
+	assert.equal(pkgErr.hidden, true);
+	assert.ok(toasts.some(m => m.includes('松林夜色')));
+
+	handle.dispose();
+});
+
+test('T-89-3: api.js 主题二期端点契约（export/import/apply variant）与中英 i18n 完整', async () => {
+	const { api, calls } = loadLiveApi(async (url) => {
+		if (String(url).endsWith('/export')) {
+			return {
+				ok: true,
+				status: 200,
+				headers: { get: k => k === 'Content-Disposition' ? 'attachment; filename="forest.pgtheme"' : '' },
+				async blob() { return { size: 123 }; },
+			};
+		}
+		return {
+			ok: true,
+			status: 200,
+			async json() {
+				if (String(url).endsWith('/import')) return { profile: { id: 'tp-i', name: 'Forest' } };
+				return { selectedId: 'tp-1', variant: 'light', tokens: { '--accent': '#0f9f75' } };
+			},
+		};
+	});
+
+	const exp = await api.exportThemePackage('tp-1');
+	assert.equal(exp.fileName, 'forest.pgtheme');
+	const imp = await api.importThemePackage('forest.pgtheme', '{"format":"pineglow-theme"}');
+	assert.equal(imp.profile.id, 'tp-i');
+	const applied = await api.applyThemeProfile('tp-1', { variant: 'light' });
+	assert.equal(applied.variant, 'light');
+
+	assert.match(calls[0].url, /\/api\/theme\/profiles\/tp-1\/export$/);
+	assert.equal(calls[1].init.method, 'POST');
+	assert.match(calls[1].url, /\/api\/theme\/import$/);
+	assert.deepEqual(JSON.parse(calls[1].init.body), { fileName: 'forest.pgtheme', content: '{"format":"pineglow-theme"}' });
+	assert.deepEqual(JSON.parse(calls[2].init.body), { profileId: 'tp-1', variant: 'light' });
+
+	// 中英 i18n 键齐全
+	const sb = createStudioSandbox();
+	const keys = [
+		'theme.modeLabel', 'theme.modeSingle', 'theme.modePair',
+		'theme.variantDark', 'theme.variantLight', 'theme.badgePair',
+		'theme.exportPkg', 'theme.importPkg', 'theme.errPkgFormat', 'theme.errPkgTokens',
+	];
+	for (const k of keys) {
+		sb.ctx.SG.setLocale('zh');
+		const zh = sb.ctx.SG.t(k);
+		sb.ctx.SG.setLocale('en');
+		const en = sb.ctx.SG.t(k);
+		assert.notEqual(zh, k, `中文缺失 ${k}`);
+		assert.notEqual(en, k, `英文缺失 ${k}`);
+		assert.notEqual(zh, en, `中英文相同 ${k}`);
+	}
 });
