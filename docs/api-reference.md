@@ -35,7 +35,7 @@
 ### 系统
 <!-- API-TABLE-BEGIN -->
 > 口径说明：下表由 `scripts/gen-api-reference.cjs` 从
-> `LocalApiService.Routing.cs` 的 `ApiRoute` 登记逐条派生（2026-12-15 实测 129 条），"用途"列沿用旧文档可匹配行的描述、新端点暂用代码里的业务意图。
+> `LocalApiService.Routing.cs` 的 `ApiRoute` 登记逐条派生（2026-12-15 实测 133 条），"用途"列沿用旧文档可匹配行的描述、新端点暂用代码里的业务意图。
 > 参数段按位置标注（`{p2}` = 第 2 段，handlers 里即 `s[2]`）；以 `/…` 结尾的是区间兜底路由。
 >
 ### 系统
@@ -114,6 +114,10 @@
 | `/api/instances/{p2}/saves/{p4}/backups/{p6}/restore` | POST | 恢复备份 |
 | `/api/instances/{p2}/saves/{p4}/delete` | POST | 删除存档（**不是** `DELETE`） |
 | `/api/instances/{p2}/saves/{p4}/open` | POST | 打开存档目录（explorer/xdg-open） |
+| `/api/instances/{p2}/screenshots` | GET | 截图列表 |
+| `/api/instances/{p2}/screenshots/delete` | POST | 批量删除截图 |
+| `/api/instances/{p2}/screenshots/open` | POST | 打开截图或截图目录 |
+| `/api/instances/{p2}/screenshots/{p4}/file` | GET | 读取截图文件 |
 | `/api/instances/{p2}/settings` | POST | 更新实例设置 |
 | `/api/instances/{p2}/shaderpacks` | GET | 光影列表 |
 | `/api/instances/{p2}/shaderpacks/delete` | POST | 删除光影包（body `{ fileName }`；只删 `shaderpacks/` 内同名文件） |

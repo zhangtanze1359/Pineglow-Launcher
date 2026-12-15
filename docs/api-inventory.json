@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-15T02:15:24.809Z",
+  "generated": "2026-12-15T02:23:32.029Z",
   "source": "dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs",
   "routes": [
     {
@@ -433,6 +433,30 @@
       "method": "GET",
       "segments": "4",
       "label": "未完成二分定位查询"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "4",
+      "label": "截图列表"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "5",
+      "label": "打开截图或截图目录"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "5",
+      "label": "批量删除截图"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "6",
+      "label": "读取截图文件"
     },
     {
       "kind": "Exact",

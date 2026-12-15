@@ -415,7 +415,11 @@ public static partial class LocalApiService
 				|| absPath.EndsWith("/cape-image", StringComparison.OrdinalIgnoreCase)
 				// Phase 2：/api/content/icon 由 <img src> 加载，无法携带自定义 header，
 				// 与 /skin-image 同样接受 token= 查询参数（会话令牌等价校验）。
-				|| absPath.EndsWith("/api/content/icon", StringComparison.OrdinalIgnoreCase)))
+				|| absPath.EndsWith("/api/content/icon", StringComparison.OrdinalIgnoreCase)
+				// T-94：截图缩略图/原图同样由 <img src> 加载（/api/instances/{id}/screenshots/{file}/file），
+				// 只对这条只读图片路径接受 token= 查询参数，鉴权仍是同一枚会话令牌。
+				|| (absPath.IndexOf("/screenshots/", StringComparison.OrdinalIgnoreCase) >= 0
+					&& absPath.EndsWith("/file", StringComparison.OrdinalIgnoreCase))))
 		{
 			supplied = request.QueryString["token"];
 		}
