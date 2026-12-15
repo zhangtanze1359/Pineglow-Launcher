@@ -86,6 +86,95 @@ public sealed class InstancePackService
 		AddFileToArchive(zipArchive, gameDir, "servers.dat_old");
 	}
 
+	/// <summary>
+	/// T-85：导出 Modrinth .mrpack（modrinth.index.json + overrides/）。
+	/// 本地 Mod 没有可靠下载 URL → 统一进 overrides/（自包含包），files 留空；
+	/// 依赖项取实例版本与加载器（fabric-loader / quilt-loader / forge / neoforge）。
+	/// 排除缓存/版本库目录段：.cache / .bobby / .voxy / .git（任意层级）。
+	/// </summary>
+	public async Task ExportModrinthPackAsync(GameInstance instance, string outputPath)
+	{
+		using ZipArchive zipArchive = ZipFile.Open(outputPath, ZipArchiveMode.Create);
+		string indexJson = JsonSerializer.Serialize(BuildModrinthIndex(instance), JsonUtil.Options);
+		using (StreamWriter writer = new StreamWriter(zipArchive.CreateEntry("modrinth.index.json").Open()))
+		{
+			writer.Write(indexJson);
+		}
+
+		string gameDir = GetGameDir(instance);
+		AddFolderToArchiveFiltered(zipArchive, gameDir, "mods", "overrides/mods");
+		AddFolderToArchiveFiltered(zipArchive, gameDir, "config", "overrides/config");
+		AddFolderToArchiveFiltered(zipArchive, gameDir, "resourcepacks", "overrides/resourcepacks");
+		AddFolderToArchiveFiltered(zipArchive, gameDir, "shaderpacks", "overrides/shaderpacks");
+		AddFolderToArchiveFiltered(zipArchive, gameDir, "saves", "overrides/saves");
+		foreach (string file in new[] { "options.txt", "optionsof.txt", "servers.dat", "servers.dat_old" })
+		{
+			AddFileToArchive(zipArchive, gameDir, file, "overrides/" + file);
+		}
+		await Task.CompletedTask;
+	}
+
+	/// <summary>T-85：mrpack 的 modrinth.index.json 内容（纯函数，便于单测）。</summary>
+	internal static Dictionary<string, object?> BuildModrinthIndex(GameInstance instance)
+	{
+		string mcVersion = !string.IsNullOrWhiteSpace(instance.BaseMinecraftVersion)
+			? instance.BaseMinecraftVersion.Trim()
+			: (instance.MinecraftVersion ?? string.Empty).Trim();
+		var dependencies = new Dictionary<string, string>(StringComparer.Ordinal) { ["minecraft"] = mcVersion };
+		string loaderVersion = (instance.LoaderVersion ?? string.Empty).Trim();
+		if (!string.IsNullOrWhiteSpace(loaderVersion))
+		{
+			string? depKey = (instance.LoaderType ?? string.Empty).Trim().ToLowerInvariant() switch
+			{
+				"fabric" => "fabric-loader",
+				"quilt" => "quilt-loader",
+				"forge" => "forge",
+				"neoforge" => "neoforge",
+				_ => null
+			};
+			if (depKey != null) dependencies[depKey] = loaderVersion;
+		}
+
+		return new Dictionary<string, object?>(StringComparer.Ordinal)
+		{
+			["formatVersion"] = 1,
+			["game"] = "minecraft",
+			["versionId"] = "1.0.0",
+			["name"] = string.IsNullOrWhiteSpace(instance.Name) ? "Pineglow Export" : instance.Name,
+			["summary"] = "Exported by Pineglow Launcher (overrides-only pack)",
+			["files"] = Array.Empty<object>(),
+			["dependencies"] = dependencies
+		};
+	}
+
+	internal static readonly string[] MrpackExcludedDirSegments = { ".cache", ".bobby", ".voxy", ".git" };
+
+	/// <summary>路径任一层级命中 .cache/.bobby/.voxy/.git 则排除（T-85）。</summary>
+	internal static bool IsMrpackExcludedRelativePath(string relativePath)
+	{
+		string[] segments = relativePath.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+		foreach (string segment in segments)
+		{
+			foreach (string excluded in MrpackExcludedDirSegments)
+			{
+				if (string.Equals(segment, excluded, StringComparison.OrdinalIgnoreCase)) return true;
+			}
+		}
+		return false;
+	}
+
+	private static void AddFolderToArchiveFiltered(ZipArchive archive, string baseDir, string folderName, string entryPrefix)
+	{
+		string text = Path.Combine(baseDir, folderName);
+		if (!Directory.Exists(text)) return;
+		foreach (string item in Directory.EnumerateFiles(text, "*", SearchOption.AllDirectories))
+		{
+			string relative = Path.GetRelativePath(text, item).Replace('\\', '/');
+			if (IsMrpackExcludedRelativePath(relative)) continue;
+			archive.CreateEntryFromFile(item, entryPrefix + "/" + relative);
+		}
+	}
+
 	public async Task<string> CreateUpgradeBackupAsync(GameInstance instance)
 	{
 		string text = Path.Combine(InstanceIsolationService.GetMinecraftRoot(GetGameDir(instance)), "backups", "modpack-upgrades");
@@ -813,12 +902,12 @@ public sealed class InstancePackService
 		}
 	}
 
-	private static void AddFileToArchive(ZipArchive archive, string root, string relativePath)
+	private static void AddFileToArchive(ZipArchive archive, string root, string relativePath, string? entryNameOverride = null)
 	{
 		string text = Path.Combine(root, relativePath);
 		if (File.Exists(text))
 		{
-			archive.CreateEntryFromFile(text, relativePath, CompressionLevel.Fastest);
+			archive.CreateEntryFromFile(text, entryNameOverride ?? relativePath, CompressionLevel.Fastest);
 		}
 	}
 
