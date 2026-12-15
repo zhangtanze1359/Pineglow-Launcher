@@ -24,11 +24,11 @@ description: 改完 UI（CSS/JS/HTML）准备声称完成、可以提交、或�
    ```
    node scripts/gates.cjs --only inventory,css-tokens,closure
    ```
-2. 纯前端真实点击/断言/截图（零依赖 CDP，对静态页面）：
+2. 纯前端真实点击/断言/截图（零依赖 CDP，对带本地 mock `/api/*` 的静态服务；把 `ui/` 当站点根起服务，纯静态无 mock 时页面初始化会请求失败）：
    ```
-   node scripts/ui-smoke.mjs --scenarios <场景json> --out <截图目录>
+   node scripts/ui-smoke.mjs --scenario <场景json> --base-url http://127.0.0.1:<port> --out-dir <截图目录> --json <报告.json>
    ```
-   场景写法见 `scripts/scenarios.example.json`；尺寸/文本/存在性断言都能写。
+   场景写法见 `scripts/scenarios.example.json`（选择器取自 `docs/feature-map.md`）；尺寸/文本/存在性断言都能写。`--scenario` 是单数、`--out-dir` 不是 `--out`，写错脚本会报「未知参数」。
 3. 真实 WebView2 十视图验收（改结构、路由、共享组件时必跑）：
    ```
    node scripts/verify-ui-pages-live.cjs --app <单文件EXE或Release产物>

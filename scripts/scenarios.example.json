@@ -3,22 +3,27 @@
   "viewport": { "width": 1280, "height": 820 },
   "scenarios": [
     {
-      "name": "app shell loads",
+      "name": "shell loads and nav switches to downloads",
       "steps": [
-        { "goto": "/" },
-        { "waitFor": "[data-testid='app']", "timeoutMs": 15000 },
-        { "assertVisible": "[data-testid='app']" },
-        { "screenshot": "home.png" }
+        { "goto": "/index.html" },
+        { "waitFor": ".nav-item[data-nav='installations']", "timeoutMs": 15000 },
+        { "assertVisible": ".nav-item[data-nav='installations']" },
+        { "click": ".nav-item[data-nav='downloads']" },
+        { "waitFor": ".nav-item.active[data-nav='downloads']", "timeoutMs": 10000 },
+        { "assertVisible": ".dl-filter-bar" },
+        { "screenshot": "downloads.png" }
       ]
     },
     {
-      "name": "navigate to library and see content",
+      "name": "settings subnav switches to appearance",
       "steps": [
-        { "goto": "/" },
-        { "click": "[data-nav='library'], [data-testid='nav-library']" },
-        { "waitForText": { "selector": "h1, h2", "includes": "游戏库" }, "timeoutMs": 10000 },
-        { "assertCount": { "selector": "main *, [role='main'] *", "min": 1 } },
-        { "screenshot": "library.png" }
+        { "goto": "/index.html" },
+        { "click": ".nav-item[data-nav='settings']" },
+        { "waitFor": ".nav-item.active[data-nav='settings']", "timeoutMs": 10000 },
+        { "waitFor": ".settings-subnav [data-sub='appearance']", "timeoutMs": 10000 },
+        { "click": ".settings-subnav [data-sub='appearance']" },
+        { "assertVisible": "#set-appearance" },
+        { "screenshot": "settings-appearance.png" }
       ]
     }
   ]
