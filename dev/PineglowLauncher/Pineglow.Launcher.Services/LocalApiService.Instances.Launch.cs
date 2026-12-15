@@ -176,6 +176,8 @@ public static partial class LocalApiService
 		};
 
 		Process process = await new LauncherService(msg => Debug.WriteLine("[launch] " + msg)).LaunchAsync(profile, CancellationToken.None);
+		// T-100：进程号在任何可能的 Dispose 之前先记下（退出快照同样在 Dispose 前固化）。
+		int launchedPid = process.Id;
 		// MR03 收尾：启动成功即登记运行态；退出监听结束时清除（注册表本身也会自愈）。
 		RunningInstanceRegistry.MarkRunning(instanceId, process);
 		DateTimeOffset playStartedAt = DateTimeOffset.Now;
@@ -184,67 +186,10 @@ public static partial class LocalApiService
 		SaveConfig(config);
 		bool minimizeOnLaunch = config.MinimizeOnLaunch;
 		bool autoCloseOnExit = config.AutoCloseOnExit;
-		// 挂进程退出事件：累加游玩时长；若开启"退出后自动关闭"，关闭启动器窗口
-		_ = Task.Run(async () =>
-		{
-			try
-			{
-				await process.WaitForExitAsync();
-				// N09-09 补充（游戏退出显式提示）：登记本次退出（退出码 + 运行时长）。
-				// 界面观察窗口按事件号去重后，对「秒退 / 退出码非 0」给一条持久提示。
-				int? gameExitCode;
-				try { gameExitCode = process.ExitCode; } catch { gameExitCode = null; }
-				string? exitDumpPath = gameExitCode is int code && code != 0 ? CrashDumpService.TryWrite(gameDir, instanceId, instance?.Name ?? instanceId, process.Id, code, playStartedAt, DateTimeOffset.Now) : null;
-				RunningInstanceRegistry.GameExitInfo exitInfo = RunningInstanceRegistry.RecordGameExit(instanceId, gameExitCode, playStartedAt, DateTimeOffset.Now, exitDumpPath);
-				lock (ConfigGate)
-				{
-					AppConfig latest = LoadConfig();
-					GameInstance? target = latest.Instances.FirstOrDefault(x => x.Id == instanceId);
-					if (target != null)
-					{
-						target.RecordPlaySession(playStartedAt, DateTimeOffset.Now);
-						SaveConfig(latest);
-					}
-				}
-				// D3②「退出后自动备份」：实例级开关，判定在 AutoBackupPlanner（纯函数），
-				// 执行在 AutoBackupService（只读源存档、单条失败不中断）。
-				//
-				// 与"退出后自动关闭"的时序：**先备份，再关窗**，备份给 20 秒上限，超时放弃本次备份照常退出。
-				// 反过来（先关窗再备份）会被下面的 Environment.Exit(0) 直接截断，开关就等于形同虚设。
-				AutoBackupExitResult backup = await TryRunAutoBackupOnExitAsync(instanceId, exitInfo.EventId);
-				if (autoCloseOnExit)
-				{
-					if (!backup.ShouldClose)
-					{
-						// S2：备份失败/超时 → 保留窗口，让用户看到原因、手动决定。
-						// （写一条能被用户看到的日志；界面提示交由后续版本接入状态条。）
-						Debug.WriteLine("[auto-close] 备份未成功完成，已按设置保留窗口：" + backup.Summary);
-					}
-					else
-					{
-						Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-						{
-							try
-							{
-								Environment.Exit(0);
-							}
-							catch
-							{
-							}
-						});
-					}
-				}
-			}
-			catch
-			{
-			}
-			finally
-			{
-				// MR03 收尾：无论退出监听是否成功，都要清掉运行态登记。
-				RunningInstanceRegistry.MarkExited(instanceId);
-			}
-		});
-		await WriteJsonAsync(response, 200, new { ok = true, pid = process.Id, minimizeOnLaunch, exitEventBase = launchExitBase });
+		// 挂进程退出事件：累加游玩时长；若开启"退出后自动关闭"，关闭启动器窗口。
+		// T-100：退出快照读取/转储/备份/自动关窗逻辑移到 LaunchExit.cs，避免域文件超 600 行。
+		_ = Task.Run(() => HandleGameProcessExitAsync(process, instanceId, gameDir, instance?.Name ?? instanceId, launchedPid, playStartedAt, autoCloseOnExit));
+		await WriteJsonAsync(response, 200, new { ok = true, pid = launchedPid, minimizeOnLaunch, exitEventBase = launchExitBase });
 	}
 
 	/// <summary>
