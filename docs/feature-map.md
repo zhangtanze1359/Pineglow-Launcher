@@ -13,7 +13,7 @@
 | `playtime` | 游玩统计 | `.nav-item.active[data-nav="playtime"]`，统计卡非空 | |
 | `skins` | 皮肤 | `.nav-item.active[data-nav="skins"]`，皮肤预览画布存在 | |
 | `news` | 新闻 | `.nav-item.active[data-nav="news"]`，新闻列表/骨架存在 | 依赖网络或 mock |
-| `downloads` | 下载 | `.nav-item.active[data-nav="downloads"]`，版本列表或加载中骨架 | 含加载器一览（T-66） |
+| `downloads` | 下载 | `.nav-item.active[data-nav="downloads"]`，sticky 筛选栏 `.dl-filter-bar`（`#dlSearchInput`、`[data-vfilter]`、`[data-lfilter]`、`#dlOnlyInstalled`）、版本卡片 `#versionList .version-item`（最新标识 `[data-latest-badge]`、展开一键安装 `[data-oneclick-install]`）与任务队列 `#dlTasks` | 含加载器一览（T-66）与革新筛选/一键安装（T-97） |
 | `settings` | 设置 | `.nav-item.active[data-nav="settings"]`，`.settings-subnav` 出现 | 子分区见 §3 |
 
 ## 2. 灵动岛（`ui/js/dynamic-island.js`）
