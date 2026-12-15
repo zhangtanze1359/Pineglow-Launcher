@@ -60,6 +60,7 @@ node ui/tests/ui-revision-finish.test.cjs
 node ui/tests/ui-visual-contract.test.cjs
 node ui/tests/v15-components-states.test.cjs
 node ui/tests/v15-shell-palette-inspector.test.cjs
+node ui/tests/v15-batch-a-installations.test.cjs
 node ui/tests/v15-design-walkthrough.test.cjs
 node ui/tests/save-recovery-ui.test.cjs
 node ui/tests/prelaunch-guide.test.cjs

@@ -126,3 +126,22 @@
 | 动作注册表 | `INSTANCE_ACTIONS`（15 项：`settings/duplicate/export/export-script/loader/repair/mods/packs/screenshots/diagnose/logs/bisect/recovery/close/delete`） | 菜单、命令面板、实例速览共用同一份 `menuId`/`key`/`icon`/禁用条件/`run`；15 个 `data-menu-action` 与 `#mSettings` 等 id 不变；在线账号仍禁用导出启动脚本并显示原因 |
 | 灵动岛 | `#pgIslandHost pg-island` 全既有选择器不变；`.pg-island-host.is-expanded/.is-pinned` | 顶栏下方 `top:9px` 对齐 54px 顶栏；展开/钉住态切到 `--z-island-pinned`；`button.pg-island-pill` 具备可访问名称 `island.ariaLabel`（中英）；5 场景与隐藏暂停行为不变 |
 | 测试钩子 | `SG.openPalette()` / `SG.closePalette()` / `SG.openInspector(instOrId)`；`SG.__test__.openPalette`、`closePalette`、`openInspector`、`isPaletteOpen()`、`getPaletteEntries()`、`INSTANCE_ACTIONS` | 供 node 行为测试与 CDP/烟雾脚本稳定驱动；新增测试 `ui/tests/v15-shell-palette-inspector.test.cjs`（已登记 `scripts/test-inventory.txt`） |
+
+## 11. 实例工作台（installations，批次 A / #14）
+
+> W-05 未获批：默认路由仍为 `home`，原 home 视图保持现状；本节为 installations 页面新增/保留的稳定选择器与钩子，不改 7 个 `data-nav`、10 视图与 `#home` 别名守卫。新页面打开方式：点击顶栏 `.nav-item[data-nav="installations"]`。既有 §1–§10 稳定选择器全部保留。
+
+| 区域 | 稳定选择器 / 钩子 | 说明 |
+|---|---|---|
+| 工作台与 Hero | `.inst-workbench`、`.inst-hero`、`#instHeroTitle`、`#instHeroPath`、`.inst-hero-note`、`#instHeroEyebrow`（`instWorkspace.*` i18n） | 54px 顶栏下 236px 实例栏；Hero 含 `.pg-hero-scene` 三层场景、状态 eyebrow、累计游玩悬浮卡；选中实例来自 `STATE.instances` + `selectedInstanceId` |
+| Hero 操作与启动 | `#instBtnPlay.btn-launch`（单次点击启动/运行中结束）、`#instLaunchMore`（启动菜单锚点）、`#instMore`（实例菜单锚点）、`#instOpenDir`、`#instDetails` | 单次 click 走 `doLaunch`（prelaunchCheck → launch），不使用长按；`#instLaunchMore` 复用 `#instMenuLayer[data-menu-kind="launch"]`（含 `#lmScreenshots` 等）；`#instDetails` 打开实例速览 |
+| 启动反馈 | `#instLaunchFeedback[data-state="ready"|"busy"|"warn"|"error"|"running"]`、`#instLaunchState` | `role="status" aria-live="polite"`；检查中/启动中/已发送/运行中/检查未通过/失败均更新；由 `doLaunch`/`doStopGame`/`refreshPlayButton` 驱动，不阻塞主按钮 |
+| 实例菜单/启动菜单快捷键 | 实例菜单项 `#mSettings` 等保留 `data-menu-key` + `.kbd`；启动菜单 `#lmCheck/#lmSettings/#lmLogs/#lmScreenshots/#lmFolder` | 单字符键触发对应安全动作（实例菜单 S/D/E/X/L/F/M/P/C/A/G/B/R；启动菜单 C/S/L/P/O）；`Esc` 关闭；删除不绑定单键 |
+| 工作台分区页签 | `.inst-workspace-tabs [data-inst-tab="overview"|"worlds"|"servers"|"content"|"files"|"isettings"|"home"]`、`[data-subtab="home"|"worlds"|"servers"]`（live 脚本兼容）、`[data-subtab-count]` | 概览为当前页；存档/服务器/首页总览跳 `worlds`/`servers`/`home`（W-05 未批仍保留旧 home 可达）；内容打开 Mod 管理；文件打开目录；实例设置打开设置抽屉；计数复用 `syncInstTabCounts` |
+| KPI（已有数据源） | `.inst-kpis`、`.inst-kpi`、`#instKpiWeek`/`#instKpiWeekSub`、`#instKpiMods`/`#instKpiModsSub`、`#instKpiSaves`/`#instKpiSavesSub` | 本周游玩来自 `/api/stats` 的 `sessions`（无会话显示「本周暂无记录」）；模组数来自实例字段 + `getModUpdates` 候选数；存档与备份来自 `savesCount`/`autoBackupOnExit`；不新增后端 |
+| 最近动态 | `#instRecentList`、`.inst-recent-row`、`#instRecentModsTitle`/`#instRecentModsSub`/`#instRecentModsBtn`、`[data-inst-act="details"|"mods"|"saves"]`、`#instRecentTasks` | 会话/Mod 更新/存档三行；Mod 行异步刷新；点击按钮分别打开实例速览/Mod 管理（有更新时 autoCheck）/存档页；`#instRecentTasks` 跳下载页 |
+| 社区精选动态 | `#instNewsList`、`.inst-news-row[data-inst-news]`、`[data-inst-news-retry]`、`#instNewsMore` | 复用 `SG.news` 数据与链接二次校验；空/错态用 `.pg-state` + 重试；`#instNewsMore` 跳新闻页 |
+| 全部实例 | `#instList`、`.inst-card[data-inst] [data-more]`（保留）、`[data-play]`/`[data-mods]`/`[data-folder]`、`[data-instance-updates]`、`#btnAddExisting`、`#btnNewInstall`、`#importFileInput`、`#importPickBtn`、`#importFileStatus` | 保留既有 `.inst-card` 触发器与 15 个 `data-menu-action`、导入/从已有目录添加/新建能力；卡片播放为次要按钮，整屏仅 Hero 一个填充主按钮；点击卡片切换当前实例并重绘 Hero |
+| 三态 | loading：`.inst-workbench .pg-state[data-state="loading"]` + `.pg-skeleton`；empty：`.pg-state[data-state="empty"]`（`#btnNewInstall`/`#btnAddExisting`/`#importPickBtn`）；error：`.pg-state[data-state="error"]` + `[data-inst-retry]`/`[data-inst-go-settings]` | loading 只显示骨架/加载态；失败不先闪空态；空态给 CTA；错误给原因 + 重试/设置出口 |
+| 侧栏搜索 | 仅 `#sidebarInstSearch`（保留 §10） | 新工作台不再渲染主区第二搜索框 `#instanceSearch`；列表实例卡在「全部实例」区 |
+| 测试 | `ui/tests/v15-batch-a-installations.test.cjs`（已登记 inventory） | 覆盖静态契约/i18n/渲染/单次启动/菜单快捷键标记/三态/数据刷新/卡片切换；现有 `goal-core-flow`、`instance-removal` 等回归保持 |

@@ -308,8 +308,6 @@ svg { display: block; }
 /* ================================================================
    Installations
    ================================================================ */
-.installations-view { display: flex; flex-direction: column; gap: 24px; }
-.top-control { display: flex; align-items: center; justify-content: space-between; height: 32px; }
 .filters { display: flex; align-items: center; gap: 12px; }
 .filter {
 	height: 28px; padding: 0 14px;

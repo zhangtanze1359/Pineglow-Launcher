@@ -1208,14 +1208,6 @@ svg { flex-shrink: 0; }
 .servers-view > .page-head {
 	display: none;
 }
-.top-control {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 12px;
-	flex-wrap: wrap;
-	margin-bottom: 14px;
-}
 .list-panel-head {
 	display: flex;
 	align-items: center;
@@ -2464,30 +2456,6 @@ svg { flex-shrink: 0; }
 /* 旧的 reduce 分支已删除：redesign.css 顶部的 prefers-reduced-motion 通配兜底覆盖全站。 */
 
 /* ---- ��һ����ǣ�������� / ʵ�������Ǳ� / �������� ---- */
-.import-panel {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 16px;
-	margin: 0 0 16px;
-	padding: 14px 16px;
-	border: 1px dashed var(--border);
-	border-radius: var(--r-card);
-	background: var(--card);
-}
-.import-panel-title { font-weight: 600; color: var(--text); font-size: 14px; }
-.import-panel-hint { margin-top: 4px; color: var(--muted); font-size: 12px; }
-.import-panel-action { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-.import-panel-status { color: var(--muted); font-size: 12px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.inst-count-badge {
-	margin-left: auto;
-	padding: 2px 10px;
-	border-radius: var(--r-pill);
-	border: 1px solid var(--border);
-	color: var(--muted);
-	font-size: 12px;
-	white-space: nowrap;
-}
 .settings-search {
 	display: flex;
 	align-items: center;
@@ -4236,68 +4204,9 @@ button:disabled {
 .news-more { font-family: var(--font-m); font-size: 12px; font-weight: 400; color: var(--accent-t); }
 
 /* ---------- 8. 实例列表 ---------- */
-#view-installations > .inst-subtabs { display: none; }
-.installations-view.ui-card {
-	display: flex;
-	flex-direction: column;
-	gap: 16px;
-	padding: 0;
-	background: none;
-	border: 0;
-	border-radius: 0;
-	box-shadow: none;
-}
-.installations-view > .page-head { display: flex; }
-.top-control .list-heading { display: none; }
-.top-control {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	flex-wrap: wrap;
-	margin-bottom: 16px;
-}
-.top-control .list-heading { flex: 1 1 100%; margin: 0; }
 .list-heading { font-family: var(--font-d); font-size: 28px; font-weight: 600; line-height: 1.15; color: var(--fg); }
-.top-control .search-box { flex: 0 1 300px; }
-.top-control .filters { flex: 0 0 auto; }
 .inventory-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.import-panel {
-	display: flex;
-	align-items: center;
-	gap: 16px;
-	padding: 16px 18px;
-	margin: 0 0 16px;
-	background: var(--input);
-	border: 1px dashed var(--hair2);
-	border-radius: var(--r-card);
-}
-.import-panel-title { font-size: 14px; font-weight: 600; color: var(--fg); }
-.import-panel-hint { font-size: 12px; color: var(--muted); }
-.import-panel-text { flex: 1; min-width: 0; }
-.import-panel-action { margin-left: auto; }
 .inst-list, .list-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
-.inst-card { padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
-.inst-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.inst-meta { min-width: 0; flex: 1; }
-.inst-name-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-.inst-name { font-size: 14px; font-weight: 600; color: var(--fg); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.inst-sub { display: block; margin-top: 5px; font-family: var(--font-m); font-size: 11px; color: var(--muted); }
-.inst-actions { display: flex; align-items: center; gap: 6px; margin-top: auto; }
-.inst-actions .ui-button {
-	height: 30px;
-	padding: 0 10px;
-	font-size: 12px;
-	background: var(--input);
-	border: 1px solid var(--hair);
-	color: var(--ink2);
-	box-shadow: none;
-}
-.inst-actions .ui-button:hover { background: var(--surface-hover); border-color: var(--hair2); color: var(--fg); }
-.inst-card .inst-name { font-family: var(--font-b); }
-.inst-actions .inst-play { margin-left: 2px; }
-#btnAddExisting { background: transparent; border: 1px solid var(--hair2); color: var(--fg); box-shadow: none; }
-#btnAddExisting:hover { background: var(--surface-hover); border-color: var(--border-strong); }
-.inst-updates { font-family: var(--font-m); font-size: 11px; color: var(--warn); }
 
 /* ---------- 9. 游玩时长 ---------- */
 .playtime-view { display: flex; flex-direction: column; gap: 18px; }
