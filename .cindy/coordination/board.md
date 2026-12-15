@@ -90,7 +90,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：92 张卡；`done` 91、`in_progress` 1（T-95 主题二期后端）、其余 0。整体卡片进度 91/92（99%）。 已知：全量唯一红为 ApiRouteInventoryTests 报 /api/theme/import 缺失，属 T-95 未落，随 T-95 修绿。
+统计：92 张卡；`done` 92、`in_progress` 0、其余 0。全部卡片完成。main=b711f3f，C# 1859/1859 全绿。
 
 > **整体进度（v1.3/UI 质量阶段）**：阶段共 6 项（T-67 审计 → T-59 → T-64 → T-65 → T-66 → 视觉/交互打磨批），6 项全部完成；审计附带 T-70 token 漂移已修复完成。剩余收尾：L5 全量四门+刷基线、qa 终验 spot-check。
 > ████████████████████ 100%（6/6 项完成；上一阶段 v1.2.0 已发布）
