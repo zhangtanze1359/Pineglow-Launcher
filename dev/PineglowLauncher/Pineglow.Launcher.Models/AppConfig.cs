@@ -84,6 +84,12 @@ public sealed class AppConfig
 	/// <summary>当前选中主题 id；"" = 内置默认主题（当前 4 层 CSS 原样）。</summary>
 	public string SelectedThemeProfileId { get; set; } = string.Empty;
 
+	/// <summary>T-88：存档备份轮换——最多保留最近多少份（默认 10）。</summary>
+	public int BackupRetentionCount { get; set; } = 10;
+
+	/// <summary>T-88：存档备份轮换——总容量上限字节数（默认 50 GB）。</summary>
+	public long BackupRetentionMaxBytes { get; set; } = 50L * 1024 * 1024 * 1024;
+
 	/// <summary>AI 诊断功能开关</summary>
 	public bool AiDiagnosisEnabled { get; set; }
 

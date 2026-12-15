@@ -35,7 +35,7 @@
 ### 系统
 <!-- API-TABLE-BEGIN -->
 > 口径说明：下表由 `scripts/gen-api-reference.cjs` 从
-> `LocalApiService.Routing.cs` 的 `ApiRoute` 登记逐条派生（2026-12-15 实测 128 条），"用途"列沿用旧文档可匹配行的描述、新端点暂用代码里的业务意图。
+> `LocalApiService.Routing.cs` 的 `ApiRoute` 登记逐条派生（2026-12-15 实测 129 条），"用途"列沿用旧文档可匹配行的描述、新端点暂用代码里的业务意图。
 > 参数段按位置标注（`{p2}` = 第 2 段，handlers 里即 `s[2]`）；以 `/…` 结尾的是区间兜底路由。
 >
 ### 系统
@@ -65,6 +65,7 @@
 | `/api/instances/{p2}` | GET | 实例详情 |
 | `/api/instances/{p2}/auto-backup/cancel` | POST | 取消退出后自动备份 |
 | `/api/instances/{p2}/auto-backup/retry` | POST | 重试退出后自动备份 |
+| `/api/instances/{p2}/backups/rotate` | POST | 备份轮换清理旧备份 |
 | `/api/instances/{p2}/bisect` | GET | **MR07**：查询是否有未完成的二分定位会话（只读）。返回 `pending/sessionId/status/step/rounds/conflicts[]/canRestore/canContinue`；`conflicts` 是磁盘与落盘记录的逐项差异，不靠文件名猜 |
 | `/api/instances/{p2}/bisect/giveup` | POST | 放弃定位：恢复启用时全部 Mod，结束会话。**MR06**：**只有恢复逐项核对通过才移除会话**；恢复失败返回 409 并保留会话（`needsRecovery=true`），修好磁盘后可重试 |
 | `/api/instances/{p2}/bisect/resume` | POST | **MR07**：处理未完成会话。body `{"action":"restore"}` 只把本会话开始时启用的文件恢复为启用态（不启用用户原本禁用的 Mod、不删除后加入的文件）；`{"action":"continue"}` 仅在磁盘与记录逐项一致时按记录重建会话。有冲突时返回 409 并列出 `conflicts[]` |

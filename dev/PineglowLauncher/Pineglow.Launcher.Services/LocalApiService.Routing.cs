@@ -114,6 +114,8 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("POST", 6, "删除存档", (ctx, s) => HandleDeleteSaveAsync(ctx.Response, s[2], s[4]), (1, "instances"), (3, "saves"), (5, "delete")));
 		r.Add(ApiRoute.Exact("POST", 6, "打开存档目录", (ctx, s) => HandleOpenSaveDirectoryAsync(ctx.Response, s[2], s[4]), (1, "instances"), (3, "saves"), (5, "open")));
 		r.Add(ApiRoute.Exact("GET", 6, "存档备份列表", (ctx, s) => HandleListSaveBackupsAsync(ctx.Response, s[2], s[4]), (1, "instances"), (3, "saves"), (5, "backups")));
+		// T-88：备份轮换（按份数/容量上限清理旧备份；需 confirm=true，逐条写日志）。
+		r.Add(ApiRoute.Exact("POST", 5, "备份轮换清理旧备份", (ctx, s) => HandleRotateBackupsAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "backups"), (4, "rotate")));
 		// M2-1① 存档可恢复删除：已删除（可恢复）列表 / 恢复 / 永久清理。
 		// 段数刻意与 "backups" 区分开：备份是"按存档目录"的（saves/{folder}/backups，6/8 段），
 		// 恢复区是"实例级"的（saves/recoveries，5/7 段）——这里曾经照抄了备份的段数，
