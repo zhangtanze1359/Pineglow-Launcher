@@ -77,6 +77,9 @@ public static partial class LocalApiService
 			// T-83：Cleanroom（仅 1.12.2；Forge 同构 installer）
 			ModLoaderKind.Cleanroom => await new CleanroomService(Outbound.Api, gameDir, downloader, LauncherLog.Info)
 				.GetLoaderVersionEntriesAsync(minecraftVersion),
+			// T-84：Legacy Fabric（同 Fabric 三段 meta，官方 legacyfabric meta）
+			ModLoaderKind.LegacyFabric => await new LegacyFabricService(Outbound.Api, gameDir, downloader, LauncherLog.Info)
+				.GetLoaderVersionEntriesAsync(minecraftVersion),
 			_ => throw new InvalidOperationException("不支持的加载器：" + kind)
 		};
 	}
@@ -200,6 +203,8 @@ public static partial class LocalApiService
 					MavenVersion = loaderVersion
 				}, javaPath ?? string.Empty, new Progress<string>()),
 			ModLoaderKind.Cleanroom => await InstallCleanroomAsync(instance, mcVersion, loaderVersion, javaPath, downloader),
+			ModLoaderKind.LegacyFabric => await new LegacyFabricService(Outbound.Api, gameDir, downloader, LauncherLog.Info)
+				.InstallFabricProfileAsync(instance, mcVersion, loaderVersion, new Progress<string>()),
 			_ => throw new InvalidOperationException("不支持的加载器：" + kind)
 		};
 

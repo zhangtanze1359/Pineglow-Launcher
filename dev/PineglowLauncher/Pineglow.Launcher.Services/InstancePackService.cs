@@ -486,6 +486,10 @@ public sealed class InstancePackService
 			{
 				progress(msg);
 			})), 
+			ModLoaderKind.LegacyFabric => await new LegacyFabricService(_http, gameDir, downloader, _log).InstallFabricProfileAsync(instance, mcVersion, loaderVersion, new Progress<string>(delegate(string msg)
+			{
+				progress(msg);
+			})), 
 			ModLoaderKind.Forge => await new ForgeService(_http, gameDir, downloader, _log).InstallProfileAsync(instance, mcVersion, new LoaderVersionEntry
 			{
 				Version = loaderVersion,

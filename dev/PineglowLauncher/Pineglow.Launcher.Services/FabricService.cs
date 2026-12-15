@@ -11,9 +11,12 @@ using Pineglow.Launcher.Models;
 
 namespace Pineglow.Launcher.Services;
 
-public sealed class FabricService
+public class FabricService
 {
-	private const string BaseUrl = "https://meta.fabricmc.net/v2/versions";
+	// T-84：三段 meta 形态抽成可配置基类：默认是 Fabric 官方 meta；
+	// LegacyFabricService 用同一套 /versions/game、/versions/loader/{mc}、
+	// /versions/loader/{mc}/{loader}/profile/json 三接口，只换 base url 与标签。
+	public const string DefaultBaseUrl = "https://meta.fabricmc.net/v2/versions";
 
 	private readonly HttpClient _http;
 
@@ -21,18 +24,32 @@ public sealed class FabricService
 
 	private readonly Action<string> _log;
 
+	private readonly string _baseUrl;
+
+	private readonly string _label;
+
+	private readonly ModLoaderKind _kind;
+
 	public FabricService(HttpClient http, string gameDirectory, MinecraftDownloader downloader, Action<string> log)
+		: this(http, gameDirectory, downloader, log, DefaultBaseUrl, "Fabric", ModLoaderKind.Fabric)
+	{
+	}
+
+	protected FabricService(HttpClient http, string gameDirectory, MinecraftDownloader downloader, Action<string> log, string baseUrl, string label, ModLoaderKind kind)
 	{
 		_http = http;
 		_helper = new LoaderInstallHelper(http, gameDirectory, downloader, log);
 		_log = log;
+		_baseUrl = baseUrl.TrimEnd('/');
+		_label = label;
+		_kind = kind;
 	}
 
 	public async Task<List<FabricGameVersion>> GetSupportedGameVersionsAsync(CancellationToken ct = default(CancellationToken))
 	{
-		string text = "https://meta.fabricmc.net/v2/versions/game";
-		_log("开始加载 Fabric 游戏版本：" + text);
-		return await GetJsonListAsync<FabricGameVersion>(text, "Fabric 游戏版本列表", ct);
+		string text = _baseUrl + "/game";
+		_log("开始加载 " + _label + " 游戏版本：" + text);
+		return await GetJsonListAsync<FabricGameVersion>(text, _label + " 游戏版本列表", ct);
 	}
 
 	public async Task<List<LoaderGameVersion>> GetLoaderGameVersionsAsync()
@@ -46,9 +63,9 @@ public sealed class FabricService
 
 	public async Task<List<FabricLoaderVersion>> GetLoaderVersionsAsync()
 	{
-		string text = "https://meta.fabricmc.net/v2/versions/loader";
-		_log("获取 Fabric Loader 列表：" + text);
-		return await GetJsonListAsync<FabricLoaderVersion>(text, "Fabric Loader 列表");
+		string text = _baseUrl + "/loader";
+		_log("获取 " + _label + " Loader 列表：" + text);
+		return await GetJsonListAsync<FabricLoaderVersion>(text, _label + " Loader 列表");
 	}
 
 	public async Task<List<FabricCompatibleLoaderVersion>> GetCompatibleLoadersAsync(string minecraftVersion)
@@ -58,9 +75,9 @@ public sealed class FabricService
 			throw new InvalidOperationException("请先选择 Minecraft 版本。");
 		}
 		string text = Uri.EscapeDataString(minecraftVersion.Trim());
-		string text2 = "https://meta.fabricmc.net/v2/versions/loader/" + text;
-		_log("获取 Fabric Loader 列表：" + text2);
-		return await GetJsonListAsync<FabricCompatibleLoaderVersion>(text2, "Minecraft " + minecraftVersion + " 可用 Fabric Loader");
+		string text2 = _baseUrl + "/loader/" + text;
+		_log("获取 " + _label + " Loader 列表：" + text2);
+		return await GetJsonListAsync<FabricCompatibleLoaderVersion>(text2, "Minecraft " + minecraftVersion + " 可用 " + _label + " Loader");
 	}
 
 	public async Task<List<LoaderVersionEntry>> GetLoaderVersionEntriesAsync(string minecraftVersion)
@@ -80,18 +97,18 @@ public sealed class FabricService
 		}
 		if (string.IsNullOrWhiteSpace(loaderVersion))
 		{
-			throw new InvalidOperationException("Fabric Loader 版本不能为空。");
+			throw new InvalidOperationException(_label + " Loader 版本不能为空。");
 		}
 		string value = Uri.EscapeDataString(minecraftVersion.Trim());
 		string value2 = Uri.EscapeDataString(loaderVersion.Trim());
-		string text = $"{"https://meta.fabricmc.net/v2/versions"}/loader/{value}/{value2}/profile/json";
-		_log("开始获取 Fabric profile JSON：" + text);
+		string text = $"{_baseUrl}/loader/{value}/{value2}/profile/json";
+		_log("开始获取 " + _label + " profile JSON：" + text);
 		try
 		{
 			using HttpResponseMessage response = await _http.GetAsync(text, ct);
 			if (!response.IsSuccessStatusCode)
 			{
-				throw new InvalidOperationException($"Fabric Meta API 返回 {(int)response.StatusCode}，请稍后重试或检查版本是否兼容。");
+				throw new InvalidOperationException($"{_label} Meta API 返回 {(int)response.StatusCode}，请稍后重试或检查版本是否兼容。");
 			}
 			JsonDocument result;
 			await using (Stream stream = await response.Content.ReadAsStreamAsync(ct))
@@ -100,7 +117,7 @@ public sealed class FabricService
 				if (jsonDocument.RootElement.ValueKind != JsonValueKind.Object)
 				{
 					jsonDocument.Dispose();
-					throw new InvalidOperationException("Fabric profile JSON 格式异常，请稍后重试。");
+					throw new InvalidOperationException(_label + " profile JSON 格式异常，请稍后重试。");
 				}
 				result = jsonDocument;
 			}
@@ -108,15 +125,15 @@ public sealed class FabricService
 		}
 		catch (JsonException ex)
 		{
-			throw new InvalidOperationException("Fabric profile JSON 解析失败，请稍后重试。" + ex.Message, ex);
+			throw new InvalidOperationException(_label + " profile JSON 解析失败，请稍后重试。" + ex.Message, ex);
 		}
 		catch (HttpRequestException ex2)
 		{
-			throw new InvalidOperationException("无法连接 Fabric Meta API，请检查网络连接。" + ex2.Message, ex2);
+			throw new InvalidOperationException("无法连接 " + _label + " Meta API，请检查网络连接。" + ex2.Message, ex2);
 		}
 		catch (TaskCanceledException innerException)
 		{
-			throw new InvalidOperationException("请求 Fabric Meta API 超时，请检查网络后重试。", innerException);
+			throw new InvalidOperationException("请求 " + _label + " Meta API 超时，请检查网络后重试。", innerException);
 		}
 	}
 
@@ -129,7 +146,7 @@ public sealed class FabricService
 	{
 		if (instance == null)
 		{
-			throw new InvalidOperationException("当前没有选中实例，无法安装 Fabric。");
+			throw new InvalidOperationException("当前没有选中实例，无法安装 " + _label + "。");
 		}
 		if (string.IsNullOrWhiteSpace(minecraftVersion))
 		{
@@ -137,7 +154,7 @@ public sealed class FabricService
 		}
 		if (string.IsNullOrWhiteSpace(loaderVersion))
 		{
-			throw new InvalidOperationException("请选择 Fabric Loader 版本。");
+			throw new InvalidOperationException("请选择 " + _label + " Loader 版本。");
 		}
 		Progress("当前选择的 Minecraft 版本：" + minecraftVersion);
 		Progress("当前选择的 Loader 版本：" + loaderVersion);
@@ -148,18 +165,18 @@ public sealed class FabricService
 			string fabricVersionId = JsonUtil.GetString(profileJson, "id") ?? ("fabric-loader-" + loaderVersion + "-" + minecraftVersion);
 			if (string.IsNullOrWhiteSpace(fabricVersionId))
 			{
-				throw new InvalidOperationException("Fabric profile JSON 缺少 id，无法确定安装目录。");
+				throw new InvalidOperationException(_label + " profile JSON 缺少 id，无法确定安装目录。");
 			}
-			Progress("写入 Fabric version JSON...");
+			Progress("写入 " + _label + " version JSON...");
 			await _helper.WriteVersionJsonAsync(fabricVersionId, profileJson);
-			Progress("开始下载 Fabric libraries...");
-			await _helper.DownloadLibrariesAsync(profileJson, "Fabric");
-			Progress("Fabric libraries 下载完成");
+			Progress("开始下载 " + _label + " libraries...");
+			await _helper.DownloadLibrariesAsync(profileJson, _label);
+			Progress(_label + " libraries 下载完成");
 			return new InstalledLoaderProfile
 			{
 				VersionId = fabricVersionId,
 				MinecraftVersion = minecraftVersion,
-				LoaderKind = ModLoaderKind.Fabric,
+				LoaderKind = _kind,
 				LoaderVersion = loaderVersion
 			};
 		}
@@ -188,7 +205,7 @@ public sealed class FabricService
 		}
 		catch (HttpRequestException ex2)
 		{
-			throw new InvalidOperationException("无法连接 Fabric Meta API 获取" + name + "，请检查网络连接。" + ex2.Message, ex2);
+			throw new InvalidOperationException("无法连接 " + _label + " Meta API 获取" + name + "，请检查网络连接。" + ex2.Message, ex2);
 		}
 		catch (TaskCanceledException innerException)
 		{
