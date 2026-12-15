@@ -5008,6 +5008,19 @@ SG.downloads.__wire({
 	confirm: (msg) => (typeof confirm === 'function' ? confirm(msg) : true),
 });
 
+if (SG.playtime && typeof SG.playtime.__wire === 'function') SG.playtime.__wire({
+	goTo,
+	selectInstance: async id => {
+		if (!id) return;
+		if (!STATE) { try { await loadState(); } catch (_) {} }
+		selectedInstanceId = id;
+		invalidate('home');
+		invalidate('installations');
+		await goTo('home');
+		if (SG.sidebarInstances && typeof SG.sidebarInstances.render === 'function') SG.sidebarInstances.render();
+	},
+});
+
 /* M1-3 第三步后段：皮肤视图已拆至 js/skins.js（SG.skins）。同样的单向注入。
  * accounts 传的是**取值函数**而不是数组本身：launcher 的 loadAccounts 会整体替换
  * ACCOUNTS 变量（不能传引用），取函数保证 skins 每次拿到的是最新一份。
