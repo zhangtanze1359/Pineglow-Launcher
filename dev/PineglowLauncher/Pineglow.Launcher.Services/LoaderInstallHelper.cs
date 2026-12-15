@@ -334,9 +334,37 @@ public sealed class LoaderInstallHelper
 		{
 			return null;
 		}
+		// T-99：Legacy Fabric 等 meta 的 natives 库（如
+		// org.lwjgl.lwjgl:lwjgl-platform:2.9.4+legacyfabric.18）只有 natives 映射、没有 downloads。
+		// 旧版在这里直接拼 base artifact URL（缺 -natives-windows 等 classifier）→ 404。
+		// 当 SelectNativeClassifier 能选出当前系统 classifier 时，按 Maven 坐标附加 classifier
+		// 拼出 <name>-<classifier>.jar 的真实路径（<group>/<artifact>/<version>/<artifact>-<version>-<classifier>.jar）。
+		string? nativeClassifier = SelectNativeClassifier(library);
+		if (!string.IsNullOrWhiteSpace(nativeClassifier))
+		{
+			string text8Native = BuildClassifiedMavenPath(text6, nativeClassifier);
+			string urlNative = text7.TrimEnd('/') + "/" + text8Native;
+			return new LoaderArtifact(text8Native, urlNative, null);
+		}
 		string text8 = MinecraftUtils.MavenPath(text6).Replace(Path.DirectorySeparatorChar, '/');
 		string url = text7.TrimEnd('/') + "/" + text8;
 		return new LoaderArtifact(text8, url, null);
+	}
+
+	/// <summary>
+	/// T-99：给 Maven 坐标附加 classifier（name = group:artifact:version[:classifier]）。
+	/// 例：org.lwjgl.lwjgl:lwjgl-platform:2.9.4+legacyfabric.18 + natives-windows
+	/// → org/lwjgl/lwjgl/lwjgl-platform/2.9.4+legacyfabric.18/lwjgl-platform-2.9.4+legacyfabric.18-natives-windows.jar
+	/// </summary>
+	internal static string BuildClassifiedMavenPath(string name, string classifier)
+	{
+		string[] parts = name.Split(':');
+		if (parts.Length >= 3)
+		{
+			string classified = parts[0] + ":" + parts[1] + ":" + parts[2] + ":" + classifier;
+			return MinecraftUtils.MavenPath(classified).Replace(Path.DirectorySeparatorChar, '/');
+		}
+		return name.Replace(':', '/') + "-" + classifier + ".jar";
 	}
 
 	public static string MavenPath(string name)
