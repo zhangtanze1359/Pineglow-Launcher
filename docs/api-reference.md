@@ -35,7 +35,7 @@
 ### 系统
 <!-- API-TABLE-BEGIN -->
 > 口径说明：下表由 `scripts/gen-api-reference.cjs` 从
-> `LocalApiService.Routing.cs` 的 `ApiRoute` 登记逐条派生（2026-12-15 实测 133 条），"用途"列沿用旧文档可匹配行的描述、新端点暂用代码里的业务意图。
+> `LocalApiService.Routing.cs` 的 `ApiRoute` 登记逐条派生（2026-12-15 实测 135 条），"用途"列沿用旧文档可匹配行的描述、新端点暂用代码里的业务意图。
 > 参数段按位置标注（`{p2}` = 第 2 段，handlers 里即 `s[2]`）；以 `/…` 结尾的是区间兜底路由。
 >
 ### 系统
@@ -224,10 +224,12 @@
 | `/api/theme/apply` | POST | 应用主题 |
 | `/api/theme/assets` | POST | 导入主题资产 |
 | `/api/theme/assets/{p3}` | GET | 读取主题资产 |
+| `/api/theme/import` | POST | 导入主题包 .pgtheme |
 | `/api/theme/profiles` | GET | 主题列表 |
 | `/api/theme/profiles` | POST | 创建主题 |
 | `/api/theme/profiles/{p3}` | PUT | 更新主题 |
 | `/api/theme/profiles/{p3}` | DELETE | 删除主题 |
+| `/api/theme/profiles/{p3}/export` | GET | 导出主题包 .pgtheme |
 
 ### 其他（`storage`）
 | 端点 | 方法 | 用途 |

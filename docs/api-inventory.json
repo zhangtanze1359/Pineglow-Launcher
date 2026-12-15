@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-15T02:23:32.029Z",
+  "generated": "2026-12-15T02:32:13.044Z",
   "source": "dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs",
   "routes": [
     {
@@ -655,6 +655,18 @@
       "method": "GET",
       "segments": "4",
       "label": "读取主题资产"
+    },
+    {
+      "kind": "Exact",
+      "method": "GET",
+      "segments": "5",
+      "label": "导出主题包 .pgtheme"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "3",
+      "label": "导入主题包 .pgtheme"
     },
     {
       "kind": "Exact",
