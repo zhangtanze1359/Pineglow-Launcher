@@ -161,8 +161,79 @@ public static partial class LocalApiService
 		SaveInfo save = RequireSave(config, instanceId, folderName);
 		GameInstance instance = RequireInstance(config, instanceId);
 		string gameDir = ResolveGameDirectory(config, instance);
-		string backupPath = new SaveBackupService(gameDir).CreateBackup(instance, save);
-		await WriteJsonAsync(response, 200, new { ok = true, path = backupPath, folderName });
+		SaveBackupService backupService = new SaveBackupService(gameDir);
+		string backupPath = backupService.CreateBackup(instance, save);
+		// T-88：新建备份后按配置轮换旧备份（失败不影响本次备份结果，只记日志）
+		int rotationDeleted = 0;
+		try
+		{
+			SaveBackupRotation.Plan plan = SaveBackupRotation.Rotate(
+				backupService, instance, config.BackupRetentionCount, config.BackupRetentionMaxBytes, LauncherLog.Info);
+			rotationDeleted = plan.DeletedCount;
+		}
+		catch (Exception ex)
+		{
+			LauncherLog.Warn("[backup-rotate] 轮换失败（不影响本次备份）：" + ex.Message);
+		}
+		await WriteJsonAsync(response, 200, new { ok = true, path = backupPath, folderName, rotationDeleted });
+	}
+
+	/// <summary>
+	/// T-88：手动触发备份轮换（按配置的份数/容量上限清理旧备份）。
+	/// 会删文件 → 必须 body {"confirm":true}，否则 400 confirm_required 且不动任何文件；
+	/// 每条删除都写 LauncherLog。
+	/// </summary>
+	private static async Task HandleRotateBackupsAsync(HttpListenerRequest request, HttpListenerResponse response, string instanceId)
+	{
+		bool confirmed = false;
+		try
+		{
+			using JsonDocument body = await ReadBodyAsync(request);
+			if (body.RootElement.ValueKind == JsonValueKind.Object
+				&& body.RootElement.TryGetProperty("confirm", out JsonElement c)
+				&& c.ValueKind == JsonValueKind.True)
+			{
+				confirmed = true;
+			}
+		}
+		catch
+		{
+		}
+		if (!confirmed)
+		{
+			await WriteJsonAsync(response, 400, new
+			{
+				ok = false,
+				error = "confirm_required",
+				message = "轮换会删除超出保留上限的旧备份文件，无法撤销。请确认后带上 {\"confirm\":true} 重试。"
+			});
+			return;
+		}
+
+		RequestScope scope = BeginWriteScope(instanceId, new ScopeWording
+		{
+			Busy = pid => $"该配置正在运行（进程 {pid}），请先退出游戏再清理备份。"
+		});
+		AppConfig config = scope.Config;
+		GameInstance instance = scope.Instance!;
+		SaveBackupService backupService = new SaveBackupService(scope.GameDirectory);
+		List<BackupFileInfo> backups = backupService.GetBackups(instance);
+		SaveBackupRotation.Plan plan = SaveBackupRotation.PlanRotation(backups, config.BackupRetentionCount, config.BackupRetentionMaxBytes);
+		(List<string> deleted, List<string> failed) = SaveBackupRotation.ApplyRotation(backupService, instance, plan, LauncherLog.Info);
+
+		await WriteJsonAsync(response, 200, new
+		{
+			ok = true,
+			deletedCount = deleted.Count,
+			deleted,
+			failedCount = failed.Count,
+			failed,
+			keptCount = plan.KeptCount,
+			keptBytes = plan.KeptBytes,
+			totalBytesBefore = plan.TotalBytes,
+			maxCount = config.BackupRetentionCount,
+			maxBytes = config.BackupRetentionMaxBytes
+		});
 	}
 
 	private static async Task HandleListSaveBackupsAsync(HttpListenerResponse response, string instanceId, string folderName)

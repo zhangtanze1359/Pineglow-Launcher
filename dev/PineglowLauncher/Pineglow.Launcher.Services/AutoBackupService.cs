@@ -103,6 +103,18 @@ public static class AutoBackupService
 			return new AutoBackupOutcome(true, backedUp, failed, "cancelled");
 		}
 
+		// T-88：自动备份后按轮换上限清理旧备份（仅当本次确实产生了备份；失败只记日志）
+		if (backedUp.Count > 0 && config != null)
+		{
+			try
+			{
+				SaveBackupRotation.Rotate(backupService, instance, config.BackupRetentionCount, config.BackupRetentionMaxBytes, log);
+			}
+			catch (Exception ex)
+			{
+				log?.Invoke($"{LogPrefix} 备份轮换失败（不影响本次备份）：{ex.Message}");
+			}
+		}
 		return new AutoBackupOutcome(true, backedUp, failed, failed.Count == 0 ? "ok" : "partial");
 	}
 }

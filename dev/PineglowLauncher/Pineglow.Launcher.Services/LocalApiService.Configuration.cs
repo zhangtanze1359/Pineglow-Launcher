@@ -347,6 +347,20 @@ public static partial class LocalApiService
 		string javaPath = JsonUtil.GetString(root, "javaPath");
 		if (javaPath != null) config.JavaPath = javaPath;
 
+		// T-88：备份轮换配置（可配置：份数 1..500；容量按 GB 1..10000，存字节）。
+		if (root.TryGetProperty("backupRetentionCount", out JsonElement retentionCount)
+			&& retentionCount.ValueKind == JsonValueKind.Number && retentionCount.TryGetInt32(out int rc))
+		{
+			if (rc < 1 || rc > 500) throw new InvalidOperationException("备份保留份数必须在 1–500 之间。");
+			config.BackupRetentionCount = rc;
+		}
+		if (root.TryGetProperty("backupRetentionMaxGb", out JsonElement retentionGb)
+			&& retentionGb.ValueKind == JsonValueKind.Number && retentionGb.TryGetDouble(out double gb))
+		{
+			if (gb < 1 || gb > 10000) throw new InvalidOperationException("备份容量上限必须在 1–10000 GB 之间。");
+			config.BackupRetentionMaxBytes = (long)Math.Round(gb * 1024d * 1024d * 1024d);
+		}
+
 		string playerName = JsonUtil.GetString(root, "playerName");
 		if (playerName != null) config.PlayerName = playerName;
 

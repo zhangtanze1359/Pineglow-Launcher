@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-15T02:09:40.809Z",
+  "generated": "2026-12-15T02:15:24.809Z",
   "source": "dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs",
   "routes": [
     {
@@ -217,6 +217,12 @@
       "method": "GET",
       "segments": "6",
       "label": "存档备份列表"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "5",
+      "label": "备份轮换清理旧备份"
     },
     {
       "kind": "Exact",
