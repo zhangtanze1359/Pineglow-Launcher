@@ -24,8 +24,8 @@
          无用户可见新功能。详见 release-notes/v1.0.13.md。 -->
     <!-- 2026-12-10：v1.0.14 维护版。启动前拦截版本文件缺失，启动报错改为可操作文案。
          详见 release-notes/v1.0.14.md。 -->
-    <!-- 2026-12-15：v1.3.0 视觉与体验升级版。三档玻璃与简约视觉、松林夜空主视觉、状态胶囊（灵动岛）、26.4 图形API提示、Java 版本提示、加载器可用性一览；详见 release-notes/v1.3.0.md。 -->
-    <Version>1.3.0</Version>
+    <!-- 2026-12-15：v1.4.0 功能补齐版。Cleanroom/Legacy Fabric、.mrpack 导出、截图管理器、强制结束与退出转储、备份轮换、亮暗成对主题与 .pgtheme、下载页革新、自动内存优化；详见 release-notes/v1.4.0.md。 -->
+    <Version>1.4.0</Version>
     <!-- 保留现有可空注解并消除 CS8632；逐模块启用流分析。 -->
     <Nullable>annotations</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
