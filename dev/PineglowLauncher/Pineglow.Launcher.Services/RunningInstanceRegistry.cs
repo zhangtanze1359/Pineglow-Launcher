@@ -232,7 +232,7 @@ public static bool IsRunning(string instanceId) => IsRunning(instanceId, out _);
 	 */
 
 	/// <summary>一次游戏退出记录。<see cref="EventId"/> 单调递增，供界面按事件去重。</summary>
-	public sealed record GameExitInfo(long EventId, string InstanceId, int? ExitCode, double DurationMs, DateTimeOffset StartedAt, DateTimeOffset ExitedAt)
+	public sealed record GameExitInfo(long EventId, string InstanceId, int? ExitCode, double DurationMs, DateTimeOffset StartedAt, DateTimeOffset ExitedAt, string? DumpPath = null)
 	{
 		/// <summary>秒退阈值：从拉起进程到退出不足 15 秒视为秒退。</summary>
 		public const double QuickExitThresholdMs = 15000;
@@ -273,13 +273,13 @@ public static bool IsRunning(string instanceId) => IsRunning(instanceId, out _);
 	/// 退出监听里调用：登记一次游戏退出并返回该记录。
 	/// 事件号在锁内自增，保证界面「先见 A、后见 B」的去重不会倒序。
 	/// </summary>
-	public static GameExitInfo RecordGameExit(string instanceId, int? exitCode, DateTimeOffset startedAt, DateTimeOffset exitedAt)
+	public static GameExitInfo RecordGameExit(string instanceId, int? exitCode, DateTimeOffset startedAt, DateTimeOffset exitedAt, string? dumpPath = null)
 	{
 		double durationMs = Math.Max(0, (exitedAt - startedAt).TotalMilliseconds);
 		lock (ExitGate)
 		{
 			_exitEventSeq++;
-			GameExitInfo info = (_lastGameExit = new GameExitInfo(_exitEventSeq, instanceId ?? string.Empty, exitCode, durationMs, startedAt, exitedAt));
+			GameExitInfo info = (_lastGameExit = new GameExitInfo(_exitEventSeq, instanceId ?? string.Empty, exitCode, durationMs, startedAt, exitedAt, dumpPath));
 			_recentExits.Add(info);
 			if (_recentExits.Count > RecentExitCapacity)
 			{

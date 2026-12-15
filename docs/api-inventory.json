@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-15T02:04:13.999Z",
+  "generated": "2026-12-15T02:09:40.809Z",
   "source": "dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Routing.cs",
   "routes": [
     {
@@ -379,6 +379,12 @@
       "method": "POST",
       "segments": "4",
       "label": "结束游戏"
+    },
+    {
+      "kind": "Exact",
+      "method": "POST",
+      "segments": "4",
+      "label": "强制结束游戏进程"
     },
     {
       "kind": "Exact",
