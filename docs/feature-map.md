@@ -56,7 +56,16 @@
 | 背景图 | 导入按钮 | png/jpg/webp ≤10 MiB，失败有原因 |
 | 恢复默认 | 抽屉内按钮 | 覆盖层移除、selectedId 置空、profile 保留 |
 
-## 5. 已知不稳定/待补
+## 5. 实例截图管理器（`ui/js/screenshots.js`，T-86）
+
+| 元素 | 选择器 | 期望 |
+|---|---|---|
+| 入口（实例菜单 / 启动菜单） | `#mScreenshots` / `#lmScreenshots` | 打开右侧抽屉 `#modalHost[data-drawer="true"][data-screenshots="true"]` |
+| 工具栏 | `#ssSelectAll`、`#ssBatchDelete`、`#ssOpenDir`、`#ssRefresh` | 全选/取消全选、批量删除走确认框、打开截图目录、刷新 |
+| 网格与卡片 | `#ssGrid .ss-card`、`[data-ss-select]`、`[data-ss-open]`、`[data-ss-delete]` | 缩略图（仅本地 API 或 mock 安全 URL）、时间/分辨率/体积、单张打开与删除确认 |
+| 空态 / 失败态 | `[data-ss-empty="true"]`、`[data-ss-error="true"]` / `#ssRetry` | 空态附打开目录 CTA；失败态展示错误原因与重试按钮 |
+
+## 6. 已知不稳定/待补
 
 - 实例右键菜单：需 `SG.__test__.openInstanceMenu` 或真实点击（JS 点击有冒泡自关干扰，qa 已在证据里记录）。
 - 新闻/下载依赖网络，离线时按骨架/错误态断言，不按真实数据断言。

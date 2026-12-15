@@ -1316,6 +1316,30 @@ SG.api = (() => {
 			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/saves/' + encodeURIComponent(folderName) + '/open', {});
 			return { ok: !!res.ok, path: res.path || '' };
 		},
+		/** T-86 截图管理器：列出实例 screenshots 目录下的截图。 */
+		async listScreenshots(instanceId, options) {
+			const data = await _req('/api/instances/' + encodeURIComponent(instanceId) + '/screenshots', options);
+			return {
+				instanceId: (data && data.instanceId) || instanceId,
+				directory: (data && data.directory) || '',
+				items: Array.isArray(data && data.items) ? data.items : [],
+			};
+		},
+		/** T-86 截图管理器：打开单张截图（传 fileName）或打开截图目录（fileName 为空）。 */
+		async openScreenshot(instanceId, fileName, options) {
+			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/screenshots/open', { fileName: fileName || '' }, options);
+			return { ok: !res || res.ok !== false, path: (res && res.path) || '', message: (res && res.message) || '' };
+		},
+		/** T-86 截图管理器：单张或批量删除实例截图。 */
+		async deleteScreenshots(instanceId, fileNames, options) {
+			const list = Array.isArray(fileNames) ? fileNames.filter(Boolean) : [];
+			const res = await _post('/api/instances/' + encodeURIComponent(instanceId) + '/screenshots/delete', { fileNames: list }, options);
+			return {
+				ok: !res || res.ok !== false,
+				deleted: Array.isArray(res && res.deleted) ? res.deleted : [],
+				failed: Array.isArray(res && res.failed) ? res.failed : [],
+			};
+		},
 		async checkUpdate() {
 			return await _req('/api/update/check');
 		},
