@@ -276,3 +276,36 @@ test('VC-12: T-80 主按钮文字色按 WCAG 对比度派生（浅 accent #B07CF
 	assert.match(patchedCss, /--ink:\s*#061510;/, 'buildOverrideCss 必须矫正 #B07CFF 的低对比白字 --ink');
 	assert.match(patchedCss, /--ink-on-green:\s*#061510;/, 'buildOverrideCss 必须矫正 #B07CFF 的低对比白字 --ink-on-green');
 });
+
+test('VC-13: T-93 实例菜单具备稳定 data-* 选择器与测试钩子，feature-map 注明新闻/下载 mock 口径', async () => {
+	const app = liveLauncher();
+	await app.go('home');
+
+	// 1) 通过测试钩子 openInstanceMenuById 打开并校验稳定 data 属性
+	const panel = app.T.openInstanceMenuById();
+	assert.ok(panel, 'SG.__test__.openInstanceMenuById 必须打开并返回菜单面板');
+	const layer = app.get('instMenuLayer');
+	assert.equal(layer.dataset.menuOpen, 'true');
+	assert.equal(layer.dataset.menuKind, 'instance');
+	assert.ok(layer.dataset.menuInst, '菜单浮层必须标注当前实例 data-menu-inst');
+	assert.match(layer.innerHTML, /data-menu-kind="instance"/);
+	for (const act of ['settings', 'mods', 'packs', 'screenshots', 'logs', 'delete']) {
+		assert.match(layer.innerHTML, new RegExp(`data-menu-action="${act}"`), `实例菜单缺少 data-menu-action="${act}"`);
+	}
+
+	assert.equal(app.T.closeMenuPanel(), true);
+	assert.equal(layer.dataset.menuOpen, undefined, '关闭菜单后必须清除 data-menu-open');
+
+	// 2) 通过首页触发器 #btnHomeInstances 点击打开（不因冒泡自关）
+	await app.click(app.get('btnHomeInstances'));
+	assert.equal(layer.dataset.menuOpen, 'true', '点击 #btnHomeInstances 必须稳定保持菜单开启');
+	app.T.closeMenuPanel();
+
+	// 3) docs/feature-map.md 同步登记稳定选择器、测试钩子与新闻/下载 mock 口径
+	assert.match(FEATURE_MAP, /data-menu-open="true"/);
+	assert.match(FEATURE_MAP, /data-menu-kind="instance"/);
+	assert.match(FEATURE_MAP, /data-menu-action=/);
+	assert.match(FEATURE_MAP, /openInstanceMenuById/);
+	assert.match(FEATURE_MAP, /新闻（`news`）[\s\S]*?Mock/);
+	assert.match(FEATURE_MAP, /下载与加载器清单（`downloads`）[\s\S]*?Mock/);
+});

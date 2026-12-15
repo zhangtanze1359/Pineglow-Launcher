@@ -971,6 +971,11 @@ function closeMenuPanel() {
 	if (!layer || layer.hidden) return false;
 	layer.hidden = true;
 	layer.innerHTML = '';
+	if (layer.dataset) {
+		delete layer.dataset.menuOpen;
+		delete layer.dataset.menuKind;
+		delete layer.dataset.menuInst;
+	}
 	if (menuKeyHandler) { document.removeEventListener('keydown', menuKeyHandler, true); menuKeyHandler = null; }
 	if (menuResizeHandler && typeof window.removeEventListener === 'function') { window.removeEventListener('resize', menuResizeHandler); }
 	menuResizeHandler = null;
@@ -1004,11 +1009,19 @@ function positionMenuPanel(panel, anchor) {
 	panel.style.top = top + 'px';
 }
 
-function openMenuPanel(anchor, html, bind) {
+function openMenuPanel(anchor, html, bind, meta) {
 	closeMenuPanel();
 	const layer = ensureMenuLayer();
+	const kind = (meta && meta.kind) || 'menu';
+	const instId = (meta && meta.instanceId) || '';
 	layer.hidden = false;
-	layer.innerHTML = `<div class="inst-menu-panel" role="menu">${html}</div>`;
+	if (layer.dataset) {
+		layer.dataset.menuOpen = 'true';
+		layer.dataset.menuKind = kind;
+		if (instId) layer.dataset.menuInst = instId;
+		else delete layer.dataset.menuInst;
+	}
+	layer.innerHTML = `<div class="inst-menu-panel" role="menu" data-menu-kind="${esc(kind)}"${instId ? ` data-menu-inst="${esc(instId)}"` : ''}>${html}</div>`;
 	const panel = layer.firstElementChild || (layer.children && layer.children[0]);
 	menuAnchor = anchor || null;
 	if (anchor && anchor.setAttribute) anchor.setAttribute('aria-expanded', 'true');
@@ -1047,29 +1060,30 @@ function exportScriptAvailability(accountMode) {
 
 /* 实例操作菜单（锚定「⋯」，无锚点时居中兜底） */
 function openInstanceMenu(inst, anchor) {
+	if (!inst) return null;
 	const scriptExport = exportScriptAvailability(STATE && STATE.config ? STATE.config.accountMode : 'offline');
-	openMenuPanel(anchor, `
+	return openMenuPanel(anchor, `
 		${menuHeadHtml(inst)}
 		<div class="menu-list">
-			<button class="menu-item" role="menuitem" id="mSettings">${esc(t('iset.open'))}</button>
-			<button class="menu-item" role="menuitem" id="mDuplicate">${esc(t('inst.duplicate'))}</button>
-			<button class="menu-item" role="menuitem" id="mExport">${esc(t('inst.export'))}</button>
-			<button class="menu-item" role="menuitem" id="mExportScript"${scriptExport.allowed ? '' : ' disabled aria-disabled="true"'}>${esc(t('inst.exportScript'))}</button>
+			<button class="menu-item" role="menuitem" id="mSettings" data-menu-action="settings">${esc(t('iset.open'))}</button>
+			<button class="menu-item" role="menuitem" id="mDuplicate" data-menu-action="duplicate">${esc(t('inst.duplicate'))}</button>
+			<button class="menu-item" role="menuitem" id="mExport" data-menu-action="export">${esc(t('inst.export'))}</button>
+			<button class="menu-item" role="menuitem" id="mExportScript" data-menu-action="export-script"${scriptExport.allowed ? '' : ' disabled aria-disabled="true"'}>${esc(t('inst.exportScript'))}</button>
 			${scriptExport.allowed ? '' : `<div class="menu-sub">${esc(t('inst.exportScriptOnline'))}</div>`}
-			<button class="menu-item" role="menuitem" id="mLoader">${esc(t('inst.installLoader'))}</button>
-			<button class="menu-item" role="menuitem" id="mRepair">${esc(t('inst.repair'))}</button>
-			<button class="menu-item" role="menuitem" id="mMods">${esc(t('inst.manageMods'))}</button>
-			<button class="menu-item" role="menuitem" id="mPacks">${esc(t('inst.managePacks'))}</button>
-			<button class="menu-item" role="menuitem" id="mScreenshots">${esc(t('ss.menu'))}</button>
-			<button class="menu-item" role="menuitem" id="mDiagnose">${esc(t('diag.button'))}</button>
-			<button class="menu-item" role="menuitem" id="mLogs">${esc(t('set.viewLogs'))}</button>
-			<button class="menu-item" role="menuitem" id="mBisect">${esc(t('bisec.button'))}</button>
-			<button class="menu-item" role="menuitem" id="mRecovery">${esc(t('recovery.menu'))}</button>
+			<button class="menu-item" role="menuitem" id="mLoader" data-menu-action="loader">${esc(t('inst.installLoader'))}</button>
+			<button class="menu-item" role="menuitem" id="mRepair" data-menu-action="repair">${esc(t('inst.repair'))}</button>
+			<button class="menu-item" role="menuitem" id="mMods" data-menu-action="mods">${esc(t('inst.manageMods'))}</button>
+			<button class="menu-item" role="menuitem" id="mPacks" data-menu-action="packs">${esc(t('inst.managePacks'))}</button>
+			<button class="menu-item" role="menuitem" id="mScreenshots" data-menu-action="screenshots">${esc(t('ss.menu'))}</button>
+			<button class="menu-item" role="menuitem" id="mDiagnose" data-menu-action="diagnose">${esc(t('diag.button'))}</button>
+			<button class="menu-item" role="menuitem" id="mLogs" data-menu-action="logs">${esc(t('set.viewLogs'))}</button>
+			<button class="menu-item" role="menuitem" id="mBisect" data-menu-action="bisect">${esc(t('bisec.button'))}</button>
+			<button class="menu-item" role="menuitem" id="mRecovery" data-menu-action="recovery">${esc(t('recovery.menu'))}</button>
 		</div>
 		<div class="menu-sep"></div>
 		<div class="menu-list">
-			<button class="menu-item" role="menuitem" id="mCancel">${esc(t('common.close'))}</button>
-			<button class="menu-item danger" role="menuitem" id="mDel">${esc(t('inst.delete'))}</button>
+			<button class="menu-item" role="menuitem" id="mCancel" data-menu-action="close">${esc(t('common.close'))}</button>
+			<button class="menu-item danger" role="menuitem" id="mDel" data-menu-action="delete">${esc(t('inst.delete'))}</button>
 		</div>`, () => {
 		document.getElementById('mCancel').onclick = closeMenuPanel;
 		document.getElementById('mSettings').onclick = () => { closeMenuPanel(); openInstanceSettings(inst.id); };
@@ -1195,20 +1209,29 @@ function openInstanceMenu(inst, anchor) {
 				if (delBtn.isConnected) delBtn.disabled = false;
 			}
 		};
-	});
+	}, { kind: 'instance', instanceId: inst.id });
+}
+
+/* T-93：供自动化/QA 使用的稳定实例菜单测试钩子（按 ID 或当前选中实例打开，绕开气泡/锚点抖动）。 */
+function openInstanceMenuById(instanceId, anchor) {
+	const id = instanceId || selectedInstanceId;
+	const list = (STATE && Array.isArray(STATE.instances)) ? STATE.instances : [];
+	const inst = list.find(i => i.id === id) || list[0] || null;
+	if (!inst) return null;
+	return openInstanceMenu(inst, anchor || null);
 }
 
 /* 首页「更多启动选项」：只列真实存在的动作，不伪造离线启动/模拟崩溃。 */
 function openLaunchMenu(inst, anchor) {
-	if (!inst) { toast(uiText('先选择一个实例', 'Select an instance first')); return; }
-	openMenuPanel(anchor, `
+	if (!inst) { toast(uiText('先选择一个实例', 'Select an instance first')); return null; }
+	return openMenuPanel(anchor, `
 		${menuHeadHtml(inst)}
 		<div class="menu-list">
-			<button class="menu-item" role="menuitem" id="lmCheck">${esc(uiText('启动前检查', 'Pre-launch check'))}</button>
-			<button class="menu-item" role="menuitem" id="lmSettings">${esc(t('iset.open'))}</button>
-			<button class="menu-item" role="menuitem" id="lmLogs">${esc(t('set.viewLogs'))}</button>
-			<button class="menu-item" role="menuitem" id="lmScreenshots">${esc(t('ss.menu'))}</button>
-			<button class="menu-item" role="menuitem" id="lmFolder">${esc(uiText('打开游戏目录', 'Open game folder'))}</button>
+			<button class="menu-item" role="menuitem" id="lmCheck" data-menu-action="prelaunch-check">${esc(uiText('启动前检查', 'Pre-launch check'))}</button>
+			<button class="menu-item" role="menuitem" id="lmSettings" data-menu-action="settings">${esc(t('iset.open'))}</button>
+			<button class="menu-item" role="menuitem" id="lmLogs" data-menu-action="logs">${esc(t('set.viewLogs'))}</button>
+			<button class="menu-item" role="menuitem" id="lmScreenshots" data-menu-action="screenshots">${esc(t('ss.menu'))}</button>
+			<button class="menu-item" role="menuitem" id="lmFolder" data-menu-action="open-folder">${esc(uiText('打开游戏目录', 'Open game folder'))}</button>
 		</div>`, () => {
 		document.getElementById('lmCheck').onclick = () => { closeMenuPanel(); void runPrelaunchCheckOnly(inst); };
 		document.getElementById('lmSettings').onclick = () => { closeMenuPanel(); openInstanceSettings(inst.id); };
@@ -1227,7 +1250,7 @@ function openLaunchMenu(inst, anchor) {
 				else toast(res.message || t('inst.openFolderFailed'));
 			} catch (err) { toast(t('inst.openFolderFailed') + (err.message || '')); }
 		};
-	});
+	}, { kind: 'launch', instanceId: inst.id });
 }
 
 /* 只跑启动前检查并展示结果，不启动游戏。 */
@@ -4018,12 +4041,14 @@ function bindHome(el) {
 	const selEl = el.querySelector('#pfVersionSelect');
 	if (selEl) selEl.addEventListener('change', async () => { selectedInstanceId = selEl.value; invalidate('installations'); invalidate('home'); await goTo('home'); });
 	el.querySelector('#btnHomeInstances')?.addEventListener('click', e => {
+		if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
 		const inst = (STATE.instances || []).find(i => i.id === selectedInstanceId);
 		if (inst) openInstanceMenu(inst, e.currentTarget);
 		else goTo('installations');
 	});
 	el.querySelector('#btnPickAnother')?.addEventListener('click', () => goTo('installations'));
 	el.querySelector('#launchMore')?.addEventListener('click', e => {
+		if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
 		const inst = (STATE.instances || []).find(i => i.id === selectedInstanceId);
 		openLaunchMenu(inst, e.currentTarget);
 	});
@@ -5253,6 +5278,8 @@ SG.__test__ = {
 	renderUpdateReady,
 	renderInstallations,
 	openInstanceMenu,
+	openInstanceMenuById,
+	closeMenuPanel,
 	openScreenshots,
 	// N09-09 补充（游戏退出显式提示）：判定与文案是纯逻辑，直测防字错；
 	// 观察窗口生命周期供行为测试驱动。生产路径不引用 SG.__test__。
