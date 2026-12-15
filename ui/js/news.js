@@ -1,16 +1,4 @@
-/* ================================================================
-   松光启动器 · 新闻子系统（M1-3 自 launcher.js 按视图拆出）
-   ================================================================
- * 拆分说明（M1-3 第二步，延续 playtime.js 的先例模式）：
- *   - 本文件承载新闻的**全部**前端逻辑：状态机（Phase 3A）、首页区块、
- *     新闻页视图、图片加载、外链二次校验与连点去重。
- *   - 加载顺序在 launcher.js **之前**（见 ui/tests/helpers/ui-script-order.cjs），
- *     因此不能直接引用 launcher.js IIFE 内部的 toast/openModal/goTo 等基础设施；
- *     这些依赖由 launcher.js 在启动时经 `SG.news.__wire({...})` 单向注入，
- *     注入前调用它们是空操作（模块加载期不触发任何渲染）。
- *   - 纯函数（parseValidatedAt / fmtDate / 外链校验）在 SG.news.core 上，
- *     并按 CommonJS 导出，供 node:test 直接断言。
- */
+/* news.js — 新闻子系统（M1-3 拆分；状态机/缓存/mock 见 core） */
 (function (root) {
 'use strict';
 if (!root || !root.SG) return;

@@ -382,7 +382,7 @@ test('T-29 wiring: 设置页、启动菜单、实例菜单、崩溃弹窗与命�
 
 	assert.match(LAUNCHER_JS, /SG\.logViewer\.__wire\(/, 'launcher 必须注入 SG.logViewer 依赖');
 	assert.match(LAUNCHER_JS, /function openLogViewer\(/, 'launcher 必须提供 openLogViewer 入口');
-	assert.match(LAUNCHER_JS, /id="mLogs"/, '实例菜单应提供查看日志入口');
+	assert.match(LAUNCHER_JS, /menuId: 'mLogs'/, '实例菜单应提供查看日志入口（动作注册表）');
 	assert.match(LAUNCHER_JS, /getElementById\('lmLogs'\)\.onclick[\s\S]{0,120}openLogViewer\(/, '启动菜单 lmLogs 应打开日志查看器');
 	assert.match(LAUNCHER_JS, /getElementById\('crashLog'\)\.onclick[\s\S]{0,160}openLogViewer\(/, '崩溃弹窗应打开日志查看器');
 });

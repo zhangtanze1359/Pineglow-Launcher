@@ -57,17 +57,25 @@ function render() {
 	host.innerHTML = list.map((inst, i) => {
 		const color = PALETTE[i % PALETTE.length];
 		const isSel = inst.id === selected;
-		return `<button class="inst" type="button" role="option" data-inst-id="${esc(inst.id)}" aria-selected="${isSel}">
+		const inspectLabel = (typeof SG.t === 'function' ? SG.t('inspector.open', { name: inst.name }) : '实例速览') || '实例速览';
+		const icon = SG.icons && typeof SG.icons.svg === 'function' ? SG.icons.svg('search', { size: 14 }) : '';
+		return `<div class="side-inst-row"><button class="inst" type="button" role="option" data-inst-id="${esc(inst.id)}" aria-selected="${isSel}">
 			<div class="avatar" style="background:linear-gradient(145deg,${color[0]},${color[1]})">${esc(initialOf(inst))}</div>
 			<div class="pg-inst-text"><b>${esc(inst.name)}</b><small>${esc(inst.version || '—')} · <span class="pv">${esc(inst.loader || 'Vanilla')}</span></small></div>
 			<span class="dot${isSel ? ' run' : ''}" aria-hidden="true"></span>
-		</button>`;
+		</button><button class="side-inst-inspect" type="button" data-inspect-id="${esc(inst.id)}" aria-label="${esc(inspectLabel)}" title="${esc(inspectLabel)}">${icon}</button></div>`;
 	}).join('');
 	host.querySelectorAll('[data-inst-id]').forEach(btn => {
 		btn.addEventListener('click', () => {
 			const id = btn.dataset.instId;
 			if (!id || id === selectedId()) return;
 			if (SG.selectInstance) SG.selectInstance(id);
+		});
+	});
+	host.querySelectorAll('[data-inspect-id]').forEach(btn => {
+		btn.addEventListener('click', (e) => {
+			e.stopPropagation();
+			if (typeof SG.openInspector === 'function') SG.openInspector(btn.dataset.inspectId);
 		});
 	});
 }
@@ -122,7 +130,10 @@ function wire() {
 	if (sound) sound.addEventListener('click', () => {
 		const on = sound.getAttribute('aria-pressed') !== 'true';
 		sound.setAttribute('aria-pressed', String(on));
-		sound.textContent = on ? '音效：开' : '音效：关';
+		const label = on ? '音效：开' : '音效：关';
+		sound.setAttribute('aria-pressed', String(on));
+		sound.setAttribute('aria-label', label);
+		sound.setAttribute('title', label);
 	});
 
 	document.getElementById('btnRecoverArea')?.addEventListener('click', () => {

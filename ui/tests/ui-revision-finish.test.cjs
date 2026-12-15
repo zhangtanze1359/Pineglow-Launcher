@@ -73,8 +73,9 @@ test('锚定菜单：实例「⋯」与启动「▾」共用菜单层，且保�
 	assert.match(menu, /function openInstanceMenu\(inst, anchor\)/, '实例菜单必须接收锚点');
 	assert.match(menu, /openMenuPanel\(anchor,/, '实例菜单必须走菜单层');
 	assert.doesNotMatch(menu, /openModal\(/, '实例菜单不得回退成居中弹窗');
+	const registry = blockOf(LAUNCHER, 'const INSTANCE_ACTIONS = [', 'function instanceMenuItemsHtml(');
 	for (const id of ['mSettings', 'mDuplicate', 'mLoader', 'mRepair', 'mMods', 'mDiagnose', 'mBisect', 'mRecovery', 'mCancel', 'mDel']) {
-		assert.match(menu, new RegExp(`id="${id}"`), `缺少菜单项 ${id}`);
+		assert.match(registry, new RegExp(`menuId: '${id}'`), `动作注册表缺少菜单项 ${id}`);
 	}
 	assert.match(menu, /document\.getElementById\('mDel'\)\.onclick = async \(\) => \{/,
 		'删除按钮的忙态入口不能被改写掉');

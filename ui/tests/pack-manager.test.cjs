@@ -54,7 +54,7 @@ function loadApi(fetchHandler) {
 }
 
 test('T-25 static scan: 实例菜单有资源包/光影入口，抽屉分两个类型', () => {
-	assert.ok(LAUNCHER_JS.includes('id="mPacks"'), '实例菜单必须有资源包/光影入口');
+	assert.ok(LAUNCHER_JS.includes("menuId: 'mPacks'"), '实例菜单必须有资源包/光影入口（动作注册表）');
 	assert.ok(LAUNCHER_JS.includes('openPackManager(inst)'), '入口必须打开专用抽屉');
 
 	const start = LAUNCHER_JS.indexOf('async function openPackManager(');

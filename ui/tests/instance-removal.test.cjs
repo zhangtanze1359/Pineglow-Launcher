@@ -176,9 +176,9 @@ test('MR03: live 模式 registerInstance 在非 ok 响应时必须抛错，不�
 /* ============== C. 静态扫描（补充防线） ============== */
 
 test('MR03 static scan: launcher.js 的移除确认必须传 dir 与 saves，并处理 sharedGameDirectory', () => {
-	const start = LAUNCHER_JS.indexOf("document.getElementById('mDel').onclick");
-	assert.ok(start > 0, 'launcher.js 必须存在实例菜单的 mDel 处理');
-	const block = LAUNCHER_JS.slice(start, start + 1200);
+	const start = LAUNCHER_JS.indexOf("{ id: 'delete', menuId: 'mDel'");
+	assert.ok(start > 0, 'launcher.js 动作注册表必须存在 delete 处理');
+	const block = LAUNCHER_JS.slice(start, start + 1500);
 
 	assert.ok(/inst\.deleteConfirm[^)]*dir/.test(block), '确认文案必须传入 dir');
 	assert.ok(/inst\.deleteConfirm[^)]*saves/.test(block), '确认文案必须传入 saves');

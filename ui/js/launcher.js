@@ -69,7 +69,7 @@ async function loadState(force) {
 		STATE = await SG.api.getState();
 		const brandVersion = document.getElementById('brandVersion');
 		if (brandVersion && STATE.config && STATE.config.appVersion) {
-			brandVersion.textContent = 'v' + STATE.config.appVersion + ' · Avalonia + WebView2';
+		brandVersion.textContent = 'v' + STATE.config.appVersion;
 		}
 		STATE.__loadFailed = false;
 		stateLoadFailedLast = null;
@@ -663,6 +663,7 @@ document.addEventListener('keydown', e => {
 
 function openModal(html) {
 	if (typeof closeMenuPanel === 'function') closeMenuPanel();
+	if (typeof closePalette === 'function') closePalette();
 	const host = document.getElementById('modalHost');
 	if (!host) return null;
 	if (modalCleanupTimer) { clearTimeout(modalCleanupTimer); modalCleanupTimer = null; }
@@ -673,6 +674,7 @@ function openModal(html) {
 	delete host.dataset.drawer;
 	delete host.dataset.logViewer;
 	delete host.dataset.themeStudio;
+	delete host.dataset.inspector;
 	host.hidden = false;
 	host.dataset.modalGeneration = String(myGen);
 	// 对话框语义：屏幕阅读器会以"对话框"宣读，并知道背景不可交互。
@@ -1058,157 +1060,128 @@ function exportScriptAvailability(accountMode) {
 	return { allowed, reasonKey: allowed ? '' : 'inst.exportScriptOnline' };
 }
 
+/* 实例动作注册表（单一来源）：实例菜单、命令面板、实例速览共用同一份 id/文案/禁用条件/回调。 */
+function instanceExportState() { return exportScriptAvailability(STATE && STATE.config ? STATE.config.accountMode : 'offline'); }
+function instanceActionDisabled(action) { return action.id === 'export-script' && !instanceExportState().allowed; }
+function runInstanceAction(actionId, inst, btn) {
+	const action = INSTANCE_ACTIONS.find(a => a.id === actionId);
+	if (!action || !inst || instanceActionDisabled(action)) return Promise.resolve(false);
+	if (btn && btn.disabled) return Promise.resolve(false);
+	return Promise.resolve(action.run(inst, btn)).catch(err => { toast(t('common.unknownError') + (err && err.message ? '：' + err.message : '')); });
+}
+const INSTANCE_ACTIONS = [
+	{ id: 'settings', menuId: 'mSettings', key: 'iset.open', icon: 'settings', run: inst => { closeMenuPanel(); openInstanceSettings(inst.id); } },
+	{ id: 'duplicate', menuId: 'mDuplicate', key: 'inst.duplicate', icon: 'git-fork', run: async (inst, btn) => {
+		if (btn && btn.disabled) return;
+		if (!confirm(t('inst.duplicateConfirm', { name: inst.name, dir: inst.gameDir || t('inst.defaultLabel') }))) return;
+		if (btn) btn.disabled = true;
+		try {
+			const res = await SG.api.duplicateInstance(inst.id);
+			await loadState(true);
+			invalidate('home');
+			const v = document.getElementById('view-installations');
+			if (v) { v.innerHTML = await renderInstallationsView(); bindInstallations(v); }
+			closeMenuPanel();
+			toast(t('inst.duplicated', { name: (res.instance && res.instance.name) || inst.name }));
+		} catch (err) { toast(t('inst.duplicateFailed') + (err.message || t('common.unknownError'))); }
+		finally { if (btn && btn.isConnected) btn.disabled = false; }
+	} },
+	{ id: 'export', menuId: 'mExport', key: 'inst.export', icon: 'upload', run: async (inst, btn) => {
+		if (btn && btn.disabled) return;
+		if (btn) { btn.disabled = true; btn.textContent = t('inst.exporting'); }
+		try {
+			const res = await SG.api.exportInstance(inst.id);
+			const url = URL.createObjectURL(res.blob);
+			const a = document.createElement('a'); a.href = url; a.download = res.fileName || (inst.name + '.mcm');
+			document.body.appendChild(a); a.click(); document.body.removeChild(a);
+			setTimeout(() => URL.revokeObjectURL(url), 4000);
+			closeMenuPanel();
+			toast(t('inst.exported', { name: res.fileName || inst.name }));
+		} catch (err) { toast(t('inst.exportFailed') + (err.message || t('common.unknownError'))); }
+		finally { if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = t('inst.export'); } }
+	} },
+	{ id: 'export-script', menuId: 'mExportScript', key: 'inst.exportScript', icon: 'file-text', run: async (inst, btn) => {
+		if (btn && btn.disabled) return;
+		if (btn) btn.disabled = true;
+		const label = btn ? btn.textContent : '';
+		if (btn) btn.textContent = t('inst.exportScripting');
+		try {
+			const res = await SG.api.exportScript(inst.id);
+			const url = URL.createObjectURL(res.blob);
+			const a = document.createElement('a'); a.href = url; a.download = res.fileName || (inst.name + '.bat');
+			document.body.appendChild(a); a.click(); document.body.removeChild(a);
+			setTimeout(() => URL.revokeObjectURL(url), 4000);
+			closeMenuPanel();
+			toast(t('inst.exportScriptDone', { name: res.fileName || inst.name }));
+		} catch (err) { toast(t('inst.exportScriptFailed') + (err.message || t('common.unknownError')), 8000); }
+		finally { if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = label; } }
+	} },
+	{ id: 'loader', menuId: 'mLoader', key: 'inst.installLoader', icon: 'layers', run: inst => { closeMenuPanel(); openInstallLoaderDialog(inst); } },
+	{ id: 'repair', menuId: 'mRepair', key: 'inst.repair', icon: 'play', run: async (inst, btn) => {
+		if (btn && btn.disabled) return;
+		if (btn) { btn.disabled = true; btn.textContent = t('inst.repairing'); }
+		try { await SG.api.repairInstance(inst.id); closeMenuPanel(); toast(t('inst.repairDone')); }
+		catch (err) { toast(t('inst.repairFailed') + (err.message || t('common.unknownError'))); }
+		finally { if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = t('inst.repair'); } }
+	} },
+	{ id: 'mods', menuId: 'mMods', key: 'inst.manageMods', icon: 'box', run: inst => { closeMenuPanel(); openModManager(inst); } },
+	{ id: 'packs', menuId: 'mPacks', key: 'inst.managePacks', icon: 'layers', run: inst => { closeMenuPanel(); openPackManager(inst); } },
+	{ id: 'screenshots', menuId: 'mScreenshots', key: 'ss.menu', icon: 'image', run: inst => { closeMenuPanel(); openScreenshots(inst); } },
+	{ id: 'diagnose', menuId: 'mDiagnose', key: 'diag.button', icon: 'alert-circle', run: inst => { closeMenuPanel(); openAiDiagnose(inst); } },
+	{ id: 'logs', menuId: 'mLogs', key: 'set.viewLogs', icon: 'file-text', run: inst => { closeMenuPanel(); openLogViewer({ source: 'game', instanceId: inst.id }); } },
+	{ id: 'bisect', menuId: 'mBisect', key: 'bisec.button', icon: 'git-fork', run: inst => { closeMenuPanel(); openModBisect(inst); } },
+	{ id: 'recovery', menuId: 'mRecovery', key: 'recovery.menu', icon: 'archive', run: inst => { closeMenuPanel(); openRecoveryPanel(inst, true); } },
+	{ id: 'close', menuId: 'mCancel', key: 'common.close', icon: 'x', end: true, run: () => { closeMenuPanel(); } },
+	{ id: 'delete', menuId: 'mDel', key: 'inst.delete', icon: 'trash-2', danger: true, end: true, run: async (inst, btn) => {
+		const delBtn = btn || document.getElementById('mDel');
+		if (delBtn && delBtn.disabled) return;
+		if (delBtn) delBtn.disabled = true;
+		try {
+			const dir = inst.gameDirectory || inst.gameDir || t('inst.defaultLabel');
+			const saves = (typeof inst.savesCount === 'number') ? inst.savesCount : 0;
+			let msg = t('inst.deleteConfirm', { name: inst.name, dir, saves: String(saves) });
+			if (inst.sharedGameDirectory) msg += t('inst.deleteSharedWarn');
+			if (!confirm(msg)) return;
+			if (saves > 0 && !confirm(t('inst.deleteSavesStrongWarn', { saves: String(saves) }))) return;
+			if (document.getElementById('modalHost')?.dataset.inspector === 'true') closeModal();
+			closeMenuPanel();
+			await SG.api.deleteInstance(inst.id);
+			await loadState(true);
+			invalidate('home');
+			const v = document.getElementById('view-installations');
+			if (v) { v.innerHTML = await renderInstallationsView(); bindInstallations(v); }
+			toast(t('inst.deleted'));
+		} catch (err) { toast(t('inst.deleteFailed') + (err.message || t('common.unknownError'))); }
+		finally { if (delBtn && delBtn.isConnected) delBtn.disabled = false; }
+	} },
+];
+function instanceMenuItemsHtml(inst) {
+	const render = a => {
+		const dis = instanceActionDisabled(a);
+		return `<button class="menu-item${a.danger ? ' danger' : ''}" role="menuitem" id="${a.menuId}" data-menu-action="${a.id}"${dis ? ' disabled aria-disabled="true"' : ''}>${esc(t(a.key))}</button>` +
+			(a.id === 'export-script' && dis ? `<div class="menu-sub">${esc(t(instanceExportState().reasonKey))}</div>` : '');
+	};
+	const main = INSTANCE_ACTIONS.filter(a => !a.end).map(render).join('');
+	const end = INSTANCE_ACTIONS.filter(a => a.end).map(render).join('');
+	return `<div class="menu-list">${main}</div><div class="menu-sep"></div><div class="menu-list">${end}</div>`;
+}
+
 /* 实例操作菜单（锚定「⋯」，无锚点时居中兜底） */
 function openInstanceMenu(inst, anchor) {
 	if (!inst) return null;
-	const scriptExport = exportScriptAvailability(STATE && STATE.config ? STATE.config.accountMode : 'offline');
-	return openMenuPanel(anchor, `
-		${menuHeadHtml(inst)}
-		<div class="menu-list">
-			<button class="menu-item" role="menuitem" id="mSettings" data-menu-action="settings">${esc(t('iset.open'))}</button>
-			<button class="menu-item" role="menuitem" id="mDuplicate" data-menu-action="duplicate">${esc(t('inst.duplicate'))}</button>
-			<button class="menu-item" role="menuitem" id="mExport" data-menu-action="export">${esc(t('inst.export'))}</button>
-			<button class="menu-item" role="menuitem" id="mExportScript" data-menu-action="export-script"${scriptExport.allowed ? '' : ' disabled aria-disabled="true"'}>${esc(t('inst.exportScript'))}</button>
-			${scriptExport.allowed ? '' : `<div class="menu-sub">${esc(t('inst.exportScriptOnline'))}</div>`}
-			<button class="menu-item" role="menuitem" id="mLoader" data-menu-action="loader">${esc(t('inst.installLoader'))}</button>
-			<button class="menu-item" role="menuitem" id="mRepair" data-menu-action="repair">${esc(t('inst.repair'))}</button>
-			<button class="menu-item" role="menuitem" id="mMods" data-menu-action="mods">${esc(t('inst.manageMods'))}</button>
-			<button class="menu-item" role="menuitem" id="mPacks" data-menu-action="packs">${esc(t('inst.managePacks'))}</button>
-			<button class="menu-item" role="menuitem" id="mScreenshots" data-menu-action="screenshots">${esc(t('ss.menu'))}</button>
-			<button class="menu-item" role="menuitem" id="mDiagnose" data-menu-action="diagnose">${esc(t('diag.button'))}</button>
-			<button class="menu-item" role="menuitem" id="mLogs" data-menu-action="logs">${esc(t('set.viewLogs'))}</button>
-			<button class="menu-item" role="menuitem" id="mBisect" data-menu-action="bisect">${esc(t('bisec.button'))}</button>
-			<button class="menu-item" role="menuitem" id="mRecovery" data-menu-action="recovery">${esc(t('recovery.menu'))}</button>
-		</div>
-		<div class="menu-sep"></div>
-		<div class="menu-list">
-			<button class="menu-item" role="menuitem" id="mCancel" data-menu-action="close">${esc(t('common.close'))}</button>
-			<button class="menu-item danger" role="menuitem" id="mDel" data-menu-action="delete">${esc(t('inst.delete'))}</button>
-		</div>`, () => {
-		document.getElementById('mCancel').onclick = closeMenuPanel;
-		document.getElementById('mSettings').onclick = () => { closeMenuPanel(); openInstanceSettings(inst.id); };
-		document.getElementById('mLoader').onclick = () => { closeMenuPanel(); openInstallLoaderDialog(inst); };
-		const repairBtn = document.getElementById('mRepair');
-		repairBtn.onclick = async () => {
-			if (repairBtn.disabled) return;
-			repairBtn.disabled = true;
-			repairBtn.textContent = t('inst.repairing');
-			try {
-				await SG.api.repairInstance(inst.id);
-				closeMenuPanel();
-				toast(t('inst.repairDone'));
-			} catch (err) {
-				toast(t('inst.repairFailed') + (err.message || t('common.unknownError')));
-			} finally {
-				if (repairBtn.isConnected) { repairBtn.disabled = false; repairBtn.textContent = t('inst.repair'); }
+	return openMenuPanel(anchor, `${menuHeadHtml(inst)}${instanceMenuItemsHtml(inst)}`, () => {
+		for (const action of INSTANCE_ACTIONS) {
+			if (action.id === 'delete') {
+				const delBtn = document.getElementById('mDel');
+				document.getElementById('mDel').onclick = async () => {
+					if (delBtn.disabled) return;
+					await runInstanceAction('delete', inst, delBtn);
+				};
+			} else if (!instanceActionDisabled(action)) {
+				const el = document.getElementById(action.menuId);
+				if (el) el.onclick = () => { void runInstanceAction(action.id, inst, el); };
 			}
-		};
-		const dupBtn = document.getElementById('mDuplicate');
-		dupBtn.onclick = async () => {
-			if (dupBtn.disabled) return;
-			if (!confirm(t('inst.duplicateConfirm', { name: inst.name, dir: inst.gameDir || t('inst.defaultLabel') }))) return;
-			dupBtn.disabled = true;
-			try {
-				const res = await SG.api.duplicateInstance(inst.id);
-				await loadState(true);
-				invalidate('home');
-				const v = document.getElementById('view-installations');
-				if (v) { v.innerHTML = await renderInstallationsView(); bindInstallations(v); }
-				closeMenuPanel();
-				toast(t('inst.duplicated', { name: (res.instance && res.instance.name) || inst.name }));
-			} catch (err) {
-				toast(t('inst.duplicateFailed') + (err.message || t('common.unknownError')));
-			} finally {
-				if (dupBtn.isConnected) dupBtn.disabled = false;
-			}
-		};
-		const exportBtn = document.getElementById('mExport');
-		exportBtn.onclick = async () => {
-			if (exportBtn.disabled) return;
-			exportBtn.disabled = true;
-			exportBtn.textContent = t('inst.exporting');
-			try {
-				const res = await SG.api.exportInstance(inst.id);
-				const url = URL.createObjectURL(res.blob);
-				const a = document.createElement('a');
-				a.href = url;
-				a.download = res.fileName || (inst.name + '.mcm');
-				document.body.appendChild(a);
-				a.click();
-				document.body.removeChild(a);
-				setTimeout(() => URL.revokeObjectURL(url), 4000);
-				closeMenuPanel();
-				toast(t('inst.exported', { name: res.fileName || inst.name }));
-			} catch (err) {
-				toast(t('inst.exportFailed') + (err.message || t('common.unknownError')));
-			} finally {
-				if (exportBtn.isConnected) { exportBtn.disabled = false; exportBtn.textContent = t('inst.export'); }
-			}
-		};
-		// T-26：导出启动脚本（仅离线账号；在线账号按钮已在模板里置灰并给出原因）。
-		const scriptBtn = document.getElementById('mExportScript');
-		if (scriptBtn && scriptExport.allowed) {
-			scriptBtn.onclick = async () => {
-				if (scriptBtn.disabled) return;
-				scriptBtn.disabled = true;
-				const label = scriptBtn.textContent;
-				scriptBtn.textContent = t('inst.exportScripting');
-				try {
-					const res = await SG.api.exportScript(inst.id);
-					const url = URL.createObjectURL(res.blob);
-					const a = document.createElement('a');
-					a.href = url;
-					a.download = res.fileName || (inst.name + '.bat');
-					document.body.appendChild(a);
-					a.click();
-					document.body.removeChild(a);
-					setTimeout(() => URL.revokeObjectURL(url), 4000);
-					closeMenuPanel();
-					toast(t('inst.exportScriptDone', { name: res.fileName || inst.name }));
-				} catch (err) {
-					toast(t('inst.exportScriptFailed') + (err.message || t('common.unknownError')), 8000);
-				} finally {
-					if (scriptBtn.isConnected) { scriptBtn.disabled = false; scriptBtn.textContent = label; }
-				}
-			};
 		}
-		document.getElementById('mMods').onclick = () => { closeMenuPanel(); openModManager(inst); };
-		document.getElementById('mPacks').onclick = () => { closeMenuPanel(); openPackManager(inst); };
-		document.getElementById('mScreenshots').onclick = () => { closeMenuPanel(); openScreenshots(inst); };
-		document.getElementById('mDiagnose').onclick = () => { closeMenuPanel(); openAiDiagnose(inst); };
-		document.getElementById('mLogs').onclick = () => { closeMenuPanel(); openLogViewer({ source: 'game', instanceId: inst.id }); };
-		document.getElementById('mBisect').onclick = () => { closeMenuPanel(); openModBisect(inst); };
-		document.getElementById('mRecovery').onclick = () => { closeMenuPanel(); openRecoveryPanel(inst, true); };
-		const delBtn = document.getElementById('mDel');
-		document.getElementById('mDel').onclick = async () => {
-			// G2/INSTANCE-04（有效 RED）：请求在飞行中时重复点击不得产生第二次移除请求。
-			// 原来的处理函数没有任何忙态判断，"同一 tick 双击 / 关闭动画期间再点"会发两次删除。
-			if (delBtn.disabled) return;
-			delBtn.disabled = true;
-			try {
-				// MR03：这里的语义是"从列表移除"，不是删除文件。确认框必须说明这一点，
-				// 并给出将被保留的游戏目录与存档数量，避免用户以为存档被删。
-				const dir = inst.gameDirectory || t('inst.defaultLabel');
-				const saves = (typeof inst.savesCount === 'number') ? inst.savesCount : 0;
-				let msg = t('inst.deleteConfirm', { name: inst.name, dir: dir, saves: String(saves) });
-				if (inst.sharedGameDirectory) msg += t('inst.deleteSharedWarn');
-				if (!confirm(msg)) return; // 取消：不发请求、不改配置
-				// 防呆双保险：关联存档时再确认一次，避免"只移除列表"的说明被一眼略过后误操作。
-				if (saves > 0 && !confirm(t('inst.deleteSavesStrongWarn', { saves: String(saves) }))) return;
-				closeMenuPanel();
-				await SG.api.deleteInstance(inst.id);
-				await loadState(true);
-				invalidate('home');
-				const v = document.getElementById('view-installations');
-				v.innerHTML = await renderInstallationsView(); bindInstallations(v);
-				toast(t('inst.deleted'));
-			} catch (err) {
-				toast(t('inst.deleteFailed') + (err.message || t('common.unknownError')));
-			} finally {
-				// 取消或失败后按钮必须重新可用（成功时列表已重建，忙态随节点一起丢弃）。
-				if (delBtn.isConnected) delBtn.disabled = false;
-			}
-		};
 	}, { kind: 'instance', instanceId: inst.id });
 }
 
@@ -3200,6 +3173,9 @@ async function goTo(nav) {
 	if (mountDownloads) await SG.downloads.refresh(el);
 }
 SG.goTo = goTo;
+SG.openPalette = openPalette;
+SG.closePalette = closePalette;
+SG.openInspector = openInspector;
 SG.getSelectedInstanceId = () => selectedInstanceId;
 SG.selectInstance = async function (id) {
 	if (!id) return;
@@ -4153,7 +4129,9 @@ function updateShell(nav) {
  if(STATE&&STATE.instances)navigationCounts.installations=STATE.instances.length;
 	document.querySelectorAll('[data-nav-count]').forEach(e=>{const n=navigationCounts[e.dataset.navCount];e.hidden=n==null;if(n!=null)e.textContent=String(n);});
 	document.querySelectorAll('.nav-item').forEach(b => {
-		if (b.dataset.nav === nav) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
+		const on = b.dataset.nav === navParentOf(nav);
+		b.classList.toggle('active', on);
+		if (on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
 	});
 	const zh = document.getElementById('btnLangZh'), en = document.getElementById('btnLangEn');
 	if (zh) zh.setAttribute('aria-pressed', String(SG.locale === 'zh'));
@@ -4161,46 +4139,210 @@ function updateShell(nav) {
 	const version = document.getElementById('shellVersion');
 	if (version && STATE && STATE.config && STATE.config.appVersion) version.textContent = 'v' + STATE.config.appVersion;
 	const brandVersion = document.getElementById('brandVersion');
-	if (brandVersion && STATE && STATE.config && STATE.config.appVersion) brandVersion.textContent = 'v' + STATE.config.appVersion + ' · Avalonia + WebView2';
+	if (brandVersion && STATE && STATE.config && STATE.config.appVersion) brandVersion.textContent = 'v' + STATE.config.appVersion;
 }
 
-function openCommandPalette() {
+/* 命令面板 (#pgPalette) 与实例速览抽屉：条目来自统一动作注册表 / 视图表 / 设置表。 */
+const PALETTE_VIEWS = [
+	{ nav: 'installations', icon: 'layout-grid', shortcut: 'Alt+1' },
+	{ nav: 'content', icon: 'compass', shortcut: 'Alt+2' },
+	{ nav: 'playtime', icon: 'clock', shortcut: 'Alt+3' },
+	{ nav: 'skins', icon: 'gem', shortcut: 'Alt+4' },
+	{ nav: 'news', icon: 'newspaper', shortcut: 'Alt+5' },
+	{ nav: 'downloads', icon: 'download', shortcut: 'Alt+6' },
+	{ nav: 'settings', icon: 'settings', shortcut: 'Alt+7' },
+];
+const PALETTE_SETTINGS = [
+	{ target: 'set-appearance', key: 'set.appearanceSection' },
+	{ target: 'set-java', key: 'set.javaSection' },
+	{ target: 'set-download', key: 'set.downloadSection' },
+	{ target: 'set-account', key: 'set.accountSection' },
+	{ target: 'set-ai', key: 'set.aiSection' },
+	{ target: 'set-update', key: 'set.updateSection' },
+	{ target: 'set-storage', key: 'set.storageName' },
+	{ target: 'set-logs', key: 'set.logsName' },
+	{ target: 'set-advanced', key: 'set.advancedSection' },
+	{ target: 'set-quick', key: 'set.quickName' },
+];
+let paletteOpen = false, paletteReturnFocus = null, paletteEntries = [], paletteVisible = [], paletteIndex = 0, paletteHideTimer = null, paletteBusy = false;
+function prefersReducedMotion() { try { return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } }
+function paletteEls() { return { layer: document.getElementById('pgPaletteLayer'), root: document.getElementById('pgPalette') }; }
+function paletteRecentInstances() {
+	return ((STATE && Array.isArray(STATE.instances)) ? STATE.instances.slice() : [])
+		.sort((a, b) => (Number(b.lastPlayedTs) || 0) - (Number(a.lastPlayedTs) || 0)).slice(0, 5);
+}
+function buildPaletteEntries() {
+	const entries = [];
+	PALETTE_VIEWS.forEach(v => entries.push({ group: t('palette.group.views'), title: t(SHELL_PAGES[v.nav][0]), sub: '', icon: v.icon, shortcut: v.shortcut, run: () => goTo(v.nav) }));
+	paletteRecentInstances().forEach(inst => entries.push({ group: t('palette.group.recent'), instanceId: inst.id, title: inst.name, sub: `${inst.version || '—'} · ${loaderDisplayName(inst.loader)}`, icon: 'app-window', shortcut: '', run: () => { if (SG.selectInstance) SG.selectInstance(inst.id); else goTo('home'); } }));
+	const insts = (STATE && Array.isArray(STATE.instances)) ? STATE.instances : [];
+	const current = insts.find(i => i.id === selectedInstanceId) || insts[0] || null;
+	if (current) {
+		INSTANCE_ACTIONS.forEach(a => entries.push({ group: t('palette.group.instance'), instanceId: current.id, title: t(a.key), sub: current.name, icon: a.icon || 'box', shortcut: '', disabled: instanceActionDisabled(a), run: () => runInstanceAction(a.id, current, null) }));
+	}
+	PALETTE_SETTINGS.forEach(s => entries.push({ group: t('palette.group.settings'), title: t(s.key), sub: '', icon: 'settings', shortcut: '', run: async () => {
+		await goTo('settings');
+		const jump = document.querySelector(`.settings-subnav [data-settings-jump="${s.target}"]`);
+		if (jump) jump.click();
+		else document.getElementById(s.target)?.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+	} }));
+	return entries;
+}
+function renderPalette() {
+	const { root } = paletteEls(); if (!root) return;
+	const input = root.querySelector('#pgPaletteInput'); const list = root.querySelector('#pgPaletteList');
+	if (!input || !list) return;
+	const q = input.value.trim().toLowerCase();
+	paletteVisible = paletteEntries.filter(e => !q || (e.title + ' ' + (e.sub || '') + ' ' + e.group).toLowerCase().includes(q));
+	if (paletteIndex >= paletteVisible.length || paletteIndex < 0) paletteIndex = paletteVisible.length ? 0 : -1;
+	const html = []; let lastGroup = '';
+	paletteVisible.forEach((e, i) => {
+		if (e.group !== lastGroup) { html.push(`<div class="cmd-group" role="presentation">${esc(e.group)}</div>`); lastGroup = e.group; }
+		html.push(`<button type="button" class="cmd-row${i === paletteIndex ? ' selected' : ''}" role="option" id="pgPaletteOpt${i}" data-pal-index="${i}" aria-selected="${i === paletteIndex}"${e.disabled ? ' aria-disabled="true"' : ''} tabindex="-1"><span class="cmd-ico" aria-hidden="true">${SG.icons.svg(e.icon, { size: 14 })}</span><span class="cmd-row-main"><span class="cmd-row-title">${esc(e.title)}</span>${e.sub ? `<span class="cmd-row-sub">${esc(e.sub)}</span>` : ''}</span>${e.shortcut ? `<span class="kbd">${esc(e.shortcut)}</span>` : '<span class="kbd">↵</span>'}</button>`);
+	});
+	list.innerHTML = html.join('') || `<div class="cmd-empty" role="status">${esc(t('palette.empty'))}</div>`;
+	input.setAttribute('aria-activedescendant', paletteIndex >= 0 ? 'pgPaletteOpt' + paletteIndex : '');
+}
+function runPaletteIndex(i) {
+	const entry = paletteVisible[i];
+	if (!entry || entry.disabled || paletteBusy) return;
+	paletteBusy = true;
+	closePalette();
+	Promise.resolve(entry.run()).catch(e => toast((e && e.message) || String(e))).finally(() => { paletteBusy = false; });
+}
+function onPaletteKeydown(e) {
+	if (!paletteOpen || !e) return;
+	if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePalette(); return; }
+	if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+		e.preventDefault();
+		if (!paletteVisible.length) return;
+		const dir = e.key === 'ArrowDown' ? 1 : -1; let i = paletteIndex;
+		for (let n = 0; n < paletteVisible.length; n++) { i = (i + dir + paletteVisible.length) % paletteVisible.length; if (!paletteVisible[i].disabled) { paletteIndex = i; break; } }
+		renderPalette(); return;
+	}
+	if (e.key === 'Enter') { e.preventDefault(); if (paletteIndex >= 0) runPaletteIndex(paletteIndex); return; }
+	if (e.key === 'Tab') {
+		e.preventDefault();
+		const entry = paletteVisible[paletteIndex];
+		if (entry && entry.instanceId) { closePalette(); openInspector(entry.instanceId); }
+	}
+}
+function openPalette() {
+	const { layer, root } = paletteEls();
+	if (!layer || !root) return false;
 	const host = document.getElementById('modalHost');
-	// Do not replace an in-flight business dialog (diagnosis, import or confirmation).
-	if (host && !host.hidden && host.classList.contains('show')) return;
-	const entries = Object.keys(SHELL_PAGES).filter(nav => nav !== 'home').map(nav => ({name:t('shell.open') + ' · ' + t(SHELL_PAGES[nav][0]), run:()=>goTo(nav)}));
-	entries.push({name:t('home.play'),run:()=>{const i=(STATE&&STATE.instances||[]).find(x=>x.id===selectedInstanceId);if(i)doLaunch(i.id,i.name);else goTo('installations');}});
-	entries.push({name:t('set.appearanceOpen'),run:()=>openThemeStudio()});
-	entries.push({name:t('ss.menu'),run:()=>openScreenshots()});
-	entries.push({name:t('set.viewLogs'),run:()=>openLogViewer({source:selectedInstanceId?'game':'launcher',instanceId:selectedInstanceId||''})});
-	entries.push({name:t('set.openLogs'),run:()=>SG.api.openLogDirectory()});
-	entries.push({name:t('set.checkUpdate'),run:async()=>{await goTo('settings');document.getElementById('btnCheckUpdate')?.click();}});
-	openModal(`<div class="modal-title">${esc(t('shell.quick'))}</div><input class="palette-search" id="commandQuery" type="search" autocomplete="off" placeholder="${esc(t('shell.commandSearch'))}" aria-label="${esc(t('shell.commandSearch'))}"><div class="palette-results" id="commandResults"></div><p class="palette-hint">${esc(t('shell.commandHint'))}</p>`);
-	const input = document.getElementById('commandQuery'), list = document.getElementById('commandResults');
-	const draw = () => {
-		const q = input.value.trim().toLocaleLowerCase();
-		list.innerHTML = entries.map((e,i)=>({e,i})).filter(x=>x.e.name.toLocaleLowerCase().includes(q)).map(x=>`<button class="palette-item" data-command="${x.i}">${esc(x.e.name)}<small>↵</small></button>`).join('') || `<p class="ui-muted">${esc(t('shell.noCommands'))}</p>`;
-	};
-	draw(); input.oninput = draw;
-	const run = b => {if(!b)return;const entry=entries[Number(b.dataset.command)];closeModal();Promise.resolve(entry.run()).catch(e=>toast(e.message));};
-	list.onclick=e=>run(e.target.closest('[data-command]'));
-	input.onkeydown=e=>{if(e.key==='ArrowDown'){e.preventDefault();list.querySelector('button')?.focus();}else if(e.key==='Enter'){e.preventDefault();run(list.querySelector('button'));}};
-	list.onkeydown=e=>{const buttons=[...list.querySelectorAll('button')],idx=buttons.indexOf(document.activeElement);if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();buttons[(idx+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length]?.focus();}};
+	if (host && !host.hidden && host.classList.contains('show')) return false;
+	if (paletteOpen) { root.querySelector('#pgPaletteInput')?.focus(); return true; }
+	if (paletteHideTimer) { clearTimeout(paletteHideTimer); paletteHideTimer = null; }
+	paletteReturnFocus = document.activeElement;
+	paletteEntries = buildPaletteEntries();
+	paletteIndex = 0; paletteBusy = false; paletteOpen = true;
+	root.classList.add('pg-palette');
+	root.innerHTML = `<div class="pg-palette-head">${SG.icons.svg('search', { size: 16 })}<input id="pgPaletteInput" class="pg-palette-input" type="text" role="combobox" aria-expanded="true" aria-controls="pgPaletteList" aria-autocomplete="list" aria-label="${esc(t('palette.label'))}" placeholder="${esc(t('palette.placeholder'))}" autocomplete="off" spellcheck="false"><span class="kbd">Esc</span></div><div class="pg-palette-list" id="pgPaletteList" role="listbox" aria-label="${esc(t('palette.label'))}"></div><div class="cmd-foot"><span>${esc(t('palette.hint'))}</span><span>${esc(t('palette.footRight'))}</span></div>`;
+	layer.hidden = false;
+	renderPalette();
+	if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { if (paletteOpen) layer.classList.add('show'); }); else layer.classList.add('show');
+	const input = root.querySelector('#pgPaletteInput');
+	input.addEventListener('input', () => { paletteIndex = 0; renderPalette(); });
+	const list = root.querySelector('#pgPaletteList');
+	list.addEventListener('mousedown', e => { e.preventDefault(); });
+	list.addEventListener('click', e => { const row = e.target.closest('[data-pal-index]'); if (row) runPaletteIndex(Number(row.dataset.palIndex)); });
+	layer.addEventListener('keydown', onPaletteKeydown);
+	layer.addEventListener('click', onPaletteLayerClick);
 	input.focus();
+	return true;
+}
+function onPaletteLayerClick(e) { if (!paletteOpen || !e) return; if (e.target && e.target.id === 'pgPaletteLayer') closePalette(); }
+function closePalette(restore = true) {
+	const { layer, root } = paletteEls();
+	if (!paletteOpen) return false;
+	paletteOpen = false;
+	if (layer) {
+		layer.classList.remove('show');
+		layer.removeEventListener('keydown', onPaletteKeydown);
+		layer.removeEventListener('click', onPaletteLayerClick);
+	}
+	if (root) root.classList.remove('pg-palette');
+	const finish = () => { if (paletteOpen) return; if (layer) layer.hidden = true; if (root) root.innerHTML = ''; };
+	if (typeof setTimeout === 'function') {
+		if (paletteHideTimer) clearTimeout(paletteHideTimer);
+		paletteHideTimer = setTimeout(() => { paletteHideTimer = null; finish(); }, prefersReducedMotion() ? 0 : 120);
+		if (paletteHideTimer && typeof paletteHideTimer.unref === 'function') paletteHideTimer.unref();
+	} else finish();
+	if (restore) {
+		const back = paletteReturnFocus; paletteReturnFocus = null;
+		if (back && document.contains(back) && typeof back.focus === 'function') { try { back.focus(); } catch (e) { /* ignore */ } }
+	}
+	return true;
+}
+function openCommandPalette() { return openPalette(); }
+function renderInspectorHtml(inst) {
+	const mem = (((Number(inst.maxMemoryMb) || Number(STATE && STATE.config && STATE.config.maxMemoryMb) || 4096) / 1024)).toFixed(1).replace(/\.0$/, '');
+	const sub = `Minecraft ${esc(inst.version || '—')} · ${esc(loaderDisplayName(inst.loader))} · ${mem} GB`;
+	const dir = inst.gameDir || inst.gameDirectory || '—';
+	const play = `${fmtPlayTime(inst.totalPlaySeconds || 0)} · ${Number(inst.playCount) || 0}`;
+	const acts = ['settings', 'logs', 'screenshots', 'mods', 'packs', 'diagnose', 'bisect', 'recovery'].map(id => {
+		const a = INSTANCE_ACTIONS.find(x => x.id === id);
+		return `<button type="button" class="ins-act" data-inspector-action="${id}">${SG.icons.svg((a && a.icon) || 'box', { size: 14 })}<span>${esc(t(a ? a.key : id))}</span></button>`;
+	}).join('');
+	return `		<div class="ins-head"><span class="ins-badge" aria-hidden="true">${esc(String(inst.name || '?').trim().slice(0, 1).toUpperCase() || '?')}</span><div class="ins-head-main"><h2 class="ins-title" id="inspectorTitle">${esc(inst.name || t('inst.defaultLabel'))}</h2><div class="ins-sub">${sub}</div></div><span class="ins-chip">${esc(t('inspector.ready'))}</span><button class="ins-close" id="inspectorClose" type="button" aria-label="${esc(t('common.close'))}">${SG.icons.svg('x', { size: 14 })}</button></div>
+		<div class="ins-body">
+			<div class="ins-alert" id="inspectorUpdateAlert" role="status" hidden><span id="inspectorUpdateText"></span><button class="btn-tint" id="inspectorViewMods" type="button">${esc(t('inst.manageMods'))}</button></div>
+			<section class="ins-sec" aria-labelledby="inspectorInfoTitle"><h3 class="ins-sec-title" id="inspectorInfoTitle">${esc(t('inspector.info'))}</h3>
+				<div class="ins-kv"><span>${esc(t('inspector.version'))}</span><code>${esc(inst.version || '—')} · ${esc(loaderDisplayName(inst.loader))}</code></div>
+				<div class="ins-kv"><span>${esc(t('inspector.dir'))}</span><code title="${esc(dir)}">${esc(dir)}</code></div>
+				<div class="ins-kv"><span>${esc(t('inspector.lastPlayed'))}</span><code>${esc(inst.lastPlayed || t('inst.neverPlayed'))}</code></div>
+				<div class="ins-kv"><span>${esc(t('inspector.play'))}</span><code>${esc(play)}</code></div>
+			</section>
+			<section class="ins-sec" aria-labelledby="inspectorActionsTitle"><h3 class="ins-sec-title" id="inspectorActionsTitle">${esc(t('inspector.actions'))}</h3><div class="ins-grid-acts">${acts}</div></section>
+		</div>
+		<div class="ins-foot"><button class="ui-button btn-danger-ghost" id="inspectorDelete" type="button" data-menu-action="delete">${SG.icons.svg('trash-2', { size: 14 })}<span>${esc(t('inspector.delete'))}</span></button><button class="ui-button btn-pri" id="inspectorSave" type="button" data-menu-action="settings">${esc(t('inspector.save'))}</button></div>`;
+}
+function openInspector(instanceOrId) {
+	if (paletteOpen) closePalette();
+	const id = typeof instanceOrId === 'string' ? instanceOrId : (instanceOrId && instanceOrId.id);
+	const list = (STATE && Array.isArray(STATE.instances)) ? STATE.instances : [];
+	const inst = list.find(i => i.id === id) || (instanceOrId && typeof instanceOrId === 'object' ? instanceOrId : null);
+	if (!inst) { toast(t('iset.notFound')); return null; }
+	const host = openModal(renderInspectorHtml(inst));
+	if (!host) return null;
+	host.querySelector('.modal')?.classList.add('pg-inspector');
+	host.dataset.drawer = 'true';
+	host.dataset.inspector = 'true';
+	host.setAttribute('aria-label', t('inspector.title'));
+	host.querySelector('#inspectorClose')?.addEventListener('click', closeModal);
+	host.querySelector('#inspectorDelete')?.addEventListener('click', () => { void runInstanceAction('delete', inst, null); });
+	host.querySelector('#inspectorSave')?.addEventListener('click', () => { closeModal(); void runInstanceAction('settings', inst, null); });
+	host.querySelector('#inspectorViewMods')?.addEventListener('click', () => { closeModal(); void runInstanceAction('mods', inst, null); });
+	host.querySelectorAll('[data-inspector-action]').forEach(btn => btn.addEventListener('click', () => { const actionId = btn.dataset.inspectorAction; closeModal(); void runInstanceAction(actionId, inst, null); }));
+	if (SG.api && typeof SG.api.getModUpdates === 'function') {
+		SG.api.getModUpdates(inst.id).then(data => {
+			const n = (data && data.candidates || []).length;
+			const alert = host.querySelector('#inspectorUpdateAlert');
+			if (alert && n > 0) { const txt = host.querySelector('#inspectorUpdateText'); if (txt) txt.textContent = `${t('inspector.updates')} (${n})`; alert.hidden = false; }
+		}).catch(() => {});
+	}
+	return host;
 }
 
 function wireRedesignedShell() {
-	document.getElementById('btnQuickOpen')?.addEventListener('click',openCommandPalette);
+	document.getElementById('btnQuickOpen')?.addEventListener('click', () => openPalette());
 	document.getElementById('btnProfile')?.addEventListener('click', openAccountSwitcherSafe);
 	document.getElementById('btnLangZh')?.addEventListener('click',()=>SG.setLocale('zh'));
 	document.getElementById('btnLangEn')?.addEventListener('click',()=>SG.setLocale('en'));
-	document.getElementById('btnRefreshView')?.addEventListener('click',async e=>{
-		if(e.currentTarget.disabled)return;
-		const b=e.currentTarget,nav=currentView||'home',startedSeq=navSeq;b.disabled=true;
-		try {await loadState(true);await loadAccounts(true);refreshSidebarAccount();if(startedSeq!==navSeq)return;invalidate(nav);await goTo(nav);}
-		catch(err){toast(t('common.loadFailed')+(err.message||''));}finally{b.disabled=false;}
+	document.addEventListener('keydown', e => {
+		if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+			e.preventDefault();
+			if (paletteOpen) closePalette(); else openPalette();
+			return;
+		}
+		if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && /^[1-7]$/.test(e.key || '')) {
+			const host = document.getElementById('modalHost');
+			if (host && !host.hidden && host.classList.contains('show')) return;
+			const nav = PALETTE_VIEWS[Number(e.key) - 1]?.nav;
+			if (nav) { e.preventDefault(); closePalette(false); goTo(nav); }
+		}
 	});
-	document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openCommandPalette();}});
 }
 
 /* ================================================================ */
@@ -5294,6 +5436,12 @@ SG.__test__ = {
 	openInstanceMenu,
 	openInstanceMenuById,
 	closeMenuPanel,
+	openPalette,
+	closePalette,
+	openInspector,
+	INSTANCE_ACTIONS,
+	isPaletteOpen() { return paletteOpen; },
+	getPaletteEntries() { return paletteEntries.map(e => ({ group: e.group, title: e.title, disabled: !!e.disabled, instanceId: e.instanceId || '' })); },
 	openScreenshots,
 	// N09-09 补充（游戏退出显式提示）：判定与文案是纯逻辑，直测防字错；
 	// 观察窗口生命周期供行为测试驱动。生产路径不引用 SG.__test__。

@@ -2,30 +2,7 @@
 'use strict';
 if (!root || !root.SG) return;
 const SG = root.SG;
-/* ================================================================
-   content.js —— Content 资源库视图（M1-3 第三步收尾）
-   ================================================================
-   协议与 news / downloads / skins 一致：IIFE + SG.content + __wire 单向注入 +
-   core 纯函数面 + module.exports。launcher.js 保留 renderContent()/bindContent(el)
-   两个薄委托，VIEWS 路由表与 SG.__test__ 的入口名不变。
-
-   ★ 本视图与前面三个最大的不同：**它的生命周期状态由 launcher 持有。**
-     contentPageGen 与 contentDebTimer 的**唯一写者**是 goTo（导航核心）：
-       - 进入 content 时 goTo 把 contentPageGen 设为本次 navSeq；
-       - 切走 content 时 goTo 把它设为 -1 并清掉 debounce 定时器；
-     content 视图只是这两个状态的**读者**，用它们做代际校验（"我这次渲染是否已过期"）。
-
-     因此这里**不把它们搬进本文件**。若搬进来，goTo 就得反过来 import 视图模块的
-     内部变量，形成导航核心 ← 视图模块的反向依赖。正确做法是：
-     状态留在 launcher（所有者不变），本文件通过注入了四个访问器读写：
-       pageGen()        → 读当前 pageGen（-1 表示已离页）
-       setPageGen(n)    → 写（仅 retryLoadStateAndRefresh 需要写回 -1 的场景不用，保持只读）
-       clearDebounce()  → 清 debounce 定时器（goTo 也用同一个）
-       setDebounce(t)   → 挂 debounce 定时器
-     本文件只对 pageGen 做**读**；写仍然只发生在 launcher。
-
-   其余注入项：STATE 读取、loadState、selectedInstanceId、stateLoadFailedLast、toast。
-   ================================================================ */
+/* content.js — 资源库视图（M1-3 拆分；注入面与 pageGen/搜索代际见 wire） */
 
 /* 分类表：与 launcher 的 CONTENT_CATS 保持逐项一致（拆分前是同一个常量）。
    放在本文件是安全的：它只被 content 视图使用。 */

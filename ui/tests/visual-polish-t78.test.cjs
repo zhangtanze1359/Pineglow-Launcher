@@ -102,7 +102,7 @@ test('T-78-3: F 图标统一 1.6 线宽（icons.js + 导航 SVG + 激活态填�
 	assert.match(out, /stroke-width="1\.6"/, 'SG.icons.svg 默认线宽必须为 1.6');
 
 	const css = fs.readFileSync(path.join(UI_DIR, 'css/visual-overlay.css'), 'utf8');
-	assert.match(css, /\.pg-side \.nav-item\.active \.nav-ico svg[\s\S]*?fill:\s*color-mix\(/, '侧栏激活图标应具备填充态');
+	assert.match(css, /\.title-bar \.nav-pills \.nav-item\.active \.nav-ico svg[\s\S]*?fill:\s*color-mix\(/, '顶栏激活导航图标应具备填充态');
 	assert.match(css, /stroke-width:\s*1\.6;/);
 });
 

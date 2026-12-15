@@ -200,7 +200,7 @@ test('MR04 static scan: 新版 Mod 抽屉使用独立行内确认入口', () => 
 
 test('MR04 static scan: launcher.js 提供恢复区面板，且渲染与恢复都走 api', () => {
 	assert.ok(LAUNCHER_JS.includes('async function openRecoveryPanel('), '必须存在 openRecoveryPanel');
-	assert.ok(LAUNCHER_JS.includes("id=\"mRecovery\""), '实例菜单必须有恢复区入口');
+	assert.ok(LAUNCHER_JS.includes("menuId: 'mRecovery'"), '实例菜单必须有恢复区入口（动作注册表）');
 	assert.ok(LAUNCHER_JS.includes('openRecoveryPanel(inst)'), '入口必须打开面板');
 
 	const start = LAUNCHER_JS.indexOf('async function openRecoveryPanel(');

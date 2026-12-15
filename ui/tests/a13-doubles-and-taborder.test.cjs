@@ -107,7 +107,7 @@ test('A13-②：侧栏七项导航的 Tab 顺序', () => {
 	], '侧栏导航的 Tab 顺序变了 —— 请同步更新本清单与可访问性说明');
 });
 
-test('A13-②：静态 chrome 的可聚焦元素顺序（跳转链接 → 窗口控制 → 侧栏 → 语言切换）', () => {
+test('A13-②：静态 chrome 的可聚焦元素顺序（跳转链接 → 顶栏导航/动作/窗口控制 → 侧栏 → 语言切换）', () => {
 	const html = fs.readFileSync(htmlPath, 'utf8');
 	const seq = staticFocusables(html).map(e => {
 		if (e.cls.includes('skip-link')) return 'skip-link';
@@ -116,9 +116,13 @@ test('A13-②：静态 chrome 的可聚焦元素顺序（跳转链接 → 窗口
 		return e.tag + ':' + e.cls.split(/\s+/)[0];
 	});
 
-	// 前 4 项：跳转链接、最小化、最大化、关闭（窗口控制属于顶栏，排在侧栏之前）
-	assert.deepStrictEqual(seq.slice(0, 4), ['skip-link', 'btnMinimize', 'btnMaximize', 'btnClose'],
-		'静态 chrome 的前四个可聚焦元素应是：跳转链接 → 最小化 → 最大化 → 关闭');
+	// v1.5 顶栏：跳转链接 → 7 项主导航 → 折叠/命令触发/图标/账户/窗口控制（全部排在侧栏之前）
+	assert.deepStrictEqual(seq.slice(0, 17), [
+		'skip-link',
+		'nav:installations', 'nav:content', 'nav:playtime', 'nav:skins', 'nav:news', 'nav:downloads', 'nav:settings',
+		'btnMenu', 'btnQuickOpen', 'btnSound', 'btnRecoverArea', 'btnOpenFolder', 'btnProfile',
+		'btnMinimize', 'btnMaximize', 'btnClose',
+	], '静态 chrome 前 17 项应是：跳转链接 → 7 项顶栏导航 → 顶栏动作/账户 → 窗口控制');
 
 	// 语言切换必须存在且在侧栏之后
 	const langIdx = seq.indexOf('btnLangZh');
@@ -126,11 +130,12 @@ test('A13-②：静态 chrome 的可聚焦元素顺序（跳转链接 → 窗口
 	assert.ok(langIdx > seq.indexOf('nav:installations'), '语言切换应排在侧栏之后（与 index.html 的文档顺序一致）');
 	assert.ok(seq.indexOf('btnLangEn') > langIdx, '英文按钮紧随中文按钮');
 	assert.ok(seq.indexOf('btnProfile') > seq.indexOf('nav:installations'), '账户入口在导航之后（侧栏页脚）');
-	assert.ok(seq.indexOf('btnQuickOpen') < seq.indexOf('nav:installations'), '快速操作在实例列表之后、导航之前');
+	assert.ok(seq.indexOf('btnQuickOpen') > seq.indexOf('nav:settings'), '快速操作触发位于顶栏导航之后');
 	assert.ok(seq.indexOf('sidebarSplitter') > seq.indexOf('btnLangEn'), '侧栏拖拽手柄排在侧栏之后');
 
 	// 完整性：静态可聚焦元素共 29 个（含侧栏实例搜索/筛选/添加与顶栏折叠菜单、内容面板容器）
 	assert.strictEqual(staticFocusables(html).length, 29,
 		'新版静态可聚焦元素数量变了（记录值 29）：' + JSON.stringify(seq));
-	assert.ok(!seq.includes('btnNavMore'), '侧栏已改为七项结构，不应再有「更多」折叠按钮');
+	assert.ok(!seq.includes('btnNavMore'), '顶栏已改为七项结构，不应再有「更多」折叠按钮');
+	assert.ok(seq.indexOf('contentPanel') === seq.length - 1, '内容面板跳转目标必须是最后一个静态可聚焦元素');
 });

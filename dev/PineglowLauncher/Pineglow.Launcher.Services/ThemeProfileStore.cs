@@ -183,14 +183,14 @@ internal static class ThemeProfileStore
 	/// 缺失语义色回退到 <see cref="DefaultTokens"/>。
 	/// </summary>
 	/// <summary>
-	/// 把 8 个语义色派生成运行时 token 全量映射（72 键）。
+	/// 把 8 个语义色派生成运行时 token 全量映射（88 键）。
 	///
 	/// <para>
 	/// T-70：公式与键集与前端 <c>derivePreviewTokens</c>（ui/js/theme-studio.js）逐项对齐，
 	/// 以前端预览为公式真值源。先前版本只输出 19 键（含零消费的 --input-bg/--log-bg 死键），
 	/// 导致应用/冷启时高频 token（--hair/--fg/--hair2/--accent-t/--input 等）弹回默认。
-	/// 白名单共 76 键；其中 4 个 --pg-theme-bg-* 由前端 buildOverrideCss 在应用时补齐
-	/// （带 token 的背景 URL），故后端输出其余 72 键，与前端无背景预览逐字一致。
+	/// v1.5 白名单共 92 键；其中 4 个 --pg-theme-bg-* 由前端 buildOverrideCss 在应用时补齐
+	/// （带 token 的背景 URL），故后端输出其余 88 键，与前端无背景预览逐字一致。
 	/// 每键缺失/非法时回退前端 DEFAULT_SEMANTIC_TOKENS（逐键正则校验，同前端）。
 	/// </para>
 	/// </summary>
@@ -226,20 +226,24 @@ internal static class ThemeProfileStore
 		string danger = Get("danger");
 
 		string inkOnAccent = InkOnAccent(accent);
+		(int R, int G, int B) bgRgb = ParseRgb(bg);
+		bool isLightTheme = RelativeLuminance(bgRgb.R, bgRgb.G, bgRgb.B) > 0.5;
+		string hair2 = MixHex(border, "#ffffff", 0.12);
+		string moonGold = MixHex(accent, "#f6e7bd", 0.24);
 
 		return new Dictionary<string, string>(StringComparer.Ordinal)
 		{
 			["--bg"] = bg,
 			["--base"] = bg,
-			["--side"] = MixHex(bg, "#000000", 0.14),
-			["--sidebar-bg"] = MixHex(bg, "#000000", 0.14),
+			["--side"] = isLightTheme ? MixHex(bg, text, 0.04) : MixHex(bg, text, 0.02),
+			["--sidebar-bg"] = isLightTheme ? MixHex(bg, text, 0.04) : MixHex(bg, text, 0.02),
 			["--surface"] = surface,
 			["--band"] = surface,
-			["--card"] = surface,
+			["--card"] = isLightTheme ? surface : MixHex(surface, accent, 0.03),
 			["--card-2"] = surface2,
 			["--band2"] = surface2,
 			["--surface-ink"] = MixHex(bg, "#000000", 0.28),
-			["--input"] = MixHex(bg, surface, 0.35),
+			["--input"] = isLightTheme ? MixHex(bg, text, 0.03) : MixHex(bg, surface, 0.35),
 			["--input2"] = MixHex(bg, "#000000", 0.18),
 			["--log"] = MixHex(bg, "#000000", 0.24),
 			["--overlay"] = MixHex(bg, surface, 0.85),
@@ -263,7 +267,9 @@ internal static class ThemeProfileStore
 			["--hairline"] = border,
 			["--line"] = border,
 			["--hair"] = border,
-			["--hair2"] = MixHex(border, "#ffffff", 0.12),
+			["--hair2"] = hair2,
+			["--hair-2"] = hair2,
+			["--hair-soft"] = HexAlpha(border, 0.05),
 			["--border-strong"] = MixHex(border, "#ffffff", 0.26),
 			["--fg"] = text,
 			["--text"] = text,
@@ -284,7 +290,7 @@ internal static class ThemeProfileStore
 			["--accent-deep2"] = MixHex(accent, "#000000", 0.56),
 			["--accent-tint"] = HexAlpha(accent, 0.14),
 			["--accent-dim"] = HexAlpha(accent, 0.12),
-			["--accent-border"] = HexAlpha(accent, 0.34),
+			["--accent-border"] = HexAlpha(accent, 0.32),
 			["--accent-border-strong"] = HexAlpha(accent, 0.56),
 			["--accent-ring"] = HexAlpha(accent, 0.18),
 			["--focus-ring"] = HexAlpha(accent, 0.20),
@@ -293,12 +299,26 @@ internal static class ThemeProfileStore
 			["--green-dark"] = MixHex(accent, "#000000", 0.36),
 			["--ink"] = inkOnAccent,
 			["--ink-on-green"] = inkOnAccent,
+			["--moon-gold"] = moonGold,
+			["--moon-gold-soft"] = HexAlpha(moonGold, 0.12),
+			["--moon-gold-border"] = HexAlpha(moonGold, 0.32),
+			["--loader-fabric"] = "#6c9eff",
+			["--loader-forge"] = "#e39a6b",
+			["--loader-neoforge"] = "#c084fc",
+			["--loader-quilt"] = "#f0a6ca",
+			["--loader-vanilla"] = "#9aaea8",
 			["--bg-glow-mint"] = HexAlpha(accent, 0.065),
 			["--hero-glow-1"] = HexAlpha(accent, 0.24),
 			["--danger"] = danger,
-			["--danger-soft"] = HexAlpha(danger, 0.10),
+			["--danger-soft"] = HexAlpha(danger, 0.12),
 			["--danger-border"] = HexAlpha(danger, 0.38),
 			["--danger-t"] = MixHex(danger, "#ffffff", 0.20),
+			["--warn"] = "#f5b95b",
+			["--warn-soft"] = HexAlpha("#f5b95b", 0.12),
+			["--warn-border"] = HexAlpha("#f5b95b", 0.34),
+			["--glass-subtle-base"] = HexAlpha(bg, 0.78),
+			["--glass-standard-base"] = HexAlpha(surface, 0.84),
+			["--glass-elevated-base"] = HexAlpha(surface, 0.88),
 			["--scrim"] = HexAlpha(bg, 0.72),
 			["--hero-shade"] = HexAlpha(bg, 0.80),
 		};
@@ -308,25 +328,25 @@ internal static class ThemeProfileStore
 	internal static Dictionary<string, string> DefaultTokens() => new Dictionary<string, string>(StringComparer.Ordinal)
 	{
 		["accent"] = "#4dd8a8",
-		["bg"] = "#0a0f0f",
-		["surface"] = "#121a19",
-		["surface2"] = "#172120",
+		["bg"] = "#080d0d",
+		["surface"] = "#111918",
+		["surface2"] = "#182422",
 		["border"] = "#25302e",
 		["text"] = "#f1f6f4",
-		["muted"] = "#849a93",
+		["muted"] = "#7f958e",
 		["danger"] = "#ff7b91",
 	};
 
 	/// <summary>浅色主题默认 8 语义色（与前端 DEFAULT_LIGHT_SEMANTIC_TOKENS 逐字一致，T-95）。</summary>
 	internal static Dictionary<string, string> DefaultLightTokens() => new Dictionary<string, string>(StringComparer.Ordinal)
 	{
-		["accent"] = "#0f9f75",
-		["bg"] = "#f4f7f6",
+		["accent"] = "#0f9b6e",
+		["bg"] = "#f3f7f5",
 		["surface"] = "#ffffff",
-		["surface2"] = "#ebf1ef",
+		["surface2"] = "#f6faf8",
 		["border"] = "#cbd8d4",
-		["text"] = "#10211d",
-		["muted"] = "#556e67",
+		["text"] = "#10201b",
+		["muted"] = "#5e7870",
 		["danger"] = "#d93855",
 	};
 
@@ -352,12 +372,31 @@ internal static class ThemeProfileStore
 		return $"rgba({r}, {g}, {b}, {a.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)})";
 	}
 
-	/// <summary>accent 上的文字色（与前端 inkOnAccent 一致）：亮度 &gt; 0.35 用深字，否则浅字。</summary>
+	/// <summary>accent 上的文字色（与前端 pickAccessibleInk 逐字对齐：比较深/浅两候选的对比度，取更高者）。</summary>
 	internal static string InkOnAccent(string accent)
 	{
-		return TryParse(accent, out int r, out int g, out int b) && RelativeLuminance(r, g, b) > 0.35
-			? "#061510"
-			: "#f5faf7";
+		if (!TryParse(accent, out int r, out int g, out int b)) return "#061510";
+		double dark = ContrastRatio(accent, "#061510");
+		double light = ContrastRatio(accent, "#f5faf7");
+		return dark >= light ? "#061510" : "#f5faf7";
+	}
+
+	internal static (int R, int G, int B) ParseRgb(string hex)
+	{
+		TryParse(hex, out int r, out int g, out int b);
+		return (r, g, b);
+	}
+
+	internal static double ContrastRatio(string a, string b)
+	{
+		if (!TryParse(a, out _, out _, out _) || !TryParse(b, out _, out _, out _)) return 21;
+		(int R, int G, int B) ar = ParseRgb(a);
+		(int R, int G, int B) br = ParseRgb(b);
+		double la = RelativeLuminance(ar.R, ar.G, ar.B);
+		double lb = RelativeLuminance(br.R, br.G, br.B);
+		double lighter = Math.Max(la, lb);
+		double darker = Math.Min(la, lb);
+		return (lighter + 0.05) / (darker + 0.05);
 	}
 
 	internal static double RelativeLuminance(int r, int g, int b)

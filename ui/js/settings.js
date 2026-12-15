@@ -47,33 +47,7 @@ SG.glass = {
 		return glassEnabled;
 	},
 };
-/* ================================================================
-   settings.js —— Settings 设置页（M1-3 第三步最后一个视图）
-   ================================================================
-   协议与 news / downloads / skins / content 一致：IIFE + SG.settings + __wire 单向注入 +
-   core 纯函数面 + module.exports。launcher.js 保留 renderSettings()/bindSettings(el)
-   两个薄委托，VIEWS 路由表与 SG.__test__ 的入口名不变。
-
-   ★ 本视图与 content 的对比：
-     - content 把 pageGen 生命周期**留在 launcher**（goTo 是唯一写者）；
-     - settings 没有任何导航级状态，它的全部状态都是 **STATE.config 的属性**，
-       所以这里注入的是 getState() 取值函数，读写都经由它。
-       STATE 本身是对象引用，`STATE.config.x = v` 与 `D.getState().config.x = v`
-       作用在同一对象上——本轮的所有写入型改写都依赖这一点。
-
-   ★ 整页重渲染（rerenderInPlace）：
-     设置里有 6 处"改完之后整页刷新"（内存/自动内存/Java 路径/账户切换/微软登录成功/
-     皮肤刷新）。拆分前它们写的是
-         const v = document.getElementById('view-settings');
-         v.innerHTML = await renderSettings(); bindSettings(v);
-     这属于本模块自递归，不该经由 launcher。抽成本文件的 rerenderInPlace()。
-
-   ★ 未拆的部分：
-     `/* ---- Settings 更新区 ---- * /`（updateMonitor / addUpdateBindings /
-     renderUpdateNotice / pollUpdateProgress / wireWindowControls / refreshSidebarAccount /
-     wireNav）是独立子系统，被 init 与全局 UI 使用，**留在 launcher.js**。
-     本文件通过 __wire 拿到 addUpdateBindings 与 refreshSidebarAccount 两个入口。
-   ================================================================ */
+/* settings.js — 设置视图（M1-3 拆分；依赖经 wire 注入，读写 STATE.config） */
 
 /* ---------------- 注入的依赖上下文（一个对象，而不是 11 个可变 no-op） ----------------
  * 以前每个协作者都是模块级 `let _x = () => {}`，wire() 只覆盖传进来的那几个：

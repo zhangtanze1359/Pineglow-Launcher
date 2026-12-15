@@ -59,6 +59,7 @@ node ui/tests/ui-icons-guard.test.cjs
 node ui/tests/ui-revision-finish.test.cjs
 node ui/tests/ui-visual-contract.test.cjs
 node ui/tests/v15-components-states.test.cjs
+node ui/tests/v15-shell-palette-inspector.test.cjs
 node ui/tests/save-recovery-ui.test.cjs
 node ui/tests/prelaunch-guide.test.cjs
 node ui/tests/playtime.test.cjs
@@ -85,4 +86,3 @@ project dev/PineglowLauncher.Tests/Pineglow.Launcher.Tests.csproj
 #   dev/PineglowLauncher.Tests/JavaDiscoveryTimingTests.cs        （候选枚举与逐项版本探测的耗时分离）
 #   dev/PineglowLauncher.Tests/JavaLocatorProcessTests.cs         （真实子进程夹具：慢/灌满管道/退出码/取消）
 #   dev/PineglowLauncher.Tests/JavaProbe/                         （夹具 exe，非测试项目，故无 project 行）
-

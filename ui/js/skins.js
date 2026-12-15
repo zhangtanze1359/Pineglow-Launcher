@@ -2,26 +2,7 @@
 'use strict';
 if (!root || !root.SG) return;
 const SG = root.SG;
-/* ================================================================
-   skins.js —— Skins 视图（M1-3 第三步后段）
-   ================================================================
-   协议与 news.js / downloads.js 一致：IIFE + SG.skins + __wire 单向注入 +
-   core 纯函数面 + module.exports。launcher.js 保留 renderSkins()/bindSkins(el)
-   两个薄委托，VIEWS 路由表与 SG.__test__ 的入口名不变。
-
-   与 downloads 的差别（为什么这里要注入更多东西）：
-     皮肤的渲染依赖账户列表（ACCOUNTS，由 launcher 的 loadAccounts 维护），
-     应用皮肤后要 loadAccounts(true) + invalidate('skins') + goTo('skins')，
-     所以需要注入：accounts 读取、loadAccounts、invalidate、goTo、toast。
-     这些都是**单向注入**，本文件不反向写 launcher 的状态。
-
-   activeSkinViewer 的所有权（本步的明确决定）：
-     它是 3D 视图实例，**只有 skins 视图会创建/销毁它**。拆分前 launcher.js 里
-     有三处碰它：goTo 切走时 dispose、invalidate('skins') 时 dispose、bindSkins 内
-     重建时 dispose。前两处是"外部要求销毁"，因此改为由本模块**导出 dispose()**，
-     launcher 侧只调用 SG.skins.dispose()，不再持有该变量本身。
-     这样 activeSkinViewer 的生命周期完全落在本文件内，不会出现两份真相。
-*/
+/* skins.js — 皮肤视图（M1-3 拆分；3D 视图只在本模块创建/销毁） */
 let _toast = () => {};
 let _currentView = () => null;
 let _accounts = () => [];

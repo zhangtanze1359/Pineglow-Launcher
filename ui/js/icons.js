@@ -1,14 +1,4 @@
-/* ============================================================================
-   松光启动器 · 本地 Lucide UI 图标子集（T-71 / T-67 §4）
-   ----------------------------------------------------------------------------
-   - 单一权威图标源：仅收录本项目实际使用的 Lucide UI 图标子集（零 CDN、零外联、
-     随 EmbeddedResource 离线打入单文件 EXE）。
-   - 领域插画（skin-visuals.js 像素 Steve、settings.js mock 披风、pine-forest*.svg）
-     不属于 UI 图标，保留在各自模块。
-   - 严禁混用第二套图标库（Heroicons / Phosphor / FontAwesome / Iconify 等）。
-   - License: Lucide Icons are licensed under the ISC License
-     (https://lucide.dev/license, Copyright (c) Lucide Contributors).
-   ============================================================================ */
+/* icons.js — 本地 Lucide 子集（Lucide ISC License；唯一图标源；禁止混用第二套图标库/外链 CDN） */
 (function (root) {
 	'use strict';
 	if (!root) return;

@@ -76,7 +76,7 @@ test('新建配置：版本分组 + 模组加载器选择', () => {
 	assert.match(src, /optgroup label="\$\{esc\(t\('inst.snapshotGroup'\)\)\}/, '快照分组');
 	assert.match(src, /id="mLoaderType"/, '模组预设必须能选加载器');
 	assert.match(src, /SG\.api\.installLoader/, '创建后要真的安装加载器');
-	assert.match(src, /id="mLoader"/, '实例菜单必须有安装加载器入口');
+	assert.match(src, /menuId: 'mLoader'/, '实例菜单必须有安装加载器入口（动作注册表）');
 });
 
 test('Mod 更新弹窗：逐项勾选 + 变更日志', () => {

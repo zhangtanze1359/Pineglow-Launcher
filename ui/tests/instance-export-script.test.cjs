@@ -159,7 +159,7 @@ test('T-26: live 模式 409 必须抛错并带回后端 code 与文案', async (
 /* ============== C. 静态接线 ============== */
 
 test('T-26: 实例菜单有导出入口，在线账号置灰并给出原因', () => {
-	assert.ok(LAUNCHER_JS.includes('id="mExportScript"'), '实例菜单必须有 mExportScript 入口');
+	assert.ok(LAUNCHER_JS.includes("menuId: 'mExportScript'"), '实例菜单必须有 mExportScript 入口（动作注册表）');
 	assert.ok(LAUNCHER_JS.includes('exportScriptAvailability'), '必须有账号模式的纯判定');
 	assert.ok(LAUNCHER_JS.includes('inst.exportScriptOnline'), '必须显示在线账号不可用的原因');
 	assert.ok(LAUNCHER_JS.includes('disabled aria-disabled="true"'), '在线账号必须渲染为 disabled');

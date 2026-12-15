@@ -14,7 +14,7 @@ using Xunit;
 namespace Pineglow.Launcher.Tests;
 
 /// <summary>
-/// T-95 主题二期：pair/v2 模型校验、浅色派生（72 键、浅色默认回退）、
+/// T-95 主题二期：pair/v2 模型校验、浅色派生（v1.5 起 88 键、浅色默认回退）、
 /// create/update pair 与 single 兼容、apply 的 variant 切换与持久化、
 /// .pgtheme 导出（attachment）与严格导入（json/schema/tokens/quota 错误码 + 零落盘）。
 /// </summary>
@@ -160,23 +160,23 @@ public sealed class ThemePhase2Tests : IAsyncLifetime
 	}
 
 	[Fact]
-	public void Store_DeriveLightTokens_72Keys_SameShapeAsDark_WithLightFallbacks()
+	public void Store_DeriveLightTokens_88Keys_SameShapeAsDark_WithLightFallbacks()
 	{
 		Dictionary<string, string> dark = ThemeProfileStore.DeriveTokens(Dark());
 		Dictionary<string, string> light = ThemeProfileStore.DeriveLightTokens(Light());
 
-		Assert.Equal(72, dark.Count);
-		Assert.Equal(72, light.Count);
+		Assert.Equal(88, dark.Count);
+		Assert.Equal(88, light.Count);
 		Assert.Equal(dark.Keys.OrderBy(k => k), light.Keys.OrderBy(k => k));
-		Assert.Equal("#f4f7f6", light["--bg"]);
-		Assert.Equal("#0f9f75", light["--accent"]);
-		Assert.Equal("#10211d", light["--fg"]);
-		Assert.Equal("#556e67", light["--muted"]);
+		Assert.Equal("#f3f7f5", light["--bg"]);
+		Assert.Equal("#0f9b6e", light["--accent"]);
+		Assert.Equal("#10201b", light["--fg"]);
+		Assert.Equal("#5e7870", light["--muted"]);
 
 		// 缺失/非法语义色回退到浅色默认表（不是深色）
 		Dictionary<string, string> partial = ThemeProfileStore.DeriveLightTokens(new Dictionary<string, string> { ["accent"] = "#ff0000" });
 		Assert.Equal("#ff0000", partial["--accent"]);
-		Assert.Equal("#f4f7f6", partial["--bg"]);
+		Assert.Equal("#f3f7f5", partial["--bg"]);
 		Assert.Equal("#ffffff", partial["--surface"]);
 	}
 
@@ -190,7 +190,7 @@ public sealed class ThemePhase2Tests : IAsyncLifetime
 		Assert.Equal(2, profile.GetProperty("schemaVersion").GetInt32());
 		Assert.Equal("light", profile.GetProperty("activeVariant").GetString());
 		Assert.Equal(8, profile.GetProperty("lightTokens").EnumerateObject().Count());
-		Assert.Equal("#f4f7f6", profile.GetProperty("lightTokens").GetProperty("bg").GetString());
+		Assert.Equal("#f3f7f5", profile.GetProperty("lightTokens").GetProperty("bg").GetString());
 
 		var (singleStatus, singleBody) = await _harness.SendAsync(HttpMethod.Post, "/api/theme/profiles", new
 		{
@@ -328,8 +328,8 @@ public sealed class ThemePhase2Tests : IAsyncLifetime
 			JsonElement r = d.RootElement;
 			Assert.Equal("light", r.GetProperty("variant").GetString());
 			JsonElement tokens = r.GetProperty("tokens");
-			Assert.Equal(72, tokens.EnumerateObject().Count());
-			Assert.Equal("#f4f7f6", tokens.GetProperty("--bg").GetString());
+			Assert.Equal(88, tokens.EnumerateObject().Count());
+			Assert.Equal("#f3f7f5", tokens.GetProperty("--bg").GetString());
 		}
 
 		// variant=dark → 派生深色色板，并持久化为 activeVariant
@@ -339,7 +339,7 @@ public sealed class ThemePhase2Tests : IAsyncLifetime
 		{
 			JsonElement r = d.RootElement;
 			Assert.Equal("dark", r.GetProperty("variant").GetString());
-			Assert.Equal("#0a0f0f", r.GetProperty("tokens").GetProperty("--bg").GetString());
+			Assert.Equal("#080d0d", r.GetProperty("tokens").GetProperty("--bg").GetString());
 		}
 
 		// 再不带 variant → 记住 dark
@@ -378,7 +378,7 @@ public sealed class ThemePhase2Tests : IAsyncLifetime
 		using (JsonDocument d = JsonDocument.Parse(b1))
 		{
 			Assert.Equal("dark", d.RootElement.GetProperty("variant").GetString());
-			Assert.Equal("#0a0f0f", d.RootElement.GetProperty("tokens").GetProperty("--bg").GetString());
+			Assert.Equal("#080d0d", d.RootElement.GetProperty("tokens").GetProperty("--bg").GetString());
 		}
 
 		var (s2, b2) = await _harness.SendAsync(HttpMethod.Post, "/api/theme/apply", new { profileId = "" });
@@ -386,7 +386,7 @@ public sealed class ThemePhase2Tests : IAsyncLifetime
 		using (JsonDocument d = JsonDocument.Parse(b2))
 		{
 			Assert.Equal("dark", d.RootElement.GetProperty("variant").GetString());
-			Assert.Equal(72, d.RootElement.GetProperty("tokens").EnumerateObject().Count());
+			Assert.Equal(88, d.RootElement.GetProperty("tokens").EnumerateObject().Count());
 		}
 	}
 
@@ -473,7 +473,7 @@ public sealed class ThemePhase2Tests : IAsyncLifetime
 			Assert.Equal(2, p.GetProperty("schemaVersion").GetInt32());
 			Assert.Equal("light", p.GetProperty("activeVariant").GetString());
 			Assert.Equal("往返双色", p.GetProperty("name").GetString());
-			Assert.Equal("#f4f7f6", p.GetProperty("lightTokens").GetProperty("bg").GetString());
+			Assert.Equal("#f3f7f5", p.GetProperty("lightTokens").GetProperty("bg").GetString());
 			Assert.Equal(8, p.GetProperty("tokens").EnumerateObject().Count());
 		}
 		Assert.Equal(before + 1, await CountProfilesAsync());
@@ -489,7 +489,7 @@ public sealed class ThemePhase2Tests : IAsyncLifetime
 		}
 		Assert.Equal(before + 2, await CountProfilesAsync());
 
-		// 导入后可直接 apply（返回 72 键）
+		// 导入后可直接 apply（返回 88 键）
 		string importedId;
 		using (JsonDocument d = JsonDocument.Parse(body)) importedId = d.RootElement.GetProperty("profile").GetProperty("id").GetString()!;
 		var (applyStatus, applyBody) = await _harness.SendAsync(HttpMethod.Post, "/api/theme/apply", new { profileId = importedId });
@@ -497,7 +497,7 @@ public sealed class ThemePhase2Tests : IAsyncLifetime
 		using (JsonDocument d = JsonDocument.Parse(applyBody))
 		{
 			Assert.Equal("light", d.RootElement.GetProperty("variant").GetString());
-			Assert.Equal(72, d.RootElement.GetProperty("tokens").EnumerateObject().Count());
+			Assert.Equal(88, d.RootElement.GetProperty("tokens").EnumerateObject().Count());
 		}
 	}
 

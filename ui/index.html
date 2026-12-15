@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN" data-pineglow-product="true">
 <head>
 <meta charset="UTF-8">
@@ -14,31 +14,70 @@
 <!-- MR17：键盘用户可跳过标题栏直达主内容（WCAG 2.4.1）；平时隐藏，获得焦点时出现。 -->
 <a class="skip-link" href="#contentPanel" data-i18n="a11y.skipToContent">跳到主内容</a>
 <div class="win">
-	<!-- ============ 标题栏 ============ -->
-	<header class="title-bar" id="titleBar">
+	<!-- ============ 顶栏：品牌 + 7 项主导航 + 灵动岛槽 + 快速操作/图标/账户/窗口控制 ============ -->
+	<header class="title-bar pg-topbar topbar" id="titleBar">
 		<div class="brand">
-			<img class="brand-pixel" src="assets/app-icon.png" alt="">
+			<span class="brand-mark" aria-hidden="true">松</span>
 			<span class="brand-name">PINEGLOW</span>
 			<span class="brand-sub" data-i18n="brand.subtitle">松光启动器</span>
-			<span class="brand-sticker" aria-hidden="true">STARLIGHT // 02</span>
+			<span class="brand-ver" id="brandVersion">v1.0.11</span>
 		</div>
-		<div class="window-controls">
-			<button class="wc wc-min" id="btnMinimize" aria-label="最小化"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>
-			<button class="wc wc-max" id="btnMaximize" aria-label="最大化"><svg viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" rx="1"/></svg></button>
-			<button class="wc wc-close" id="btnClose" aria-label="关闭"><svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>
+		<nav class="navigation nav-pills" id="navigation" aria-label="主导航">
+			<button class="nav-item active" type="button" data-nav="installations" aria-current="page">
+				<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span>
+				<span class="nav-text" data-i18n="nav.installations">实例工作台</span>
+				<span class="nav-count" data-nav-count="installations" hidden></span>
+			</button>
+			<button class="nav-item" type="button" data-nav="content">
+				<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg></span>
+				<span class="nav-text" data-i18n="nav.content">发现 Mod</span>
+			</button>
+			<button class="nav-item" type="button" data-nav="playtime">
+				<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+				<span class="nav-text" data-i18n="nav.playtime">游戏时长</span>
+			</button>
+			<button class="nav-item" type="button" data-nav="skins">
+				<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/></svg></span>
+				<span class="nav-text" data-i18n="nav.skins">皮肤 3D</span>
+			</button>
+			<button class="nav-item" type="button" data-nav="news">
+				<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-3h4"/></svg></span>
+				<span class="nav-text" data-i18n="nav.news">新闻</span>
+			</button>
+			<button class="nav-item" type="button" data-nav="downloads">
+				<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17V3"/><polyline points="6 11 12 17 18 11"/><line x1="4" y1="21" x2="20" y2="21"/></svg></span>
+				<span class="nav-text" data-i18n="nav.downloads">下载队列</span>
+				<span class="nav-count" data-nav-count="downloads" hidden></span>
+			</button>
+			<button class="nav-item" type="button" data-nav="settings">
+				<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></span>
+				<span class="nav-text" data-i18n="nav.settings">全局设置</span>
+			</button>
+		</nav>
+		<div class="pg-island-slot" id="islandSlot" aria-hidden="true"></div>
+		<div class="top-right workspace-actions pg-top-actions">
+			<button class="icon-btn pg-menu-btn" id="btnMenu" type="button" aria-label="折叠侧边栏" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+			<button class="cmd-trigger pg-cmdk" id="btnQuickOpen" type="button" aria-haspopup="dialog" aria-controls="pgPalette" aria-keyshortcuts="Control+K" aria-label="快速操作"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><span data-i18n="shell.quick">快速操作</span><kbd class="kbd">Ctrl</kbd><kbd class="kbd">K</kbd></button>
+			<button class="icon-btn" id="btnSound" type="button" aria-pressed="false" aria-label="音效：关" title="音效：关"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg></button>
+			<button class="icon-btn" id="btnRecoverArea" type="button" aria-label="恢复区" title="恢复区"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span class="visually-hidden" data-i18n="recovery.menu">恢复区</span></button>
+			<button class="icon-btn" id="btnOpenFolder" type="button" aria-label="打开目录" title="打开目录"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></button>
+			<button class="avatar-pill pg-side-foot" id="btnProfile" type="button" aria-label="账户 / Accounts">
+				<div class="avatar-sm" id="profileAvatar"></div>
+				<span class="pg-side-foot-info"><b id="profileName" data-i18n="shell.notSignedIn">未登录</b><span id="profileStatus" data-i18n="sidebar.offlineMode">离线模式</span></span>
+			</button>
+			<div class="window-controls">
+				<button class="wc wc-min" id="btnMinimize" aria-label="最小化"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>
+				<button class="wc wc-max" id="btnMaximize" aria-label="最大化"><svg viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" rx="1"/></svg></button>
+				<button class="wc wc-close" id="btnClose" aria-label="关闭"><svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>
+			</div>
 		</div>
+		<h1 id="workspaceTitle" class="visually-hidden" data-i18n="nav.home">开始游戏</h1>
+		<p id="workspaceSubtitle" class="visually-hidden"></p>
 	</header>
 
-	<!-- ============ 主区 ============ -->
+	<!-- ============ 主区：236px 实例栏 + 内容面板 ============ -->
 	<div class="main-row app" id="appShell">
-		<!-- 侧边栏 -->
 		<aside class="sidebar pg-side" id="sidebar">
-			<div class="pg-brand">
-				<div class="pg-mark" aria-hidden="true">松</div>
-				<div><b>Pineglow Launcher</b><span id="brandVersion">v1.0.11 · Avalonia + WebView2</span></div>
-			</div>
-			<button class="quick-open pg-cmdk" id="btnQuickOpen" type="button" title="1 选实例 → 2 看总览 → 3 装内容 → 4 按启动，状态见顶部胶囊"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><span data-i18n="shell.quick">快速操作</span><kbd>Ctrl</kbd><kbd>K</kbd></button>
-
 			<div class="pg-sec-label">实例<span class="n" id="sidebarInstCount">0</span></div>
 			<label class="search pg-side-search"><span aria-hidden="true">⌕</span><input id="sidebarInstSearch" type="search" placeholder="搜索实例名" aria-label="搜索实例"></label>
 			<div class="seg pg-side-seg" id="sidebarInstSeg" role="group" aria-label="加载器筛选">
@@ -50,90 +89,38 @@
 				<button type="button" aria-pressed="false" data-inst-loader="vanilla">原版</button>
 			</div>
 			<div class="pg-instances" id="sidebarInstList" role="listbox" aria-label="实例列表"></div>
-			<button class="btn sm ghost pg-add-inst" id="btnSidebarAdd" type="button">+ <span>添加实例</span></button>
-
-			<nav class="navigation" id="navigation">
-				<button class="nav-item active" data-nav="installations">
-					<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span>
-					<span class="nav-text" data-i18n="nav.installations">实例工作台</span>
-					<span class="nav-count" data-nav-count="installations" hidden></span>
-				</button>
-				<button class="nav-item" data-nav="content">
-					<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg></span>
-					<span class="nav-text" data-i18n="nav.content">发现 Mod</span>
-				</button>
-				<button class="nav-item" data-nav="playtime">
-					<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
-					<span class="nav-text" data-i18n="nav.playtime">游戏时长</span>
-				</button>
-				<button class="nav-item" data-nav="skins">
-					<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/></svg></span>
-					<span class="nav-text" data-i18n="nav.skins">皮肤 3D</span>
-				</button>
-				<button class="nav-item" data-nav="news">
-					<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-3h4"/></svg></span>
-					<span class="nav-text" data-i18n="nav.news">新闻</span>
-				</button>
-				<button class="nav-item" data-nav="downloads">
-					<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17V3"/><polyline points="6 11 12 17 18 11"/><line x1="4" y1="21" x2="20" y2="21"/></svg></span>
-					<span class="nav-text" data-i18n="nav.downloads">下载队列</span>
-					<span class="nav-count" data-nav-count="downloads" hidden></span>
-				</button>
-				<button class="nav-item" data-nav="settings">
-					<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></span>
-					<span class="nav-text" data-i18n="nav.settings">全局设置</span>
-				</button>
-			</nav>
-
-			<div class="sidebar-footer">
-				<button class="pg-side-foot" id="btnProfile" type="button" aria-label="账户 / Accounts">
-					<div class="avatar-sm" id="profileAvatar"></div>
-					<div class="pg-side-foot-info">
-						<b id="profileName" data-i18n="shell.notSignedIn">未登录</b>
-						<span id="profileStatus" data-i18n="sidebar.offlineMode">离线模式</span>
-					</div>
-				</button>
+			<button class="btn sm ghost pg-add-inst rail-add" id="btnSidebarAdd" type="button">+ <span>添加实例</span></button>
+			<div class="sidebar-footer rail-foot">
+				<div class="rail-foot-row"><span data-i18n="brand.subtitle">松光启动器</span><strong id="shellVersion">PINEGLOW</strong></div>
+				<div class="rail-foot-row"><span id="crumbInst">实例工作台</span><strong id="crumbEnv">Pineglow</strong></div>
 				<div class="lang-switch" role="group" aria-label="Language"><button id="btnLangZh" type="button" aria-pressed="true">中文</button><button id="btnLangEn" type="button" aria-pressed="false">EN</button></div>
-				<div class="build-note"><span id="shellVersion">PINEGLOW</span><span data-i18n="shell.newUi">新版界面</span></div>
 			</div>
 		</aside>
 		<div class="splitter" id="sidebarSplitter" role="separator" aria-orientation="vertical" aria-label="调整侧栏宽度 / Resize sidebar" tabindex="0"></div>
 
 		<!-- 内容面板 -->
 		<main class="workspace-main pg-main">
-			<header class="workspace-topbar pg-topbar">
-				<button class="btn sm ghost pg-menu-btn" id="btnMenu" type="button" aria-label="折叠侧边栏" aria-expanded="true">☰</button>
-				<div class="pg-crumbs"><span>工作台</span> / <b id="crumbInst">实例工作台</b></div>
-				<span class="env pg-env" id="crumbEnv">Pineglow</span>
-				<div class="workspace-actions pg-top-actions">
-					<button class="btn sm ghost" id="btnSound" type="button" aria-pressed="false">音效：关</button>
-					<button class="btn sm ghost" id="btnRecoverArea" type="button" data-i18n="recovery.menu">恢复区</button>
-					<button class="btn sm ghost" id="btnOpenFolder" type="button">打开目录</button>
-				</div>
-				<h1 id="workspaceTitle" class="visually-hidden" data-i18n="nav.home">开始游戏</h1>
-				<p id="workspaceSubtitle" class="visually-hidden"></p>
-			</header>
-		<section class="content-panel" id="contentPanel" tabindex="-1" aria-labelledby="workspaceTitle">
-			<!-- Play -->
-			<div class="view" id="view-home"></div>
-			<!-- Installations -->
-			<div class="view" id="view-installations" hidden></div>
-			<!-- Worlds -->
-			<div class="view" id="view-worlds" hidden></div>
-			<!-- Servers -->
-			<div class="view" id="view-servers" hidden></div>
-			<div class="view" id="view-playtime" hidden></div>
-			<!-- Content -->
-			<div class="view" id="view-content" hidden></div>
-			<!-- Skins -->
-			<div class="view" id="view-skins" hidden></div>
-			<!-- Downloads -->
-			<div class="view" id="view-downloads" hidden></div>
-			<!-- News -->
-			<div class="view" id="view-news" hidden></div>
-			<!-- Settings -->
-			<div class="view" id="view-settings" hidden></div>
-		</section>
+			<section class="content-panel" id="contentPanel" tabindex="-1" aria-labelledby="workspaceTitle">
+				<!-- Play -->
+				<div class="view" id="view-home"></div>
+				<!-- Installations -->
+				<div class="view" id="view-installations" hidden></div>
+				<!-- Worlds -->
+				<div class="view" id="view-worlds" hidden></div>
+				<!-- Servers -->
+				<div class="view" id="view-servers" hidden></div>
+				<div class="view" id="view-playtime" hidden></div>
+				<!-- Content -->
+				<div class="view" id="view-content" hidden></div>
+				<!-- Skins -->
+				<div class="view" id="view-skins" hidden></div>
+				<!-- Downloads -->
+				<div class="view" id="view-downloads" hidden></div>
+				<!-- News -->
+				<div class="view" id="view-news" hidden></div>
+				<!-- Settings -->
+				<div class="view" id="view-settings" hidden></div>
+			</section>
 		</main>
 	</div>
 </div>
@@ -141,6 +128,9 @@
 <!-- MR17：异步状态必须能被屏幕阅读器感知（WCAG 4.1.3）。 -->
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <div class="modal-host" id="modalHost" hidden></div>
+<div class="pg-palette-layer" id="pgPaletteLayer" hidden>
+	<div id="pgPalette" role="dialog" aria-modal="true" aria-label="快速操作"></div>
+</div>
 
 <meta name="pineglow-session-token" content="__PINEGLOW_SESSION_TOKEN__">
 

@@ -1,20 +1,4 @@
-/* ============================================================================
-   松光启动器 · 灵动岛状态胶囊（T-77 / ui-premium-glass-v1.4 §4）
-   ----------------------------------------------------------------------------
-   - 单文件悬浮胶囊组件 SG.island，顶部居中，宽 ≤ 360px，pointer-events 仅胶囊本身。
-   - 五场景接线（全部复用现有数据源，不新增后端端点）：
-       1) 下载进行中（进度环 + 条数/百分比 → 任务列表 + 全部暂停 + 打开下载页）
-       2) 启动中 / 运行中（呼吸点 + 启动中… / 游戏中 MM:SS → 实例名/PID/时长/内存 + 结束进程/打开日志）
-       3) 更新可用（小圆点 + 有新版本 → 版本号/摘要 + 去更新）
-       4) 备份 / 恢复进行中（进度条 + n/m → 当前文件/剩余 + 取消）
-       5) 一般提示（图标 + 一行 → 详情 + 跳转）
-     另含最高优先级错误态（error）。
-   - 优先级：error(500) > download(400) > game(300) > backup(250) > update(200) > notice(100)；
-     同时最多显示 1 条，其余排队自动递补。
-   - 交互：鼠标移入展开、移出 1.2s 收起；点击钉住，再点空白处或 Esc 收起；
-     游戏运行时自动降为极简；统一 1s tick，页面隐藏暂停，无事件 3s 自动淡出。
-   - 零内联 SVG（图标统一走 SG.icons.svg，进度环走纯 CSS conic-gradient）。
-   ============================================================================ */
+/* dynamic-island.js — 灵动岛状态胶囊（T-77；1s tick + 隐藏暂停 + 5 场景） */
 (function (root) {
 	'use strict';
 	if (!root) return;
@@ -575,6 +559,10 @@
 		island.setAttribute('data-minimal', isMinimal ? 'true' : 'false');
 		island.setAttribute('data-state', faded ? 'faded' : (active ? 'active' : 'idle'));
 		island.setAttribute('aria-hidden', faded ? 'true' : 'false');
+		if (host.classList) {
+			host.classList.toggle('is-expanded', isExpanded);
+			host.classList.toggle('is-pinned', pinned);
+		}
 
 		if (island.classList) {
 			island.classList.toggle('is-expanded', isExpanded);
@@ -583,6 +571,7 @@
 			island.classList.toggle('is-faded', faded);
 		}
 		trigger.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
+		trigger.setAttribute('aria-label', t('island.ariaLabel'));
 		panel.hidden = !isExpanded;
 
 		// 避免仅运行时间变化时重建按钮 DOM 导致点击丢失
@@ -768,7 +757,7 @@
 			host.id = HOST_ID;
 			host.className = 'pg-island-host';
 			host.innerHTML = `<aside class="pg-island" role="region" aria-label="${esc(t('island.ariaLabel'))}" data-kind="idle" data-expanded="false" data-pinned="false" data-minimal="false" data-state="idle">
-				<button type="button" class="pg-island-pill" aria-expanded="false"></button>
+				<button type="button" class="pg-island-pill" aria-expanded="false" aria-label="${esc(t('island.ariaLabel'))}"></button>
 				<div class="pg-island-panel" hidden></div>
 			</aside>`;
 			root.document.body.appendChild(host);
