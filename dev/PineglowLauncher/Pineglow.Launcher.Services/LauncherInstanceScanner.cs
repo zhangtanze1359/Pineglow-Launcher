@@ -252,6 +252,7 @@ public static class LauncherInstanceScanner
 				"neoforge" => ModLoaderInfo.DisplayName(ModLoaderKind.NeoForge),
 				"optifine" => ModLoaderInfo.DisplayName(ModLoaderKind.OptiFine),
 				"cleanroom" => ModLoaderInfo.DisplayName(ModLoaderKind.Cleanroom),
+				"legacyfabric" or "legacy-fabric" or "legacy_fabric" => ModLoaderInfo.DisplayName(ModLoaderKind.LegacyFabric),
 				_ => string.Empty,
 			};
 		}
