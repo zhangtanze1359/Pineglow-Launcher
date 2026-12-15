@@ -5004,6 +5004,7 @@ SG.downloads.__wire({
 	refreshState: () => loadState(true),
 	// 45 行的模块级变量直接读，不经 __test__
 	getSelectedInstanceId: () => selectedInstanceId,
+	selectInstance: id => { if (id) { selectedInstanceId = id; invalidate('home'); invalidate('installations'); } },
 	confirm: (msg) => (typeof confirm === 'function' ? confirm(msg) : true),
 });
 
