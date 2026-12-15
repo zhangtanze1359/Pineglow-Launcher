@@ -464,6 +464,45 @@ public static partial class LocalApiService
 		}
 	}
 
+	/// <summary>
+	/// T-85：把一个实例导出成 Modrinth .mrpack（modrinth.index.json + overrides/）。
+	/// 与 .mcm 导出同一流式形状：写临时文件 → 附件返回 → finally 清理。
+	/// </summary>
+	private static async Task HandleExportModrinthPackAsync(HttpListenerResponse response, string instanceId)
+	{
+		AppConfig config = LoadConfig();
+		GameInstance? instance = config.Instances.FirstOrDefault(x => x.Id == instanceId);
+		if (instance == null)
+		{
+			await WriteJsonAsync(response, 404, new { ok = false, code = "instance_not_found", error = "实例不存在：" + instanceId });
+			return;
+		}
+
+		string fileName = InstancePackService.SanitizeFileName(instance.Name)
+			+ "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".mrpack";
+		string tempPath = Path.Combine(Path.GetTempPath(), "pineglow-export-" + Guid.NewGuid().ToString("N") + ".mrpack");
+		try
+		{
+			InstancePackService packService = new InstancePackService(Outbound.Api, ResolveGameDirectory(config, instance), _ => { });
+			await packService.ExportModrinthPackAsync(instance, tempPath);
+			string asciiName = Regex.Replace(fileName, @"[^\x20-\x7E]", "_").Replace("\"", "'");
+			response.StatusCode = 200;
+			response.ContentType = "application/zip";
+			response.Headers["Content-Disposition"] = "attachment; filename=\"" + asciiName
+				+ "\"; filename*=UTF-8''" + Uri.EscapeDataString(fileName);
+			response.Headers["X-Content-Type-Options"] = "nosniff";
+			response.Headers["Cache-Control"] = "no-store";
+			response.ContentLength64 = new FileInfo(tempPath).Length;
+			await using FileStream stream = File.OpenRead(tempPath);
+			await stream.CopyToAsync(response.OutputStream);
+		}
+		finally
+		{
+			try { if (File.Exists(tempPath)) File.Delete(tempPath); }
+			catch (Exception ex) { Debug.WriteLine("[LocalApi] mrpack export temp cleanup failed: " + tempPath + " — " + ex.Message); }
+		}
+	}
+
 	private static string SafeFullPath(string? path)
 	{
 		if (string.IsNullOrWhiteSpace(path))
