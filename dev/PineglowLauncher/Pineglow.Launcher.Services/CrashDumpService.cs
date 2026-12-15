@@ -14,6 +14,22 @@ namespace Pineglow.Launcher.Services;
 /// </summary>
 public static class CrashDumpService
 {
+	/// <summary>
+	/// T-100：按进程退出快照写转储。正常退出（ExitCode == 0）不写；
+	/// 非 0（含退出码未知 null，按 -1 记）必写，使用快照里固化的退出时间。
+	/// </summary>
+	public static string? TryWriteForExit(
+		string gameDirectory,
+		string instanceId,
+		string instanceName,
+		int pid,
+		LauncherService.ProcessExitSnapshot exit,
+		DateTimeOffset startedAt)
+	{
+		if (exit.ExitCode == 0) return null;
+		return TryWrite(gameDirectory, instanceId, instanceName, pid, exit.ExitCode ?? -1, startedAt, exit.ExitedAt);
+	}
+
 	/// <summary>写入异常退出转储；返回转储文件完整路径，失败返回 null。</summary>
 	public static string? TryWrite(
 		string gameDirectory,

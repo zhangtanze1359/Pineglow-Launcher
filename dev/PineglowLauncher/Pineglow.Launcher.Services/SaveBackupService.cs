@@ -12,6 +12,9 @@ public sealed class SaveBackupService
 {
 	private readonly ISaveStore _saves;
 
+	/// <summary>T-101 测试缝：固定时钟（验证同秒连建不碰撞）；生产为 null 走 DateTime.Now。</summary>
+	internal Func<DateTime>? NowProviderForTest { get; set; }
+
 	public SaveBackupService(string gameDirectory) : this(new SaveService(gameDirectory))
 	{
 	}
@@ -30,17 +33,36 @@ public sealed class SaveBackupService
 		}
 		string text = Path.Combine(Path.GetDirectoryName(_saves.GetSavesDirectory(instance)), "backups", Sanitize(save.FolderName));
 		Directory.CreateDirectory(text);
-		string text2 = Path.Combine(text, $"{Sanitize(save.FolderName)}-{DateTime.Now:yyyyMMdd-HHmmss}.zip");
-		// D3②（失败可回滚）：先写 `.partial` 再原子改名。
-		// 修复前 ZipFile.CreateFromDirectory 直写目标文件，压缩中途抛错会留下一个半成品 zip ——
-		// 它既不是有效备份，又会被用户当成备份列表里的"最新一份"。
-		// `.partial` 后缀不会被 GetBackups 的 *.zip 枚举命中，失败时直接删掉即可。
-		string partial = text2 + ".partial";
+		// T-101：同一秒内连建多次备份时，旧命名 `{存档}-yyyyMMdd-HHmmss.zip` 秒粒度相同，
+		// 后写会覆盖前一份（实测连建 5 次只剩 1 份）。保留原前缀与时间戳格式（兼容既有排序/识别），
+		// 冲突时追加 `-2`、`-3`… 序号；并发路径用唯一 `.partial` + Move(overwrite:false) 抢占，
+		// 被别的请求抢先占用就顺延下一个序号，不覆盖既有备份。
+		string baseName = $"{Sanitize(save.FolderName)}-{(NowProviderForTest ?? (() => DateTime.Now))():yyyyMMdd-HHmmss}";
+		string partial = Path.Combine(text, baseName + "." + Guid.NewGuid().ToString("N") + ".partial");
 		try
 		{
 			ZipFile.CreateFromDirectory(save.FullPath, partial, CompressionLevel.Fastest, includeBaseDirectory: true);
-			File.Move(partial, text2, overwrite: true);
-			return text2;
+			int seq = 1;
+			while (true)
+			{
+				string candidateName = seq == 1 ? baseName + ".zip" : baseName + "-" + seq + ".zip";
+				string candidatePath = Path.Combine(text, candidateName);
+				if (File.Exists(candidatePath))
+				{
+					seq++;
+					continue;
+				}
+				try
+				{
+					File.Move(partial, candidatePath, overwrite: false);
+					return candidatePath;
+				}
+				catch (IOException) when (File.Exists(candidatePath))
+				{
+					// 并发兄弟请求抢先占了该序号 → 顺延下一个序号。
+					seq++;
+				}
+			}
 		}
 		catch
 		{

@@ -126,6 +126,9 @@ public sealed class LauncherService
 			processStartInfo.ArgumentList.Add(argument);
 		}
 		Process process = Process.Start(processStartInfo) ?? throw new InvalidOperationException("Java 进程启动失败。");
+		// T-100：返回前先为进程建好退出快照槽（cell），退出码/退出时间由等待任务在 Dispose 之前固化，
+		// 上层（LocalApiService.Launch.cs）通过 WaitForExitSnapshotAsync 读取，不再与 Dispose 竞态。
+		GetOrCreateExitCell(process);
 		Task stdoutTask = Task.Run(async delegate
 		{
 			await PipeAsync(process.StandardOutput, ct);
@@ -138,11 +141,7 @@ public sealed class LauncherService
 		{
 			try
 			{
-				await process.WaitForExitAsync(ct);
-				_log($"游戏进程已退出，ExitCode={process.ExitCode}");
-			}
-			catch (OperationCanceledException)
-			{
+				await WaitAndCacheExitAsync(process, _log);
 			}
 			catch (Exception ex2)
 			{
@@ -150,14 +149,92 @@ public sealed class LauncherService
 			}
 			finally
 			{
-				InlineArray2<Task> buffer = default(InlineArray2<Task>);
-				buffer[0] = stdoutTask;
-				buffer[1] = stderrTask;
-				await Task.WhenAll(buffer);
+				Task[] pipes = new Task[2] { stdoutTask, stderrTask };
+				try
+				{
+					await Task.WhenAll(pipes);
+				}
+				catch
+				{
+				}
 				process.Dispose();
 			}
-		}, ct);
+		}, CancellationToken.None);
 		return process;
+	}
+
+	/// <summary>T-100：进程退出快照（ExitCode 与退出时间在 Dispose 之前固化）。</summary>
+	public sealed record ProcessExitSnapshot(int? ExitCode, DateTimeOffset ExitedAt);
+
+	private sealed class ProcessExitCell
+	{
+		private readonly TaskCompletionSource<ProcessExitSnapshot> _tcs =
+			new TaskCompletionSource<ProcessExitSnapshot>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+		public Task<ProcessExitSnapshot> Task => _tcs.Task;
+
+		public void Complete(ProcessExitSnapshot snapshot) => _tcs.TrySetResult(snapshot);
+	}
+
+	private static readonly ConditionalWeakTable<Process, ProcessExitCell> ExitCells = new();
+
+	private static ProcessExitCell GetOrCreateExitCell(Process process) => ExitCells.GetOrCreateValue(process);
+
+	/// <summary>
+	/// T-100：等待进程退出，并在 Dispose 之前把 ExitCode 与退出时间写入退出快照槽。
+	/// 修复前：退出监听任务在 finally 里 Dispose 进程，而 LocalApiService 的退出监听同时读
+	/// process.ExitCode → 偶发 ObjectDisposedException 被 catch 成 null → 漏写异常退出 dump（实测 1/9）。
+	/// 现在任何等待方都只从快照槽取结果，读码与 Dispose 不再有竞态。
+	/// </summary>
+	internal static async Task<ProcessExitSnapshot> WaitAndCacheExitAsync(Process process, Action<string>? log = null)
+	{
+		ProcessExitCell cell = GetOrCreateExitCell(process);
+		try
+		{
+			await process.WaitForExitAsync(CancellationToken.None);
+		}
+		catch (Exception ex)
+		{
+			log?.Invoke("等待游戏进程退出时出错：" + ex.Message);
+			DateTimeOffset failedAt = DateTimeOffset.UtcNow;
+			int? failedCode = null;
+			try { failedCode = process.ExitCode; } catch { }
+			cell.Complete(new ProcessExitSnapshot(failedCode, failedAt));
+			return await cell.Task;
+		}
+
+		// 先固化退出码与退出时间（此刻尚未 Dispose），再打日志、交付上层。
+		DateTimeOffset exitedAt = DateTimeOffset.UtcNow;
+		int? exitCode = null;
+		try { exitCode = process.ExitCode; } catch { }
+		ProcessExitSnapshot snapshot = new ProcessExitSnapshot(exitCode, exitedAt);
+		cell.Complete(snapshot);
+		log?.Invoke("游戏进程已退出，ExitCode=" + (exitCode.HasValue ? exitCode.Value.ToString() : "unknown"));
+		return snapshot;
+	}
+
+	/// <summary>
+	/// T-100：读取已缓存/等待中的退出快照（不直接读 Process.ExitCode，可安全与 Dispose 并发）。
+	/// 未经 LaunchAsync 跟踪的外部进程则自行等待并在返回前读码（不依赖调用方后续 Dispose 时序）。
+	/// </summary>
+	public static async Task<ProcessExitSnapshot> WaitForExitSnapshotAsync(Process process)
+	{
+		if (ExitCells.TryGetValue(process, out ProcessExitCell? cell))
+		{
+			return await cell.Task;
+		}
+		try
+		{
+			await process.WaitForExitAsync();
+			DateTimeOffset exitedAt = DateTimeOffset.UtcNow;
+			int? exitCode = null;
+			try { exitCode = process.ExitCode; } catch { }
+			return new ProcessExitSnapshot(exitCode, exitedAt);
+		}
+		catch (Exception)
+		{
+			return new ProcessExitSnapshot(null, DateTimeOffset.UtcNow);
+		}
 	}
 
 	public async Task<string> ExportScriptAsync(LaunchProfile profile, string outputPath, CancellationToken ct = default(CancellationToken))

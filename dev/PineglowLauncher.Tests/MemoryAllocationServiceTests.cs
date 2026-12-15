@@ -181,8 +181,9 @@ public class MemoryAllocationServiceTests
 		Assert.InRange(total, 2048, 131072);
 		Assert.InRange(available, 0, total);
 		MemoryAllocationService.TryDetectSystemMemoryMb(out int t, out int a);
+		// 物理总量固定；当前可用内存随时在变，只能断言范围，不能对两次调用做精确相等（T-96 后修复的偶发假红）。
 		Assert.Equal(total, t);
-		Assert.Equal(available, a);
+		Assert.InRange(a, 0, total);
 	}
 
 	[Theory]
