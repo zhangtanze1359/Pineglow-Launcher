@@ -884,3 +884,76 @@ test('T-63 F2 drawer: 列表加载完成前禁用创建/恢复默认入口，且
 
 	handle.dispose();
 });
+
+test('T-81 快路径竞态：0ms 快速点击创建强制 await 列表就绪 + 防重入，晚到列表绝不覆盖编辑器', async () => {
+	let resolveInitial;
+	let resolveLateReload;
+	let calls = 0;
+	const { ctx, doc, host } = createStudioSandbox({
+		getThemeProfiles() {
+			calls++;
+			if (calls === 1) return new Promise(r => { resolveInitial = r; });
+			return new Promise(r => { resolveLateReload = r; });
+		},
+	});
+
+	const handle = ctx.SG.themeStudio.open();
+	const body = host.querySelector('#themeStudioBody');
+	const toolbar = host.querySelector('#themeListToolbar');
+
+	// 1) 0ms 极快路径：列表仍在途时直接触发 enterEditor，连续触发两次验证防重入
+	const firstOpen = handle.enterEditor(null, false);
+	const secondOpen = handle.enterEditor(null, false);
+	assert.equal(await secondOpen, false, '排队等待列表就绪期间的并发重入必须返回 false');
+	assert.equal(handle.getState().hasPendingOpen, true, '必须记录 pendingEditorOpen 等待列表就绪');
+	assert.equal(handle.getState().mode, 'list', '列表未就绪前不得抢跑切入编辑态');
+	assert.equal(doc.getElementById('pg-theme-override'), null, '列表未就绪前不得提前注入预览覆盖');
+
+	// 列表到达：必须无缝进入编辑器而非被 renderList() 覆盖
+	resolveInitial({ profiles: [], selectedId: '', ignoredCorruptCount: 0 });
+	assert.equal(await firstOpen, true, '列表就绪后排队中的 enterEditor 必须成功进入编辑器');
+	assert.equal(handle.getState().mode, 'editor', '列表到达后应停留在编辑态');
+	assert.equal(handle.getState().hasPendingOpen, false);
+	assert.equal(toolbar.hidden, true, '编辑态工具栏应隐藏');
+	assert.match(body.innerHTML, /id="themeEditName"/, '编辑器 DOM 必须保持存在，不得被列表渲染覆盖');
+
+	// 2) 编辑期间发生晚到 reload() 完成：绝对不能覆盖正在编辑的表单
+	const latePromise = handle.reload();
+	resolveLateReload({ profiles: [{ id: 'tp-other', name: '远端新增', tokens: {} }], selectedId: '', ignoredCorruptCount: 0 });
+	await latePromise;
+	assert.equal(handle.getState().mode, 'editor', '晚到的列表刷新不得把编辑态打回列表');
+	assert.match(body.innerHTML, /id="themeEditName"/, '晚到的列表刷新不得覆盖编辑器内容');
+
+	// 3) 退出编辑回到列表后，对 #themeBtnCreate 0ms 连续双击：防重入保证预览快照不被二次覆盖，取消后精准还原
+	host.querySelector('#themeBtnCancel').onclick();
+	assert.equal(handle.getState().mode, 'list');
+	assert.equal(doc.getElementById('pg-theme-override'), null, '取消后默认主题无残留覆盖');
+
+	const createBtn = host.querySelector('#themeBtnCreate');
+	assert.equal(createBtn.disabled, false);
+	createBtn.onclick();
+	createBtn.onclick();
+	await new Promise(r => setImmediate(r));
+	assert.equal(handle.getState().mode, 'editor');
+	assert.ok(doc.getElementById('pg-theme-override'), '进入编辑器后应注入预览覆盖');
+
+	host.querySelector('#themeBtnCancel').onclick();
+	assert.equal(handle.getState().mode, 'list');
+	assert.equal(doc.getElementById('pg-theme-override'), null, '0ms 双击新建后取消仍必须逐字还原进入前快照');
+
+	handle.dispose();
+
+	// 4) 排队等待期间抽屉关闭（dispose）→ 晚到列表不得把编辑器复活
+	let resolveDisposed;
+	const sb2 = createStudioSandbox({
+		getThemeProfiles() {
+			return new Promise(r => { resolveDisposed = r; });
+		},
+	});
+	const h2 = sb2.ctx.SG.themeStudio.open();
+	const pendingP = h2.enterEditor(null, false);
+	h2.dispose();
+	resolveDisposed({ profiles: [], selectedId: '', ignoredCorruptCount: 0 });
+	assert.equal(await pendingP, false, '抽屉销毁后排队中的 enterEditor 必须中止');
+	assert.equal(sb2.doc.getElementById('pg-theme-override'), null);
+});

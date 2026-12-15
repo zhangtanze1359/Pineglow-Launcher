@@ -779,8 +779,8 @@ function renderDrawerShell() {
 		</div>
 		<div class="theme-workspace" id="themeStudioWorkspace">
 			<div class="theme-toolbar" id="themeListToolbar">
-				<button class="modal-btn primary" id="themeBtnCreate" type="button">${esc(t('theme.create'))}</button>
-				<button class="modal-btn ghost" id="themeBtnResetDefault" type="button">${esc(t('theme.resetDefault'))}</button>
+				<button class="modal-btn primary" id="themeBtnCreate" type="button" disabled>${esc(t('theme.create'))}</button>
+				<button class="modal-btn ghost" id="themeBtnResetDefault" type="button" disabled>${esc(t('theme.resetDefault'))}</button>
 			</div>
 			<div class="theme-body" id="themeStudioBody">
 				<div class="theme-loading">${esc(t('common.loading'))}</div>
@@ -807,6 +807,9 @@ function open(options) {
 	let loadingProfiles = true;
 	let listLoaded = false;
 	let loadSeq = 0;
+	let activeLoadPromise = null;
+	let pendingEditorOpen = null;
+	let enteringEditor = false;
 	let disposed = false;
 
 	const workspace = host.querySelector('#themeStudioWorkspace');
@@ -838,6 +841,8 @@ function open(options) {
 
 	const dispose = () => {
 		disposed = true;
+		pendingEditorOpen = null;
+		enteringEditor = false;
 		exitPreviewAndRestore();
 	};
 
@@ -936,29 +941,32 @@ function open(options) {
 		}
 	};
 
-	const enterEditor = (profile, focusImport) => {
-		if (loadingProfiles || !listLoaded || busy) return;
-		if (profile && profile.id === 'default') return;
+	const openEditorNow = (profile, focusImport) => {
+		if (!isAlive() || disposed || busy || mode === 'editor') return false;
+		if (profile && profile.id === 'default') return false;
+		const resolved = (profile && profile.id)
+			? (profiles.find(x => x.id === profile.id) || profile)
+			: null;
 		previewSnapshot = captureSnapshot();
 		previewing = true;
 		mode = 'editor';
-		editingId = profile ? profile.id : null;
+		editingId = resolved ? resolved.id : null;
 		draft = {
 			id: editingId,
-			name: profile ? String(profile.name || '') : '',
-			tokens: { ...DEFAULT_SEMANTIC_TOKENS, ...((profile && profile.tokens) || {}) },
-			background: (profile && profile.background && profile.background.assetId)
+			name: resolved ? String(resolved.name || '') : '',
+			tokens: { ...DEFAULT_SEMANTIC_TOKENS, ...((resolved && resolved.tokens) || {}) },
+			background: (resolved && resolved.background && resolved.background.assetId)
 				? {
-					assetId: profile.background.assetId,
-					fit: VALID_FITS.includes(profile.background.fit) ? profile.background.fit : 'cover',
-					dim: clampDim(profile.background.dim),
+					assetId: resolved.background.assetId,
+					fit: VALID_FITS.includes(resolved.background.fit) ? resolved.background.fit : 'cover',
+					dim: clampDim(resolved.background.dim),
 				}
 				: null,
 			_previewBgUrl: '',
 		};
 		syncToolbar();
 		const body = host.querySelector('#themeStudioBody');
-		if (!body) return;
+		if (!body) return false;
 		const validation = validateProfileDraft(draft, profiles);
 		const isBgMissing = !!(editingId && missingBgIds.has(editingId));
 		body.innerHTML = renderEditorHtml(draft, validation, !!editingId, isBgMissing);
@@ -968,6 +976,32 @@ function open(options) {
 			const input = body.querySelector('#themeBgFileInput');
 			if (input && typeof input.click === 'function') input.click();
 		}
+		return true;
+	};
+
+	// T-81：enterEditor 前强制 await 列表就绪（排队 pendingEditorOpen）+ 防重入守卫，杜绝 0ms 快点被晚到列表覆盖
+	const enterEditor = async (profile, focusImport) => {
+		if (disposed || !isAlive() || busy || enteringEditor || mode === 'editor') return false;
+		if (profile && profile.id === 'default') return false;
+		if (loadingProfiles || !listLoaded) {
+			const req = { profile: profile || null, focusImport: !!focusImport };
+			pendingEditorOpen = req;
+			enteringEditor = true;
+			try {
+				const waitTarget = activeLoadPromise || loadProfiles();
+				await waitTarget;
+			} finally {
+				enteringEditor = false;
+			}
+			if (disposed || !isAlive() || busy || !listLoaded || mode === 'editor') {
+				if (pendingEditorOpen === req) pendingEditorOpen = null;
+				return false;
+			}
+			if (pendingEditorOpen !== req) return false;
+			pendingEditorOpen = null;
+			return openEditorNow(req.profile, req.focusImport);
+		}
+		return openEditorNow(profile, focusImport);
 	};
 
 	const bindListEvents = (body) => {
@@ -1223,41 +1257,61 @@ function open(options) {
 		}
 	};
 
-	const loadProfiles = async () => {
+	const loadProfiles = () => {
 		const myLoadSeq = ++loadSeq;
 		loadingProfiles = true;
 		syncToolbar();
 		const body = host.querySelector('#themeStudioBody');
-		if (body) body.innerHTML = '<div class="theme-loading">' + esc(t('common.loading')) + '</div>';
-		try {
-			const res = await SG.api.getThemeProfiles();
-			if (myLoadSeq !== loadSeq || !isAlive()) return;
-			profiles = Array.isArray(res && res.profiles) ? res.profiles : [];
-			cachedProfiles = profiles.slice();
-			selectedId = (res && res.selectedId) || '';
-			const corruptCount = Number(res && res.ignoredCorruptCount) || 0;
-			if (corruptCount > 0 && !corruptNotified) {
-				corruptNotified = true;
-				D.toast(t('theme.corruptIgnored', { n: String(corruptCount) }));
-			}
-			loadingProfiles = false;
-			listLoaded = true;
-			// T-63 F2 防御收口：列表到达渲染前若存在任何未退出预览覆盖，立即还原快照清除残留。
-			if (previewing) exitPreviewAndRestore();
-			renderList();
-		} catch (e) {
-			if (myLoadSeq !== loadSeq || !isAlive()) return;
-			loadingProfiles = false;
-			listLoaded = false;
-			syncToolbar();
-			if (body) {
-				body.innerHTML = '<div class="theme-empty-cta is-error" data-theme-error="true"><b>' + esc(t('common.loadFailed') + mapThemeError(e)) + '</b>' +
-					'<p>' + esc(t('theme.loadFailedDesc')) + '</p>' +
-					'<button class="modal-btn primary" id="themeBtnReload" type="button">' + esc(t('dl.retry')) + '</button></div>';
-				const reload = body.querySelector('#themeBtnReload');
-				if (reload) reload.onclick = () => void loadProfiles();
-			}
+		if (body && mode === 'list') {
+			body.innerHTML = '<div class="theme-loading">' + esc(t('common.loading')) + '</div>';
 		}
+		const run = (async () => {
+			try {
+				const res = await SG.api.getThemeProfiles();
+				if (myLoadSeq !== loadSeq || !isAlive()) return;
+				profiles = Array.isArray(res && res.profiles) ? res.profiles : [];
+				cachedProfiles = profiles.slice();
+				selectedId = (res && res.selectedId) || '';
+				const corruptCount = Number(res && res.ignoredCorruptCount) || 0;
+				if (corruptCount > 0 && !corruptNotified) {
+					corruptNotified = true;
+					D.toast(t('theme.corruptIgnored', { n: String(corruptCount) }));
+				}
+				loadingProfiles = false;
+				listLoaded = true;
+				// T-81：若已处于编辑态或存在排队中的 pendingEditorOpen，列表到达后绝不反向覆盖编辑器
+				if (mode === 'editor') {
+					syncToolbar();
+					return;
+				}
+				if (pendingEditorOpen) {
+					syncToolbar();
+					return;
+				}
+				// T-63 F2 防御收口：列表到达渲染前若存在任何未退出预览覆盖，立即还原快照清除残留。
+				if (previewing) exitPreviewAndRestore();
+				renderList();
+			} catch (e) {
+				if (myLoadSeq !== loadSeq || !isAlive()) return;
+				loadingProfiles = false;
+				listLoaded = false;
+				pendingEditorOpen = null;
+				syncToolbar();
+				if (body && mode === 'list') {
+					body.innerHTML = '<div class="theme-empty-cta is-error" data-theme-error="true"><b>' + esc(t('common.loadFailed') + mapThemeError(e)) + '</b>' +
+						'<p>' + esc(t('theme.loadFailedDesc')) + '</p>' +
+						'<button class="modal-btn primary" id="themeBtnReload" type="button">' + esc(t('dl.retry')) + '</button></div>';
+					const reload = body.querySelector('#themeBtnReload');
+					if (reload) reload.onclick = () => void loadProfiles();
+				}
+			} finally {
+				if (myLoadSeq === loadSeq && activeLoadPromise === run) {
+					activeLoadPromise = null;
+				}
+			}
+		})();
+		activeLoadPromise = run;
+		return run;
 	};
 
 	const closeBtn = host.querySelector('#themeStudioClose');
@@ -1267,13 +1321,32 @@ function open(options) {
 		D.closeModal();
 	};
 	const createBtn = host.querySelector('#themeBtnCreate');
-	if (createBtn) createBtn.onclick = () => enterEditor(null, false);
+	if (createBtn) createBtn.onclick = () => {
+		if (createBtn.disabled) return;
+		void enterEditor(null, false);
+	};
 	const resetBtn = host.querySelector('#themeBtnResetDefault');
-	if (resetBtn) resetBtn.onclick = () => void doApply('');
+	if (resetBtn) resetBtn.onclick = () => {
+		if (resetBtn.disabled) return;
+		void doApply('');
+	};
 
 	syncToolbar();
 	void loadProfiles();
-	return { host, dispose, reload: loadProfiles };
+	return {
+		host,
+		dispose,
+		reload: loadProfiles,
+		enterEditor,
+		getState: () => ({
+			mode,
+			loadingProfiles,
+			listLoaded,
+			busy,
+			enteringEditor,
+			hasPendingOpen: !!pendingEditorOpen,
+		}),
+	};
 }
 
 function getActiveSummary() {
