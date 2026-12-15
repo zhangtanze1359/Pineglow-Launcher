@@ -67,7 +67,21 @@
 | 网格与卡片 | `#ssGrid .ss-card`、`[data-ss-select]`、`[data-ss-open]`、`[data-ss-delete]` | 缩略图（仅本地 API 或 mock 安全 URL）、时间/分辨率/体积、单张打开与删除确认 |
 | 空态 / 失败态 | `[data-ss-empty="true"]`、`[data-ss-error="true"]` / `#ssRetry` | 空态附打开目录 CTA；失败态展示错误原因与重试按钮 |
 
-## 6. 已知不稳定/待补
+## 6. 实例操作菜单与启动菜单（T-93 稳定选择器与测试钩子）
 
-- 实例右键菜单：需 `SG.__test__.openInstanceMenu` 或真实点击（JS 点击有冒泡自关干扰，qa 已在证据里记录）。
-- 新闻/下载依赖网络，离线时按骨架/错误态断言，不按真实数据断言。
+| 元素 | 稳定选择器 / 钩子 | 期望 |
+|---|---|---|
+| 首页触发器 | `#btnHomeInstances`（实例菜单）、`#launchMore`（启动菜单） | 点击已 `stopPropagation()` 防止冒泡自关；展开时 `aria-expanded="true"` |
+| 实例列表触发器 | `.inst-card[data-inst="<id>"] [data-more="<id>"]` | 同上，锚定打开对应实例菜单 |
+| 菜单浮层与面板 | `#instMenuLayer[data-menu-open="true"]`、`.inst-menu-panel[data-menu-kind="instance"\|"launch"][data-menu-inst="<id>"]` | `role="menu"`；关闭或按 `Escape` 后清空 `data-menu-open` |
+| 实例菜单动作项 | `[data-menu-action="settings"\|"duplicate"\|"export"\|"export-script"\|"loader"\|"repair"\|"mods"\|"packs"\|"screenshots"\|"diagnose"\|"logs"\|"bisect"\|"recovery"\|"close"\|"delete"]` | 所有项均带稳定 `data-menu-action` 与 `id`（`#mSettings` 等） |
+| 程序化测试钩子 | `SG.__test__.openInstanceMenuById(id?)`、`SG.__test__.openInstanceMenu(inst, anchor?)`、`SG.__test__.closeMenuPanel()` | 不传 `id` 时默认取当前选中实例；无锚点时居中打开，供 CDP / 自动化稳定直达 |
+
+## 7. 外部依赖与 Mock 测试口径（T-93）
+
+- **新闻（`news`）**：
+  - 真实网络：依赖 Mojang/官方资讯源；离线或网络抖动时按骨架（`.loading-state`）或错误态（`.news-error` / `#newsRetry`）断言，不把公网超时判为前端回归。
+  - Mock / 烟雾口径：`file://` / `SG.apiMode === 'mock'` 自动走 `ui/js/api-mock.js`；本地 CDP 烟雾服（`scripts/ui-smoke.mjs`）应拦截 `/api/news` 返回确定性 `{ items: [...], meta: { state: 'ready' | 'empty' | 'error' } }`，再按固定条目或空/错态断言。
+- **下载与加载器清单（`downloads`）**：
+  - 真实网络：依赖版本清单与各加载器元数据接口；离线时按错误态与重试入口（`.download-retry-btn`）断言，不按远端最新版本号硬编码。
+  - Mock / 烟雾口径：单元测试与本地烟雾测试通过 `ui/js/api-mock.js` 或拦截 `/api/versions`、`/api/loaders/*` 注入可控版本与加载器三态（可用/预览/暂无构建），覆盖确定性断言（见 `ui/tests/loader-availability.test.cjs`）。
