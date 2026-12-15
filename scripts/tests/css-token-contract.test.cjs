@@ -1,6 +1,6 @@
 'use strict';
 /*
- * css-token-contract.test.cjs — M1-3 门槛测试：CSS token 单一来源与无硬编码
+ * css-token-contract.test.cjs — M1-3 门槛测试：CSS token 单一来源与无硬编码（v1.5 起覆盖四层 CSS）
  * ---------------------------------------------------------------------------
  * 由来（M1-3，2026-11-06）：
  *   docs/design-system.md 的"设计红线"第 5 条写着「禁止硬编码色值，所有颜色走 token」，
@@ -13,10 +13,10 @@
  *   改任何一层都可能"改了不生效"，而没有任何测试会报错。
  *
  * 本文件把三条纪律钉成门槛：
- *   CT-01 三层 CSS 的 :root 之外不得出现字面色值（identity/RGBA 除外）
+ *   CT-01 四层 CSS 的 :root 之外不得出现字面色值（identity/RGBA 除外）
  *   CT-02 引用的 token 必须已定义（否则属性静默失效）
  *   CT-03 "已定义 token 的回退值"视为缺陷（死回退，误导后来者）
- *   CT-04 加载顺序与文档一致：figma → pineglow → redesign
+ *   CT-04 加载顺序与文档一致：figma → pineglow → redesign → visual-overlay
  *   CT-05 检查器脚本本身对已知违规必须非零退出（证明断言有牙）
  */
 
@@ -31,7 +31,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const CHECKER = path.join(ROOT, 'scripts', 'check-css-tokens.cjs');
 const CSS_DIR = path.join(ROOT, 'ui', 'css');
 const INDEX = path.join(ROOT, 'ui', 'index.html');
-const CSS_FILES = ['figma.css', 'pineglow.css', 'redesign.css'];
+const CSS_FILES = ['figma.css', 'pineglow.css', 'redesign.css', 'visual-overlay.css'];
 
 function readCss(name) {
   return fs.readFileSync(path.join(CSS_DIR, name), 'utf8');
@@ -74,7 +74,7 @@ function collectTokens() {
   return defs;
 }
 
-test('CT-01 三层 CSS 的 :root 之外没有字面色值', () => {
+test('CT-01 四层 CSS 的 :root 之外没有字面色值', () => {
   const offenders = [];
   for (const name of CSS_FILES) {
     for (const { line, text } of splitRoot(readCss(name))) {
@@ -87,15 +87,16 @@ test('CT-01 三层 CSS 的 :root 之外没有字面色值', () => {
     '选择器内出现字面色值（必须改用 token）：\n' + offenders.join('\n'));
 });
 
-test('CT-02 引用的 token 必须已定义', () => {
+test('CT-02 引用的 token 必须已定义（运行态行内变量除外）', () => {
   const tokens = collectTokens();
+  const runtimeOnly = new Set(['--island-progress']);
   const missing = [];
   for (const name of CSS_FILES) {
     readCss(name).split('\n').forEach((line, i) => {
       const re = /var\(\s*(--[a-zA-Z0-9-]+)/g;
       let m;
       while ((m = re.exec(line))) {
-        if (!tokens.has(m[1])) missing.push(`${name}:${i + 1} → ${m[1]}`);
+        if (!tokens.has(m[1]) && !runtimeOnly.has(m[1])) missing.push(`${name}:${i + 1} → ${m[1]}`);
       }
     });
   }
@@ -119,14 +120,14 @@ test('CT-03 已定义 token 不得再写回退值（死回退）', () => {
     '以下回退值永远不会生效，只会让读者误以为 token 可能缺失：\n' + dead.join('\n'));
 });
 
-test('CT-04 CSS 加载顺序与文档一致', () => {
+test('CT-04 CSS 加载顺序与文档一致（四层）', () => {
   const html = fs.readFileSync(INDEX, 'utf8');
   const idx = CSS_FILES.map(f => html.indexOf('css/' + f));
   for (let i = 0; i < CSS_FILES.length; i++) {
     assert.ok(idx[i] >= 0, `index.html 未加载 ${CSS_FILES[i]}`);
   }
-  assert.ok(idx[0] < idx[1] && idx[1] < idx[2],
-    `加载顺序必须为 figma → pineglow → redesign，实际位置 ${idx.join(' < ')}。`
+  assert.ok(idx[0] < idx[1] && idx[1] < idx[2] && idx[2] < idx[3],
+    `加载顺序必须为 figma → pineglow → redesign → visual-overlay，实际位置 ${idx.join(' < ')}。`
     + '顺序错会让 token 覆盖关系整体反转，且不会有任何报错。');
 });
 

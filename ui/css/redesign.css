@@ -45,7 +45,7 @@
 	--line: #25302e;
 	--hair: #25302e;
 	--hair2: #2e3b38;
-	--hair-soft: rgba(206, 238, 226, 0.045);
+--hair-soft: rgba(206, 238, 226, 0.048);
 	--border-strong: #43534f;
 	--focus-ring: rgba(82, 209, 168, 0.15);
 
@@ -177,12 +177,12 @@
 	--space-6: 24px;
 	--space-8: 32px;
 	--space: var(--space-6);
-	--side-w: 288px;
+--side-w: 236px;
 	--splitter-w: 6px;
 	--content-pad: var(--space-6);
-	--font-head: "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
-	--font-body: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
-	--font-mono: "Cascadia Mono", Consolas, monospace;
+--font-head: "Segoe UI Variable Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+--font-body: "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+--font-mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
 	--font-display: var(--font-head);
 	--font-d: var(--font-head);
 	--font-b: var(--font-body);
@@ -3577,7 +3577,7 @@ button, input, select, textarea { font-family: var(--font-b); }
 .pg-topbar {
 	position: sticky;
 	top: 0;
-	z-index: 20;
+	z-index: var(--z-topbar);
 	background: var(--topbar-bg);
 	border-bottom: 1px solid var(--hair);
 	padding: 12px var(--content-pad);
@@ -4787,12 +4787,12 @@ button:disabled {
 .inst-menu-layer {
 	position: fixed;
 	inset: 0;
-	z-index: 950;
+	z-index: var(--z-menu);
 }
 .inst-menu-layer[hidden] { display: none; }
 .inst-menu-panel {
 	position: fixed;
-	z-index: 951;
+	z-index: calc(var(--z-menu) + 1);
 	min-width: 248px;
 	max-width: 300px;
 	max-height: min(70vh, 520px);

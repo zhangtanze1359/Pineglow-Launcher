@@ -31,6 +31,7 @@ node ui/tests/content-icon.test.cjs
 node ui/tests/cape-preview.test.cjs
 node ui/tests/current-version-errors.test.cjs
 node ui/tests/diagnostic-history.test.cjs
+node ui/tests/design-tokens-v15.test.cjs
 node ui/tests/downloads-revamp-t97.test.cjs
 node ui/tests/dynamic-island.test.cjs
 node ui/tests/file-recovery.test.cjs

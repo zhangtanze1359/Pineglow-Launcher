@@ -9,21 +9,21 @@
 :root {
   color-scheme: dark;
 
-  /* ── Surface Elevation Ladder (Obsidian Pine) ──────────────────────────── */
-  --bg: #0a0f0f;
+  /* ── Surface Elevation Ladder (Obsidian Pine, v1.5) ────────────────────── */
+  --bg: #080d0d;
   --base: var(--bg);
-  --side: #0d1313;
+  --side: #0c1212;
   --sidebar-bg: var(--side);
-  --surface: #121a19;
+  --surface: #111918;
   --band: var(--surface);
-  --card: var(--surface);
-  --card-2: #172120;
+  --card: #141e1d;
+  --card-2: #182422;
   --band2: var(--card-2);
   --surface-ink: #070b0b;
-  --input: #0c1212;
+  --input: #0b1111;
   --input2: #090e0e;
   --log: #080d0d;
-  --overlay: #111918;
+  --overlay: #121b1a;
 
   /* Card & button subtle directional lighting */
   --card-grad-top: #151f1e;
@@ -48,8 +48,9 @@
 
   /* Hairline borders (translucent pine glass) */
   --hair: rgba(206, 238, 226, 0.085);
-  --hair2: rgba(206, 238, 226, 0.145);
-  --hair-soft: rgba(206, 238, 226, 0.045);
+  --hair2: rgba(206, 238, 226, 0.15);
+  --hair-2: var(--hair2);
+  --hair-soft: rgba(206, 238, 226, 0.048);
   --border: var(--hair);
   --border-hover: var(--hair2);
   --border-ink: var(--hair);
@@ -60,9 +61,9 @@
   /* Typography hierarchy */
   --fg: #f1f6f4;
   --text: var(--fg);
-  --fg-2: #c4d2cd;
+  --fg-2: #c2d1cc;
   --ink2: var(--fg-2);
-  --muted: #849a93;
+  --muted: #7f958e;
   --meta: var(--muted);
   --subtle: var(--muted);
   --placeholder: #5b706a;
@@ -71,13 +72,13 @@
   --accent: #4dd8a8;
   --accent-hover: #6ae6bc;
   --accent-bright: #95f4d3;
-  --accent-t: #74ebc2;
+  --accent-t: #76ecc3;
   --accent-text: var(--accent-hover);
-  --accent-deep: #269773;
+  --accent-deep: #24926e;
   --accent-deep2: #175743;
-  --accent-dim: rgba(77, 216, 168, 0.115);
+  --accent-dim: rgba(77, 216, 168, 0.12);
   --accent-tint: rgba(77, 216, 168, 0.13);
-  --accent-border: rgba(77, 216, 168, 0.34);
+  --accent-border: rgba(77, 216, 168, 0.32);
   --accent-border-strong: rgba(106, 230, 188, 0.56);
   --accent-ring: rgba(77, 216, 168, 0.18);
   --focus-ring: rgba(77, 216, 168, 0.20);
@@ -85,19 +86,25 @@
   --green-dark: var(--accent-deep);
   --ink: #041c14;
   --ink-on-green: #041c14;
+  /* Loader identity dots (6px dots / 12% letter tiles only) */
+  --loader-fabric: #6c9eff;
+  --loader-forge: #e39a6b;
+  --loader-neoforge: #c084fc;
+  --loader-quilt: #f0a6ca;
+  --loader-vanilla: #9aaea8;
 
-  --moon-gold: color-mix(in srgb, var(--accent) 25%, #f6e7bd);
+  --moon-gold: color-mix(in srgb, var(--accent) 24%, #f6e7bd);
   --moon-gold-soft: color-mix(in srgb, var(--moon-gold) 12%, transparent);
   --moon-gold-border: color-mix(in srgb, var(--moon-gold) 32%, transparent);
 
   /* Semantic tokens */
   --danger: #ff7b91;
-  --danger-soft: rgba(255, 123, 145, 0.10);
+  --danger-soft: rgba(255, 123, 145, 0.12);
   --danger-border: rgba(255, 123, 145, 0.38);
   --danger-t: #ff9fb0;
   --warn: #f5b95b;
-  --warn-soft: rgba(245, 185, 91, 0.11);
-  --warn-border: rgba(245, 185, 91, 0.36);
+  --warn-soft: rgba(245, 185, 91, 0.12);
+  --warn-border: rgba(245, 185, 91, 0.34);
   --info: #78c4ff;
   --info-soft: rgba(120, 196, 255, 0.11);
   --info-border: rgba(120, 196, 255, 0.34);
@@ -117,17 +124,18 @@
   --hero-scrim-mid: rgba(11, 17, 16, 0.56);
   --hero-scrim-bot: rgba(16, 23, 22, 0.96);
 
-  --specular-top: inset 0 1px 0 rgba(255, 255, 255, 0.055);
+  --spec-top: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --specular-top: var(--spec-top);
   --specular-bright: inset 0 1px 0 rgba(255, 255, 255, 0.34);
   /* T-76: Two-tier dark-surface shadows + three-tier glass tokens */
-  --shadow-1: var(--specular-top), 0 4px 14px rgba(0, 0, 0, 0.26);
-  --shadow-2: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 16px 40px rgba(0, 0, 0, 0.46);
+  --shadow-1: var(--spec-top), 0 4px 16px rgba(0, 0, 0, 0.28);
+  --shadow-2: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 18px 44px rgba(0, 0, 0, 0.48);
   --shadow: var(--shadow-1);
   --shadow-sm: var(--shadow-1);
   --shadow-lg: var(--shadow-2);
   --shadow-pill: var(--shadow-2);
-  --shadow-accent: var(--specular-bright), 0 6px 18px rgba(77, 216, 168, 0.22);
-  --shadow-accent-hover: var(--specular-bright), 0 10px 26px rgba(77, 216, 168, 0.30);
+  --shadow-accent: var(--specular-bright), 0 4px 14px color-mix(in srgb, var(--accent) 26%, transparent);
+  --shadow-accent-hover: var(--specular-bright), 0 8px 24px color-mix(in srgb, var(--accent) 26%, transparent);
 
   --glass-subtle-tint: rgba(255, 255, 255, 0.08);
   --glass-subtle-base: color-mix(in srgb, var(--bg) 78%, transparent);
@@ -154,6 +162,7 @@
   --dur-base: 200ms;
   --dur-slow: 320ms;
   --ease-out-soft: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-spring: cubic-bezier(0.2, 0.9, 0.2, 1.04);
   --motion-fast: var(--dur-fast);
   --motion-med: var(--dur-base);
   --motion-slow: var(--dur-slow);
@@ -171,6 +180,16 @@
   --space-6: 24px;
   --space-8: 32px;
   --content-pad: var(--space-6);
+  /* v1.5 layer contract (03 §8) */
+  --z-topbar: 20;
+  --z-filter: 10;
+  --z-toast: 1000;
+  --z-menu: 1040;
+  --z-drawer: 1060;
+  --z-palette: 1080;
+  --z-island-pinned: 1100;
+  --z-skip-link: 2000;
+  --z-drop-overlay: 9999;
 
   /* T-61 Theme Studio runtime wallpaper tokens (overridden only by #pg-theme-override) */
   --pg-theme-bg-image: none;
@@ -913,9 +932,7 @@ body.is-resizing .main-row.app .splitter::after {
   to   { opacity: 1; transform: translateY(0); }
 }
 
-/* ============================================================================
-   5. Unified Button, Input, Switch, Chip & Card Primitives
-   ============================================================================ */
+/* 5. Unified Button, Input, Switch, Chip & Card Primitives */
 .ui-card,
 .mod,
 .card {
@@ -1174,9 +1191,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
   box-shadow: 0 0 0 4px var(--danger-soft);
 }
 
-/* ============================================================================
-   6. Home / Instance Workbench — AAA Game Launcher Hero
-   ============================================================================ */
+/* 6. Home / Instance Workbench — AAA Game Launcher Hero */
 .new-home.pg-workspace {
   display: flex;
   flex-direction: column;
@@ -2793,7 +2808,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
 .pt-filter-bar {
   position: sticky;
   top: 0;
-  z-index: 6;
+  z-index: var(--z-filter);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -3670,9 +3685,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
   }
 }
 
-/* ============================================================================
-   11. Skins 3D Studio — Spotlight Pedestal Stage & Clean Inspector
-   ============================================================================ */
+/* 11. Skins 3D Studio — Spotlight Pedestal Stage & Clean Inspector */
 .skins-view {
   display: grid;
   grid-template-columns: minmax(320px, 370px) minmax(0, 1fr);
@@ -3982,7 +3995,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
 .dl-filter-bar {
   position: sticky;
   top: 0;
-  z-index: 12;
+  z-index: var(--z-filter);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -4397,7 +4410,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
 .settings-subnav {
   position: sticky;
   top: -20px;
-  z-index: 12;
+  z-index: var(--z-filter);
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -4777,9 +4790,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
   color: var(--ink);
 }
 
-/* ============================================================================
-   15. Overlays: Command Palette (Ctrl+K), Right Drawer, Anchored Menus & Toast
-   ============================================================================ */
+/* 15. Overlays: Command Palette (Ctrl+K), Right Drawer, Anchored Menus & Toast */
 /* Modal backdrop scrim (backdrop-filter #5) */
 .modal-host {
   background: var(--scrim);
@@ -5011,9 +5022,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
 .log .dim,
 .log-panel .dim { color: var(--log-dim); }
 
-/* ============================================================================
-   16. Responsive Refinement (1080px / 960px / 860px)
-   ============================================================================ */
+/* 16. Responsive Refinement (1080px / 960px / 860px) */
 @media (max-width: 1120px) {
   .skins-view {
     grid-template-columns: 1fr;

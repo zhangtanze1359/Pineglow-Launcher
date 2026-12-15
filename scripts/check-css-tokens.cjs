@@ -1,7 +1,9 @@
 const fs = require('fs');
 const path = require('path');
 
-const CSS = ['ui/css/figma.css', 'ui/css/pineglow.css', 'ui/css/redesign.css'];
+const CSS = ['ui/css/figma.css', 'ui/css/pineglow.css', 'ui/css/redesign.css', 'ui/css/visual-overlay.css'];
+// 允许清单：由 JS 在行内 style 注入、不属于全局 :root 的运行时自定义属性（仅豁免「未定义引用」检查）。
+const RUNTIME_ONLY_TOKENS = new Set(['--island-progress']);
 
 // 解析 :root 块，收集 token 定义（后加载者覆盖前者）
 function readTokens() {
@@ -66,7 +68,7 @@ for (const f of CSS) {
   });
 }
 for (const [name, uses] of referenced) {
-  if (!tokens.has(name)) {
+  if (!tokens.has(name) && !RUNTIME_ONLY_TOKENS.has(name)) {
     problems.push(`引用了未定义的 token ${name}，出现在：${uses.slice(0, 3).join(', ')}`);
   }
 }
@@ -91,4 +93,4 @@ if (problems.length) {
   process.exit(1);
 }
 
-console.log(`[token-audit] OK：${tokens.size} 个 token，三层 CSS 无字面色值，无未定义引用，无死回退`);
+console.log(`[token-audit] OK：${tokens.size} 个 token，四层 CSS 无字面色值，无未定义引用，无死回退（运行态豁免 ${RUNTIME_ONLY_TOKENS.size} 个）`);
