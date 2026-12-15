@@ -169,6 +169,11 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("GET", 4, "资源包列表", (ctx, s) => HandleListResourcePacksAsync(ctx.Response, s[2]), (1, "instances"), (3, "resourcepacks")));
 		r.Add(ApiRoute.Exact("GET", 4, "光影列表", (ctx, s) => HandleListShaderPacksAsync(ctx.Response, s[2]), (1, "instances"), (3, "shaderpacks")));
 		r.Add(ApiRoute.Exact("GET", 4, "未完成二分定位查询", (ctx, s) => HandleBisectPendingAsync(ctx.Response, s[2]), (1, "instances"), (3, "bisect")));
+		// T-94：截图管理器（列目录 / 图片字节 / 系统打开 / 批量删除）。
+		r.Add(ApiRoute.Exact("GET", 4, "截图列表", (ctx, s) => HandleListScreenshotsAsync(ctx.Response, s[2]), (1, "instances"), (3, "screenshots")));
+		r.Add(ApiRoute.Exact("POST", 5, "打开截图或截图目录", (ctx, s) => HandleOpenScreenshotAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "screenshots"), (4, "open")));
+		r.Add(ApiRoute.Exact("POST", 5, "批量删除截图", (ctx, s) => HandleDeleteScreenshotsAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "screenshots"), (4, "delete")));
+		r.Add(ApiRoute.Exact("GET", 6, "读取截图文件", (ctx, s) => HandleGetScreenshotFileAsync(ctx.Request, ctx.Response, s[2], s[4]), (1, "instances"), (3, "screenshots"), (5, "file")));
 		r.Add(ApiRoute.Exact("GET", 4, "恢复区列表", (ctx, s) => HandleListRecoveryAsync(ctx.Response, s[2]), (1, "instances"), (3, "recovery")));
 
 		/* ---------- 账号 ---------- */
