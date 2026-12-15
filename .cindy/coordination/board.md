@@ -352,3 +352,19 @@ Worker 权限：`bypassPermissions`；每人独立 worktree，均从 `main` 切�
 | L5 | `gates` | 门禁/证据 | `kzk0d3n4exy0av3ywyrk9a52` | `.cindy-worktrees/elegant-hopper` |
 
 规则：首轮只做只读侦察/方案，不改代码；等 Lead 派卡。旧 6 条临时会话在 T-27 收尾后归档，不再新派活。
+
+## 六、v1.5 UI/UX 全面革新（2026-12-15 起）
+
+用户指令：UI 整体再革新 + 交互逻辑优化；先对标优秀启动器产品并制定方案；可加人手；产品级质量、高稳定、性能优化、轻量。
+
+| 卡 | 目标 | owner | 状态 | 验收 |
+|---|---|---|---|---|
+| T-103 | 对标研究：优秀启动器产品设计与交互逻辑 | product | in_progress | 对标报告 + 可落地 Keep/Borrow/Avoid + 优先级建议 |
+| T-104 | 现状视觉体检 + 新视觉语言方案 + 核心页 mockup | ui | in_progress | 体检清单 + token/组件规范 + ≥4 页高保真 mockup PNG |
+| T-105 | 交互逻辑/前端架构审计 + 轻量/性能改造方案 | build | in_progress | 缺陷清单（文件行号）+ P0/P1 重构方案 + 性能目标 |
+| T-106 | 性能/稳定性/可访问性基线 + 革新验收门设计 | qa | in_progress | 量化基线（体积/节点/耗时/错误）+ 自动验收门方案 |
+| T-107 | 门禁约束清单 + 风险 | gates | in_progress | token/backdrop/icon/selector/inventory 约束与放宽口 |
+| T-108 | 第二视觉方向：设计语言、动效与组件规范 + mockup | design | in_progress | 独立概念稿 + 组件/动效规范 |
+| T-109 | 性能与轻量专项预研（冷启/资源/渲染） | perf | in_progress | 热点定位 + 实验数据 + 优化清单 |
+
+阶段 1 只做只读审计/设计稿，不改 ui/** 业务代码；Lead 汇总成总方案并先给用户看 mockup，批准后分批实施。
