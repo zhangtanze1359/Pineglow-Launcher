@@ -10,7 +10,7 @@
 |---|---|---|---|
 | `installations` | 实例（默认首页） | `.nav-item.active[data-nav="installations"]`，主区含 Hero / 最近动态 | 启动页 |
 | `content` | 资源（Mod / 资源包 / 光影） | `.nav-item.active[data-nav="content"]`，`.content-tab` 或内容列表非空 | 含子页签 |
-| `playtime` | 游玩统计 | `.nav-item.active[data-nav="playtime"]`，统计卡非空 | |
+| `playtime` | 游玩统计 | `.nav-item.active[data-nav="playtime"]`，总览带 `#ptSummary`（`#ptHeroTotal` + 4 个 `[data-pt-kpi]`）、sticky 筛选栏 `.pt-filter-bar`（`[data-pt-range]`、`#ptInstanceFilter`、`#ptResetFilter`）、每日柱图 `#ptTrend`、实例排行 `#ptRanking`、矩形树图 `#ptTreemap` + `#ptTreemapLegend`、最近会话 `#ptSessions` | T-102 游玩时长页革新，详见 §8 |
 | `skins` | 皮肤 | `.nav-item.active[data-nav="skins"]`，皮肤预览画布存在 | |
 | `news` | 新闻 | `.nav-item.active[data-nav="news"]`，新闻列表/骨架存在 | 依赖网络或 mock |
 | `downloads` | 下载 | `.nav-item.active[data-nav="downloads"]`，sticky 筛选栏 `.dl-filter-bar`（`#dlSearchInput`、`[data-vfilter]`、`[data-lfilter]`、`#dlOnlyInstalled`）、版本卡片 `#versionList .version-item`（最新标识 `[data-latest-badge]`、展开一键安装 `[data-oneclick-install]`）与任务队列 `#dlTasks` | 含加载器一览（T-66）与革新筛选/一键安装（T-97） |
@@ -85,3 +85,14 @@
 - **下载与加载器清单（`downloads`）**：
   - 真实网络：依赖版本清单与各加载器元数据接口；离线时按错误态与重试入口（`.download-retry-btn`）断言，不按远端最新版本号硬编码。
   - Mock / 烟雾口径：单元测试与本地烟雾测试通过 `ui/js/api-mock.js` 或拦截 `/api/versions`、`/api/loaders/*` 注入可控版本与加载器三态（可用/预览/暂无构建），覆盖确定性断言（见 `ui/tests/loader-availability.test.cjs`）。
+
+## 8. 游玩时长分析页（`ui/js/playtime.js`，T-102）
+
+| 区域 | 稳定选择器 | 期望 |
+|---|---|---|
+| 顶部总览带 | `#ptSummary`、`#ptHeroTotal`、`[data-pt-kpi="week"\|"dailyAvg"\|"longest"\|"streak"]` | 等宽大数字总时长 + 4 张指标卡（本周/日均/最长单次/连续天数），每卡带 `.pt-kpi-spark` 微柱 sparkline |
+| Sticky 筛选栏 | `.pt-filter-bar`、`[data-pt-range="week"\|"7"\|"30"\|"month"\|"custom"]`、`#ptFrom`、`#ptTo`、`[data-pt-apply]`、`#ptInstanceFilter`、`[data-pt-clear]`、`#ptResetFilter`、`#ptRangeLabel`、`#ptError` | `position: sticky; top: 0`（无 `backdrop-filter`）；保留既有 120 天 / 起止日期校验；筛选重绘不销毁焦点 |
+| 每日时长柱状图 | `#ptDailyCard`、`#ptTrend`、`.pt-bar-col[data-pt-day]`、`.pt-bar-col.is-empty`、`.pt-bar-tooltip` | 空日 `.is-empty` 不画 `.pt-bar`；有数据日悬停/聚焦显示 `.pt-bar-tooltip`（日期/时长/次数），点击可按日筛选 |
+| 实例时长排行 | `#ptRankCard`、`#ptRanking`、`[data-pt-pick-instance]`、`.pt-rank-fill[data-pt-palette]`、`[data-pt-open-instance]` | 按时长降序横向进度条（份额 + 等宽时长，主题/accent 派生色），点击筛选实例、右侧按钮直达实例 |
+| 时长占比树图 | `#ptChartCard`、`#ptTreemap`、`.pt-tm-tile[data-pt-pick-instance]`、`#ptTreemapLegend`、`#ptReadout` | 复用 `squarify()` 等面积切分 + 图例；点击色块或图例筛选实例 |
+| 最近游玩会话 | `#ptSessionsCard`、`#ptSessions`、`.pt-session-row`、`[data-pt-open-instance]`、`[data-pt-more-sessions]` | 展示实例/起止时间/时长并支持跳转实例；空态 `[data-pt-empty="true"]` 附 CTA，加载失败 `[data-pt-error="true"]` 附 `[data-pt-retry]` |
