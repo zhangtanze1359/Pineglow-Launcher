@@ -4125,9 +4125,9 @@ function updateShell(nav) {
 	const inst = STATE && STATE.instances && STATE.instances.find(i => i.id === selectedInstanceId);
 	const instancePage = nav === 'home' || nav === 'installations' || nav === 'worlds' || nav === 'servers';
 	if (crumb) crumb.textContent = instancePage && inst ? inst.name : t(keys[0]);
-	if (env) env.textContent = instancePage && inst ? `${loaderDisplayName(inst.loader)} · ${inst.version || '—'}` : 'Pineglow';
+	if (env) env.textContent = inst ? `${loaderDisplayName(inst.loader)} · ${inst.version || '—'}` : '—';
  if(STATE&&STATE.instances)navigationCounts.installations=STATE.instances.length;
-	document.querySelectorAll('[data-nav-count]').forEach(e=>{const n=navigationCounts[e.dataset.navCount];e.hidden=n==null;if(n!=null)e.textContent=String(n);});
+	document.querySelectorAll('[data-nav-count]').forEach(e=>{const n=navigationCounts[e.dataset.navCount];e.hidden=!(n>0);if(n>0)e.textContent=String(n);});
 	document.querySelectorAll('.nav-item').forEach(b => {
 		const on = b.dataset.nav === navParentOf(nav);
 		b.classList.toggle('active', on);

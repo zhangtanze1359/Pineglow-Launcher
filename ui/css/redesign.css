@@ -5168,7 +5168,7 @@ button:disabled {
 	min-height: 136px;
 	padding: 18px;
 	text-align: center;
-	background: var(--input2);
+	background: var(--card-2);
 	border: 1px dashed var(--hair2);
 	border-radius: var(--radius);
 }
