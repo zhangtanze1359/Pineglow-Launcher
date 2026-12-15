@@ -86,6 +86,32 @@
 
 	SG.icons = { PATHS, ALIASES, svg, has, resolveKey };
 
+	/* T-11: shared UI state / skeleton markup helpers (SG.ui). */
+	const escUi = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+	const ui = SG.ui || (SG.ui = {});
+	ui.esc = escUi;
+	ui.state = function (opts) {
+		const o = opts && typeof opts === 'object' ? opts : {};
+		const kind = o.kind === 'loading' || o.kind === 'error' ? o.kind : 'empty';
+		const cls = ['pg-state', 'pg-state--' + kind, o.className || ''].filter(Boolean).join(' ');
+		const iconName = o.icon || (kind === 'error' ? 'alert-circle' : kind === 'loading' ? 'clock' : 'archive');
+		const ico = o.noIcon ? '' : `<span class="pg-state-ico state-icon${kind === 'error' ? ' state-icon--danger' : ''}" aria-hidden="true">${svg(iconName, { size: 20 })}</span>`;
+		const role = kind === 'error' ? ' role="alert"' : kind === 'loading' ? ' role="status" aria-busy="true"' : '';
+		const attrs = o.attrs ? ' ' + String(o.attrs) : '';
+		const title = o.title != null ? `<div class="pg-state-title state-title">${escUi(o.title)}</div>` : '';
+		const desc = o.desc != null ? `<p class="pg-state-desc state-desc">${escUi(o.desc)}</p>` : '';
+		const actions = o.actions ? `<div class="pg-state-actions state-actions">${o.actions}</div>` : '';
+		return `<div class="${cls}" data-state="${kind}"${role}${attrs}>${ico}<div class="pg-state-body state-main">${title}${desc}${actions}</div></div>`;
+	};
+	ui.skeleton = function (opts) {
+		const o = opts && typeof opts === 'object' ? opts : {};
+		const n = Math.max(1, Math.min(12, Number(o.lines) || 3));
+		let cards = '';
+		for (let i = 0; i < n; i++) cards += '<div class="news-skeleton-card pg-skeleton-card"></div>';
+		const label = o.label ? `<span class="visually-hidden">${escUi(o.label)}</span>` : '';
+		return `<div class="news-skeleton pg-skeleton" data-state="loading" role="status" aria-busy="true"${o.attrs ? ' ' + String(o.attrs) : ''}>${label}${cards}</div>`;
+	};
+
 	if (typeof module === 'object' && module.exports) {
 		module.exports = SG.icons;
 	}

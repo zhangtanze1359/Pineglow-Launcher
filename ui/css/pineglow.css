@@ -271,13 +271,17 @@ select option { background: var(--card); color: var(--text); }
 }
 
 .content-error .state-main,
-.download-source-error .state-main { flex: 1 1 auto; min-width: 0; }
+.download-source-error .state-main,
+.pg-state-body { flex: 1 1 auto; min-width: 0; }
 
-.state-icon {
-  flex: 0 0 34px;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius);
+.state-icon, .pg-state-ico {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-pill);
+  background: var(--accent-dim);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-t);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -285,7 +289,7 @@ select option { background: var(--card); color: var(--text); }
   font-size: 16px;
 }
 
-.state-icon--danger { color: var(--danger); background: var(--card-2); }
+.state-icon--danger, .pg-state[data-state="error"] .pg-state-ico { color: var(--danger-t); background: var(--danger-soft); border-color: var(--danger-border); }
 
 .state-title { font-family: var(--font-head); font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
 .state-desc { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
@@ -381,7 +385,7 @@ select option { background: var(--card); color: var(--text); }
 @media (max-width: 1000px) {
   .content-error,
   .download-source-error { padding: 14px; gap: 10px; }
-  .state-icon { flex-basis: 28px; width: 28px; height: 28px; font-size: 14px; }
+  .state-icon, .pg-state-ico { flex-basis: 28px; width: 28px; height: 28px; font-size: 14px; }
   .tech-body { max-height: 160px; }
 }
 

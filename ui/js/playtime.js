@@ -575,7 +575,7 @@ function sessionsHtml(sessions, colorMap, hasAnyData, isFiltered) {
 		const cta = hasAnyData && isFiltered
 			? `<button type="button" class="ui-button" data-pt-reset>${esc(tr('resetFilters'))}</button>`
 			: `<button type="button" class="ui-button primary" data-pt-go-instances>${esc(tr('goInstances'))}</button>`;
-		return `<div class="pt-empty-box" data-pt-empty="true">
+		return `<div class="pt-empty-box" data-pt-empty="true" data-state="empty">
 			<div class="pt-empty-ico" aria-hidden="true">${uiIcon('clock', 20)}</div>
 			<div class="pt-empty-body">
 				<div class="pt-empty-title">${esc(tr('empty'))}</div>
@@ -622,7 +622,7 @@ function collectInstances(stats, allParts) {
 }
 
 function renderErrorState(message) {
-	return `<div class="playtime-view"><div class="page-head"><div><h1 class="page-title">${esc(SG.t('nav.playtime'))}</h1><p class="page-sub">${esc(tr('subtitle'))}</p></div></div><div class="ui-card" data-pt-error="true"><div class="content-error" role="alert"><div class="state-icon state-icon--danger" aria-hidden="true">!</div><div class="state-main"><div class="state-title">${esc(tr('loadFailed'))}</div><p class="state-desc">${esc(message || '')}</p><div class="state-actions"><button type="button" class="ui-button" data-pt-retry>${esc(SG.t('content.retry'))}</button></div></div></div></div></div>`;
+	return `<div class="playtime-view"><div class="page-head"><div><h1 class="page-title">${esc(SG.t('nav.playtime'))}</h1><p class="page-sub">${esc(tr('subtitle'))}</p></div></div><div class="ui-card" data-pt-error="true"><div class="content-error" data-state="error" role="alert"><div class="state-icon state-icon--danger" aria-hidden="true">!</div><div class="state-main"><div class="state-title">${esc(tr('loadFailed'))}</div><p class="state-desc">${esc(message || '')}</p><div class="state-actions"><button type="button" class="ui-button" data-pt-retry>${esc(SG.t('content.retry'))}</button></div></div></div></div></div>`;
 }
 
 async function render() {

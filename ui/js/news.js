@@ -313,16 +313,16 @@ function newsStatusHtml() {
 function newsEmptyOrErrorHtml() {
 	const state = NEWS_META ? NEWS_META.state : 'loading';
 	if (state === 'empty') {
-		return `<div class="empty-state" data-news-state="empty"><div class="es-icon">📰</div>${esc(t('news.empty'))}</div>
+		return `<div class="empty-state" data-news-state="empty" data-state="empty"><div class="es-icon">📰</div>${esc(t('news.empty'))}</div>
 		<div class="news-retry-row"><button class="modal-btn ghost" id="newsRetry" data-news-retry="1">${esc(t('news.retry'))}</button></div>`;
 	}
 	if (state === 'error') {
-		return `<div class="content-error news-error-state" data-news-state="error" role="alert"><div class="state-icon state-icon--danger" aria-hidden="true">!</div>
+		return `<div class="content-error news-error-state" data-news-state="error" data-state="error" role="alert"><div class="state-icon state-icon--danger" aria-hidden="true">!</div>
 		<div class="state-main"><div class="state-title">${esc(t('news.loadFailed'))}</div>
 		<p class="state-desc">${esc(newsErrorText())}</p>
 		<div class="state-actions"><button class="modal-btn ghost" id="newsRetry" data-news-retry="1">${esc(t('news.retry'))}</button></div></div></div>`;
 	}
-	return `<div class="news-skeleton" data-news-skeleton="1">
+	return `<div class="news-skeleton" data-news-skeleton="1" data-state="loading">
 		<div class="news-skeleton-card"></div><div class="news-skeleton-card"></div><div class="news-skeleton-card"></div>
 	</div>`;
 }
@@ -348,10 +348,10 @@ function homeNewsInnerHtml() {
 		return cards;
 	}
 	if (NEWS_META && (NEWS_META.state === 'empty' || NEWS_META.state === 'error')) {
-		return `<div class="home-news-error">${esc(NEWS_META.state === 'error' ? t('news.loadFailed') : t('news.empty'))}</div>
+		return `<div class="home-news-error" data-state="${NEWS_META.state === 'error' ? 'error' : 'empty'}">${esc(NEWS_META.state === 'error' ? t('news.loadFailed') : t('news.empty'))}</div>
 		<div class="news-retry-row"><button class="modal-btn ghost" id="newsRetry" data-news-retry="1">${esc(t('news.retry'))}</button></div>`;
 	}
-	return `<div class="news-skeleton" data-news-skeleton="1">
+	return `<div class="news-skeleton" data-news-skeleton="1" data-state="loading">
 		<div class="news-skeleton-card"></div><div class="news-skeleton-card"></div><div class="news-skeleton-card"></div><div class="news-skeleton-card"></div>
 	</div>`;
 }

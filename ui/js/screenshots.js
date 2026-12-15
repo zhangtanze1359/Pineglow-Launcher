@@ -128,14 +128,14 @@ function renderShell(inst) {
 				<button class="ui-button" id="ssRefresh" type="button">${esc(t('ss.refresh'))}</button>
 			</div>
 			<div class="drawer-body ss-body" id="ssBody">
-				<div class="loading-state">${esc(t('common.loading'))}</div>
+				<div class="loading-state" data-state="loading">${esc(t('common.loading'))}</div>
 			</div>
 		</div>`;
 }
 
 function renderGridHtml(items, selectedSet) {
 	if (!items || !items.length) {
-		return `<div class="ss-empty" data-ss-empty="true">
+		return `<div class="ss-empty" data-ss-empty="true" data-state="empty">
 			<div class="ss-empty-ico" aria-hidden="true">${iconHtml('image', 28)}</div>
 			<b>${esc(t('ss.emptyTitle'))}</b>
 			<p>${esc(t('ss.emptyDesc'))}</p>
@@ -336,7 +336,7 @@ function open(inst) {
 		loading = true;
 		syncToolbar();
 		const body = host.querySelector('#ssBody');
-		if (body) body.innerHTML = '<div class="loading-state">' + esc(t('common.loading')) + '</div>';
+		if (body) body.innerHTML = '<div class="loading-state" data-state="loading">' + esc(t('common.loading')) + '</div>';
 		try {
 			const res = await SG.api.listScreenshots(inst.id);
 			if (seq !== loadSeq || !isAlive()) return;
@@ -354,7 +354,7 @@ function open(inst) {
 			loading = false;
 			syncToolbar();
 			if (body) {
-				body.innerHTML = `<div class="ss-error" data-ss-error="true">
+				body.innerHTML = `<div class="ss-error" data-ss-error="true" data-state="error">
 					<b>${esc(t('ss.loadFailed') + mapError(e))}</b>
 					<p>${esc(t('ss.loadFailedDesc'))}</p>
 					<button class="modal-btn primary" id="ssRetry" type="button">${esc(t('dl.retry'))}</button>

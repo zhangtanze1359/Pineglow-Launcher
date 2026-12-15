@@ -1,32 +1,16 @@
-/* ================================================================
-   松光启动器 · 下载中心（M1-3 第三步，自 launcher.js 按视图拆出）
-   ================================================================
- * 拆分说明（延续 playtime.js / news.js 的先例模式）：
- *   - 本文件承载下载中心的**全部**前端逻辑：版本源与下载任务两套独立状态、
- *     请求代际、重试防连发、筛选保留、错误块与成功空态的区分。
- *   - 加载顺序在 launcher.js **之前**（见 ui/tests/helpers/ui-script-order.cjs），
- *     因此不能直接引用 launcher.js IIFE 内部的 esc/uiIcon/toast/currentView
- *     与 navigationCounts；这些由 launcher.js 在启动时经 `SG.downloads.__wire({...})`
- *     单向注入，注入前调用它们是空操作（模块加载期不触发任何渲染）。
- *   - 与 news.js 相同：模块自带的纯辅助（esc / uiIcon）与 launcher.js 内同名实现
- *     逐字符一致；任何带全局状态或 DOM 副作用的逻辑只能经 __wire 注入。
- */
 
 (function (root) {
 'use strict';
 if (!root || !root.SG) return;
 const SG = root.SG;
 
-/* ---------------- 本模块自带的纯辅助 ---------------- */
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const t = (k, vars) => (SG.t ? SG.t(k, vars) : k);
 
-/* T-71：UI 图标统一委托本地 Lucide 子集 SG.icons（见 ui/js/icons.js） */
 function uiIcon(name) {
 	return SG.icons.svg(name || 'download');
 }
 
-/* ---------------- launcher.js 基础设施（运行时经 __wire 注入） ---------------- */
 let _toast = () => {};
 let _currentView = () => null;
 let _navigationCounts = null;
@@ -39,33 +23,15 @@ function wire(deps) {
 	if (!deps) return;
 	if (typeof deps.toast === 'function') _toast = deps.toast;
 	if (typeof deps.currentView === 'function') _currentView = deps.currentView;
-	// navigationCounts 是 launcher.js 的模块级对象（同一引用，写入即生效）
 	if (deps.navigationCounts && typeof deps.navigationCounts === 'object') _navigationCounts = deps.navigationCounts;
-	// N10-01：下载完成后刷新全局状态（实例版本自动关联后主页/实例页要反映）
 	if (typeof deps.refreshState === 'function') _refreshState = deps.refreshState;
-	// N10-01：当前选中实例 id（下载完成后服务端自动关联该实例）
 	if (typeof deps.getSelectedInstanceId === 'function') _getSelectedInstanceId = deps.getSelectedInstanceId;
-	// T-97：一键安装完成后自动选中新创建的实例，便于直达主页启动
 	if (typeof deps.selectInstance === 'function') _selectInstance = deps.selectInstance;
 	if (typeof deps.goTo === 'function') _goTo = deps.goTo;
 	if (typeof deps.confirm === 'function') _confirm = deps.confirm;
 	startPillPoller();
 }
 
-/* CV-04（本次修复）：下载中心的「版本源」与「下载任务」是**两个互相独立的状态**。
- * 原始缺陷（RED 证据 docs/current-version-audit-2026-10-13/independent-ui-red.json CV-04）：
- *   `catch (e) { versions = []; }` 把"请求失败"降级成"成功空列表"，外部源不可用时界面显示
- *   "暂无可下载版本" —— 把失败伪造成事实，用户既看不到错误也没有真实重试入口。
- * 口径（与 Cloud 状态矩阵 normal/loading/error/empty 一致）：
- *   versions.status: 'loading' | 'ready' | 'error'
- *     ready + 数据        → 版本列表
- *     ready + []          → 真正的**成功空态**（dl.noVersions）
- *     ready + 过滤后为空  → dl.noVersionsForFilter（有数据，只是当前筛选没命中）
- *     error               → .download-source-error 错误块 + 真实重试（绝不显示空态）
- *   tasks.status: 'loading' | 'ready' | 'error'
- *     error → 显式任务错误块，**不能**假装"暂无下载任务"。
- *   两者互不影响：版本源失败时，已有任务来自独立数据源，照常显示。
- *   各分区请求代际：迟到的旧响应（成功或失败）都不得覆盖较新的状态或已切走的页面。 */
 let dlVersionFilter = 'release';
 let dlSearchQuery = '';
 let dlLoaderFilter = 'all';
@@ -76,7 +42,6 @@ let dlTasks = emptySection();
 const dlRequests = { versions: 0, tasks: 0 };
 const dlPending = { versions: null, tasks: null };
 
-/* ---------------- T-66 / T-97：加载器可用性一览与按需探测缓存 ---------------- */
 const LOADER_LIST = Object.freeze([
 	{ key: 'fabric', label: 'Fabric' },
 	{ key: 'forge', label: 'Forge' },
@@ -260,7 +225,6 @@ function oneClickBarHtml(v, loaders) {
 			return { key, label: loaderLabel(key), usable };
 		}),
 	];
-	// 若当前选中加载器在实时清单里明确不可用，自动回退到 vanilla，避免误点
 	const chosenObj = loaderOptions.find(o => o.key === sel.loader);
 	const activeLoader = (chosenObj && chosenObj.usable) ? sel.loader : 'vanilla';
 	if (activeLoader !== sel.loader) {
@@ -515,12 +479,9 @@ function dlTaskHtml(task) {
 	</div>`;
 }
 
-/* CV-04 / CV-06：版本源错误块。通俗主说明 + 可展开技术详情 + 真实重试。
- * 设计来源：pineglow-state-components.css 的 `.download-source-error` / `.download-retry-btn` /
- * `.tech-details` / `.tech-body`（integration-notes.md §4 第 1 条）。 */
 function dlSourceErrorHtml(errText) {
 	const tech = String(errText == null ? '' : errText);
-	return `<div class="download-source-error" data-error="1" role="alert">
+	return `<div class="download-source-error" data-error="1" data-state="error" role="alert">
 		<div class="state-icon state-icon--danger" aria-hidden="true">!</div>
 		<div class="state-main">
 			<div class="state-title">${esc(t('dl.sourceErrorTitle'))}</div>
@@ -531,10 +492,9 @@ function dlSourceErrorHtml(errText) {
 	</div>`;
 }
 
-/* CV-04：下载任务错误块。任务接口失败必须显式报错，绝不回落成"暂无下载任务"。 */
 function dlTasksErrorHtml(errText) {
 	const tech = String(errText == null ? '' : errText);
-	return `<div class="download-source-error download-tasks-error" data-tasks-error="1" role="alert">
+	return `<div class="download-source-error download-tasks-error" data-tasks-error="1" data-state="error" role="alert">
 		<div class="state-icon state-icon--danger" aria-hidden="true">!</div>
 		<div class="state-main">
 			<div class="state-title">${esc(t('dl.tasksErrorTitle'))}</div>
@@ -633,7 +593,6 @@ async function loadLoaderAvailability(view, versionId, forceRefresh) {
 	return true;
 }
 
-/* T-97 约束 ①：加载器筛选按需探测（会话内缓存复用；并发上限 3；仅探测当前筛选命中的前 12 个；筛选变更取消在途） */
 async function probeLoadersForFilter(view) {
 	const probeGen = ++dlLoaderProbeGen;
 	if (dlLoaderFilter === 'all' || dlVersions.status === 'loading') {
@@ -678,7 +637,6 @@ async function probeLoadersForFilter(view) {
 			dlLoaderCache.set(ver.id, { status: 'loading', data: null, error: null, gen });
 			try {
 				const data = await SG.api.getLoaderAvailability(ver.id);
-				// 即使后续筛选变更，已完成的真实探测结果仍写入会话缓存（下次回选秒出），但不再触发旧视图重绘
 				dlLoaderCache.set(ver.id, { status: 'ready', data, error: null, gen });
 			} catch (error) {
 				dlLoaderCache.set(ver.id, { status: 'error', data: null, error: (error && error.message) || String(error), gen });
@@ -719,7 +677,6 @@ async function loadLoaderVersionsForInstall(view, loaderKey, versionId) {
 	}
 }
 
-/* T-97 约束 ②：一键安装内联三阶段（下载→建实例→装加载器），失败绝不留半成品、装加载器失败保留实例并可内联重试 */
 function waitDownloadTaskForOneClick(view, versionId, job) {
 	return new Promise((resolve, reject) => {
 		const mySeq = job.jobSeq;
@@ -793,7 +750,6 @@ async function runOneClickInstall(view, versionId) {
 	dlInstallJobs.set(versionId, job);
 	if (view) paintSection(view, 'versions');
 
-	// 阶段 1：如版本尚未安装，先下载版本；失败或取消绝不进入创建实例
 	if (!ver.installed) {
 		try {
 			const res = await SG.api.downloadVersion(versionId, '');
@@ -819,7 +775,6 @@ async function runOneClickInstall(view, versionId) {
 
 	if (job.cancelled) return;
 
-	// 阶段 2：版本已就绪 → 创建实例
 	job.stage = 'creating';
 	if (view) paintSection(view, 'versions');
 	let created;
@@ -837,7 +792,6 @@ async function runOneClickInstall(view, versionId) {
 		return;
 	}
 
-	// 阶段 3：如选中可安装加载器（Fabric/Forge/NeoForge/Quilt），安装加载器；失败保留实例并支持内联重试
 	if (job.loader !== 'vanilla' && INSTALLABLE_LOADERS.includes(job.loader)) {
 		job.stage = 'installing-loader';
 		if (view) paintSection(view, 'versions');
@@ -853,7 +807,6 @@ async function runOneClickInstall(view, versionId) {
 		}
 	}
 
-	// 完成态：刷新全局状态并选中新实例
 	await _refreshState();
 	_selectInstance(job.instanceId);
 	job.stage = 'done';
@@ -899,10 +852,6 @@ async function retryOneClickLoader(view, versionId) {
 	}
 }
 
-/* ---------------- N10-01/N10-02：下载任务轻轮询 ----------------
- * 原始缺陷（用户反馈）：进度条要切页刷新才能看到最新进度、任务完成后实例版本
- * 已被服务端自动关联但界面不知道。现在下载页挂载期间每 2 秒拉一次任务列表：
- * 有活动任务（queued/downloading）才轮询；全部结束再补拉一次即停，不给本地 API 添负担。 */
 const DL_TASKS_POLL_MS = 2000;
 let dlTasksTimer = null;
 let dlTasksPollBusy = false;
@@ -919,8 +868,6 @@ function startTasksPoller(view) {
 			const tasks = dlTasks.items || [];
 			const active = tasks.filter(x => x.status === 'queued' || x.status === 'downloading').length;
 			const hadActive = dlLastActiveCount > 0;
-			// 活动任务从有到无：本轮收尾——任务里带 resultInstanceId 的（版本已自动
-			// 关联到实例）刷新全局状态，让主页/实例页立刻可启动。
 			if (dlLastActiveCount >= 0 && hadActive && active === 0) {
 				if (tasks.some(x => x.resultInstanceId)) await _refreshState();
 				stopTasksPoller();
@@ -930,7 +877,6 @@ function startTasksPoller(view) {
 		} catch (e) { /* 下次轮询再试 */ }
 		finally { dlTasksPollBusy = false; }
 	}, DL_TASKS_POLL_MS);
-	// node 测试夹具里不要让轮询吊住进程；浏览器里 setInterval 返回数字，无 unref
 	if (dlTasksTimer && typeof dlTasksTimer.unref === 'function') dlTasksTimer.unref();
 }
 
@@ -938,8 +884,6 @@ function stopTasksPoller() {
 	if (dlTasksTimer) { clearInterval(dlTasksTimer); dlTasksTimer = null; }
 }
 
-/* 纯呈现层：只读 dlVersions / dlTasks / 筛选态，不发请求。
- * 这样"失败"与"成功空态"是同一次状态判定的两个分支，不可能再退化成一个。 */
 function versionsHtml() {
 	const versions = dlVersions.items || [];
 	const latestMeta = computeLatestVersionIds(versions);
@@ -956,18 +900,18 @@ function versionsHtml() {
 			: '';
 		return dlSourceErrorHtml(dlVersions.error) + offlineBanner + rows;
 	}
-	if (dlVersions.status === 'loading') return `<div class="loading-state">${esc(t('common.loading'))}</div>`;
+	if (dlVersions.status === 'loading') return `<div class="loading-state" data-state="loading">${esc(t('common.loading'))}</div>`;
 	if (rows) return rows;
 	if (dlLoaderFilter !== 'all' && dlLoaderProbeState.active) {
-		return `<div class="loading-state">${esc(t('dl.probingLoaders', {
+		return `<div class="loading-state" data-state="loading">${esc(t('dl.probingLoaders', {
 			done: String(dlLoaderProbeState.done),
 			total: String(dlLoaderProbeState.total),
 			loader: loaderLabel(dlLoaderFilter),
 		}))}</div>`;
 	}
 	return versions.length
-		? `<div class="empty-state" data-empty="filter"><div>${esc(t('dl.noVersionsForFilter'))}</div><button class="ui-button" type="button" data-dl-reset-filters="1">${esc(t('dl.filterReset'))}</button></div>`
-		: `<div class="empty-state" data-empty="source">${esc(t('dl.noVersions'))}</div>`;
+		? `<div class="empty-state" data-state="empty" data-empty="filter"><div>${esc(t('dl.noVersionsForFilter'))}</div><button class="ui-button" type="button" data-dl-reset-filters="1">${esc(t('dl.filterReset'))}</button></div>`
+		: `<div class="empty-state" data-state="empty" data-empty="source">${esc(t('dl.noVersions'))}</div>`;
 }
 
 function tasksHtml() {
@@ -976,9 +920,9 @@ function tasksHtml() {
 		_navigationCounts.downloads = tasks.filter(x => x.status === 'queued' || x.status === 'downloading').length;
 	}
 	if (dlTasks.status === 'error') return dlTasksErrorHtml(dlTasks.error);
-	if (dlTasks.status === 'loading') return `<div class="loading-state">${esc(t('common.loading'))}</div>`;
+	if (dlTasks.status === 'loading') return `<div class="loading-state" data-state="loading">${esc(t('common.loading'))}</div>`;
 	if (tasks.length) return tasks.map(dlTaskHtml).join('');
-	return `<div class="empty-state" style="padding:32px" data-empty="tasks"><div class="es-icon">📥</div>${esc(t('dl.noTasks'))}</div>`;
+	return `<div class="empty-state" data-state="empty" style="padding:32px" data-empty="tasks"><div class="es-icon">📥</div>${esc(t('dl.noTasks'))}</div>`;
 }
 
 function filterMetaText() {
@@ -1108,9 +1052,6 @@ function paintSection(view, section) {
 			}
 		}
 	} else {
-		// Wave3：任务区增量更新——只改已有节点的 width/状态文本与类，
-		// 不重建整个列表，transition 不被重置，进度条肉眼连续。
-		// 结构变化（新增/消失/错误/空态）才回落到整块重绘。
 		if (!paintTasksIncremental(view)) {
 			const list = view.querySelector('#dlTasks');
 			if (!list) return;
@@ -1120,14 +1061,10 @@ function paintSection(view, section) {
 	}
 }
 
-/* 增量更新成功返回 true；任何结构不一致返回 false 由调用方整块重绘。 */
 function paintTasksIncremental(view) {
 	const list = view.querySelector('#dlTasks');
 	if (!list || dlTasks.status !== 'ready') return false;
 	const tasks = dlTasks.items || [];
-	// 空列表必须走整块重绘：首次加载时 DOM 里是 .loading-state（不是 .dl-task），
-	// 0 个节点与 0 个任务会被下面的长度相等判定误认为「结构没变」，
-	// 结果 loading 占位永远留着，空态「暂无下载任务」永远不出现。
 	if (tasks.length === 0) return false;
 	const nodes = list.querySelectorAll(':scope > .dl-task[data-task-id]');
 	if (nodes.length !== tasks.length) return false;
@@ -1136,7 +1073,6 @@ function paintTasksIncremental(view) {
 	for (const t of tasks) {
 		const node = byId.get(String(t.id ?? t.name ?? ''));
 		if (!node) return false;
-		// 状态变化会改变可用的按钮（暂停/继续/重试），必须整块重绘。
 		if (node.getAttribute('data-task-status') !== (t.status || '')) return false;
 		const fill = node.querySelector('.dl-progress-fill');
 		const status = node.querySelector('.dl-task-status');
@@ -1345,8 +1281,6 @@ function bindVersionList(view, list) {
 		button.setAttribute('aria-label', t('dl.queuing'));
 		const minWait = new Promise(resolve => setTimeout(resolve, 900));
 		try {
-			// N10-01：带上当前选中实例——下载完成后服务端自动把实例关联到该版本，
-			// 用户回主页即可直接启动，不再出现「下载了版本但启动不了」的断链。
 			const target = _getSelectedInstanceId ? _getSelectedInstanceId() : '';
 			await SG.api.downloadVersion(id, target);
 			await minWait;
@@ -1365,9 +1299,6 @@ function bindVersionList(view, list) {
 	}));
 }
 
-/* 删除本地版本：先按「无 force」问一次服务端。
- * 只有服务端明确回 version_in_use 时才把实例名摆给用户二次确认；
- * 被加载器档案继承（version_has_inheritors）与运行中（version_running）不做 force 绕过。 */
 async function deleteLocalVersion(view, button) {
 	const id = button.dataset.delver;
 	if (!id || button.disabled) return;
@@ -1424,16 +1355,11 @@ function bindTaskList(view, list) {
 				|| (error && error.message) || t('common.unknownError');
 			_toast(t('dl.taskActionFailed') + reason);
 		} finally {
-			// T-74：无论 reloadSection 是否跳过重绘，都必须复位 disabled，绝不永久锁死按钮。
 			if (button.isConnected !== false) button.disabled = false;
 		}
 	}));
 }
 
-/* ---------------- 全局下载胶囊（原型 Status Island） ----------------
- * 原型把进行中的下载挂在页面底部胶囊里，切页不用来回跳。胶囊只在存在
- * 后台任务时出现，数据来自同一个 /api/downloads；页面隐藏时不轮询，
- * 已停留在下载页时让位给页面自身的进度轮询。*/
 const DL_PILL_ACTIVE_MS = 3000;
 const DL_PILL_IDLE_MS = 20000;
 let _goTo = () => {};
@@ -1520,7 +1446,6 @@ function showIdlePill(els) {
 	}
 }
 
-/* 语言切换后立即刷新常驻状态岛的文案，并重新核对一次任务状态。 */
 SG.refreshDownloadPill = function () {
 	const els = pillEls();
 	if (!els || els.wrap.hidden) return;
@@ -1537,7 +1462,6 @@ function renderPill(tasks) {
 	const active = activePillTasks(tasks);
 	const running = active.filter(x => x.status === 'queued' || x.status === 'downloading');
 	if (!active.length) {
-		// 状态岛是常驻组件：空闲时也显示，不能把底部留给一条黑边。
 		if (dlPillWasActive) {
 			els.wrap.hidden = false;
 			els.pill?.classList.add('is-idle');
@@ -1574,7 +1498,6 @@ function renderPill(tasks) {
 	return active.length;
 }
 
-/* 自适应轮询：有任务时 3 秒，空闲时 20 秒；下载页自身在轮询时让位。 */
 function schedulePill(delay) {
 	if (!root.document) return;
 	if (dlPillTimer) clearTimeout(dlPillTimer);
@@ -1604,7 +1527,6 @@ function startPillPoller() {
 	schedulePill(1500);
 }
 
-/* ---------------- 对外表面（launcher.js / 测试经 SG.downloads 调用） ---------------- */
 SG.downloads = {
 	render: renderDownloads,
 	bind: bindDownloads,
@@ -1631,9 +1553,7 @@ SG.downloads = {
 		dlInstallSelection.clear();
 		dlInstallJobs.clear();
 	},
-	// launcher.js 启动时注入基础设施（toast / currentView / navigationCounts），单向
 	__wire: wire,
-	// 纯函数区（无 DOM / 无网络 / 无状态）：供 node:test 直接断言
 	core: {
 		LOADER_LIST,
 		INSTALLABLE_LOADERS,

@@ -255,8 +255,8 @@ svg { display: block; }
 .news-art-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .news-card-art, .news-full-art, .news-art { position: relative; overflow: hidden; background: linear-gradient(135deg, var(--art-news-gradient-from), var(--art-news-gradient-to)) center/cover no-repeat; }
 .news-art-failed { background: repeating-linear-gradient(45deg, var(--skeleton-base), var(--skeleton-base) 10px, var(--art-news-gradient-to) 10px, var(--art-news-gradient-to) 20px) !important; }
-.news-skeleton { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
-.news-skeleton-card { height: 150px; border-radius: var(--radius); background: linear-gradient(100deg, var(--skeleton-base) 40%, var(--skeleton-highlight) 50%, var(--skeleton-base) 60%); background-size: 200% 100%; animation: news-shimmer 1.4s ease infinite; }
+.news-skeleton, .pg-skeleton { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.news-skeleton-card, .pg-skeleton-card { height: 150px; border-radius: var(--radius); background: linear-gradient(100deg, var(--skeleton-base) 40%, var(--skeleton-highlight) 50%, var(--skeleton-base) 60%); background-size: 200% 100%; animation: news-shimmer 1.4s ease infinite; }
 @keyframes news-shimmer { to { background-position: -200% 0; } }
 .news-banner { margin: 0 0 12px; padding: 8px 12px; border-radius: var(--radius); font-size: 12px; border: 1px solid; }
 .news-banner-warn { color: var(--warn); border-color: rgba(251, 191, 36, .35); background: rgba(251, 191, 36, .08); }

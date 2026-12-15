@@ -96,3 +96,17 @@
 | 实例时长排行 | `#ptRankCard`、`#ptRanking`、`[data-pt-pick-instance]`、`.pt-rank-fill[data-pt-palette]`、`[data-pt-open-instance]` | 按时长降序横向进度条（份额 + 等宽时长，主题/accent 派生色），点击筛选实例、右侧按钮直达实例 |
 | 时长占比树图 | `#ptChartCard`、`#ptTreemap`、`.pt-tm-tile[data-pt-pick-instance]`、`#ptTreemapLegend`、`#ptReadout` | 复用 `squarify()` 等面积切分 + 图例；点击色块或图例筛选实例 |
 | 最近游玩会话 | `#ptSessionsCard`、`#ptSessions`、`.pt-session-row`、`[data-pt-open-instance]`、`[data-pt-more-sessions]` | 展示实例/起止时间/时长并支持跳转实例；空态 `[data-pt-empty="true"]` 附 CTA，加载失败 `[data-pt-error="true"]` 附 `[data-pt-retry]` |
+
+## 9. v1.5 共享组件与通用状态（T-11 / #11）
+
+> 权威实现：`ui/css/visual-overlay.css` §5 共享按钮/输入/卡片/标签/键帽；`ui/css/redesign.css`、`ui/css/pineglow.css`、`ui/css/figma.css` 的状态/骨架规则；状态构建器 `SG.ui.state` / `SG.ui.skeleton`（定义于 `ui/js/icons.js` 末尾，不新增脚本文件、不改 SCRIPT_ORDER）。**既有 §1–§8 的稳定选择器与 data-* 钩子全部保留，不删除、不改名。**
+
+| 组件 | 稳定选择器 / 钩子 | 说明 |
+|---|---|---|
+| 按钮 | `.btn-pri`、`.btn-launch`、`.btn-sec`、`.btn-tint`、`.btn-ghost`、`.btn-danger-ghost`、`.icon-btn`（旧 `.ui-button`、`.modal-btn`、`.btn-new` 等保留） | `.btn-pri` / `.btn-launch` 为填充主按钮（每屏至多一个）；其余为次要/轻量/幽灵/危险幽灵/图标按钮；禁用态 opacity .42、焦点环 2px accent |
+| 表单 | `.pg-input`、`.pg-select`、`.pg-textarea`（旧 `.search-box`、`.modal-input`、`.modal-select`、`.modal-textarea`、`.seg`、`.switch` 保留） | 统一 token 边框/输入底色/焦点环；高 32px、字号 12px；textarea 最小高 76px |
+| 卡片 / 列表 / 标签 | `.pg-card`、`.pg-panel`、`.ui-card`、`.set-row`、`.ver-row`、`.pg-list-row`、`.pg-chip`、`.pg-chip--accent`、`.meta-pill`、`.ui-chip`、`.kbd` | 卡片统一 `--surface` + `--hair-soft` + `--shadow-1`；列表行 `.set-row` / `.ver-row` / `.pg-list-row` 为 10×12 内边距 + `--card-2`；标签胶囊高 24px |
+| 浮层 | `.toast`（`--z-toast`）、`#modalHost[data-drawer="true"] .modal`、`.modal`、`.modal-box`（`--z-drawer`） | 沿用既有共享模态/抽屉/Toast 与玻璃/不透明回退；不新增 backdrop 声明 |
+| 通用状态 | `.pg-state`、`.pg-state-ico`、`.pg-state-body`、`.pg-state-title`、`.pg-state-desc`、`.pg-state-actions`；状态属性 `data-state="loading"` / `data-state="empty"` / `data-state="error"`（旧 `.content-error`、`.empty-state`、`.loading-state`、`.download-source-error`、`.download-tasks-error`、`.news-error-state`、`.pt-empty-box`、`.ss-empty`、`.ss-error` 保留并共用样式） | loading 只显示加载/骨架、不渲染 empty；empty 带 CTA；error 带原因+重试；旧 data-* 钩子（`data-error`、`data-pt-empty/error`、`data-ss-empty/error`、`data-news-*` 等）全部保留 |
+| 骨架屏 | `.pg-skeleton`、`.pg-skeleton-card`（旧 `.news-skeleton`、`.news-skeleton-card` 保留） | 复用 news-shimmer 动画；`prefers-reduced-motion` 下由全站规则关闭动画 |
+| 状态构建 JS | `SG.ui.state({ kind, title, desc, icon, actions, className, attrs, noIcon })`、`SG.ui.skeleton({ lines, label, attrs })`、`SG.ui.esc(text)` | `kind` 取 loading / empty / error（其它回退 empty）；输出 `.pg-state` + `data-state`；标题/描述自动转义；loading 带 `role="status" aria-busy="true"`，error 带 `role="alert"` |

@@ -58,6 +58,7 @@ node ui/tests/ui-script-order.test.cjs
 node ui/tests/ui-icons-guard.test.cjs
 node ui/tests/ui-revision-finish.test.cjs
 node ui/tests/ui-visual-contract.test.cjs
+node ui/tests/v15-components-states.test.cjs
 node ui/tests/save-recovery-ui.test.cjs
 node ui/tests/prelaunch-guide.test.cjs
 node ui/tests/playtime.test.cjs

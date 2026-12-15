@@ -2126,8 +2126,8 @@ svg { flex-shrink: 0; }
 	color: var(--fg);
 }
 .state-title { font-family: var(--font-head); font-size: 14px; font-weight: 600; color: var(--fg); }
-.state-desc { font-size: 12px; color: var(--muted); margin-top: 6px; }
-.state-actions { margin-top: 12px; display: flex; justify-content: center; gap: 8px; }
+.state-desc, .pg-state-desc { font-size: 12px; color: var(--muted); margin: 6px 0 0; overflow-wrap: anywhere; }
+.state-actions, .pg-state-actions { margin-top: 12px; display: flex; justify-content: flex-start; gap: 8px; flex-wrap: wrap; }
 /* 弹窗内错误复用：替代散落的 style="padding:24px;color:var(--danger…)" 内联样式 */
 .empty-state--danger { color: var(--danger); }
 
@@ -2174,16 +2174,16 @@ svg { flex-shrink: 0; }
 	font-weight: 700;
 	color: var(--accent);
 }
-.modal-input, .modal-select, .modal-textarea {
+.modal-input, .modal-select, .modal-textarea, .pg-input, .pg-select, .pg-textarea {
 	width: 100%;
-	padding: 9px 12px;
-	border-radius: var(--r-btn);
-	background: var(--bg);
-	border: 1.5px solid var(--border-ink);
+	padding: 8px 12px;
+	border-radius: var(--r-control);
+	background: var(--input);
+	border: 1px solid var(--hair);
 	color: var(--fg);
-	font-size: 13px;
+	font-size: 12px;
 }
-.modal-textarea { margin-top: 8px; resize: vertical; }
+.modal-textarea, .pg-textarea { margin-top: 8px; min-height: 76px; resize: vertical; }
 .modal-input:focus, .modal-select:focus, .modal-textarea:focus {
 	border-color: var(--accent);
 	outline: none;
@@ -2242,9 +2242,13 @@ svg { flex-shrink: 0; }
 .drawer-head {
 	border-bottom: 1.5px solid var(--border-ink);
 }
-.mod-row, .rec-row, .diag-block {
-	background: var(--surface);
-	border: 1px solid var(--border-ink);
+.pg-list-row, .set-row, .ver-row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 10px 12px;
+	background: var(--card-2);
+	border: 1px solid var(--hair-soft);
 	border-radius: var(--radius);
 }
 .diag-confirm-panel {
@@ -3145,7 +3149,7 @@ svg { flex-shrink: 0; }
 .content-error, .download-source-error, .download-tasks-error, .news-error-state {
 	background: var(--danger-soft); border-color: rgba(255, 122, 144, 0.45);
 }
-.state-title { font-family: var(--font-b); font-size: 14px; font-weight: 600; }
+.state-title, .pg-state-title { font-family: var(--font-b); font-size: 14px; font-weight: 600; color: var(--fg); margin-bottom: 4px; }
 .empty-state { border-style: dashed; border-color: var(--hair2); }
 
 /* --- 浮层、抽屉、提示 --- */
@@ -3835,21 +3839,24 @@ button:disabled {
 .nav-count {
 	transform: none;
 }
-.ui-chip {
+.ui-chip, .pg-chip, .meta-pill {
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
-	padding: 3px 9px;
+	height: 24px;
+	padding: 0 9px;
 	border-radius: var(--r-pill);
-	border: 1px solid var(--hair2);
-	background: var(--band2);
+	border: 1px solid var(--hair);
+	background: var(--card);
 	font-family: var(--font-m);
 	font-size: 11px;
-	font-weight: 400;
-	color: var(--ink2);
+	font-weight: 600;
+	color: var(--fg-2);
 }
 .ui-chip-mint,
-.ui-chip.chip-ok { border-color: rgba(82, 209, 168, 0.4); background: rgba(82, 209, 168, 0.08); color: var(--accent-t); }
+.ui-chip.chip-ok,
+.pg-chip--accent,
+.meta-pill { border-color: var(--accent-border); background: var(--accent-dim); color: var(--accent-t); }
 .ui-chip-gold { border-color: var(--hair2); color: var(--ink2); }
 .inst-tag,
 .mod-badge {
@@ -4565,13 +4572,20 @@ button:disabled {
 .palette-hint { margin: 12px 2px 0; font-family: var(--font-b); font-size: 11px; color: var(--muted); }
 .toast { background: var(--overlay); border: 1px solid var(--hair2); border-left: 3px solid var(--accent); border-radius: var(--radius); box-shadow: var(--shadow-lg); font-family: var(--font-b); }
 .drop-box { background: var(--input); border: 1px dashed var(--hair2); border-radius: var(--r-card); box-shadow: none; }
-.empty-state, .loading-state, .content-error, .download-source-error, .download-tasks-error, .news-error-state {
-	background: var(--band);
-	border: 1px solid var(--hair);
+.empty-state, .loading-state, .content-error, .download-source-error, .download-tasks-error, .news-error-state, .pg-state {
+	display: flex;
+	align-items: flex-start;
+	gap: 14px;
+	padding: 24px;
+	text-align: left;
+	font-size: 12px;
+	color: var(--muted);
+	background: var(--card-2);
+	border: 1px solid var(--hair-soft);
 	border-radius: var(--r-card);
 }
-.empty-state { border-style: dashed; border-color: var(--hair2); }
-.content-error, .download-source-error, .download-tasks-error, .news-error-state { background: var(--danger-soft); border-color: rgba(255, 122, 144, 0.45); }
+.empty-state, .pg-state[data-state="empty"], .pg-state[data-state="loading"] { border-style: dashed; border-color: var(--hair2); }
+.content-error, .download-source-error, .download-tasks-error, .news-error-state, .pg-state[data-state="error"] { background: var(--surface); border-color: var(--danger-border); color: var(--fg); }
 
 /* ---------- 16. 滚动条与动效 ---------- */
 ::-webkit-scrollbar { width: 8px; height: 8px; }

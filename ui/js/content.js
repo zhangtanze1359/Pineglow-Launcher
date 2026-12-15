@@ -112,7 +112,7 @@ function contentCardHtml(c) {
 
 function contentErrorBlockHtml(errText) {
 	const tech = String(errText == null ? '' : errText);
-	return `<div class="content-error" data-error="1" role="alert">
+	return `<div class="content-error" data-error="1" data-state="error" role="alert">
 		<div class="state-icon state-icon--danger" aria-hidden="true">!</div>
 		<div class="state-main">
 			<div class="state-title">${esc(t('content.errorTitle'))}</div>
@@ -166,8 +166,8 @@ async function renderContent() {
 		: (contentLoadError
 			? ''
 			: cfPopular
-				? `<div class="empty-state"><div class="es-icon">🔎</div>${esc(t('content.cfNeedsQuery'))}</div>`
-				: `<div class="empty-state"><div class="es-icon">\u{1F50D}</div>${esc(popular ? t('content.popularEmpty') : t('content.empty'))}</div>`);
+				? `<div class="empty-state" data-state="empty"><div class="es-icon">🔎</div>${esc(t('content.cfNeedsQuery'))}</div>`
+				: `<div class="empty-state" data-state="empty"><div class="es-icon">\u{1F50D}</div>${esc(popular ? t('content.popularEmpty') : t('content.empty'))}</div>`);
 	const grid = errorBlock + gridInner;
 	return `
 	<div class="content-view">
@@ -213,7 +213,7 @@ async function contentRerenderGrid(el) {
 	if (_pageGen() === -1) return;
 	// 始终先清空 grid（包括所有旧错误块、旧重试按钮、旧 loading 提示），
 	// 然后显示新的 loading。重试路径下也走这条统一逻辑，避免双重状态。
-	if (grid) grid.innerHTML = `<div class="loading-state">${esc(t('common.loading'))}</div>`;
+	if (grid) grid.innerHTML = `<div class="loading-state" data-state="loading">${esc(t('common.loading'))}</div>`;
 	// 清空 grid 外的旧错误块（兼容性兜底；如果未来有人重新把错误块放外面，
 	// 这里仍然能保证外层不留旧块）。
 	const oldError = el.querySelector('.content-error[data-error="1"]');
@@ -245,8 +245,8 @@ async function contentRerenderGrid(el) {
 		: (contentLoadError
 			? ''
 			: cfPopular
-				? `<div class="empty-state"><div class="es-icon">🔎</div>${esc(t('content.cfNeedsQuery'))}</div>`
-				: `<div class="empty-state"><div class="es-icon">🔍</div>${esc(popular ? t('content.popularEmpty') : t('content.emptyShort'))}</div>`);
+				? `<div class="empty-state" data-state="empty"><div class="es-icon">🔎</div>${esc(t('content.cfNeedsQuery'))}</div>`
+				: `<div class="empty-state" data-state="empty"><div class="es-icon">🔍</div>${esc(popular ? t('content.popularEmpty') : t('content.emptyShort'))}</div>`);
 	if (grid) grid.innerHTML = errorBlock + gridInner;
 	bindContentInstalls(el);
 	// 关键：重渲染后旧 img 被回收，必须重新绑定图标四状态（否则永远停留在 loading）。

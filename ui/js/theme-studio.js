@@ -1,14 +1,3 @@
-/* ================================================================
-   松光启动器 · T-61 主题工作室（Theme Studio v1.2）
-   ================================================================
- * 严格按 docs/design/theme-studio-v1.2.md §1/§3/§4/§5/§6.2/§9 实现：
- *   - 单例运行时覆盖层 `<style id="pg-theme-override">`，仅注入白名单 token，
- *     绝不修改 CSS 文件、绝不叠加多份样式表；
- *   - 8 个语义色拾色器 + 本地背景图导入（png/jpg/webp ≤10 MiB）+ 实时预览；
- *     预览不落盘，取消/关闭抽屉逐字还原进入前的快照；
- *   - 冷启恢复：首屏渲染前按服务端 selectedId 注入同一 profile；
- *   - 损坏回退与背景缺失态：一次提示 + 纯色回退 + 重新导入入口。
- */
 (function (root) {
 'use strict';
 if (!root || !root.SG) return;
@@ -52,8 +41,6 @@ const DEFAULT_LIGHT_SEMANTIC_TOKENS = Object.freeze({
 	danger: '#d93855',
 });
 
-/* 白名单：仅允许覆盖 4 层 CSS 实际消费的语义与派生 token，以及主题背景变量。
- * 任何不在白名单内的 key 都会被丢弃，防止任意 CSS 变量注入。 */
 const ALLOWED_CSS_TOKENS = Object.freeze(new Set([
 	'--bg', '--base', '--side', '--sidebar-bg',
 	'--surface', '--band', '--card', '--card-2', '--band2',
@@ -113,7 +100,6 @@ function esc(s) {
 	}[c]));
 }
 
-/* ==================== 颜色解析、派生与对比度 ==================== */
 
 function parseHexRgb(hex) {
 	if (typeof hex !== 'string' || !HEX_COLOR_RE.test(hex.trim())) return null;
@@ -160,7 +146,6 @@ function relativeLuminance(rgb) {
 	return 0.2126 * toLin(rgb.r) + 0.7152 * toLin(rgb.g) + 0.0722 * toLin(rgb.b);
 }
 
-/** WCAG 近似对比度（§7.3 提示不阻断）。 */
 function contrastRatio(hexA, hexB) {
 	const a = parseHexRgb(hexA);
 	const b = parseHexRgb(hexB);
@@ -175,7 +160,6 @@ function contrastRatio(hexA, hexB) {
 const INK_DARK = '#061510';
 const INK_LIGHT = '#f5faf7';
 
-/** 选择在指定主色上 WCAG 对比度更高的前景色（浅主色如 #B07CFF 自动取深色 ink，保证对比度 ≥ 4.5）。 */
 function pickAccessibleInk(accentHex) {
 	if (!HEX_COLOR_RE.test(accentHex)) return INK_DARK;
 	const darkCr = contrastRatio(accentHex, INK_DARK);
@@ -183,7 +167,6 @@ function pickAccessibleInk(accentHex) {
 	return darkCr >= lightCr ? INK_DARK : INK_LIGHT;
 }
 
-/** 根据 8 个语义色派生预览用的白名单 token 映射（仅用于编辑器实时预览与 mock）。 */
 function derivePreviewTokens(semanticTokens, background) {
 	const src = { ...DEFAULT_SEMANTIC_TOKENS, ...(semanticTokens || {}) };
 	const accent = HEX_COLOR_RE.test(src.accent) ? src.accent : DEFAULT_SEMANTIC_TOKENS.accent;
@@ -308,13 +291,11 @@ function clampDim(raw) {
 	return Number(Math.max(0, Math.min(0.8, n)).toFixed(2));
 }
 
-/* ==================== 安全校验与唯一覆盖层注入 ==================== */
 
 const SAFE_LOCAL_ASSET_PATH_RE = /^\/api\/theme\/assets\/ta-[a-zA-Z0-9_-]+(?:\?token=[a-zA-Z0-9_-]+)?$/;
 const SAFE_LOOPBACK_ASSET_URL_RE = /^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?\/api\/theme\/assets\/ta-[a-zA-Z0-9_-]+(?:\?token=[a-zA-Z0-9_-]+)?$/;
 const SAFE_MOCK_DATA_URI_RE = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
 
-/** 背景 URL 安全校验：生产仅允许本地 API loopback / 相对 /api/theme/assets/ta-*（§5）。 */
 function isSafeThemeBackgroundUrl(url) {
 	if (typeof url !== 'string') return false;
 	const s = url.trim();
@@ -351,11 +332,9 @@ function isSafeCssTokenValue(key, rawValue) {
 	return false;
 }
 
-/** 构造覆盖层 CSS 文本：仅白名单 token 且值已通过安全校验（§3.1 / §5）。 */
 function buildOverrideCss(tokenMap, background) {
 	const lines = [];
 	const seen = new Set();
-	// T-80：主按钮前景 ink 对比度兜底（后端若按旧 0.35 亮度阈值返回浅色白字导致对比度 < 4.5，前端自动矫正为高对比 ink）
 	let resolved = tokenMap;
 	if (tokenMap && typeof tokenMap === 'object' && typeof tokenMap['--accent'] === 'string') {
 		const accentVal = tokenMap['--accent'].trim();
@@ -426,12 +405,10 @@ function getOverrideStyleNodes(doc) {
 	return [];
 }
 
-/** 单例注入 `<style id="pg-theme-override">`：重复调用只替换不叠加，空串移除。 */
 function injectOverride(cssText, hasBg, doc, variant) {
 	const targetDoc = doc || (typeof document !== 'undefined' ? document : null);
 	if (!targetDoc) return null;
 	const existing = getOverrideStyleNodes(targetDoc);
-	// 清理任何异常重复的覆盖节点，保证文档内至多存在 1 份
 	for (let i = 1; i < existing.length; i++) {
 		if (typeof existing[i].remove === 'function') existing[i].remove();
 	}
@@ -482,7 +459,6 @@ function restoreSnapshot(snapshot, doc) {
 	return injectOverride(snap.cssText || '', !!snap.hasBg, doc, snap.variant || '');
 }
 
-/* ==================== 运行态主题状态与冷启恢复 ==================== */
 
 let activeTheme = {
 	selectedId: '',
@@ -541,7 +517,6 @@ function syncConfigSelection(selectedId) {
 	if (st && st.config) st.config.selectedThemeProfileId = selectedId || '';
 }
 
-/** 视图重渲染后补回覆盖层（§3.1-4）：预览中不干扰预览，非预览时确保唯一覆盖层仍在。 */
 function reapplyActive() {
 	if (previewing) return;
 	if (!activeTheme.selectedId || !activeTheme.cssText) return;
@@ -551,7 +526,6 @@ function reapplyActive() {
 	}
 }
 
-/** 冷启恢复（§3.3 / §6.2-6）：在首屏视图渲染前按服务端选中项注入覆盖层。 */
 async function restoreOnBoot() {
 	if (!SG.api || typeof SG.api.getThemeProfiles !== 'function') return activeTheme;
 	try {
@@ -581,12 +555,10 @@ async function restoreOnBoot() {
 		}
 		return activeTheme;
 	} catch (e) {
-		// 后端未就绪或离线时不阻断启动，保持内置默认外观。
 		return activeTheme;
 	}
 }
 
-/* ==================== 校验与错误映射 ==================== */
 
 function unicodeLength(str) {
 	return [...String(str || '')].length;
@@ -656,7 +628,6 @@ function validateProfileDraft(draft, existingProfiles) {
 	};
 }
 
-/** T-89：序列化 .pgtheme 导出包（纯 JSON，无敏感路径或本地 token）。 */
 function serializePgTheme(profile) {
 	const isPair = profile && profile.mode === 'pair';
 	const darkTokens = Object.fromEntries(
@@ -679,7 +650,6 @@ function serializePgTheme(profile) {
 	return JSON.stringify(pkg, null, 2);
 }
 
-/** T-89：校验待导入的 .pgtheme 文件元信息（扩展名 + 大小上限）。 */
 function validatePgThemeFile(file) {
 	if (!file) return { ok: false, cancelled: true, message: '' };
 	const name = String(file.name || '').trim();
@@ -706,7 +676,6 @@ function validateStrictTokenMap(raw) {
 	return clean;
 }
 
-/** T-89：严格校验 .pgtheme JSON 内容（不可信输入零放行）。 */
 function parseAndValidatePgTheme(rawText) {
 	if (typeof rawText !== 'string' || !rawText.trim()) {
 		return { ok: false, code: 'invalid_pgtheme_json', message: t('theme.errPkgJson') };
@@ -841,7 +810,6 @@ function defaultReadFileBase64(file) {
 	});
 }
 
-/* ==================== 渲染纯函数 ==================== */
 
 function renderSwatches(tokens) {
 	const src = { ...DEFAULT_SEMANTIC_TOKENS, ...(tokens || {}) };
@@ -1030,7 +998,6 @@ function renderDrawerShell() {
 		</div>`;
 }
 
-/* ==================== 主题工作室抽屉交互 ==================== */
 
 function open(options) {
 	const host = D.openModal(renderDrawerShell());
@@ -1093,7 +1060,6 @@ function open(options) {
 	const syncToolbar = () => {
 		const tb = host.querySelector('#themeListToolbar');
 		if (tb) tb.hidden = mode !== 'list';
-		// T-63 F2：列表首次加载完成前禁用「新建主题 / 导入主题包 / 恢复默认」，杜绝抢跑进入编辑器后被晚到的列表覆盖。
 		const createBtnEl = host.querySelector('#themeBtnCreate');
 		if (createBtnEl) createBtnEl.disabled = loadingProfiles || !listLoaded || busy;
 		const importPkgBtnEl = host.querySelector('#themeBtnImportPkg');
@@ -1148,7 +1114,6 @@ function open(options) {
 			renderList();
 		} catch (e) {
 			if (!isAlive()) return;
-			// §4/§6.2-4：apply 失败保持原主题，绝不破坏当前覆盖层
 			selectedId = prevSelected;
 			D.toast(t('theme.applyFailed') + mapThemeError(e));
 		} finally {
@@ -1183,7 +1148,6 @@ function open(options) {
 						if (res.fileName) fileName = res.fileName;
 					}
 				} catch (e) {
-					// 若后端尚未实装 /export（404），降级为前端本地序列化下载，确保 UI 先行可用
 					if (!e || e.status !== 404) throw e;
 				}
 			}
@@ -1230,7 +1194,6 @@ function open(options) {
 				try {
 					res = await SG.api.importThemePackage(file.name, rawText);
 				} catch (e) {
-					// 若后端尚未实装 /import（404），降级走既有 createThemeProfile
 					if (e && e.status === 404 && typeof SG.api.createThemeProfile === 'function') {
 						res = await SG.api.createThemeProfile(parsed.payload);
 					} else {
@@ -1338,7 +1301,6 @@ function open(options) {
 		return true;
 	};
 
-	// T-81：enterEditor 前强制 await 列表就绪（排队 pendingEditorOpen）+ 防重入守卫，杜绝 0ms 快点被晚到列表覆盖
 	const enterEditor = async (profile, focusImport) => {
 		if (disposed || !isAlive() || busy || enteringEditor || mode === 'editor') return false;
 		if (profile && profile.id === 'default') return false;
@@ -1542,7 +1504,6 @@ function open(options) {
 		}
 
 		const handleImageImport = async (file) => {
-			// 取消选择：无副作用（§4 / §6.2-5）
 			if (!file) return;
 			const check = validateImageFile(file);
 			if (!check.ok) {
@@ -1682,13 +1643,10 @@ function open(options) {
 						exitPreviewAndRestore();
 						await loadProfiles();
 					} else {
-						// 保存失败保留编辑态可重试（§4）
 						if (saveErrEl) saveErrEl.textContent = msg;
 						D.toast(t('theme.saveFailed') + msg);
 					}
 				} finally {
-					// T-63 F1：无论正常完成、超时中止还是其他错误，必须复位 busy 并刷新当前模式按钮状态
-					// （编辑态刷保存按钮，回到列表态必须 syncToolbar 恢复「新建主题 / 恢复默认」可用）。
 					busy = false;
 					if (isAlive()) {
 						if (mode === 'editor') refreshValidation();
@@ -1723,7 +1681,6 @@ function open(options) {
 				}
 				loadingProfiles = false;
 				listLoaded = true;
-				// T-81：若已处于编辑态或存在排队中的 pendingEditorOpen，列表到达后绝不反向覆盖编辑器
 				if (mode === 'editor') {
 					syncToolbar();
 					return;
@@ -1732,7 +1689,6 @@ function open(options) {
 					syncToolbar();
 					return;
 				}
-				// T-63 F2 防御收口：列表到达渲染前若存在任何未退出预览覆盖，立即还原快照清除残留。
 				if (previewing) exitPreviewAndRestore();
 				renderList();
 			} catch (e) {
