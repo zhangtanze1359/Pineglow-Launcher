@@ -29,11 +29,23 @@ public sealed class JavaRuntimeService
 
 	internal static bool SupportsAutomaticInstall(int majorVersion) => majorVersion is 8 or 16 or 17 or 21 or 25;
 
+	/// <summary>
+	/// T-82：测试专用假安装器 seam。非 null 时 <see cref="InstallAsync"/> 直接返回该委托的结果，
+	/// 不触碰网络与 runtimes 目录（测试可把探针 exe 写到指定目录再返回）；
+	/// 生产路径恒为 null（行为不变）。用完必须恢复原值。
+	/// </summary>
+	internal static Func<int, CancellationToken, Task<JavaInstallation>>? InstallOverrideForTest { get; set; }
+
 	public async Task<JavaInstallation> InstallAsync(int majorVersion, IProgress<JavaRuntimeProgress>? progress = null, CancellationToken ct = default(CancellationToken))
 	{
 		if (!SupportsAutomaticInstall(majorVersion))
 		{
 			throw new InvalidOperationException($"暂不支持自动下载 Java {majorVersion}。");
+		}
+		Func<int, CancellationToken, Task<JavaInstallation>>? installOverride = InstallOverrideForTest;
+		if (installOverride != null)
+		{
+			return await installOverride(majorVersion, ct).ConfigureAwait(false);
 		}
 		JavaInstallation javaInstallation = await FindInstalledRuntimeAsync(majorVersion);
 		if (javaInstallation != null)

@@ -242,6 +242,57 @@ public sealed class JavaTooOldPrelaunchRouteTests : IAsyncLifetime
 	}
 
 	[Fact]
+	public async Task InstallRequired_LowJava_FakeInstallerWritesProbe_SetsJavaPath_AndPrelaunchClearsTooOld()
+	{
+		// T-82：26.4 + 手选 Java 21（低于 25）→ 一键 install-required → 假安装器
+		// 产出可执行 Java 25 探针 → 实例 JavaPath 写回 → 再预检不再有 java.too-old。
+		var previous = JavaRuntimeService.InstallOverrideForTest;
+		string installDir = Path.Combine(_root, "runtimes", "java-25-fake");
+		string targetName = OperatingSystem.IsWindows() ? "java.exe" : "java";
+		try
+		{
+			JavaRuntimeService.InstallOverrideForTest = (major, ct) =>
+			{
+				Assert.Equal(25, major);
+				Directory.CreateDirectory(installDir);
+				foreach (string file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "JavaProbeFixture")))
+				{
+					File.Copy(file, Path.Combine(installDir, Path.GetFileName(file)), overwrite: true);
+				}
+				File.WriteAllText(Path.Combine(installDir, "mode.txt"), "v25");
+				string probe = Path.Combine(installDir, OperatingSystem.IsWindows() ? "JavaProbe.exe" : "JavaProbe");
+				string javaPath = Path.Combine(installDir, targetName);
+				if (!string.Equals(probe, javaPath, StringComparison.OrdinalIgnoreCase)) File.Move(probe, javaPath, overwrite: true);
+				return Task.FromResult(new JavaInstallation { JavaPath = javaPath, VersionMajor = 25, VersionText = "openjdk version \"25.0.1\"", IsValid = true });
+			};
+
+			var (status, body) = await _harness.SendAsync(HttpMethod.Post, $"/api/instances/{BelowId}/java/install-required");
+
+			Assert.Equal(200, status);
+			string expectedJava = Path.Combine(installDir, targetName);
+			using (JsonDocument json = JsonDocument.Parse(body))
+			{
+				Assert.True(json.RootElement.GetProperty("ok").GetBoolean(), body);
+				Assert.Equal(25, json.RootElement.GetProperty("requiredMajor").GetInt32());
+				Assert.Equal(expectedJava, json.RootElement.GetProperty("javaPath").GetString());
+				Assert.Equal(25, json.RootElement.GetProperty("versionMajor").GetInt32());
+			}
+			var (detailStatus, detailBody) = await _harness.SendAsync(HttpMethod.Get, $"/api/instances/{BelowId}");
+			Assert.Equal(200, detailStatus);
+			using JsonDocument detail = JsonDocument.Parse(detailBody);
+			Assert.Equal(expectedJava, detail.RootElement.GetProperty("instance").GetProperty("javaPath").GetString());
+
+			(bool ok, List<JsonElement> issues) = await IssuesAsync(BelowId);
+			Assert.True(ok, "预检应通过");
+			Assert.DoesNotContain(issues, i => i.GetProperty("code").GetString() == "java.too-old");
+		}
+		finally
+		{
+			JavaRuntimeService.InstallOverrideForTest = previous;
+		}
+	}
+
+	[Fact]
 	public async Task InstallRequired_UnknownVersion_Returns400WithoutInstalling()
 	{
 		var (status, body) = await _harness.SendAsync(HttpMethod.Post, $"/api/instances/{UnknownId}/java/install-required");

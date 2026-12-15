@@ -9,5 +9,5 @@ if (mode == "flood")
     // Larger than either redirected pipe buffer; sequential reads would deadlock.
     Console.Out.Write(new string('x', 256 * 1024));
 }
-Console.Error.WriteLine(mode == "invalid" ? "not a Java runtime" : "openjdk version \"21.0.8\"");
+Console.Error.WriteLine(mode == "invalid" ? "not a Java runtime" : (mode == "v25" ? "openjdk version \"25.0.1\"" : "openjdk version \"21.0.8\""));
 return mode == "failure" ? 1 : 0;
