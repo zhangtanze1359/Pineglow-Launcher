@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>松光启动器 v1.5 Mockup · 01 实例工作台</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #080d0d;
+  --side: #0c1212;
+  --surface: #111918;
+  --card: #141e1d;
+  --card-2: #182422;
+  --input: #0b1111;
+  --overlay: #121b1a;
+  --fg: #f1f6f4;
+  --fg-2: #c2d1cc;
+  --muted: #7f958e;
+  --accent: #4dd8a8;
+  --accent-hover: #6ae6bc;
+  --accent-bright: #95f4d3;
+  --accent-deep: #24926e;
+  --accent-t: #76ecc3;
+  --accent-dim: rgba(77, 216, 168, 0.12);
+  --accent-border: rgba(77, 216, 168, 0.32);
+  --ink: #041c14;
+  --moon-gold: color-mix(in srgb, var(--accent) 24%, #f6e7bd);
+  --info: #78c4ff;
+  --warn: #f5b95b;
+  --danger: #ff7b91;
+  --danger-soft: rgba(255, 123, 145, 0.12);
+  --hair: rgba(206, 238, 226, 0.085);
+  --hair-soft: rgba(206, 238, 226, 0.048);
+  --hair-2: rgba(206, 238, 226, 0.15);
+  --surface-hover: rgba(206, 238, 226, 0.055);
+  --spec-top: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-1: var(--spec-top), 0 4px 16px rgba(0, 0, 0, 0.28);
+  --shadow-2: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 18px 44px rgba(0, 0, 0, 0.48);
+  --glass-subtle: color-mix(in srgb, var(--bg) 78%, transparent);
+  --glass-elevated: color-mix(in srgb, var(--surface) 84%, transparent);
+  --r-xs: 4px;
+  --r-control: 8px;
+  --radius: 10px;
+  --r-card: 14px;
+  --r-hero: 20px;
+  --r-island: 22px;
+  --r-pill: 999px;
+  --font-b: "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  --font-d: "Segoe UI Variable Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  --font-m: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --pine-mountains: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 300' preserveAspectRatio='none'%3E%3Cpath fill='black' d='M0 230 L130 165 L245 198 L390 118 L525 182 L670 98 L815 168 L965 86 L1100 154 L1200 116 L1200 300 L0 300 Z'/%3E%3C/svg%3E");
+  --pine-forest: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 300' preserveAspectRatio='none'%3E%3Cpath fill='black' d='M0 300 L0 245 L28 214 L52 240 L86 188 L118 232 L148 200 L182 242 L222 178 L256 228 L292 194 L326 236 L364 168 L402 224 L438 188 L476 238 L518 198 L552 234 L598 162 L638 220 L678 182 L716 232 L762 152 L802 212 L842 174 L882 224 L928 140 L974 204 L1018 162 L1060 218 L1108 134 L1154 200 L1200 168 L1200 300 Z'/%3E%3C/svg%3E");
+  --pine-stars: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 300' preserveAspectRatio='none'%3E%3Cg fill='black'%3E%3Ccircle cx='140' cy='46' r='1.5'/%3E%3Ccircle cx='310' cy='32' r='1.2'/%3E%3Ccircle cx='490' cy='62' r='1.5'/%3E%3Ccircle cx='660' cy='28' r='1.8'/%3E%3Ccircle cx='810' cy='50' r='1.3'/%3E%3Ccircle cx='980' cy='36' r='1.6'/%3E%3Ccircle cx='1110' cy='66' r='1.2'/%3E%3Cpath d='M905 26 A20 20 0 1 0 927 52 A15 15 0 1 1 905 26 Z'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f7f5;
+  --side: #e9f0ed;
+  --surface: #ffffff;
+  --card: #ffffff;
+  --card-2: #f6faf8;
+  --input: #edf3f0;
+  --overlay: #ffffff;
+  --fg: #10201b;
+  --fg-2: #355048;
+  --muted: #5e7870;
+  --accent: #0f9b6e;
+  --accent-hover: #14b380;
+  --accent-bright: #19c98f;
+  --accent-deep: #0b7855;
+  --accent-t: #0b7a57;
+  --accent-dim: rgba(15, 155, 110, 0.10);
+  --accent-border: rgba(15, 155, 110, 0.28);
+  --ink: #ffffff;
+  --moon-gold: #c78b1b;
+  --info: #2578d4;
+  --hair: rgba(16, 32, 27, 0.09);
+  --hair-soft: rgba(16, 32, 27, 0.055);
+  --hair-2: rgba(16, 32, 27, 0.16);
+  --surface-hover: rgba(16, 32, 27, 0.045);
+  --spec-top: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --shadow-1: 0 1px 2px rgba(16, 32, 27, 0.05), 0 6px 18px rgba(16, 32, 27, 0.06);
+  --shadow-2: 0 14px 36px rgba(16, 32, 27, 0.14);
+  --glass-subtle: rgba(243, 247, 245, 0.84);
+  --glass-elevated: rgba(255, 255, 255, 0.90);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-b); font-size: 13px; line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Subtle nocturnal pine atmosphere */
+body::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(640px 320px at 24% -6%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%),
+    radial-gradient(520px 280px at 88% 4%, color-mix(in srgb, var(--info) 5%, transparent), transparent 72%);
+}
+
+.app {
+  position: relative; z-index: 1;
+  display: grid;
+  grid-template-rows: 54px minmax(0, 1fr);
+  width: 100vw; height: 100vh;
+}
+
+/* Unified Single-Layer Top Chrome (glass-subtle, backdrop #1) */
+.topbar {
+  position: relative; z-index: 20;
+  display: grid;
+  grid-template-columns: 236px auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px 0 14px;
+  background: var(--glass-subtle);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--hair-soft);
+}
+@supports not (backdrop-filter: blur(1px)) {
+  .topbar { background: var(--surface); }
+}
+
+.brand {
+  display: flex; align-items: center; gap: 10px;
+}
+.brand-mark {
+  width: 28px; height: 28px; border-radius: var(--r-control);
+  background: linear-gradient(145deg, var(--accent-hover), var(--accent-deep));
+  color: var(--ink); font-family: var(--font-d); font-size: 14px; font-weight: 700;
+  display: grid; place-items: center;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.brand-text { display: flex; align-items: baseline; gap: 7px; }
+.brand-name { font-family: var(--font-d); font-size: 14px; font-weight: 700; letter-spacing: 0.01em; }
+.brand-ver { font-family: var(--font-m); font-size: 11px; color: var(--muted); }
+
+/* Segmented Primary Navigation in Topbar */
+.nav-pills {
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 3px; border-radius: var(--r-pill);
+  background: var(--input); border: 1px solid var(--hair-soft);
+  width: fit-content;
+}
+.nav-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 30px; padding: 0 12px; border-radius: var(--r-pill);
+  border: 0; background: transparent; color: var(--muted);
+  font-size: 12px; font-weight: 600; cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease);
+}
+.nav-pill:hover { color: var(--fg); background: var(--surface-hover); }
+.nav-pill.active {
+  background: var(--accent-dim); color: var(--accent-t);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
+}
+.nav-pill svg { width: 14px; height: 14px; }
+
+/* Dynamic Island (Docked Cleanly in Flex/Grid Track, glass-elevated, backdrop #2) */
+.island-anchor {
+  display: flex; justify-content: center; align-items: center;
+  z-index: 30;
+}
+.island-pill {
+  display: inline-flex; align-items: center; gap: 9px;
+  height: 36px; padding: 0 14px 0 8px; border-radius: var(--r-pill);
+  background: var(--glass-elevated);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--hair-2);
+  box-shadow: var(--shadow-2);
+  color: var(--fg); font-size: 12px; font-weight: 600;
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease);
+}
+.island-pill:hover { transform: translateY(-1px); }
+.island-ico {
+  width: 22px; height: 22px; border-radius: 50%;
+  background: var(--accent-dim); border: 1px solid var(--accent-border);
+  display: grid; place-items: center; color: var(--accent-t);
+}
+.island-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.island-sep { width: 1px; height: 12px; background: var(--hair-2); }
+.island-mono { font-family: var(--font-m); font-variant-numeric: tabular-nums; color: var(--fg-2); font-size: 12px; }
+
+/* Topbar Right Controls */
+.top-right { display: flex; align-items: center; gap: 8px; }
+.cmd-trigger {
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 30px; padding: 0 10px; border-radius: var(--r-control);
+  background: var(--input); border: 1px solid var(--hair);
+  color: var(--muted); font-size: 12px; cursor: pointer;
+}
+.cmd-trigger:hover { color: var(--fg); border-color: var(--hair-2); }
+.kbd {
+  font-family: var(--font-m); font-size: 11px; color: var(--fg-2);
+  padding: 1px 5px; border-radius: var(--r-xs); background: var(--card); border: 1px solid var(--hair);
+}
+.icon-btn {
+  width: 30px; height: 30px; border-radius: var(--r-control);
+  border: 1px solid var(--hair); background: var(--input); color: var(--fg-2);
+  display: grid; place-items: center; cursor: pointer;
+}
+.icon-btn:hover { color: var(--fg); border-color: var(--hair-2); transform: translateY(-1px); }
+.avatar-pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 30px; padding: 0 10px 0 4px; border-radius: var(--r-pill);
+  border: 1px solid var(--hair); background: var(--card);
+  color: var(--fg); font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.avatar-head {
+  width: 22px; height: 22px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--info));
+  color: var(--ink); font-size: 11px; font-weight: 700; display: grid; place-items: center;
+}
+.win-btns { display: inline-flex; gap: 4px; margin-left: 6px; padding-left: 8px; border-left: 1px solid var(--hair-soft); }
+.win-btn {
+  width: 26px; height: 26px; border-radius: var(--r-xs); border: 0; background: transparent;
+  color: var(--muted); display: grid; place-items: center; cursor: pointer;
+}
+.win-btn:hover { background: var(--surface-hover); color: var(--fg); }
+
+/* Workspace Body: Dedicated Instance Rail + Breathable Canvas */
+.body-grid {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  min-height: 0;
+}
+
+/* Left Rail — Dedicated Exclusively to Instances & Runtime Status */
+.rail {
+  display: flex; flex-direction: column; gap: 12px;
+  padding: 14px 12px 12px;
+  background: var(--side);
+  border-right: 1px solid var(--hair-soft);
+  min-height: 0;
+}
+.rail-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 4px;
+}
+.rail-title { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.03em; }
+.rail-count {
+  font-family: var(--font-m); font-size: 11px; color: var(--accent-t);
+  padding: 1px 7px; border-radius: var(--r-pill); background: var(--accent-dim);
+}
+.rail-search {
+  display: flex; align-items: center; gap: 8px;
+  height: 32px; padding: 0 10px; border-radius: var(--r-control);
+  background: var(--input); border: 1px solid var(--hair-soft);
+  color: var(--muted); font-size: 12px;
+}
+.rail-search input {
+  border: 0; outline: 0; background: transparent; color: var(--fg); font-size: 12px; width: 100%;
+}
+.rail-chips {
+  display: flex; gap: 3px; flex-wrap: nowrap;
+}
+.rail-chip {
+  height: 24px; padding: 0 7px; border-radius: var(--r-pill);
+  border: 1px solid transparent; background: transparent; color: var(--muted);
+  font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.rail-chip.active { background: var(--card); color: var(--fg); border-color: var(--hair); }
+.rail-list {
+  flex: 1 1 auto; overflow: auto; display: flex; flex-direction: column; gap: 4px;
+}
+.inst-item {
+  position: relative;
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 10px; border-radius: var(--radius);
+  border: 1px solid transparent; background: transparent;
+  color: var(--fg); text-align: left; cursor: pointer; width: 100%;
+  transition: transform var(--dur-fast) var(--ease);
+}
+.inst-item:hover { background: var(--surface-hover); }
+.inst-item.active {
+  background: var(--card);
+  border-color: var(--accent-border);
+  box-shadow: var(--shadow-1);
+}
+.inst-item.active::before {
+  content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 2px;
+  border-radius: var(--r-pill);
+  background: linear-gradient(180deg, var(--accent-bright), var(--accent-deep));
+}
+.inst-ico {
+  width: 34px; height: 34px; border-radius: var(--r-control);
+  display: grid; place-items: center; font-family: var(--font-d); font-size: 14px; font-weight: 700;
+  flex-shrink: 0; color: var(--ink);
+}
+.inst-ico.c0 { background: linear-gradient(145deg, var(--accent-hover), var(--accent-deep)); }
+.inst-ico.c1 { background: linear-gradient(145deg, color-mix(in srgb, var(--info) 85%, white), var(--info)); }
+.inst-ico.c2 { background: linear-gradient(145deg, var(--moon-gold), color-mix(in srgb, var(--warn) 80%, var(--bg))); }
+.inst-ico.c3 { background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 40%, var(--info)), color-mix(in srgb, var(--info) 65%, var(--bg))); }
+.inst-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.inst-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inst-sub { font-family: var(--font-m); font-size: 11px; color: var(--muted); }
+.inst-live { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+
+.rail-add {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  height: 34px; border-radius: var(--r-control);
+  border: 1px dashed var(--hair-2); background: transparent;
+  color: var(--fg-2); font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.rail-add:hover { border-color: var(--accent-border); color: var(--accent-t); background: var(--accent-dim); }
+
+.rail-foot {
+  padding: 10px 10px; border-radius: var(--radius);
+  background: var(--card); border: 1px solid var(--hair-soft);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.rail-foot-row { display: flex; justify-content: space-between; font-family: var(--font-m); font-size: 11px; color: var(--muted); }
+.rail-foot-row strong { color: var(--fg-2); font-weight: 600; }
+.mem-bar { height: 4px; border-radius: var(--r-pill); background: var(--input); overflow: hidden; }
+.mem-bar i { display: block; width: 42%; height: 100%; border-radius: var(--r-pill); background: linear-gradient(90deg, var(--accent-deep), var(--accent)); }
+
+/* Main Canvas */
+.main {
+  overflow-y: auto; padding: 22px 28px 28px;
+  display: flex; flex-direction: column; gap: 18px;
+}
+
+/* Nocturnal Pine Hero */
+.hero {
+  position: relative; overflow: hidden;
+  border-radius: var(--r-hero);
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  box-shadow: var(--shadow-1);
+  min-height: 248px;
+  display: flex; flex-direction: column; justify-content: space-between;
+  padding: 24px 28px 22px;
+}
+.hero-scene { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.hero-glow {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(560px 260px at 78% 12%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 68%),
+    radial-gradient(400px 200px at 14% 0%, color-mix(in srgb, var(--info) 12%, transparent), transparent 65%),
+    linear-gradient(180deg, color-mix(in srgb, var(--surface) 18%, transparent) 0%, var(--surface) 92%);
+}
+.hero-stars, .hero-mountains, .hero-forest {
+  position: absolute; inset: 0;
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+}
+.hero-stars { -webkit-mask-image: var(--pine-stars); mask-image: var(--pine-stars); background: var(--moon-gold); opacity: 0.72; }
+.hero-mountains { -webkit-mask-image: var(--pine-mountains); mask-image: var(--pine-mountains); background: color-mix(in srgb, var(--accent) 18%, var(--bg)); opacity: 0.75; }
+.hero-forest { -webkit-mask-image: var(--pine-forest); mask-image: var(--pine-forest); background: color-mix(in srgb, var(--accent) 12%, var(--bg)); opacity: 0.92; }
+
+html[data-theme="light"] .hero-glow {
+  background:
+    radial-gradient(560px 260px at 78% 12%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 68%),
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 5%, var(--surface)) 0%, var(--surface) 92%);
+}
+html[data-theme="light"] .hero-mountains { background: color-mix(in srgb, var(--accent) 14%, var(--side)); opacity: 0.7; }
+html[data-theme="light"] .hero-forest { background: color-mix(in srgb, var(--accent) 22%, var(--side)); opacity: 0.55; }
+
+.hero-top {
+  position: relative; z-index: 2;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+}
+.hero-eyebrow {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 12px; font-weight: 600; color: var(--accent-t);
+}
+.hero-eyebrow i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.hero-float {
+  padding: 10px 14px; border-radius: var(--radius);
+  background: var(--glass-elevated);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--hair-2);
+  box-shadow: var(--shadow-1);
+  display: flex; flex-direction: column; gap: 2px; min-width: 148px;
+}
+.hero-float span { font-size: 11px; color: var(--muted); }
+.hero-float strong { font-size: 13px; font-weight: 600; color: var(--fg); }
+.hero-float small { font-family: var(--font-m); font-size: 11px; color: var(--accent-t); }
+
+.hero-bottom {
+  position: relative; z-index: 2;
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap;
+}
+.hero-identity { display: flex; flex-direction: column; gap: 10px; }
+.hero-title {
+  font-family: var(--font-d); font-size: 34px; font-weight: 600;
+  line-height: 1.1; letter-spacing: -0.02em; color: var(--fg);
+}
+.hero-meta-line {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  font-size: 12px; color: var(--fg-2);
+}
+.meta-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 24px; padding: 0 10px; border-radius: var(--r-pill);
+  background: var(--accent-dim); border: 1px solid var(--accent-border);
+  color: var(--accent-t); font-family: var(--font-m); font-size: 11px; font-weight: 600;
+}
+.meta-sep { color: var(--muted); }
+
+.hero-actions { display: flex; align-items: center; gap: 8px; }
+.btn-launch-group { display: inline-flex; align-items: stretch; border-radius: var(--radius); overflow: hidden; box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 26%, transparent); }
+.btn-launch {
+  display: inline-flex; align-items: center; gap: 10px;
+  height: 44px; padding: 0 24px; border: 0;
+  background: linear-gradient(180deg, var(--accent-hover), var(--accent));
+  color: var(--ink); font-size: 14px; font-weight: 700; cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: transform var(--dur-fast) var(--ease);
+}
+.btn-launch:hover { filter: brightness(1.04); }
+.btn-launch:active { transform: scale(0.985); }
+.btn-launch-more {
+  width: 36px; border: 0; border-left: 1px solid rgba(0, 0, 0, 0.14);
+  background: var(--accent); color: var(--ink); display: grid; place-items: center; cursor: pointer;
+}
+.btn-ghost {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 44px; padding: 0 14px; border-radius: var(--radius);
+  border: 1px solid var(--hair); background: var(--card); color: var(--fg-2);
+  font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.btn-ghost:hover { color: var(--fg); border-color: var(--hair-2); transform: translateY(-1px); }
+
+/* Contextual Workspace Subtabs */
+.subtabs-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  border-bottom: 1px solid var(--hair-soft); padding-bottom: 10px;
+}
+.subtabs { display: inline-flex; gap: 4px; }
+.subtab {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 30px; padding: 0 12px; border-radius: var(--r-control);
+  border: 0; background: transparent; color: var(--muted);
+  font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.subtab.active { background: var(--card); color: var(--fg); box-shadow: inset 0 0 0 1px var(--hair); }
+.subtab-num { font-family: var(--font-m); font-size: 11px; color: var(--muted); }
+.subtab.active .subtab-num { color: var(--accent-t); }
+.subtabs-hint { font-family: var(--font-m); font-size: 11px; color: var(--muted); }
+
+/* Three Calm Stat Cards (Zero Borders Clutter) */
+.stat-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.stat-card {
+  padding: 16px 18px; border-radius: var(--r-card);
+  background: var(--surface); border: 1px solid var(--hair-soft);
+  box-shadow: var(--shadow-1);
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;
+}
+.stat-k { font-size: 12px; color: var(--muted); font-weight: 600; }
+.stat-v {
+  margin-top: 6px; font-family: var(--font-m); font-size: 28px; font-weight: 600;
+  line-height: 1.1; font-variant-numeric: tabular-nums;
+}
+.stat-v small { font-size: 13px; color: var(--muted); font-weight: 400; margin-left: 4px; }
+.stat-sub { margin-top: 6px; font-size: 11px; color: var(--muted); }
+.spark { display: inline-flex; align-items: flex-end; gap: 3px; height: 34px; }
+.spark i { display: block; width: 5px; border-radius: var(--r-xs); background: var(--accent); opacity: 0.78; }
+.spark.blue i { background: color-mix(in srgb, var(--accent) 50%, var(--info)); }
+.spark.gold i { background: color-mix(in srgb, var(--accent) 40%, var(--moon-gold)); }
+
+/* Bottom Two-Column Bento: Activity & News Digest */
+.bento { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; }
+.panel {
+  padding: 16px 18px; border-radius: var(--r-card);
+  background: var(--surface); border: 1px solid var(--hair-soft);
+  box-shadow: var(--shadow-1);
+  display: flex; flex-direction: column; gap: 12px;
+}
+.panel-head { display: flex; align-items: center; justify-content: space-between; }
+.panel-head h2 { font-size: 14px; font-weight: 600; }
+.panel-link { font-size: 12px; color: var(--accent-t); text-decoration: none; font-weight: 600; }
+.feed { display: flex; flex-direction: column; gap: 6px; }
+.feed-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 12px; border-radius: var(--radius);
+  background: var(--card-2);
+}
+.feed-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.feed-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+.feed-dot.info { background: var(--info); }
+.feed-dot.gold { background: var(--moon-gold); }
+.feed-title { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.feed-sub { font-size: 11px; color: var(--muted); }
+.feed-act {
+  height: 26px; padding: 0 10px; border-radius: var(--r-control);
+  border: 1px solid var(--hair); background: transparent; color: var(--fg-2);
+  font-size: 12px; font-weight: 600; cursor: pointer; flex-shrink: 0;
+}
+.feed-act:hover { color: var(--accent-t); border-color: var(--accent-border); }
+
+.news-item {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; align-items: center;
+  padding: 10px 12px; border-radius: var(--radius); background: var(--card-2);
+}
+.news-emblem {
+  width: 44px; height: 44px; border-radius: var(--r-control);
+  display: grid; place-items: center; font-family: var(--font-m); font-size: 11px; font-weight: 700;
+  color: var(--accent-t);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 22%, var(--card)), var(--input));
+  border: 1px solid var(--accent-border);
+}
+.news-emblem.b { color: var(--info); border-color: color-mix(in srgb, var(--info) 35%, transparent); background: linear-gradient(145deg, color-mix(in srgb, var(--info) 18%, var(--card)), var(--input)); }
+.news-tag { font-family: var(--font-m); font-size: 11px; color: var(--muted); }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">松</span>
+      <div class="brand-text">
+        <span class="brand-name">松光启动器</span>
+        <span class="brand-ver">v1.5</span>
+      </div>
+    </div>
+
+    <nav class="nav-pills" aria-label="主导航">
+      <button class="nav-pill active">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+        实例
+      </button>
+      <button class="nav-pill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+        发现
+      </button>
+      <button class="nav-pill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        下载
+      </button>
+      <button class="nav-pill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        时长
+      </button>
+      <button class="nav-pill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3h12l4 6-10 13L2 9Z"/></svg>
+        皮肤
+      </button>
+      <button class="nav-pill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+        设置
+      </button>
+    </nav>
+
+    <div class="island-anchor">
+      <button class="island-pill" title="点击展开状态胶囊">
+        <span class="island-ico"><span class="island-dot"></span></span>
+        <span>下载 1.21.4</span>
+        <span class="island-sep"></span>
+        <span class="island-mono">64% · 8.4 MB/s</span>
+      </button>
+    </div>
+
+    <div class="top-right">
+      <button class="cmd-trigger">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <span>命令面板</span>
+        <span class="kbd">Ctrl K</span>
+      </button>
+      <button class="icon-btn" id="themeBtn" title="切换深/浅主题" onclick="toggleTheme()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      </button>
+      <button class="avatar-pill">
+        <span class="avatar-head">P</span>
+        <span>PineExplorer</span>
+      </button>
+      <div class="win-btns" aria-hidden="true">
+        <span class="win-btn">—</span>
+        <span class="win-btn">□</span>
+        <span class="win-btn">×</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="body-grid">
+    <aside class="rail" aria-label="我的实例">
+      <div class="rail-head">
+        <span class="rail-title">我的实例</span>
+        <span class="rail-count">4</span>
+      </div>
+      <label class="rail-search">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input placeholder="筛选实例..." readonly>
+      </label>
+      <div class="rail-chips">
+        <button class="rail-chip active">全部</button>
+        <button class="rail-chip">Fabric</button>
+        <button class="rail-chip">NeoForge</button>
+        <button class="rail-chip">原版</button>
+      </div>
+      <div class="rail-list">
+        <button class="inst-item active">
+          <span class="inst-ico c0">F</span>
+          <span class="inst-meta">
+            <span class="inst-name">松光探索 · 1.21.5</span>
+            <span class="inst-sub">1.21.5 · Fabric · 37 Mods</span>
+          </span>
+          <span class="inst-live" title="当前选中"></span>
+        </button>
+        <button class="inst-item">
+          <span class="inst-ico c1">N</span>
+          <span class="inst-meta">
+            <span class="inst-name">机械动力 · 工业</span>
+            <span class="inst-sub">1.21.1 · NeoForge · 68 Mods</span>
+          </span>
+        </button>
+        <button class="inst-item">
+          <span class="inst-ico c2">V</span>
+          <span class="inst-meta">
+            <span class="inst-name">纯净生存 1.21.4</span>
+            <span class="inst-sub">1.21.4 · Vanilla</span>
+          </span>
+        </button>
+        <button class="inst-item">
+          <span class="inst-ico c3">Q</span>
+          <span class="inst-meta">
+            <span class="inst-name">建筑沙盒 · Quilt</span>
+            <span class="inst-sub">1.21.1 · Quilt · 12 Mods</span>
+          </span>
+        </button>
+      </div>
+      <button class="rail-add">+ 新建实例</button>
+      <div class="rail-foot">
+        <div class="rail-foot-row"><span>Java 21 · Temurin</span><strong>自动 4.0 GB</strong></div>
+        <div class="mem-bar"><i></i></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <section class="hero">
+        <div class="hero-scene">
+          <div class="hero-glow"></div>
+          <div class="hero-stars"></div>
+          <div class="hero-mountains"></div>
+          <div class="hero-forest"></div>
+        </div>
+
+        <div class="hero-top">
+          <span class="hero-eyebrow"><i></i>准备就绪 · 上次游玩 2 小时前</span>
+          <div class="hero-float">
+            <span>最近存档</span>
+            <strong>松光山谷</strong>
+            <small>已自动备份 · 176 MB</small>
+          </div>
+        </div>
+
+        <div class="hero-bottom">
+          <div class="hero-identity">
+            <h1 class="hero-title">松光探索 · 1.21.5</h1>
+            <div class="hero-meta-line">
+              <span class="meta-pill">Fabric 0.16.10</span>
+              <span>37 个已启用模组</span>
+              <span class="meta-sep">·</span>
+              <span>累计 9h 55m</span>
+              <span class="meta-sep">·</span>
+              <span>Java 21</span>
+            </div>
+          </div>
+
+          <div class="hero-actions">
+            <button class="btn-ghost">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+              打开目录
+            </button>
+            <button class="btn-ghost">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 1v6m0 10v6m11-11h-6M7 12H1"/></svg>
+              实例详情
+            </button>
+            <div class="btn-launch-group">
+              <button class="btn-launch">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+                启动游戏
+              </button>
+              <button class="btn-launch-more" aria-label="启动选项">▾</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="subtabs-row">
+        <div class="subtabs" role="tablist">
+          <button class="subtab active">概览</button>
+          <button class="subtab">存档 <span class="subtab-num">3</span></button>
+          <button class="subtab">模组 <span class="subtab-num">37</span></button>
+          <button class="subtab">资源与光影 <span class="subtab-num">6</span></button>
+          <button class="subtab">服务器 <span class="subtab-num">2</span></button>
+          <button class="subtab">截图 <span class="subtab-num">14</span></button>
+        </div>
+        <span class="subtabs-hint">D:/Minecraft/instances/pine-fabric</span>
+      </div>
+
+      <section class="stat-row">
+        <article class="stat-card">
+          <div>
+            <div class="stat-k">本周游玩</div>
+            <div class="stat-v">8h 20m</div>
+            <div class="stat-sub">连续游玩 4 天 · 日均 2h 05m</div>
+          </div>
+          <span class="spark" aria-hidden="true">
+            <i style="height:28%"></i><i style="height:56%"></i><i style="height:40%"></i><i style="height:78%"></i><i style="height:96%"></i><i style="height:68%"></i>
+          </span>
+        </article>
+        <article class="stat-card">
+          <div>
+            <div class="stat-k">模组健康度</div>
+            <div class="stat-v">37<small>/ 37 兼容</small></div>
+            <div class="stat-sub">2 个模组有新版本可一键更新</div>
+          </div>
+          <span class="spark blue" aria-hidden="true">
+            <i style="height:62%"></i><i style="height:70%"></i><i style="height:74%"></i><i style="height:82%"></i><i style="height:90%"></i><i style="height:100%"></i>
+          </span>
+        </article>
+        <article class="stat-card">
+          <div>
+            <div class="stat-k">存档与备份</div>
+            <div class="stat-v">412<small>MB</small></div>
+            <div class="stat-sub">上次退出自动备份于今天 12:40</div>
+          </div>
+          <span class="spark gold" aria-hidden="true">
+            <i style="height:45%"></i><i style="height:52%"></i><i style="height:60%"></i><i style="height:65%"></i><i style="height:72%"></i><i style="height:80%"></i>
+          </span>
+        </article>
+      </section>
+
+      <section class="bento">
+        <article class="panel">
+          <div class="panel-head">
+            <h2>最近动态</h2>
+            <a class="panel-link" href="javascript:void(0)">查看任务队列 →</a>
+          </div>
+          <div class="feed">
+            <div class="feed-row">
+              <div class="feed-left">
+                <span class="feed-dot"></span>
+                <div>
+                  <div class="feed-title">Sodium 0.6.5 &amp; Iris 1.8.8 已就绪</div>
+                  <div class="feed-sub">松光探索 · 1.21.5 · 12 分钟前自动校验通过</div>
+                </div>
+              </div>
+              <button class="feed-act">查看模组</button>
+            </div>
+            <div class="feed-row">
+              <div class="feed-left">
+                <span class="feed-dot gold"></span>
+                <div>
+                  <div class="feed-title">退出自动备份完成（松光山谷）</div>
+                  <div class="feed-sub">保留最近 5 份快照 · 释放旧副本 84 MB</div>
+                </div>
+              </div>
+              <button class="feed-act">恢复点</button>
+            </div>
+            <div class="feed-row">
+              <div class="feed-left">
+                <span class="feed-dot info"></span>
+                <div>
+                  <div class="feed-title">Minecraft 1.21.4 资源补全下载中 64%</div>
+                  <div class="feed-sub">官方源 · 8.4 MB/s · 剩余约 2 秒</div>
+                </div>
+              </div>
+              <button class="feed-act">暂停</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head">
+            <h2>社区精选动态</h2>
+            <a class="panel-link" href="javascript:void(0)">全部资讯 →</a>
+          </div>
+          <div class="feed">
+            <div class="news-item">
+              <div class="news-emblem">1.21.5</div>
+              <div>
+                <div class="feed-title">Spring to Life 正式发布：群系变体与萤火虫</div>
+                <div class="news-tag">Java Edition · 2 天前</div>
+              </div>
+            </div>
+            <div class="news-item">
+              <div class="news-emblem b">FAB</div>
+              <div>
+                <div class="feed-title">Fabric Loader 0.16.10 降低冷启动耗时 18%</div>
+                <div class="news-tag">Loader · 4 天前</div>
+              </div>
+            </div>
+            <div class="news-item">
+              <div class="news-emblem">IRIS</div>
+              <div>
+                <div class="feed-title">Iris 1.8.8 完整适配 1.21.5 渲染管线与 OpenGL 兜底</div>
+                <div class="news-tag">Shaders · 6 天前</div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+</div>
+<script>
+function toggleTheme() {
+  const html = document.documentElement;
+  html.setAttribute('data-theme', html.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
+}
+</script>
+</body>
+</html>

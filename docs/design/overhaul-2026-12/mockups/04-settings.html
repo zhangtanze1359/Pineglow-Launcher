@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>松光启动器 v1.5 Mockup · 04 全局设置（双栏聚焦）</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #080d0d; --side: #0c1212; --surface: #111918; --card: #141e1d; --card-2: #182422; --input: #0b1111;
+  --fg: #f1f6f4; --fg-2: #c2d1cc; --muted: #7f958e;
+  --accent: #4dd8a8; --accent-hover: #6ae6bc; --accent-deep: #24926e; --accent-t: #76ecc3;
+  --accent-dim: rgba(77, 216, 168, 0.12); --accent-border: rgba(77, 216, 168, 0.32); --ink: #041c14;
+  --info: #78c4ff;
+  --hair: rgba(206, 238, 226, 0.085); --hair-soft: rgba(206, 238, 226, 0.048); --hair-2: rgba(206, 238, 226, 0.15);
+  --surface-hover: rgba(206, 238, 226, 0.055);
+  --spec-top: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-1: var(--spec-top), 0 4px 16px rgba(0, 0, 0, 0.28);
+  --glass-subtle: color-mix(in srgb, var(--bg) 78%, transparent);
+  --r-xs: 4px; --r-control: 8px; --radius: 10px; --r-card: 14px; --r-pill: 999px;
+  --font-b: "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  --font-d: "Segoe UI Variable Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  --font-m: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+}
+html[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f7f5; --side: #e9f0ed; --surface: #ffffff; --card: #ffffff; --card-2: #f6faf8; --input: #edf3f0;
+  --fg: #10201b; --fg-2: #355048; --muted: #5e7870;
+  --accent: #0f9b6e; --accent-hover: #14b380; --accent-deep: #0b7855; --accent-t: #0b7a57;
+  --accent-dim: rgba(15, 155, 110, 0.10); --accent-border: rgba(15, 155, 110, 0.28); --ink: #ffffff;
+  --hair: rgba(16, 32, 27, 0.09); --hair-soft: rgba(16, 32, 27, 0.055); --hair-2: rgba(16, 32, 27, 0.16);
+  --shadow-1: 0 1px 2px rgba(16, 32, 27, 0.05), 0 6px 18px rgba(16, 32, 27, 0.06);
+  --glass-subtle: rgba(243, 247, 245, 0.84);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--fg); font-family: var(--font-b); font-size: 13px; }
+.app { display: grid; grid-template-rows: 54px minmax(0, 1fr); width: 100vw; height: 100vh; }
+.topbar {
+  display: grid; grid-template-columns: 236px minmax(0, 1fr) auto; align-items: center;
+  padding: 0 16px 0 14px; background: var(--glass-subtle); backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--hair-soft);
+}
+@supports not (backdrop-filter: blur(1px)) { .topbar { background: var(--surface); } }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-mark { width: 28px; height: 28px; border-radius: var(--r-control); background: linear-gradient(145deg, var(--accent-hover), var(--accent-deep)); color: var(--ink); font-family: var(--font-d); font-size: 14px; font-weight: 700; display: grid; place-items: center; }
+.brand-name { font-family: var(--font-d); font-size: 14px; font-weight: 700; }
+.brand-ver { font-family: var(--font-m); font-size: 11px; color: var(--muted); }
+.nav-pills { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--r-pill); background: var(--input); border: 1px solid var(--hair-soft); width: fit-content; }
+.nav-pill { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: var(--r-pill); border: 0; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; }
+.nav-pill.active { background: var(--accent-dim); color: var(--accent-t); box-shadow: inset 0 0 0 1px var(--accent-border); }
+.top-right { display: flex; align-items: center; gap: 8px; }
+.cmd-trigger { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border-radius: var(--r-control); background: var(--input); border: 1px solid var(--hair); color: var(--muted); font-size: 12px; }
+.kbd { font-family: var(--font-m); font-size: 11px; color: var(--fg-2); padding: 1px 5px; border-radius: var(--r-xs); background: var(--card); border: 1px solid var(--hair); }
+.avatar-pill { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px 0 4px; border-radius: var(--r-pill); border: 1px solid var(--hair); background: var(--card); color: var(--fg); font-size: 12px; font-weight: 600; }
+.avatar-head { width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--info)); color: var(--ink); font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+
+/* Classic Dual-Pane Focused Settings Layout (No More Uneven 2-Col Masonry!) */
+.settings-shell { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 0; }
+.set-rail {
+  padding: 16px 12px; background: var(--side); border-right: 1px solid var(--hair-soft);
+  display: flex; flex-direction: column; gap: 12px;
+}
+.set-search { height: 32px; padding: 0 10px; border-radius: var(--r-control); background: var(--input); border: 1px solid var(--hair); color: var(--muted); display: flex; align-items: center; font-size: 12px; }
+.set-group-lbl { font-size: 11px; font-weight: 600; color: var(--muted); padding: 4px 10px 0; letter-spacing: 0.04em; }
+.set-nav { display: flex; flex-direction: column; gap: 2px; }
+.set-nav-item {
+  display: flex; align-items: center; justify-content: space-between;
+  height: 34px; padding: 0 10px; border-radius: var(--r-control);
+  border: 0; background: transparent; color: var(--fg-2); font-size: 13px; font-weight: 400; text-align: left; cursor: pointer;
+}
+.set-nav-item:hover { background: var(--surface-hover); color: var(--fg); }
+.set-nav-item.active { background: var(--card); color: var(--accent-t); font-weight: 600; box-shadow: inset 0 0 0 1px var(--accent-border); }
+.set-nav-item small { font-family: var(--font-m); font-size: 11px; color: var(--muted); }
+
+.set-canvas { overflow-y: auto; padding: 26px 40px 40px; }
+.set-inner { max-width: 780px; display: flex; flex-direction: column; gap: 20px; }
+.set-head h1 { font-family: var(--font-d); font-size: 28px; font-weight: 600; line-height: 1.15; }
+.set-head p { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+.set-card {
+  border-radius: var(--r-card); background: var(--surface); border: 1px solid var(--hair-soft); box-shadow: var(--shadow-1);
+  overflow: hidden;
+}
+.set-card-title {
+  padding: 14px 20px; border-bottom: 1px solid var(--hair-soft);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.set-card-title h2 { font-size: 14px; font-weight: 600; }
+.set-card-title span { font-size: 12px; color: var(--muted); }
+
+/* Live Theme Swatch Strip */
+.theme-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 16px 20px; }
+.theme-card {
+  padding: 12px; border-radius: var(--radius); background: var(--card-2); border: 1px solid var(--hair);
+  display: flex; flex-direction: column; gap: 8px; cursor: pointer; text-align: left; color: var(--fg);
+}
+.theme-card.active { border-color: var(--accent); background: var(--accent-dim); }
+.theme-preview { height: 46px; border-radius: var(--r-control); position: relative; overflow: hidden; border: 1px solid var(--hair); }
+.tp-pine { background: linear-gradient(135deg, #0b1413, #17342b 65%, #4dd8a8); }
+.tp-mist { background: linear-gradient(135deg, #f3f7f5, #dcebe5 65%, #0f9b6e); }
+.tp-aurora { background: linear-gradient(135deg, #0e1022, #252652 65%, #a78bfa); }
+.tp-gold { background: linear-gradient(135deg, #13110d, #2d2618 65%, #eab354); }
+.theme-name { font-size: 12px; font-weight: 600; display: flex; justify-content: space-between; }
+.theme-tag { font-size: 11px; color: var(--muted); }
+
+.set-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+  padding: 15px 20px; border-top: 1px solid var(--hair-soft);
+}
+.set-row:first-child { border-top: 0; }
+.set-row-title { font-size: 13px; font-weight: 600; }
+.set-row-desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.btn-pri {
+  height: 32px; padding: 0 14px; border-radius: var(--r-control); border: 0;
+  background: linear-gradient(180deg, var(--accent-hover), var(--accent)); color: var(--ink);
+  font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.btn-sec {
+  height: 32px; padding: 0 12px; border-radius: var(--r-control);
+  border: 1px solid var(--hair); background: var(--card-2); color: var(--fg-2);
+  font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.switch {
+  width: 40px; height: 22px; border-radius: var(--r-pill); background: var(--accent);
+  position: relative; flex-shrink: 0; border: 0; cursor: pointer;
+}
+.switch::after {
+  content: ""; position: absolute; right: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--ink);
+}
+.switch.off { background: var(--input); border: 1px solid var(--hair-2); }
+.switch.off::after { right: auto; left: 3px; background: var(--muted); }
+
+.seg-sm { display: inline-flex; padding: 2px; border-radius: var(--r-control); background: var(--input); border: 1px solid var(--hair-soft); }
+.seg-sm button { height: 26px; padding: 0 11px; border-radius: var(--r-xs); border: 0; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; }
+.seg-sm button.active { background: var(--accent-dim); color: var(--accent-t); }
+
+.slider-wrap { display: flex; align-items: center; gap: 12px; min-width: 240px; }
+.slider-track { flex: 1; height: 6px; border-radius: var(--r-pill); background: var(--input); position: relative; }
+.slider-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 42%; border-radius: var(--r-pill); background: var(--accent); }
+.slider-knob { position: absolute; left: 42%; top: 50%; transform: translate(-50%, -50%); width: 14px; height: 14px; border-radius: 50%; background: var(--accent-hover); border: 2px solid var(--surface); }
+.slider-val { font-family: var(--font-m); font-size: 12px; font-weight: 600; color: var(--accent-t); min-width: 48px; text-align: right; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">松</span>
+      <span class="brand-name">松光启动器</span>
+      <span class="brand-ver">v1.5</span>
+    </div>
+    <nav class="nav-pills">
+      <button class="nav-pill">实例</button>
+      <button class="nav-pill">发现</button>
+      <button class="nav-pill">下载</button>
+      <button class="nav-pill">时长</button>
+      <button class="nav-pill">皮肤</button>
+      <button class="nav-pill active">设置</button>
+    </nav>
+    <div class="top-right">
+      <span class="cmd-trigger">命令面板 <span class="kbd">Ctrl K</span></span>
+      <span class="avatar-pill"><span class="avatar-head">P</span>PineExplorer</span>
+    </div>
+  </header>
+
+  <div class="settings-shell">
+    <aside class="set-rail">
+      <div class="set-search">搜索设置项…</div>
+      <div class="set-group-lbl">界面与体验</div>
+      <nav class="set-nav">
+        <button class="set-nav-item active">外观与主题 <small>暗色</small></button>
+        <button class="set-nav-item">语言与启动行为</button>
+      </nav>
+      <div class="set-group-lbl">运行环境</div>
+      <nav class="set-nav">
+        <button class="set-nav-item">Java 与内存 <small>4.0 GB</small></button>
+        <button class="set-nav-item">下载与网络 <small>官方源</small></button>
+        <button class="set-nav-item">账户管理 <small>2</small></button>
+      </nav>
+      <div class="set-group-lbl">诊断与维护</div>
+      <nav class="set-nav">
+        <button class="set-nav-item">AI 崩溃诊断 <small>已启</small></button>
+        <button class="set-nav-item">存储与清理 <small>3.8 GB</small></button>
+        <button class="set-nav-item">运行日志与更新 <small>v1.5</small></button>
+      </nav>
+    </aside>
+
+    <main class="set-canvas">
+      <div class="set-inner">
+        <div class="set-head">
+          <h1>外观与主题</h1>
+          <p>自定义主题色、浅深配色对、玻璃材质与顶部状态胶囊；全部参数均通过主题 token 实时生效。</p>
+        </div>
+
+        <section class="set-card">
+          <div class="set-card-title">
+            <h2>主题方案</h2>
+            <button class="btn-pri">打开主题工作室</button>
+          </div>
+          <div class="theme-grid">
+            <button class="theme-card active" onclick="document.documentElement.setAttribute('data-theme','dark')">
+              <div class="theme-preview tp-pine"></div>
+              <div class="theme-name"><span>松光夜林</span><span>✓</span></div>
+              <span class="theme-tag">默认 · 暗色</span>
+            </button>
+            <button class="theme-card" onclick="document.documentElement.setAttribute('data-theme','light')">
+              <div class="theme-preview tp-mist"></div>
+              <div class="theme-name"><span>晨雾松影</span></div>
+              <span class="theme-tag">成对 · 浅色</span>
+            </button>
+            <button class="theme-card">
+              <div class="theme-preview tp-aurora"></div>
+              <div class="theme-name"><span>极光暮色</span></div>
+              <span class="theme-tag">自定义 .pgtheme</span>
+            </button>
+            <button class="theme-card">
+              <div class="theme-preview tp-gold"></div>
+              <div class="theme-name"><span>月光琥珀</span></div>
+              <span class="theme-tag">自定义 .pgtheme</span>
+            </button>
+          </div>
+          <div class="set-row">
+            <div>
+              <div class="set-row-title">界面外观模式</div>
+              <div class="set-row-desc">在成对主题下，可一键切换暗色或浅色配色，对比度自动满足 WCAG AA（≥4.5:1）。</div>
+            </div>
+            <div class="seg-sm">
+              <button class="active" onclick="document.documentElement.setAttribute('data-theme','dark')">暗色</button>
+              <button onclick="document.documentElement.setAttribute('data-theme','light')">浅色</button>
+              <button>跟随系统</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="set-card">
+          <div class="set-card-title">
+            <h2>材质、胶囊与动效</h2>
+            <span>性能与轻量控制</span>
+          </div>
+          <div class="set-row">
+            <div>
+              <div class="set-row-title">克制玻璃质感（Backdrop ≤ 5 处）</div>
+              <div class="set-row-desc">仅作用于顶栏、命令面板、抽屉与灵动岛；关闭后自动回退纯色表面，显著降低 GPU 负载。</div>
+            </div>
+            <button class="switch" aria-label="玻璃质感开关"></button>
+          </div>
+          <div class="set-row">
+            <div>
+              <div class="set-row-title">顶部灵动岛状态胶囊</div>
+              <div class="set-row-desc">游戏运行、下载进度与备份状态自动聚合在顶栏中央；空闲 3 秒后静默淡出，不遮挡操作。</div>
+            </div>
+            <button class="switch" aria-label="状态胶囊开关"></button>
+          </div>
+          <div class="set-row">
+            <div>
+              <div class="set-row-title">启动防误触（长按 0.8 秒启动）</div>
+              <div class="set-row-desc">默认改为单点即时启动 + 灵动岛一键取消；开启后恢复长按启动模式。</div>
+            </div>
+            <button class="switch off" aria-label="长按启动开关"></button>
+          </div>
+        </section>
+
+        <section class="set-card">
+          <div class="set-card-title">
+            <h2>快速预览 · Java 与自动内存</h2>
+            <button class="btn-sec">进入完整设置 →</button>
+          </div>
+          <div class="set-row">
+            <div>
+              <div class="set-row-title">全局默认内存上限</div>
+              <div class="set-row-desc">已开启智能自动分配（16 GB 物理内存 → 推荐 4.0 GB），单实例可独立覆写。</div>
+            </div>
+            <div class="slider-wrap">
+              <div class="slider-track"><span class="slider-fill"></span><span class="slider-knob"></span></div>
+              <span class="slider-val">4.0 GB</span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+</body>
+</html>

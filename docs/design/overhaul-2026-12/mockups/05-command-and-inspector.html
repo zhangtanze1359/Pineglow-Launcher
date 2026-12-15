@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>松光启动器 v1.5 Mockup · 05 新交互组件（命令面板 + 灵动岛展开 + 实例速览抽屉）</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #080d0d; --side: #0c1212; --surface: #111918; --card: #141e1d; --card-2: #182422; --input: #0b1111; --overlay: #111a19;
+  --fg: #f1f6f4; --fg-2: #c2d1cc; --muted: #7f958e;
+  --accent: #4dd8a8; --accent-hover: #6ae6bc; --accent-deep: #24926e; --accent-t: #76ecc3;
+  --accent-dim: rgba(77, 216, 168, 0.12); --accent-border: rgba(77, 216, 168, 0.34); --ink: #041c14;
+  --info: #78c4ff; --warn: #f5b95b;
+  --danger: #ff7b91; --danger-soft: rgba(255, 123, 145, 0.12); --danger-border: rgba(255, 123, 145, 0.38); --danger-t: #ff9fb0;
+  --hair: rgba(206, 238, 226, 0.09); --hair-soft: rgba(206, 238, 226, 0.05); --hair-2: rgba(206, 238, 226, 0.16);
+  --shadow-1: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 4px 16px rgba(0, 0, 0, 0.28);
+  --shadow-2: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 22px 54px rgba(0, 0, 0, 0.56);
+  --glass-std: color-mix(in srgb, var(--surface) 84%, transparent);
+  --glass-hi: color-mix(in srgb, var(--surface) 88%, transparent);
+  --scrim: rgba(4, 8, 8, 0.56);
+  --r-xs: 4px; --r-control: 8px; --radius: 10px; --r-card: 14px; --r-island: 22px; --r-pill: 999px;
+  --font-b: "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  --font-d: "Segoe UI Variable Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  --font-m: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--fg); font-family: var(--font-b); font-size: 13px; }
+
+/* Dimmed background workspace context to highlight the three glass overlays */
+.bg-stage {
+  position: fixed; inset: 0;
+  background:
+    radial-gradient(640px 320px at 32% 10%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
+    radial-gradient(480px 260px at 82% 24%, color-mix(in srgb, var(--info) 8%, transparent), transparent 72%),
+    var(--bg);
+}
+.bg-wireframe {
+  position: absolute; inset: 0; opacity: 0.28; pointer-events: none;
+  display: grid; grid-template-rows: 54px 1fr;
+}
+.bg-top { border-bottom: 1px solid var(--hair); background: var(--side); }
+.bg-body { display: grid; grid-template-columns: 236px 1fr; }
+.bg-rail { border-right: 1px solid var(--hair); background: var(--side); }
+.bg-scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 1; }
+
+.showcase-header {
+  position: fixed; top: 16px; left: 24px; z-index: 10;
+  display: flex; flex-direction: column; gap: 3px;
+}
+.showcase-header span { font-family: var(--font-m); font-size: 11px; color: var(--accent-t); letter-spacing: 0.04em; }
+.showcase-header h1 { font-family: var(--font-d); font-size: 20px; font-weight: 600; }
+
+/* Component 1: Upgraded Dynamic Island Expanded (384px, r-island 22px, glass-elevated, backdrop #1) */
+.island-expanded {
+  position: fixed; top: 18px; left: 50%; transform: translateX(-50%); z-index: 20;
+  width: 384px; padding: 14px 16px; border-radius: var(--r-island);
+  background: var(--glass-hi);
+  backdrop-filter: blur(24px);
+  border: 1px solid var(--hair-2);
+  box-shadow: var(--shadow-2);
+  display: flex; flex-direction: column; gap: 12px;
+}
+@supports not (backdrop-filter: blur(1px)) { .island-expanded { background: var(--surface); } }
+.ie-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ie-head-l { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ie-ico { width: 32px; height: 32px; border-radius: var(--r-control); background: linear-gradient(145deg, var(--accent-hover), var(--accent-deep)); color: var(--ink); font-family: var(--font-d); font-size: 14px; font-weight: 700; display: grid; place-items: center; flex-shrink: 0; }
+.ie-title { font-size: 14px; font-weight: 600; }
+.ie-sub { font-family: var(--font-m); font-size: 11px; color: var(--muted); }
+.ie-chip { height: 24px; padding: 0 9px; border-radius: var(--r-pill); background: var(--accent-dim); border: 1px solid var(--accent-border); color: var(--accent-t); font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
+.ie-chip i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.ie-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ie-cell { padding: 8px 10px; border-radius: var(--radius); background: var(--input); border: 1px solid var(--hair-soft); display: flex; flex-direction: column; gap: 2px; }
+.ie-cell span { font-size: 11px; color: var(--muted); }
+.ie-cell strong { font-family: var(--font-m); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ie-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ie-act-l { display: flex; gap: 6px; }
+.ie-btn { height: 30px; padding: 0 11px; border-radius: var(--r-control); border: 1px solid var(--hair); background: var(--card-2); color: var(--fg-2); font-size: 12px; font-weight: 600; cursor: pointer; }
+.ie-btn.danger { border-color: var(--danger-border); background: var(--danger-soft); color: var(--danger-t); }
+
+/* Component 2: Unified Command Palette Ctrl+K (560px, glass-standard, backdrop #2) */
+.cmd-palette {
+  position: fixed; left: 86px; top: 238px; z-index: 20;
+  width: 560px; border-radius: var(--r-card);
+  background: var(--glass-std);
+  backdrop-filter: blur(18px);
+  border: 1px solid var(--hair-2);
+  box-shadow: var(--shadow-2);
+  overflow: hidden;
+  display: flex; flex-direction: column;
+}
+@supports not (backdrop-filter: blur(1px)) { .cmd-palette { background: var(--surface); } }
+.cmd-input-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 14px 16px; border-bottom: 1px solid var(--hair);
+}
+.cmd-input-row input {
+  flex: 1; border: 0; outline: 0; background: transparent; color: var(--fg); font-size: 14px;
+}
+.kbd { font-family: var(--font-m); font-size: 11px; color: var(--fg-2); padding: 2px 6px; border-radius: var(--r-xs); background: var(--input); border: 1px solid var(--hair); }
+.cmd-body { padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+.cmd-group { font-size: 11px; font-weight: 600; color: var(--muted); padding: 6px 10px 4px; letter-spacing: 0.04em; }
+.cmd-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 9px 10px; border-radius: var(--r-control); cursor: pointer;
+}
+.cmd-row.selected { background: var(--accent-dim); box-shadow: inset 0 0 0 1px var(--accent-border); }
+.cmd-row-l { display: flex; align-items: center; gap: 10px; }
+.cmd-ico { width: 26px; height: 26px; border-radius: var(--r-xs); background: var(--input); border: 1px solid var(--hair); display: grid; place-items: center; color: var(--accent-t); font-size: 12px; font-weight: 700; }
+.cmd-title { font-size: 13px; font-weight: 600; }
+.cmd-sub { font-size: 11px; color: var(--muted); }
+.cmd-foot {
+  padding: 9px 14px; border-top: 1px solid var(--hair-soft); background: var(--input);
+  display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--muted);
+}
+.cmd-hints { display: flex; gap: 12px; }
+
+/* Component 3: Slide-out Instance Quick Inspector Drawer (408px, glass-standard, backdrop #3) */
+.inspector {
+  position: fixed; top: 18px; right: 20px; bottom: 18px; z-index: 20;
+  width: 408px; border-radius: var(--r-card);
+  background: var(--glass-std);
+  backdrop-filter: blur(18px);
+  border: 1px solid var(--hair-2);
+  box-shadow: var(--shadow-2);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+@supports not (backdrop-filter: blur(1px)) { .inspector { background: var(--surface); } }
+.ins-head {
+  padding: 16px 18px; border-bottom: 1px solid var(--hair);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.ins-head h2 { font-size: 16px; font-weight: 600; }
+.ins-head p { font-family: var(--font-m); font-size: 11px; color: var(--accent-t); margin-top: 2px; }
+.ins-close { width: 28px; height: 28px; border-radius: var(--r-control); border: 1px solid var(--hair); background: var(--input); color: var(--muted); display: grid; place-items: center; }
+
+.ins-body { flex: 1; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
+.ins-sec { padding: 12px 14px; border-radius: var(--radius); background: var(--input); border: 1px solid var(--hair-soft); display: flex; flex-direction: column; gap: 10px; }
+.ins-sec-title { font-size: 12px; font-weight: 600; color: var(--muted); display: flex; justify-content: space-between; }
+.ins-kv { display: flex; justify-content: space-between; font-size: 12px; }
+.ins-kv span { color: var(--muted); }
+.ins-kv strong { font-family: var(--font-m); font-weight: 600; color: var(--fg-2); }
+.ins-alert {
+  padding: 10px 12px; border-radius: var(--r-control);
+  background: var(--accent-dim); border: 1px solid var(--accent-border);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+.ins-alert span { font-size: 12px; color: var(--accent-t); font-weight: 600; }
+.ins-alert button { height: 26px; padding: 0 10px; border-radius: var(--r-xs); border: 0; background: var(--accent); color: var(--ink); font-size: 11px; font-weight: 700; }
+.ins-grid-acts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.ins-act {
+  height: 36px; padding: 0 12px; border-radius: var(--r-control);
+  border: 1px solid var(--hair); background: var(--card-2); color: var(--fg-2);
+  font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 8px;
+}
+.ins-foot {
+  padding: 14px 18px; border-top: 1px solid var(--hair);
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+}
+.btn-danger-ghost { height: 34px; padding: 0 12px; border-radius: var(--r-control); border: 1px solid var(--danger-border); background: transparent; color: var(--danger-t); font-size: 12px; font-weight: 600; }
+.btn-pri { height: 34px; padding: 0 18px; border-radius: var(--r-control); border: 0; background: linear-gradient(180deg, var(--accent-hover), var(--accent)); color: var(--ink); font-size: 12px; font-weight: 700; }
+
+.callout-badge {
+  position: fixed; left: 86px; bottom: 26px; z-index: 20;
+  padding: 10px 14px; border-radius: var(--radius);
+  background: var(--surface); border: 1px solid var(--hair);
+  font-size: 12px; color: var(--fg-2); display: flex; gap: 16px;
+}
+.callout-badge b { color: var(--accent-t); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="bg-stage">
+  <div class="bg-wireframe">
+    <div class="bg-top"></div>
+    <div class="bg-body"><div class="bg-rail"></div><div></div></div>
+  </div>
+</div>
+<div class="bg-scrim"></div>
+
+<div class="showcase-header">
+  <span>PINEGLOW v1.5 · FLOATING GLASS LAYER SYSTEM</span>
+  <h1>三大协同交互浮层组件</h1>
+</div>
+
+<!-- ① Dynamic Island Expanded -->
+<section class="island-expanded" aria-label="灵动岛展开态">
+  <div class="ie-head">
+    <div class="ie-head-l">
+      <div class="ie-ico">F</div>
+      <div>
+        <div class="ie-title">松光探索 · 1.21.5</div>
+        <div class="ie-sub">Fabric 0.16.10 · PID 18492</div>
+      </div>
+    </div>
+    <span class="ie-chip"><i></i>运行中</span>
+  </div>
+  <div class="ie-grid">
+    <div class="ie-cell"><span>本次时长</span><strong>12:34</strong></div>
+    <div class="ie-cell"><span>内存占用</span><strong>1.8 GB</strong></div>
+    <div class="ie-cell"><span>当前帧率</span><strong>144 FPS</strong></div>
+  </div>
+  <div class="ie-actions">
+    <div class="ie-act-l">
+      <button class="ie-btn">打开日志</button>
+      <button class="ie-btn">打开目录</button>
+    </div>
+    <button class="ie-btn danger">结束进程</button>
+  </div>
+</section>
+
+<!-- ② Command Palette Ctrl+K -->
+<section class="cmd-palette" aria-label="命令面板">
+  <div class="cmd-input-row">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" style="color:var(--accent-t)"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    <input value="启动 或 切换实例 / 打开主题…" readonly>
+    <span class="kbd">ESC</span>
+  </div>
+  <div class="cmd-body">
+    <div class="cmd-group">快速启动与切换实例</div>
+    <div class="cmd-row selected">
+      <div class="cmd-row-l">
+        <span class="cmd-ico">▶</span>
+        <div><div class="cmd-title">启动「松光探索 · 1.21.5」</div><div class="cmd-sub">Fabric 0.16.10 · 37 Mods · 上次游玩 2 小时前</div></div>
+      </div>
+      <span class="kbd">Enter</span>
+    </div>
+    <div class="cmd-row">
+      <div class="cmd-row-l">
+        <span class="cmd-ico">N</span>
+        <div><div class="cmd-title">切换到「机械动力 · NeoForge 1.21.1」</div><div class="cmd-sub">68 Mods · 自动内存 4.0 GB</div></div>
+      </div>
+      <span class="kbd">Ctrl 2</span>
+    </div>
+    <div class="cmd-group">快捷工作流动作</div>
+    <div class="cmd-row">
+      <div class="cmd-row-l">
+        <span class="cmd-ico">✦</span>
+        <div><div class="cmd-title">切换浅色 / 暗色主题</div><div class="cmd-sub">外观 · 当前为「松光夜林（暗色）」</div></div>
+      </div>
+      <span class="kbd">Alt T</span>
+    </div>
+    <div class="cmd-row">
+      <div class="cmd-row-l">
+        <span class="cmd-ico">⚙</span>
+        <div><div class="cmd-title">打开实例诊断与崩溃排查</div><div class="cmd-sub">图形 API 检查 · Java 版本预检 · AI 日志诊断</div></div>
+      </div>
+      <span class="kbd">Ctrl D</span>
+    </div>
+    <div class="cmd-row">
+      <div class="cmd-row-l">
+        <span class="cmd-ico">↓</span>
+        <div><div class="cmd-title">前往版本下载并检查加载器更新</div><div class="cmd-sub">下载 · 1.21.5 最新正式版已就绪</div></div>
+      </div>
+      <span class="kbd">G D</span>
+    </div>
+  </div>
+  <div class="cmd-foot">
+    <div class="cmd-hints"><span>↑↓ 选择</span><span>Enter 执行</span><span>Tab 预览实例</span></div>
+    <span>松光命令面板 · 全键盘可达</span>
+  </div>
+</section>
+
+<!-- ③ Slide-out Instance Quick Inspector Drawer -->
+<aside class="inspector" aria-label="实例速览抽屉">
+  <div class="ins-head">
+    <div>
+      <h2>松光探索 · 1.21.5</h2>
+      <p>Fabric 0.16.10 · Java 21 · 4.0 GB</p>
+    </div>
+    <span class="ins-close">×</span>
+  </div>
+  <div class="ins-body">
+    <div class="ins-alert">
+      <span>2 个模组可一键更新（Sodium, Iris）</span>
+      <button>全部更新</button>
+    </div>
+
+    <div class="ins-sec">
+      <div class="ins-sec-title"><span>运行配置</span><span>继承全局</span></div>
+      <div class="ins-kv"><span>Java 运行时</span><strong>Temurin 21.0.5</strong></div>
+      <div class="ins-kv"><span>内存上限</span><strong>自动 4096 MB</strong></div>
+      <div class="ins-kv"><span>图形后端</span><strong>Prefer OpenGL ✓</strong></div>
+      <div class="ins-kv"><span>退出自动备份</span><strong>已开启（保留 5 份）</strong></div>
+    </div>
+
+    <div class="ins-sec">
+      <div class="ins-sec-title"><span>内容与诊断快捷入口</span><span>零切页直达</span></div>
+      <div class="ins-grid-acts">
+        <div class="ins-act">模组管理 (37)</div>
+        <div class="ins-act">截图管理 (14)</div>
+        <div class="ins-act">崩溃诊断</div>
+        <div class="ins-act">二分排错</div>
+        <div class="ins-act">查看运行日志</div>
+        <div class="ins-act">导出启动脚本</div>
+      </div>
+    </div>
+
+    <div class="ins-sec">
+      <div class="ins-sec-title"><span>存储占用</span><span>618 MB</span></div>
+      <div class="ins-kv"><span>存档世界（3）</span><strong>412 MB</strong></div>
+      <div class="ins-kv"><span>模组与光影（43）</span><strong>184 MB</strong></div>
+      <div class="ins-kv"><span>本地截图（14）</span><strong>22 MB</strong></div>
+    </div>
+  </div>
+  <div class="ins-foot">
+    <button class="btn-danger-ghost">移出列表</button>
+    <button class="btn-pri">保存实例配置</button>
+  </div>
+</aside>
+
+<div class="callout-badge">
+  <span><b>玻璃预算：</b>本页 3 处 backdrop-filter（全站上限 ≤ 6）</span>
+  <span><b>降级策略：</b>@supports not / data-glass="off" 一键回退纯色</span>
+  <span><b>危险色克制：</b>仅「结束进程 / 移出列表」</span>
+</div>
+</body>
+</html>
