@@ -10,7 +10,9 @@ namespace Pineglow.Launcher.Services;
 /// <para>
 /// 协议核实（官方 wiki「Client 安装」：Cleanroom 的安装器和 Forge 相比没有任何变化，
 /// 适用于 Forge 的安装方法同样适用）→ 与 <see cref="ForgeService"/> 同构，复用
-/// <see cref="InstallerLoaderService"/>（下载 installer.jar → --installClient → 校验 version json）。
+/// <see cref="InstallerLoaderService"/>（下载 installer.jar → 跑 installer → 校验 version json）。
+/// T-98：0.7.x 新版 CLI 改为 `client --dir <dir>`（不再认 --installClient），
+/// 0.4.0 等旧版仍用 --installClient；参数选择由 LoaderInstallHelper 按输出探测回退。
 /// </para>
 /// <para>
 /// 官方 Maven：<c>https://repo.cleanroommc.com/releases/com/cleanroommc/cleanroom/maven-metadata.xml</c>，

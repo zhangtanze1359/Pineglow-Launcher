@@ -106,8 +106,15 @@ public abstract class InstallerLoaderService
 		DateTime beforeInstall = DateTime.UtcNow.AddSeconds(-2.0);
 		string text = string.Join("_", mavenVersion.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
 		string installerPath = await _helper.DownloadInstallerAsync(installerUrl, _artifactId + "-" + text + "-installer.jar", _label + " installer");
-		await _helper.RunInstallerAsync(javaPath, installerPath, _label);
-		LoaderInstallHelper.CleanupInstaller(installerPath);
+		try
+		{
+			await _helper.RunInstallerAsync(javaPath, installerPath, _label);
+		}
+		finally
+		{
+			// T-98：无论安装成功或失败（含 CLI 回退后仍失败）都不在 installers/ 留下安装器半成品。
+			LoaderInstallHelper.CleanupInstaller(installerPath);
+		}
 		string versionId = _helper.FindNewestVersionId((string id) => IsInstalledVersionId(id, minecraftVersion, mavenVersion), beforeInstall) ?? GuessVersionId(minecraftVersion, mavenVersion);
 		string versionJsonPath = VersionResolver.GetVersionJsonPath(_helper.GameDirectory, versionId);
 		if (!File.Exists(versionJsonPath))

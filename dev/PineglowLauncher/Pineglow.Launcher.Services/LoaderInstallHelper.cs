@@ -6,6 +6,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -14,6 +15,15 @@ namespace Pineglow.Launcher.Services;
 public sealed class LoaderInstallHelper
 {
 	public readonly record struct LoaderArtifact(string Path, string Url, string? Sha1);
+
+	/// <summary>Java 安装器可执行单元的结果（真实进程或测试缝返回）。</summary>
+	internal sealed record InstallerProcessResult(int ExitCode, string StandardOutput, string StandardError);
+
+	/// <summary>
+	/// T-98 测试缝：非 null 时替代真实进程启动，入参为已备好 ArgumentList 的 ProcessStartInfo。
+	/// 生产为 null，走真实 java 子进程。
+	/// </summary>
+	internal static Func<ProcessStartInfo, CancellationToken, Task<InstallerProcessResult>>? ProcessRunnerForTest { get; set; }
 
 	private readonly HttpClient _http;
 
@@ -141,19 +151,6 @@ public sealed class LoaderInstallHelper
 		{
 			throw new InvalidOperationException("安装 " + label + " 需要可用的 Java。请先在设置页配置 Java 路径。");
 		}
-		ProcessStartInfo processStartInfo = new ProcessStartInfo
-		{
-			FileName = javaPath,
-			WorkingDirectory = _gameDirectory,
-			RedirectStandardOutput = true,
-			RedirectStandardError = true,
-			UseShellExecute = false,
-			CreateNoWindow = true
-		};
-		processStartInfo.ArgumentList.Add("-jar");
-		processStartInfo.ArgumentList.Add(installerPath);
-		processStartInfo.ArgumentList.Add("--installClient");
-		processStartInfo.ArgumentList.Add(_gameDirectory);
 		string launcherProfiles = Path.Combine(_gameDirectory, "launcher_profiles.json");
 		if (!File.Exists(launcherProfiles))
 		{
@@ -176,26 +173,89 @@ public sealed class LoaderInstallHelper
 				}
 			}
 		}
+
+		// T-98：Cleanroom 0.7.x 新版安装器移除了 `--installClient`（会 exit 2 Unknown option），
+		// 改为子命令 `client --dir <游戏目录>`；0.4.0 等旧版（以及 Forge/NeoForge 系）仍只认
+		// `--installClient <游戏目录>`。不猜版本号：先走旧参数，仅当输出明确表示
+		// `--installClient` 是未知选项时才回退新子命令（该失败发生在解析参数阶段，安装器尚未
+		// 写任何版本文件，不会留下半成品）；其它失败（真实安装错误）不重试，避免二次写入。
 		_log("运行 " + label + " installer...");
-		using Process process = Process.Start(processStartInfo) ?? throw new InvalidOperationException(label + " installer 启动失败。");
-		Task<string> stdoutTask = process.StandardOutput.ReadToEndAsync();
-		Task<string> stderrTask = process.StandardError.ReadToEndAsync();
-		await process.WaitForExitAsync();
-		string stdout = await stdoutTask;
-		string text = await stderrTask;
-		string[] array = stdout.Split(new char[2] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-		foreach (string obj in array)
+		InstallerProcessResult result = await RunInstallerAttemptAsync(javaPath, installerPath, useClientSubcommand: false, default);
+		LogInstallerOutput(result);
+		if (result.ExitCode != 0 && IndicatesUnknownInstallClientOption(result.StandardOutput, result.StandardError))
 		{
-			_log(obj);
+			_log($"{label} installer 不识别 --installClient（新版 CLI），改用 client --dir 重试...");
+			result = await RunInstallerAttemptAsync(javaPath, installerPath, useClientSubcommand: true, default);
+			LogInstallerOutput(result);
 		}
-		array = text.Split(new char[2] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-		foreach (string obj2 in array)
+		if (result.ExitCode != 0)
 		{
-			_log(obj2);
+			throw new InvalidOperationException($"{label} installer 失败，ExitCode={result.ExitCode}。");
 		}
-		if (process.ExitCode != 0)
+	}
+
+	/// <summary>
+	/// T-98：按 CLI 形态构造 installer 参数（不含 java 可执行文件本身）。
+	/// 旧版：<c>-jar &lt;installer&gt; --installClient &lt;dir&gt;</c>；
+	/// 新版（Cleanroom 0.7.x）：<c>-jar &lt;installer&gt; client --dir &lt;dir&gt;</c>。
+	/// </summary>
+	internal static IReadOnlyList<string> BuildInstallerArguments(string installerPath, string gameDirectory, bool useClientSubcommand)
+	{
+		if (useClientSubcommand)
 		{
-			throw new InvalidOperationException($"{label} installer 失败，ExitCode={process.ExitCode}。");
+			return new[] { "-jar", installerPath, "client", "--dir", gameDirectory };
+		}
+		return new[] { "-jar", installerPath, "--installClient", gameDirectory };
+	}
+
+	/// <summary>T-98：输出是否明确表示 CLI 不认识 <c>--installClient</c>（只认这一种错误才回退）。</summary>
+	internal static bool IndicatesUnknownInstallClientOption(string? stdout, string? stderr)
+	{
+		string combined = (stdout ?? string.Empty) + "\n" + (stderr ?? string.Empty);
+		if (combined.IndexOf("--installClient", StringComparison.OrdinalIgnoreCase) < 0) return false;
+		return Regex.IsMatch(combined, @"unknown\s+(option|argument|parameter|command)", RegexOptions.IgnoreCase)
+			|| Regex.IsMatch(combined, @"(unrecognized|invalid|unexpected)\s+(option|argument|parameter)", RegexOptions.IgnoreCase)
+			|| Regex.IsMatch(combined, @"(option|argument)\s+['""]?--installClient['""]?\s+is\s+(unknown|not\s+recognized)", RegexOptions.IgnoreCase);
+	}
+
+	private async Task<InstallerProcessResult> RunInstallerAttemptAsync(string javaPath, string installerPath, bool useClientSubcommand, CancellationToken ct)
+	{
+		ProcessStartInfo processStartInfo = new ProcessStartInfo
+		{
+			FileName = javaPath,
+			WorkingDirectory = _gameDirectory,
+			RedirectStandardOutput = true,
+			RedirectStandardError = true,
+			UseShellExecute = false,
+			CreateNoWindow = true
+		};
+		foreach (string argument in BuildInstallerArguments(installerPath, _gameDirectory, useClientSubcommand))
+		{
+			processStartInfo.ArgumentList.Add(argument);
+		}
+
+		Func<ProcessStartInfo, CancellationToken, Task<InstallerProcessResult>>? seam = ProcessRunnerForTest;
+		if (seam != null)
+		{
+			return await seam(processStartInfo, ct);
+		}
+
+		using Process process = Process.Start(processStartInfo) ?? throw new InvalidOperationException("installer 启动失败。");
+		Task<string> stdoutTask = process.StandardOutput.ReadToEndAsync(ct);
+		Task<string> stderrTask = process.StandardError.ReadToEndAsync(ct);
+		await process.WaitForExitAsync(ct);
+		return new InstallerProcessResult(process.ExitCode, await stdoutTask, await stderrTask);
+	}
+
+	private void LogInstallerOutput(InstallerProcessResult result)
+	{
+		foreach (string line in result.StandardOutput.Split(new char[2] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+		{
+			_log(line);
+		}
+		foreach (string line in result.StandardError.Split(new char[2] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+		{
+			_log(line);
 		}
 	}
 
