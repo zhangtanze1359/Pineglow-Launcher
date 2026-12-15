@@ -16,11 +16,15 @@ const SG = root.SG;
 
 const OVERRIDE_STYLE_ID = 'pg-theme-override';
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MiB (§5 / §9 #6)
+const MAX_PGTHEME_BYTES = 2 * 1024 * 1024; // 2 MiB (.pgtheme JSON package)
+const PGTHEME_FORMAT = 'pineglow-theme';
 const MAX_NAME_CHARS = 32;
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
 const ALLOWED_BG_EXT_RE = /\.(png|jpe?g|webp)$/i;
 const ALLOWED_BG_MIME_SET = new Set(['image/png', 'image/jpeg', 'image/webp']);
 const VALID_FITS = Object.freeze(['cover', 'contain', 'tile']);
+const VALID_MODES = Object.freeze(['single', 'pair']);
+const VALID_VARIANTS = Object.freeze(['dark', 'light']);
 
 const SEMANTIC_KEYS = Object.freeze([
 	'accent', 'bg', 'surface', 'surface2', 'border', 'text', 'muted', 'danger',
@@ -35,6 +39,17 @@ const DEFAULT_SEMANTIC_TOKENS = Object.freeze({
 	text: '#f1f6f4',
 	muted: '#849a93',
 	danger: '#ff7b91',
+});
+
+const DEFAULT_LIGHT_SEMANTIC_TOKENS = Object.freeze({
+	accent: '#0f9f75',
+	bg: '#f4f7f6',
+	surface: '#ffffff',
+	surface2: '#ebf1ef',
+	border: '#cbd8d4',
+	text: '#10211d',
+	muted: '#556e67',
+	danger: '#d93855',
 });
 
 /* 白名单：仅允许覆盖 4 层 CSS 实际消费的语义与派生 token，以及主题背景变量。
@@ -68,6 +83,8 @@ const DEFAULT_DEPS = Object.freeze({
 	confirm: (msg) => (typeof root.confirm === 'function' ? root.confirm(msg) : true),
 	onThemeChanged: NOOP,
 	readFileBase64: null,
+	readFileText: null,
+	downloadBlob: null,
 });
 let D = DEFAULT_DEPS;
 
@@ -387,7 +404,7 @@ function getOverrideStyleNodes(doc) {
 }
 
 /** 单例注入 `<style id="pg-theme-override">`：重复调用只替换不叠加，空串移除。 */
-function injectOverride(cssText, hasBg, doc) {
+function injectOverride(cssText, hasBg, doc, variant) {
 	const targetDoc = doc || (typeof document !== 'undefined' ? document : null);
 	if (!targetDoc) return null;
 	const existing = getOverrideStyleNodes(targetDoc);
@@ -399,7 +416,10 @@ function injectOverride(cssText, hasBg, doc) {
 	const rootEl = targetDoc.documentElement;
 	if (!cssText) {
 		if (style && typeof style.remove === 'function') style.remove();
-		if (rootEl && typeof rootEl.removeAttribute === 'function') rootEl.removeAttribute('data-pg-theme-bg');
+		if (rootEl && typeof rootEl.removeAttribute === 'function') {
+			rootEl.removeAttribute('data-pg-theme-bg');
+			rootEl.removeAttribute('data-theme-variant');
+		}
 		return null;
 	}
 	if (!style) {
@@ -414,6 +434,8 @@ function injectOverride(cssText, hasBg, doc) {
 	if (rootEl && typeof rootEl.setAttribute === 'function') {
 		if (hasBg) rootEl.setAttribute('data-pg-theme-bg', 'true');
 		else if (typeof rootEl.removeAttribute === 'function') rootEl.removeAttribute('data-pg-theme-bg');
+		if (variant === 'light') rootEl.setAttribute('data-theme-variant', 'light');
+		else if (typeof rootEl.removeAttribute === 'function') rootEl.removeAttribute('data-theme-variant');
 	}
 	return style;
 }
@@ -424,21 +446,24 @@ function captureSnapshot(doc) {
 	const style = nodes[0] || null;
 	const rootEl = targetDoc && targetDoc.documentElement;
 	const hasBg = !!(rootEl && typeof rootEl.getAttribute === 'function' && rootEl.getAttribute('data-pg-theme-bg') === 'true');
+	const variant = (rootEl && typeof rootEl.getAttribute === 'function' && rootEl.getAttribute('data-theme-variant')) || '';
 	return {
 		cssText: style ? String(style.textContent || '') : '',
 		hasBg,
+		variant,
 	};
 }
 
 function restoreSnapshot(snapshot, doc) {
-	const snap = snapshot || { cssText: '', hasBg: false };
-	return injectOverride(snap.cssText || '', !!snap.hasBg, doc);
+	const snap = snapshot || { cssText: '', hasBg: false, variant: '' };
+	return injectOverride(snap.cssText || '', !!snap.hasBg, doc, snap.variant || '');
 }
 
 /* ==================== 运行态主题状态与冷启恢复 ==================== */
 
 let activeTheme = {
 	selectedId: '',
+	variant: '',
 	cssText: '',
 	hasBg: false,
 	backgroundMissing: false,
@@ -452,8 +477,8 @@ let cachedMissingBgIds = new Set();
 function applyResponseToDom(res, profileHint) {
 	const selectedId = (res && res.selectedId) || '';
 	if (!selectedId) {
-		activeTheme = { selectedId: '', cssText: '', hasBg: false, backgroundMissing: false };
-		injectOverride('', false);
+		activeTheme = { selectedId: '', variant: '', cssText: '', hasBg: false, backgroundMissing: false };
+		injectOverride('', false, null, '');
 		syncConfigSelection('');
 		return activeTheme;
 	}
@@ -469,9 +494,13 @@ function applyResponseToDom(res, profileHint) {
 		missing: false,
 	} : null;
 
+	const variant = (res && (res.variant === 'light' || res.variant === 'dark'))
+		? res.variant
+		: (profileHint && profileHint.mode === 'pair' && profileHint.activeVariant === 'light' ? 'light' : 'dark');
 	const cssText = buildOverrideCss(res && res.tokens, bgOpts);
 	activeTheme = {
 		selectedId,
+		variant,
 		cssText,
 		hasBg: hasBg && cssText.includes('--pg-theme-bg-image'),
 		backgroundMissing: bgMissing,
@@ -479,7 +508,7 @@ function applyResponseToDom(res, profileHint) {
 	if (bgMissing) cachedMissingBgIds.add(selectedId);
 	else cachedMissingBgIds.delete(selectedId);
 
-	injectOverride(activeTheme.cssText, activeTheme.hasBg);
+	injectOverride(activeTheme.cssText, activeTheme.hasBg, null, activeTheme.variant);
 	syncConfigSelection(selectedId);
 	return activeTheme;
 }
@@ -495,7 +524,7 @@ function reapplyActive() {
 	if (!activeTheme.selectedId || !activeTheme.cssText) return;
 	const nodes = getOverrideStyleNodes();
 	if (nodes.length !== 1 || nodes[0].textContent !== activeTheme.cssText) {
-		injectOverride(activeTheme.cssText, activeTheme.hasBg);
+		injectOverride(activeTheme.cssText, activeTheme.hasBg, null, activeTheme.variant);
 	}
 }
 
@@ -540,6 +569,18 @@ function unicodeLength(str) {
 	return [...String(str || '')].length;
 }
 
+function validateSemanticColorSet(tokens) {
+	const src = tokens && typeof tokens === 'object' ? tokens : {};
+	const errors = {};
+	for (const key of SEMANTIC_KEYS) {
+		const v = String(src[key] || '').trim();
+		if (!HEX_COLOR_RE.test(v)) {
+			errors[key] = t('theme.errInvalidColor');
+		}
+	}
+	return errors;
+}
+
 function validateProfileDraft(draft, existingProfiles) {
 	const name = String((draft && draft.name) || '').trim();
 	const nameLen = unicodeLength(name);
@@ -550,28 +591,179 @@ function validateProfileDraft(draft, existingProfiles) {
 	const duplicateName = !nameError && Array.isArray(existingProfiles)
 		&& existingProfiles.some(p => p.id !== (draft && draft.id) && String(p.name || '').trim() === name);
 
-	const tokens = (draft && draft.tokens) || {};
-	const colorErrors = {};
-	for (const key of SEMANTIC_KEYS) {
-		const v = String(tokens[key] || '').trim();
-		if (!HEX_COLOR_RE.test(v)) {
-			colorErrors[key] = t('theme.errInvalidColor');
-		}
-	}
+	const mode = (draft && draft.mode === 'pair') ? 'pair' : 'single';
+	const editingVariant = (mode === 'pair' && draft && draft.editingVariant === 'light') ? 'light' : 'dark';
+	const darkTokens = (draft && draft.tokens) || {};
+	const lightTokens = (draft && draft.lightTokens) || DEFAULT_LIGHT_SEMANTIC_TOKENS;
+
+	const darkColorErrors = validateSemanticColorSet(darkTokens);
+	const lightColorErrors = mode === 'pair' ? validateSemanticColorSet(lightTokens) : {};
+	const activeTokens = editingVariant === 'light' ? lightTokens : darkTokens;
+	const colorErrors = editingVariant === 'light' ? lightColorErrors : darkColorErrors;
+	const otherVariantErrorCount = editingVariant === 'light'
+		? Object.keys(darkColorErrors).length
+		: Object.keys(lightColorErrors).length;
+	const otherVariantError = (mode === 'pair' && otherVariantErrorCount > 0)
+		? t('theme.otherVariantError', { variant: editingVariant === 'light' ? t('theme.variantDark') : t('theme.variantLight') })
+		: '';
 
 	let contrastWarning = '';
 	if (!colorErrors.text && !colorErrors.bg && !colorErrors.surface) {
 		const minRatio = Math.min(
-			contrastRatio(tokens.text, tokens.bg),
-			contrastRatio(tokens.text, tokens.surface),
+			contrastRatio(activeTokens.text, activeTokens.bg),
+			contrastRatio(activeTokens.text, activeTokens.surface),
 		);
 		if (minRatio < 4.5) {
 			contrastWarning = t('theme.contrastLow', { ratio: minRatio.toFixed(1) });
 		}
 	}
 
-	const valid = !nameError && Object.keys(colorErrors).length === 0;
-	return { valid, nameError, duplicateName, colorErrors, contrastWarning };
+	const valid = !nameError
+		&& Object.keys(darkColorErrors).length === 0
+		&& Object.keys(lightColorErrors).length === 0;
+	return {
+		valid,
+		nameError,
+		duplicateName,
+		colorErrors,
+		darkColorErrors,
+		lightColorErrors,
+		otherVariantError,
+		contrastWarning,
+	};
+}
+
+/** T-89：序列化 .pgtheme 导出包（纯 JSON，无敏感路径或本地 token）。 */
+function serializePgTheme(profile) {
+	const isPair = profile && profile.mode === 'pair';
+	const darkTokens = Object.fromEntries(
+		SEMANTIC_KEYS.map(k => [k, String((profile && profile.tokens && profile.tokens[k]) || DEFAULT_SEMANTIC_TOKENS[k]).trim()])
+	);
+	const pkg = {
+		format: PGTHEME_FORMAT,
+		schemaVersion: isPair ? 2 : 1,
+		name: String((profile && profile.name) || t('theme.builtinName')).trim().slice(0, MAX_NAME_CHARS),
+		mode: isPair ? 'pair' : 'single',
+		tokens: darkTokens,
+		background: null,
+	};
+	if (isPair) {
+		pkg.activeVariant = profile.activeVariant === 'light' ? 'light' : 'dark';
+		pkg.lightTokens = Object.fromEntries(
+			SEMANTIC_KEYS.map(k => [k, String((profile.lightTokens && profile.lightTokens[k]) || DEFAULT_LIGHT_SEMANTIC_TOKENS[k]).trim()])
+		);
+	}
+	return JSON.stringify(pkg, null, 2);
+}
+
+/** T-89：校验待导入的 .pgtheme 文件元信息（扩展名 + 大小上限）。 */
+function validatePgThemeFile(file) {
+	if (!file) return { ok: false, cancelled: true, message: '' };
+	const name = String(file.name || '').trim();
+	if (!/\.pgtheme$/i.test(name)) {
+		return { ok: false, cancelled: false, code: 'invalid_pgtheme_format', message: t('theme.errPkgFormat') };
+	}
+	if (typeof file.size === 'number' && file.size > MAX_PGTHEME_BYTES) {
+		return { ok: false, cancelled: false, code: 'pgtheme_too_large', message: t('theme.errPkgTooLarge') };
+	}
+	return { ok: true, cancelled: false, message: '' };
+}
+
+function validateStrictTokenMap(raw) {
+	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+	const keys = Object.keys(raw);
+	if (keys.length !== SEMANTIC_KEYS.length) return null;
+	const clean = {};
+	for (const k of keys) {
+		if (!SEMANTIC_KEYS.includes(k)) return null;
+		const val = String(raw[k] || '').trim();
+		if (!HEX_COLOR_RE.test(val)) return null;
+		clean[k] = val;
+	}
+	return clean;
+}
+
+/** T-89：严格校验 .pgtheme JSON 内容（不可信输入零放行）。 */
+function parseAndValidatePgTheme(rawText) {
+	if (typeof rawText !== 'string' || !rawText.trim()) {
+		return { ok: false, code: 'invalid_pgtheme_json', message: t('theme.errPkgJson') };
+	}
+	if (rawText.length > MAX_PGTHEME_BYTES) {
+		return { ok: false, code: 'pgtheme_too_large', message: t('theme.errPkgTooLarge') };
+	}
+	let data;
+	try {
+		data = JSON.parse(rawText);
+	} catch (e) {
+		return { ok: false, code: 'invalid_pgtheme_json', message: t('theme.errPkgJson') };
+	}
+	if (!data || typeof data !== 'object' || Array.isArray(data)) {
+		return { ok: false, code: 'invalid_pgtheme_schema', message: t('theme.errPkgSchema') };
+	}
+	if (data.format !== PGTHEME_FORMAT || (data.schemaVersion !== 1 && data.schemaVersion !== 2)) {
+		return { ok: false, code: 'invalid_pgtheme_schema', message: t('theme.errPkgSchema') };
+	}
+	const name = String(data.name || '').trim();
+	const nameLen = unicodeLength(name);
+	if (nameLen < 1 || nameLen > MAX_NAME_CHARS) {
+		return { ok: false, code: 'invalid_name', message: nameLen < 1 ? t('theme.errNameRequired') : t('theme.errNameTooLong', { max: String(MAX_NAME_CHARS) }) };
+	}
+	const mode = data.mode === 'pair' ? 'pair' : (data.mode === 'single' ? 'single' : '');
+	if (!mode) {
+		return { ok: false, code: 'invalid_pgtheme_schema', message: t('theme.errPkgSchema') };
+	}
+	const tokens = validateStrictTokenMap(data.tokens);
+	if (!tokens) {
+		return { ok: false, code: 'invalid_pgtheme_tokens', message: t('theme.errPkgTokens') };
+	}
+	let lightTokens = null;
+	if (mode === 'pair') {
+		lightTokens = validateStrictTokenMap(data.lightTokens);
+		if (!lightTokens) {
+			return { ok: false, code: 'invalid_pgtheme_tokens', message: t('theme.errPkgTokens') };
+		}
+	}
+	const payload = {
+		name,
+		schemaVersion: mode === 'pair' ? 2 : 1,
+		mode,
+		tokens,
+		background: null,
+	};
+	if (mode === 'pair') {
+		payload.activeVariant = data.activeVariant === 'light' ? 'light' : 'dark';
+		payload.lightTokens = lightTokens;
+	}
+	return { ok: true, payload };
+}
+
+function defaultReadFileText(file) {
+	if (typeof D.readFileText === 'function') return D.readFileText(file);
+	if (file && typeof file.text === 'function') return file.text();
+	return new Promise((resolve, reject) => {
+		const reader = new FileReader();
+		reader.onload = () => resolve(String(reader.result || ''));
+		reader.onerror = () => reject(reader.error || new Error(t('theme.errReadFile')));
+		reader.readAsText(file, 'utf-8');
+	});
+}
+
+function triggerBlobDownload(blob, fileName) {
+	if (typeof D.downloadBlob === 'function') {
+		D.downloadBlob(blob, fileName);
+		return;
+	}
+	if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function' || typeof document === 'undefined') return;
+	const url = URL.createObjectURL(blob);
+	const a = document.createElement('a');
+	a.href = url;
+	a.download = fileName;
+	if (document.body && typeof document.body.appendChild === 'function') {
+		document.body.appendChild(a);
+		if (typeof a.click === 'function') a.click();
+		if (typeof document.body.removeChild === 'function') document.body.removeChild(a);
+	}
+	setTimeout(() => { if (typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url); }, 4000);
 }
 
 function validateImageFile(file) {
@@ -672,13 +864,18 @@ function renderProfileListHtml(profiles, selectedId, missingBgIds) {
 		const selected = p.id === selectedId;
 		const bgMissing = !!(p.backgroundMissing || (missingBgIds && missingBgIds.has(p.id)));
 		const hasBg = !!(p.background && p.background.assetId);
+		const isPair = p.mode === 'pair';
+		const curVariant = (isPair && p.activeVariant === 'light') ? 'light' : 'dark';
+		const nextVariant = curVariant === 'light' ? 'dark' : 'light';
+		const swatchTokens = (isPair && curVariant === 'light' && p.lightTokens) ? p.lightTokens : p.tokens;
 		return `
-			<article class="theme-card${selected ? ' is-selected' : ''}" data-theme-id="${esc(p.id)}">
+			<article class="theme-card${selected ? ' is-selected' : ''}" data-theme-id="${esc(p.id)}" data-theme-profile-mode="${isPair ? 'pair' : 'single'}">
 				<div class="theme-card-main" data-theme-select="${esc(p.id)}" role="button" tabindex="0">
-					${renderSwatches(p.tokens)}
+					${renderSwatches(swatchTokens)}
 					<div class="theme-card-info">
 						<div class="theme-card-title">
 							<b>${esc(p.name)}</b>
+							${isPair ? `<span class="theme-badge" data-theme-pair-badge="true">${esc(t('theme.badgePair'))}</span>` : ''}
 							${selected ? `<span class="theme-badge is-active" data-theme-active-badge="true">${esc(t('theme.badgeActive'))}</span>` : ''}
 							${bgMissing ? `<span class="theme-badge is-warn" data-theme-bg-missing="true">${esc(t('theme.badgeBgMissing'))}</span>` : ''}
 						</div>
@@ -686,7 +883,9 @@ function renderProfileListHtml(profiles, selectedId, missingBgIds) {
 					</div>
 				</div>
 				<div class="theme-card-actions">
+					${isPair ? `<button class="modal-btn ghost" type="button" data-theme-toggle-variant="${esc(p.id)}" data-next-variant="${nextVariant}">${esc(nextVariant === 'light' ? t('theme.switchToLight') : t('theme.switchToDark'))}</button>` : ''}
 					${bgMissing ? `<button class="modal-btn ghost" type="button" data-theme-reimport="${esc(p.id)}">${esc(t('theme.reimportBg'))}</button>` : ''}
+					<button class="modal-btn ghost" type="button" data-theme-export="${esc(p.id)}">${esc(t('theme.exportPkg'))}</button>
 					<button class="modal-btn ghost" type="button" data-theme-edit="${esc(p.id)}">${esc(t('theme.edit'))}</button>
 					<button class="modal-btn ghost is-danger" type="button" data-theme-delete="${esc(p.id)}">${esc(t('theme.delete'))}</button>
 				</div>
@@ -697,15 +896,20 @@ function renderProfileListHtml(profiles, selectedId, missingBgIds) {
 }
 
 function renderEditorHtml(draft, validation, isEdit, bgMissing) {
-	const tokens = { ...DEFAULT_SEMANTIC_TOKENS, ...((draft && draft.tokens) || {}) };
+	const profileMode = (draft && draft.mode === 'pair') ? 'pair' : 'single';
+	const editingVariant = (profileMode === 'pair' && draft && draft.editingVariant === 'light') ? 'light' : 'dark';
+	const defaultsForVariant = editingVariant === 'light' ? DEFAULT_LIGHT_SEMANTIC_TOKENS : DEFAULT_SEMANTIC_TOKENS;
+	const activeSet = editingVariant === 'light'
+		? { ...DEFAULT_LIGHT_SEMANTIC_TOKENS, ...((draft && draft.lightTokens) || {}) }
+		: { ...DEFAULT_SEMANTIC_TOKENS, ...((draft && draft.tokens) || {}) };
 	const bg = (draft && draft.background) || null;
 	const fit = (bg && VALID_FITS.includes(bg.fit)) ? bg.fit : 'cover';
 	const dim = bg ? clampDim(bg.dim) : 0.35;
 	const hasBg = !!(bg && bg.assetId);
 
 	const colorRows = SEMANTIC_KEYS.map(key => {
-		const raw = String(tokens[key] || DEFAULT_SEMANTIC_TOKENS[key]);
-		const pickerVal = HEX_COLOR_RE.test(raw) ? raw.slice(0, 7) : DEFAULT_SEMANTIC_TOKENS[key];
+		const raw = String(activeSet[key] || defaultsForVariant[key]);
+		const pickerVal = HEX_COLOR_RE.test(raw) ? raw.slice(0, 7) : defaultsForVariant[key];
 		const fieldErr = (validation && validation.colorErrors && validation.colorErrors[key]) || '';
 		return `
 			<div class="theme-color-field${fieldErr ? ' is-invalid' : ''}">
@@ -719,7 +923,7 @@ function renderEditorHtml(draft, validation, isEdit, bgMissing) {
 	}).join('');
 
 	return `
-		<div class="theme-editor" id="themeEditor" data-theme-mode="${isEdit ? 'edit' : 'create'}">
+		<div class="theme-editor" id="themeEditor" data-theme-mode="${isEdit ? 'edit' : 'create'}" data-profile-mode="${profileMode}" data-editing-variant="${editingVariant}">
 			<div class="theme-editor-head">
 				<h3>${esc(isEdit ? t('theme.editTitle') : t('theme.createTitle'))}</h3>
 				<span class="theme-preview-pill">${esc(t('theme.previewLiveHint'))}</span>
@@ -730,6 +934,18 @@ function renderEditorHtml(draft, validation, isEdit, bgMissing) {
 				<span class="theme-field-error" id="themeNameError">${esc((validation && validation.nameError) || '')}</span>
 				<span class="theme-field-warn" id="themeDupHint">${esc((validation && validation.duplicateName) ? t('theme.duplicateNameHint') : '')}</span>
 			</label>
+			<div class="theme-mode-bar" id="themeModeSwitch" data-theme-mode-switch="true">
+				<span class="theme-mode-label">${esc(t('theme.modeLabel'))}</span>
+				<div class="theme-seg-group" role="group" aria-label="${esc(t('theme.modeLabel'))}">
+					<button class="theme-seg-btn" id="themeModeSingle" type="button" data-theme-mode-btn="single" aria-pressed="${profileMode === 'single'}">${esc(t('theme.modeSingle'))}</button>
+					<button class="theme-seg-btn" id="themeModePair" type="button" data-theme-mode-btn="pair" aria-pressed="${profileMode === 'pair'}">${esc(t('theme.modePair'))}</button>
+				</div>
+			</div>
+			<div class="theme-variant-tabs" id="themeVariantTabs" role="group" aria-label="${esc(t('theme.modePair'))}"${profileMode === 'pair' ? '' : ' hidden'}>
+				<button class="theme-seg-btn" id="themeVariantDark" type="button" data-theme-variant-btn="dark" aria-pressed="${editingVariant === 'dark'}">${esc(t('theme.variantDark'))}</button>
+				<button class="theme-seg-btn" id="themeVariantLight" type="button" data-theme-variant-btn="light" aria-pressed="${editingVariant === 'light'}">${esc(t('theme.variantLight'))}</button>
+			</div>
+			<div class="theme-field-error" id="themeOtherVariantError"${(validation && validation.otherVariantError) ? '' : ' hidden'}>${esc((validation && validation.otherVariantError) || '')}</div>
 			<div class="theme-color-grid">${colorRows}</div>
 			<div class="theme-contrast-warn" id="themeContrastHint"${(validation && validation.contrastWarning) ? '' : ' hidden'}>${esc((validation && validation.contrastWarning) || '')}</div>
 			<section class="theme-bg-box">
@@ -780,8 +996,11 @@ function renderDrawerShell() {
 		<div class="theme-workspace" id="themeStudioWorkspace">
 			<div class="theme-toolbar" id="themeListToolbar">
 				<button class="modal-btn primary" id="themeBtnCreate" type="button" disabled>${esc(t('theme.create'))}</button>
+				<input type="file" id="themePkgFileInput" accept=".pgtheme,application/json" hidden>
+				<button class="modal-btn ghost" id="themeBtnImportPkg" type="button" disabled>${esc(t('theme.importPkg'))}</button>
 				<button class="modal-btn ghost" id="themeBtnResetDefault" type="button" disabled>${esc(t('theme.resetDefault'))}</button>
 			</div>
+			<div class="theme-pkg-error" id="themePkgError" data-theme-pkg-error="true" hidden></div>
 			<div class="theme-body" id="themeStudioBody">
 				<div class="theme-loading">${esc(t('common.loading'))}</div>
 			</div>
@@ -823,9 +1042,11 @@ function open(options) {
 		const bgOpts = (draft.background && draft.background.assetId && bgUrl && isSafeThemeBackgroundUrl(bgUrl))
 			? { url: bgUrl, fit: draft.background.fit || 'cover', dim: clampDim(draft.background.dim), missing: false }
 			: null;
-		const tokens = derivePreviewTokens(draft.tokens, bgOpts);
+		const variant = (draft.mode === 'pair' && draft.editingVariant === 'light') ? 'light' : 'dark';
+		const sourceTokens = variant === 'light' ? draft.lightTokens : draft.tokens;
+		const tokens = derivePreviewTokens(sourceTokens, bgOpts);
 		const cssText = buildOverrideCss(tokens, bgOpts);
-		injectOverride(cssText, !!bgOpts);
+		injectOverride(cssText, !!bgOpts, null, variant);
 	};
 
 	const exitPreviewAndRestore = () => {
@@ -849,9 +1070,11 @@ function open(options) {
 	const syncToolbar = () => {
 		const tb = host.querySelector('#themeListToolbar');
 		if (tb) tb.hidden = mode !== 'list';
-		// T-63 F2：列表首次加载完成前禁用「新建主题 / 恢复默认」，杜绝抢跑进入编辑器后被晚到的列表覆盖。
+		// T-63 F2：列表首次加载完成前禁用「新建主题 / 导入主题包 / 恢复默认」，杜绝抢跑进入编辑器后被晚到的列表覆盖。
 		const createBtnEl = host.querySelector('#themeBtnCreate');
 		if (createBtnEl) createBtnEl.disabled = loadingProfiles || !listLoaded || busy;
+		const importPkgBtnEl = host.querySelector('#themeBtnImportPkg');
+		if (importPkgBtnEl) importPkgBtnEl.disabled = loadingProfiles || !listLoaded || busy;
 		const resetBtn = host.querySelector('#themeBtnResetDefault');
 		if (resetBtn) resetBtn.disabled = loadingProfiles || !listLoaded || !selectedId || busy;
 	};
@@ -866,7 +1089,7 @@ function open(options) {
 		bindListEvents(body);
 	};
 
-	const doApply = async (targetId) => {
+	const doApply = async (targetId, variantOpt) => {
 		if (busy) return;
 		busy = true;
 		syncToolbar();
@@ -874,13 +1097,17 @@ function open(options) {
 		const prevSelected = selectedId;
 		try {
 			const hint = profiles.find(p => p.id === normalizedId) || null;
-			const res = await SG.api.applyThemeProfile(normalizedId);
+			const applyOpts = (variantOpt === 'light' || variantOpt === 'dark') ? { variant: variantOpt } : undefined;
+			const res = await SG.api.applyThemeProfile(normalizedId, applyOpts);
 			if (!isAlive()) return;
 			if (res && res.fallbackReason) {
 				applyResponseToDom({ selectedId: '', tokens: {} });
 				selectedId = '';
 				D.toast(t('theme.corruptFallback'));
 			} else {
+				if (hint && hint.mode === 'pair' && applyOpts && applyOpts.variant) {
+					hint.activeVariant = applyOpts.variant;
+				}
 				applyResponseToDom(res, hint);
 				selectedId = activeTheme.selectedId;
 				if (res && res.backgroundMissing) {
@@ -903,6 +1130,112 @@ function open(options) {
 			D.toast(t('theme.applyFailed') + mapThemeError(e));
 		} finally {
 			busy = false;
+			if (isAlive()) syncToolbar();
+		}
+	};
+
+	const setPkgError = (msg) => {
+		const el = host.querySelector('#themePkgError');
+		if (!el) return;
+		el.textContent = msg || '';
+		el.hidden = !msg;
+	};
+
+	const doExportPackage = async (id) => {
+		if (busy || !id || id === 'default') return;
+		const profile = profiles.find(p => p.id === id);
+		if (!profile) return;
+		setPkgError('');
+		busy = true;
+		syncToolbar();
+		try {
+			let blob = null;
+			let fileName = String(profile.name || profile.id).replace(/[\\/:*?"<>|]/g, '_') + '.pgtheme';
+			if (SG.api && typeof SG.api.exportThemePackage === 'function') {
+				try {
+					const res = await SG.api.exportThemePackage(id);
+					if (!isAlive()) return;
+					if (res && res.blob) {
+						blob = res.blob;
+						if (res.fileName) fileName = res.fileName;
+					}
+				} catch (e) {
+					// 若后端尚未实装 /export（404），降级为前端本地序列化下载，确保 UI 先行可用
+					if (!e || e.status !== 404) throw e;
+				}
+			}
+			if (!blob) {
+				const json = serializePgTheme(profile);
+				blob = typeof Blob === 'function' ? new Blob([json], { type: 'application/json' }) : { text: async () => json };
+			}
+			triggerBlobDownload(blob, fileName);
+			D.toast(t('theme.exportedPkg', { name: fileName }));
+		} catch (e) {
+			if (!isAlive()) return;
+			const msg = t('theme.exportPkgFailed') + mapThemeError(e);
+			setPkgError(msg);
+			D.toast(msg);
+		} finally {
+			busy = false;
+			if (isAlive()) syncToolbar();
+		}
+	};
+
+	const doImportPackage = async (file) => {
+		if (!file || busy) return;
+		const fileCheck = validatePgThemeFile(file);
+		if (!fileCheck.ok) {
+			if (!fileCheck.cancelled) {
+				setPkgError(fileCheck.message);
+				D.toast(t('theme.importPkgFailed') + fileCheck.message);
+			}
+			return;
+		}
+		setPkgError('');
+		busy = true;
+		syncToolbar();
+		try {
+			const rawText = await defaultReadFileText(file);
+			const parsed = parseAndValidatePgTheme(rawText);
+			if (!parsed.ok) {
+				setPkgError(parsed.message);
+				D.toast(t('theme.importPkgFailed') + parsed.message);
+				return;
+			}
+			let res;
+			if (SG.api && typeof SG.api.importThemePackage === 'function') {
+				try {
+					res = await SG.api.importThemePackage(file.name, rawText);
+				} catch (e) {
+					// 若后端尚未实装 /import（404），降级走既有 createThemeProfile
+					if (e && e.status === 404 && typeof SG.api.createThemeProfile === 'function') {
+						res = await SG.api.createThemeProfile(parsed.payload);
+					} else {
+						throw e;
+					}
+				}
+			} else {
+				res = await SG.api.createThemeProfile(parsed.payload);
+			}
+			if (!isAlive()) return;
+			const imported = res && res.profile;
+			if (!imported || !imported.id) throw new Error(t('common.unknownError'));
+			const idx = profiles.findIndex(p => p.id === imported.id);
+			if (idx >= 0) profiles[idx] = imported;
+			else profiles.push(imported);
+			cachedProfiles = profiles.slice();
+			D.toast(t('theme.importedPkg', { name: imported.name || file.name }));
+			D.onThemeChanged({ selectedId, profiles });
+			renderList();
+		} catch (e) {
+			if (!isAlive()) return;
+			const msg = mapThemeError(e);
+			setPkgError(msg);
+			D.toast(t('theme.importPkgFailed') + msg);
+		} finally {
+			busy = false;
+			const pkgInput = host.querySelector('#themePkgFileInput');
+			if (pkgInput) pkgInput.value = '';
 			if (isAlive()) syncToolbar();
 		}
 	};
@@ -954,7 +1287,10 @@ function open(options) {
 		draft = {
 			id: editingId,
 			name: resolved ? String(resolved.name || '') : '',
+			mode: (resolved && resolved.mode === 'pair') ? 'pair' : 'single',
+			editingVariant: (resolved && resolved.mode === 'pair' && resolved.activeVariant === 'light') ? 'light' : 'dark',
 			tokens: { ...DEFAULT_SEMANTIC_TOKENS, ...((resolved && resolved.tokens) || {}) },
+			lightTokens: { ...DEFAULT_LIGHT_SEMANTIC_TOKENS, ...((resolved && resolved.lightTokens) || {}) },
 			background: (resolved && resolved.background && resolved.background.assetId)
 				? {
 					assetId: resolved.background.assetId,
@@ -1013,6 +1349,19 @@ function open(options) {
 		listEl.onclick = e => {
 			const target = e && e.target;
 			if (!target || typeof target.closest !== 'function') return;
+			const toggleVarBtn = target.closest('[data-theme-toggle-variant]');
+			if (toggleVarBtn) {
+				const id = toggleVarBtn.getAttribute('data-theme-toggle-variant');
+				const nextVar = toggleVarBtn.getAttribute('data-next-variant') || 'light';
+				void doApply(id, nextVar);
+				return;
+			}
+			const exportBtn = target.closest('[data-theme-export]');
+			if (exportBtn) {
+				const id = exportBtn.getAttribute('data-theme-export');
+				void doExportPackage(id);
+				return;
+			}
 			const editBtn = target.closest('[data-theme-edit]');
 			if (editBtn) {
 				const id = editBtn.getAttribute('data-theme-edit');
@@ -1047,6 +1396,12 @@ function open(options) {
 		const nameErrEl = body.querySelector('#themeNameError');
 		const dupHintEl = body.querySelector('#themeDupHint');
 		const contrastEl = body.querySelector('#themeContrastHint');
+		const otherVarErrEl = body.querySelector('#themeOtherVariantError');
+		const modeSingleBtn = body.querySelector('#themeModeSingle');
+		const modePairBtn = body.querySelector('#themeModePair');
+		const variantTabsEl = body.querySelector('#themeVariantTabs');
+		const variantDarkBtn = body.querySelector('#themeVariantDark');
+		const variantLightBtn = body.querySelector('#themeVariantLight');
 		const saveBtn = body.querySelector('#themeBtnSave');
 		const cancelBtn = body.querySelector('#themeBtnCancel');
 		const saveErrEl = body.querySelector('#themeSaveError');
@@ -1068,9 +1423,70 @@ function open(options) {
 				contrastEl.textContent = v.contrastWarning || '';
 				contrastEl.hidden = !v.contrastWarning;
 			}
+			if (otherVarErrEl) {
+				otherVarErrEl.textContent = v.otherVariantError || '';
+				otherVarErrEl.hidden = !v.otherVariantError;
+			}
 			if (saveBtn) saveBtn.disabled = !v.valid || busy;
 			return v;
 		};
+
+		const currentTokenMap = () => (draft.mode === 'pair' && draft.editingVariant === 'light')
+			? draft.lightTokens
+			: draft.tokens;
+
+		const syncVariantInputs = () => {
+			const isPair = draft.mode === 'pair';
+			const activeVar = isPair && draft.editingVariant === 'light' ? 'light' : 'dark';
+			if (modeSingleBtn && typeof modeSingleBtn.setAttribute === 'function') modeSingleBtn.setAttribute('aria-pressed', String(!isPair));
+			if (modePairBtn && typeof modePairBtn.setAttribute === 'function') modePairBtn.setAttribute('aria-pressed', String(isPair));
+			if (variantTabsEl) variantTabsEl.hidden = !isPair;
+			if (variantDarkBtn && typeof variantDarkBtn.setAttribute === 'function') variantDarkBtn.setAttribute('aria-pressed', String(activeVar === 'dark'));
+			if (variantLightBtn && typeof variantLightBtn.setAttribute === 'function') variantLightBtn.setAttribute('aria-pressed', String(activeVar === 'light'));
+
+			const map = currentTokenMap();
+			const defaults = activeVar === 'light' ? DEFAULT_LIGHT_SEMANTIC_TOKENS : DEFAULT_SEMANTIC_TOKENS;
+			for (const key of SEMANTIC_KEYS) {
+				const raw = String(map[key] || defaults[key]);
+				const picker = body.querySelector('#themeColorPicker_' + key);
+				const hexInput = body.querySelector('#themeColorHex_' + key);
+				if (hexInput) hexInput.value = raw;
+				if (picker && HEX_COLOR_RE.test(raw)) picker.value = raw.slice(0, 7);
+			}
+			refreshValidation();
+			applyDraftPreview();
+		};
+
+		if (modeSingleBtn) {
+			modeSingleBtn.onclick = () => {
+				if (draft.mode === 'single') return;
+				draft.mode = 'single';
+				draft.editingVariant = 'dark';
+				syncVariantInputs();
+			};
+		}
+		if (modePairBtn) {
+			modePairBtn.onclick = () => {
+				if (draft.mode === 'pair') return;
+				draft.mode = 'pair';
+				if (!draft.lightTokens) draft.lightTokens = { ...DEFAULT_LIGHT_SEMANTIC_TOKENS };
+				syncVariantInputs();
+			};
+		}
+		if (variantDarkBtn) {
+			variantDarkBtn.onclick = () => {
+				if (draft.mode !== 'pair' || draft.editingVariant === 'dark') return;
+				draft.editingVariant = 'dark';
+				syncVariantInputs();
+			};
+		}
+		if (variantLightBtn) {
+			variantLightBtn.onclick = () => {
+				if (draft.mode !== 'pair' || draft.editingVariant === 'light') return;
+				draft.editingVariant = 'light';
+				syncVariantInputs();
+			};
+		}
 
 		if (nameInput) {
 			nameInput.oninput = () => {
@@ -1085,7 +1501,7 @@ function open(options) {
 			if (picker) {
 				picker.oninput = () => {
 					const val = String(picker.value || '').trim();
-					draft.tokens[key] = val;
+					currentTokenMap()[key] = val;
 					if (hexInput) hexInput.value = val;
 					refreshValidation();
 					if (HEX_COLOR_RE.test(val)) applyDraftPreview();
@@ -1094,7 +1510,7 @@ function open(options) {
 			if (hexInput) {
 				hexInput.oninput = () => {
 					const val = String(hexInput.value || '').trim();
-					draft.tokens[key] = val;
+					currentTokenMap()[key] = val;
 					if (picker && HEX_COLOR_RE.test(val)) picker.value = val.slice(0, 7);
 					refreshValidation();
 					if (HEX_COLOR_RE.test(val)) applyDraftPreview();
@@ -1191,10 +1607,11 @@ function open(options) {
 				busy = true;
 				saveBtn.disabled = true;
 				if (saveErrEl) saveErrEl.textContent = '';
+				const isPair = draft.mode === 'pair';
 				const payload = {
 					name: draft.name.trim(),
-					schemaVersion: 1,
-					mode: 'single',
+					schemaVersion: isPair ? 2 : 1,
+					mode: isPair ? 'pair' : 'single',
 					tokens: Object.fromEntries(SEMANTIC_KEYS.map(k => [k, String(draft.tokens[k]).trim()])),
 					background: (draft.background && draft.background.assetId)
 						? {
@@ -1204,6 +1621,10 @@ function open(options) {
 						}
 						: null,
 				};
+				if (isPair) {
+					payload.activeVariant = draft.editingVariant === 'light' ? 'light' : 'dark';
+					payload.lightTokens = Object.fromEntries(SEMANTIC_KEYS.map(k => [k, String(draft.lightTokens[k]).trim()]));
+				}
 				try {
 					const savedRes = editingId
 						? await SG.api.updateThemeProfile(editingId, payload)
@@ -1323,8 +1744,21 @@ function open(options) {
 	const createBtn = host.querySelector('#themeBtnCreate');
 	if (createBtn) createBtn.onclick = () => {
 		if (createBtn.disabled) return;
+		setPkgError('');
 		void enterEditor(null, false);
 	};
+	const importPkgBtn = host.querySelector('#themeBtnImportPkg');
+	const pkgInput = host.querySelector('#themePkgFileInput');
+	if (importPkgBtn && pkgInput) {
+		importPkgBtn.onclick = () => {
+			if (importPkgBtn.disabled) return;
+			if (typeof pkgInput.click === 'function') pkgInput.click();
+		};
+		pkgInput.onchange = () => {
+			const file = pkgInput.files && pkgInput.files[0];
+			void doImportPackage(file || null);
+		};
+	}
 	const resetBtn = host.querySelector('#themeBtnResetDefault');
 	if (resetBtn) resetBtn.onclick = () => {
 		if (resetBtn.disabled) return;
@@ -1371,10 +1805,13 @@ SG.themeStudio = {
 	core: {
 		OVERRIDE_STYLE_ID,
 		MAX_IMAGE_BYTES,
+		MAX_PGTHEME_BYTES,
+		PGTHEME_FORMAT,
 		MAX_NAME_CHARS,
 		HEX_COLOR_RE,
 		SEMANTIC_KEYS,
 		DEFAULT_SEMANTIC_TOKENS,
+		DEFAULT_LIGHT_SEMANTIC_TOKENS,
 		ALLOWED_CSS_TOKENS,
 		parseHexRgb,
 		contrastRatio,
@@ -1389,6 +1826,9 @@ SG.themeStudio = {
 		restoreSnapshot,
 		validateProfileDraft,
 		validateImageFile,
+		serializePgTheme,
+		validatePgThemeFile,
+		parseAndValidatePgTheme,
 		mapThemeError,
 		renderProfileListHtml,
 		renderEditorHtml,

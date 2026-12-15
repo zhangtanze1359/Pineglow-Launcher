@@ -638,12 +638,15 @@ SG.createMockApi = function (delay) {
 		},
 		async createThemeProfile(payload) {
 			const now = new Date().toISOString();
+			const isPair = payload && payload.mode === 'pair';
 			const profile = {
 				id: 'tp-mock-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
 				name: String((payload && payload.name) || '').trim(),
-				schemaVersion: 1,
-				mode: 'single',
+				schemaVersion: isPair ? 2 : 1,
+				mode: isPair ? 'pair' : 'single',
+				activeVariant: isPair && payload.activeVariant === 'light' ? 'light' : 'dark',
 				tokens: { ...((payload && payload.tokens) || {}) },
+				lightTokens: isPair ? { ...((payload && payload.lightTokens) || {}) } : null,
 				background: (payload && payload.background && payload.background.assetId) ? { ...payload.background } : null,
 				createdAt: now,
 				updatedAt: now,
@@ -660,10 +663,15 @@ SG.createMockApi = function (delay) {
 				throw err;
 			}
 			const prev = SG.mock.themeProfiles[idx];
+			const isPair = payload && payload.mode === 'pair';
 			const next = {
 				...prev,
 				name: String((payload && payload.name) || prev.name).trim(),
+				schemaVersion: isPair ? 2 : 1,
+				mode: isPair ? 'pair' : 'single',
+				activeVariant: isPair && payload.activeVariant === 'light' ? 'light' : 'dark',
 				tokens: { ...((payload && payload.tokens) || prev.tokens) },
+				lightTokens: isPair ? { ...((payload && payload.lightTokens) || prev.lightTokens || {}) } : null,
 				background: (payload && payload.background && payload.background.assetId) ? { ...payload.background } : null,
 				updatedAt: new Date().toISOString(),
 			};
@@ -686,11 +694,11 @@ SG.createMockApi = function (delay) {
 			}
 			return this._mock({ deleted: true, selectionFallback, assetGc: [] });
 		},
-		async applyThemeProfile(profileId) {
+		async applyThemeProfile(profileId, options) {
 			const id = profileId || '';
 			if (!id) {
 				SG.mock.selectedThemeProfileId = '';
-				return this._mock({ selectedId: '', tokens: {}, backgroundUrl: '', backgroundMissing: false, fallbackReason: '' });
+				return this._mock({ selectedId: '', variant: '', tokens: {}, backgroundUrl: '', backgroundMissing: false, fallbackReason: '' });
 			}
 			const profile = (SG.mock.themeProfiles || []).find(p => p.id === id);
 			if (!profile) {
@@ -700,13 +708,21 @@ SG.createMockApi = function (delay) {
 				throw err;
 			}
 			SG.mock.selectedThemeProfileId = id;
+			const variant = profile.mode === 'pair'
+				? ((options && (options.variant === 'light' || options.variant === 'dark')) ? options.variant : (profile.activeVariant || 'dark'))
+				: 'dark';
+			if (profile.mode === 'pair') profile.activeVariant = variant;
+			const activeTokens = (profile.mode === 'pair' && variant === 'light' && profile.lightTokens)
+				? profile.lightTokens
+				: profile.tokens;
 			const tokens = (SG.themeStudio && SG.themeStudio.core)
-				? SG.themeStudio.core.derivePreviewTokens(profile.tokens, profile.background)
+				? SG.themeStudio.core.derivePreviewTokens(activeTokens, profile.background)
 				: {};
 			const bgId = profile.background && profile.background.assetId;
 			const asset = bgId ? (SG.mock.themeAssets && SG.mock.themeAssets[bgId]) : null;
 			return this._mock({
 				selectedId: id,
+				variant,
 				tokens,
 				backgroundUrl: bgId && asset ? '/api/theme/assets/' + encodeURIComponent(bgId) : '',
 				backgroundFit: (profile.background && profile.background.fit) || 'cover',
@@ -720,6 +736,33 @@ SG.createMockApi = function (delay) {
 			SG.mock.themeAssets = SG.mock.themeAssets || {};
 			SG.mock.themeAssets[assetId] = { fileName, base64 };
 			return this._mock({ assetId, sha256: 'mock-sha256', size: Math.floor((base64 || '').length * 0.75), mime: 'image/png' });
+		},
+		async exportThemePackage(profileId) {
+			const profile = (SG.mock.themeProfiles || []).find(p => p.id === profileId);
+			if (!profile) {
+				const err = new Error('not_found');
+				err.status = 404;
+				err.payload = { error: 'not_found', message: '未找到该主题' };
+				throw err;
+			}
+			const json = (SG.themeStudio && SG.themeStudio.core && SG.themeStudio.core.serializePgTheme)
+				? SG.themeStudio.core.serializePgTheme(profile)
+				: JSON.stringify(profile, null, 2);
+			const blob = typeof Blob === 'function' ? new Blob([json], { type: 'application/json' }) : { text: async () => json };
+			const safe = String(profile.name || profile.id).replace(/[\\/:*?"<>|]/g, '_') + '.pgtheme';
+			return this._mock({ blob, fileName: safe });
+		},
+		async importThemePackage(fileName, content) {
+			const parsed = (SG.themeStudio && SG.themeStudio.core && SG.themeStudio.core.parseAndValidatePgTheme)
+				? SG.themeStudio.core.parseAndValidatePgTheme(content)
+				: { ok: false, code: 'invalid_pgtheme', message: '主题包校验失败' };
+			if (!parsed.ok) {
+				const err = new Error(parsed.message || 'invalid_pgtheme');
+				err.status = 400;
+				err.payload = { error: parsed.code || 'invalid_pgtheme', message: parsed.message };
+				throw err;
+			}
+			return this.createThemeProfile(parsed.payload);
 		},
 		async uploadSkin(accountId, pngBase64, slim) {
 			const acc = SG.mock.accounts.find(a => a.id === accountId);

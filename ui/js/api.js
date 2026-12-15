@@ -1222,11 +1222,16 @@ SG.api = (() => {
 				assetGc: Array.isArray(res && res.assetGc) ? res.assetGc : [],
 			};
 		},
-		/** T-61 主题工作室：应用指定 profile 或恢复内置默认（""）（§9 契约 #5）。 */
+		/** T-61 / T-89 主题工作室：应用指定 profile 或恢复内置默认（""），成对模式支持可选 variant（dark/light）。 */
 		async applyThemeProfile(profileId, options) {
-			const res = await _post('/api/theme/apply', { profileId: profileId || '' }, options);
+			const body = { profileId: profileId || '' };
+			if (options && (options.variant === 'light' || options.variant === 'dark')) {
+				body.variant = options.variant;
+			}
+			const res = await _post('/api/theme/apply', body, options);
 			return {
 				selectedId: (res && res.selectedId) || '',
+				variant: (res && (res.variant === 'light' || res.variant === 'dark')) ? res.variant : '',
 				tokens: (res && res.tokens && typeof res.tokens === 'object') ? res.tokens : {},
 				backgroundUrl: (res && res.backgroundUrl) || '',
 				backgroundFit: (res && res.backgroundFit) || '',
@@ -1244,6 +1249,35 @@ SG.api = (() => {
 				size: Number(res && res.size) || 0,
 				mime: (res && res.mime) || '',
 			};
+		},
+		/** T-89 主题二期：导出 .pgtheme 主题包（Blob + 文件名）。 */
+		async exportThemePackage(profileId, options) {
+			const path = '/api/theme/profiles/' + encodeURIComponent(profileId) + '/export';
+			const res = await fetch(BASE + path, Object.assign({
+				headers: { 'X-Pineglow-Token': SG.apiToken },
+			}, options || {}));
+			if (!res.ok) {
+				let msg = 'HTTP ' + res.status;
+				let payload = null;
+				try {
+					const j = await res.json();
+					payload = j;
+					if (j && (j.message || j.error)) msg = j.message || j.error;
+				} catch (e) { /* 非 JSON 错误体 */ }
+				const err = new Error(msg + ' (' + path + ')');
+				err.status = res.status;
+				err.payload = payload;
+				throw err;
+			}
+			const blob = await res.blob();
+			const cd = res.headers && typeof res.headers.get === 'function' ? res.headers.get('Content-Disposition') : '';
+			const fileName = fileNameFromDisposition(cd) || (profileId + '.pgtheme');
+			return { blob, fileName };
+		},
+		/** T-89 主题二期：导入 .pgtheme 主题包（JSON 文本，服务端校验并创建 profile）。 */
+		async importThemePackage(fileName, content, options) {
+			const res = await _post('/api/theme/import', { fileName, content }, options);
+			return { profile: (res && res.profile) || res };
 		},
 		async uploadSkin(accountId, pngBase64, slim) {
 			const res = await _post('/api/accounts/skin', { accountId: accountId || '', pngBase64, slim: !!slim });

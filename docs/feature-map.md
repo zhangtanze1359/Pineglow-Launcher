@@ -53,6 +53,8 @@
 | 抽屉容器 | `#modalHost[data-drawer="true"] .modal` | 玻璃 standard 档（`glass-standard`） |
 | 列表/编辑器 | `.theme-card` / 编辑器表单 | 默认卡只读、自定义卡有选中徽记 |
 | 8 色编辑器 | 颜色输入 + hex 文本 | 非法值字段级报错、保存按钮禁用 |
+| 亮/暗成对模式（T-89） | `#themeModeSingle` / `#themeModePair`、`#themeVariantDark` / `#themeVariantLight` | 切至成对模式后分别编辑暗色/亮色两套 8 语义色并实时预览，卡片提供快速切换 `[data-theme-toggle-variant]` |
+| `.pgtheme` 导入导出（T-89） | `#themeBtnImportPkg` / `#themePkgFileInput` / `[data-theme-export]` | 导出下载 `.pgtheme`；导入先校验格式/体积/JSON/色值，失败在 `#themePkgError` 提示且不发请求 |
 | 背景图 | 导入按钮 | png/jpg/webp ≤10 MiB，失败有原因 |
 | 恢复默认 | 抽屉内按钮 | 覆盖层移除、selectedId 置空、profile 保留 |
 
