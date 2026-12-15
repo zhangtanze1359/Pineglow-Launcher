@@ -18,11 +18,17 @@ public sealed class ThemeProfile
 	/// <summary>模型版本；无法识别时整条跳过（损坏回退层 2）。</summary>
 	public int SchemaVersion { get; set; } = 1;
 
-	/// <summary>MVP 只有 single；其他值视为损坏并跳过。</summary>
+	/// <summary>single（v1，仅深色 tokens）或 pair（v2，深/浅双色板）；其他值视为损坏并跳过。</summary>
 	public string Mode { get; set; } = "single";
+
+	/// <summary>T-95：pair 模式的当前激活变体（dark | light）；single 为 null。</summary>
+	public string? ActiveVariant { get; set; }
 
 	/// <summary>8 个语义色（accent/bg/surface/surface2/border/text/muted/danger），值为 #rrggbb 或 #rrggbbaa。</summary>
 	public Dictionary<string, string> Tokens { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+	/// <summary>T-95：pair 模式的浅色色板（8 个语义色）；single 为 null。</summary>
+	public Dictionary<string, string>? LightTokens { get; set; }
 
 	/// <summary>可选背景；null = 无图。</summary>
 	public ThemeBackground? Background { get; set; }

@@ -2,7 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
+using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Pineglow.Launcher.Models;
 
@@ -37,19 +40,25 @@ public static partial class LocalApiService
 		await WriteJsonAsync(response, status, new { error = code, message });
 	}
 
-	private static object ThemeProfileJson(ThemeProfile profile) => new
+	private static object ThemeProfileJson(ThemeProfile profile)
 	{
-		profile.Id,
-		profile.Name,
-		profile.SchemaVersion,
-		profile.Mode,
-		tokens = profile.Tokens,
-		background = profile.Background == null
-			? null
-			: new { profile.Background.AssetId, profile.Background.Fit, profile.Background.Dim },
-		profile.CreatedAt,
-		profile.UpdatedAt
-	};
+		bool isPair = string.Equals(profile.Mode, "pair", StringComparison.Ordinal);
+		return new
+		{
+			profile.Id,
+			profile.Name,
+			profile.SchemaVersion,
+			profile.Mode,
+			activeVariant = isPair ? (profile.ActiveVariant == "light" ? "light" : "dark") : null,
+			tokens = profile.Tokens,
+			lightTokens = isPair ? profile.LightTokens : null,
+			background = profile.Background == null
+				? null
+				: new { profile.Background.AssetId, profile.Background.Fit, profile.Background.Dim },
+			profile.CreatedAt,
+			profile.UpdatedAt
+		};
+	}
 
 	// 1) GET /api/theme/profiles
 	private static async Task HandleListThemeProfilesAsync(HttpListenerResponse response)
@@ -112,9 +121,12 @@ public static partial class LocalApiService
 				DateTimeOffset now = DateTimeOffset.UtcNow;
 				created.CreatedAt = now;
 				created.UpdatedAt = now;
-				created.SchemaVersion = ThemeProfileStore.SchemaVersion;
-				created.Mode = "single";
+				bool isPair = string.Equals(created.Mode, "pair", StringComparison.Ordinal);
+				created.Mode = isPair ? "pair" : "single";
+				created.SchemaVersion = isPair ? ThemeProfileStore.PairSchemaVersion : ThemeProfileStore.SchemaVersion;
 				created.Tokens = ThemeProfileStore.NormalizeTokens(created.Tokens);
+				created.ActiveVariant = isPair ? (created.ActiveVariant == "light" ? "light" : "dark") : null;
+				created.LightTokens = isPair ? ThemeProfileStore.NormalizeLightTokens(created.LightTokens) : null;
 				created.Name = created.Name.Trim();
 				(config.ThemeProfiles ??= new List<ThemeProfile>()).Add(created);
 				config.SelectedThemeProfileId = selected;
@@ -155,10 +167,13 @@ public static partial class LocalApiService
 			ThemeProfile? existing = config.ThemeProfiles?.FirstOrDefault(p => p != null && string.Equals(p.Id, id, StringComparison.Ordinal));
 			if (existing != null)
 			{
-				existing.Name = profile!.Name.Trim();
-				existing.Mode = "single";
-				existing.SchemaVersion = ThemeProfileStore.SchemaVersion;
+				bool isPair = string.Equals(profile!.Mode, "pair", StringComparison.Ordinal);
+				existing.Name = profile.Name.Trim();
+				existing.Mode = isPair ? "pair" : "single";
+				existing.SchemaVersion = isPair ? ThemeProfileStore.PairSchemaVersion : ThemeProfileStore.SchemaVersion;
 				existing.Tokens = ThemeProfileStore.NormalizeTokens(profile.Tokens);
+				existing.ActiveVariant = isPair ? (profile.ActiveVariant == "light" ? "light" : "dark") : null;
+				existing.LightTokens = isPair ? ThemeProfileStore.NormalizeLightTokens(profile.LightTokens) : null;
 				existing.Background = profile.Background;
 				existing.UpdatedAt = DateTimeOffset.UtcNow;
 				config.SelectedThemeProfileId = selected;
@@ -246,6 +261,17 @@ public static partial class LocalApiService
 		}
 		using JsonDocument doc = body;
 		string profileId = JsonUtil.GetString(doc.RootElement, "profileId") ?? string.Empty;
+		string? requestedVariant = null;
+		if (doc.RootElement.TryGetProperty("variant", out JsonElement variantEl) && variantEl.ValueKind != JsonValueKind.Null)
+		{
+			string? rawVariant = variantEl.ValueKind == JsonValueKind.String ? variantEl.GetString() : null;
+			if (rawVariant != "dark" && rawVariant != "light")
+			{
+				await WriteThemeErrorAsync(response, 400, "invalid_schema", "variant 只能是 dark 或 light。");
+				return;
+			}
+			requestedVariant = rawVariant;
+		}
 
 		string? fallbackReason = null;
 		bool notFound = false;
@@ -253,6 +279,7 @@ public static partial class LocalApiService
 		string? backgroundUrl = null;
 		bool backgroundMissing = false;
 		string newSelection;
+		string variantOut = "dark";
 		lock (ThemeWriteGate)
 		{
 			AppConfig config = LoadConfig();
@@ -272,10 +299,31 @@ public static partial class LocalApiService
 				}
 			}
 
-			derived = ThemeProfileStore.DeriveTokens(target?.Tokens);
+			bool variantChanged = false;
+			if (target != null && string.Equals(target.Mode, "pair", StringComparison.Ordinal))
+			{
+				string current = target.ActiveVariant == "light" ? "light" : "dark";
+				variantOut = requestedVariant ?? current;
+				if (requestedVariant != null && !string.Equals(requestedVariant, current, StringComparison.Ordinal))
+				{
+					target.ActiveVariant = requestedVariant;
+					target.UpdatedAt = DateTimeOffset.UtcNow;
+					variantChanged = true;
+				}
+				derived = variantOut == "light"
+					? ThemeProfileStore.DeriveLightTokens(target.LightTokens)
+					: ThemeProfileStore.DeriveTokens(target.Tokens);
+			}
+			else
+			{
+				// single 与内置默认只有深色色板
+				variantOut = "dark";
+				derived = ThemeProfileStore.DeriveTokens(target?.Tokens);
+			}
 			newSelection = target?.Id ?? string.Empty;
-			// 404 路径零落盘；成功时也**只写 selection**，profiles 列表原样保留（F5：损坏条目不删）。
-			if (!notFound && !string.Equals(newSelection, config.SelectedThemeProfileId, StringComparison.Ordinal))
+			// 404 路径零落盘；成功时只写 selection（及 pair 的 activeVariant），profiles 列表原样保留（F5：损坏条目不删）。
+			bool selectionChanged = !string.Equals(newSelection, config.SelectedThemeProfileId, StringComparison.Ordinal);
+			if (!notFound && (selectionChanged || variantChanged))
 			{
 				config.SelectedThemeProfileId = newSelection;
 				SaveConfig(config);
@@ -303,6 +351,7 @@ public static partial class LocalApiService
 		await WriteJsonAsync(response, 200, new
 		{
 			selectedId = newSelection,
+			variant = variantOut,
 			tokens = derived,
 			backgroundUrl,
 			backgroundMissing,
@@ -402,7 +451,7 @@ public static partial class LocalApiService
 		await response.OutputStream.WriteAsync(bytes, 0, bytes.Length);
 	}
 
-	/// <summary>解析 create/update 的 profile body（去掉 id/时间戳由服务端生成）。</summary>
+	/// <summary>解析 create/update 的 profile body（去掉 id/时间戳由服务端生成）。T-95：支持 pair/v2 双色板。</summary>
 	private static async Task<(ThemeProfile? Profile, (string Code, string Message)? Error)> ReadThemeProfileBodyAsync(HttpListenerRequest request)
 	{
 		var (body, bodyError) = await TryReadJsonObjectAsync(request);
@@ -420,30 +469,56 @@ public static partial class LocalApiService
 			return (null, ("invalid_name", $"名称须为 1..{ThemeProfileStore.MaxNameLength} 字符。"));
 		}
 
-		var tokens = new Dictionary<string, string>(StringComparer.Ordinal);
-		if (root.TryGetProperty("tokens", out JsonElement tokensEl))
+		string mode = "single";
+		if (root.TryGetProperty("mode", out JsonElement modeEl) && modeEl.ValueKind != JsonValueKind.Null)
 		{
-			if (tokensEl.ValueKind != JsonValueKind.Object)
+			string? rawMode = modeEl.ValueKind == JsonValueKind.String ? modeEl.GetString() : null;
+			if (rawMode != "single" && rawMode != "pair")
 			{
-				return (null, ("invalid_color", "tokens 必须是对象。"));
+				return (null, ("invalid_schema", "mode 只能是 single 或 pair。"));
 			}
-			foreach (JsonProperty prop in tokensEl.EnumerateObject())
+			mode = rawMode;
+		}
+		bool isPair = mode == "pair";
+		int expectedSchema = isPair ? ThemeProfileStore.PairSchemaVersion : ThemeProfileStore.SchemaVersion;
+		if (root.TryGetProperty("schemaVersion", out JsonElement svEl) && svEl.ValueKind != JsonValueKind.Null)
+		{
+			if (svEl.ValueKind != JsonValueKind.Number || !svEl.TryGetInt32(out int sv) || sv != expectedSchema)
 			{
-				if (Array.IndexOf(ThemeProfileStore.SemanticTokens, prop.Name) < 0)
+				return (null, ("invalid_schema", $"schemaVersion 与 mode 不匹配：{(isPair ? "pair 需要 2" : "single 需要 1")}。"));
+			}
+		}
+
+		(Dictionary<string, string>? tokens, (string, string)? tokensError) = ParseThemeTokenMap(root, "tokens");
+		if (tokensError != null) return (null, tokensError);
+		if (tokens == null) return (null, ("invalid_color", "tokens 必须是对象。"));
+
+		string? activeVariant = null;
+		Dictionary<string, string>? lightTokens = null;
+		if (isPair)
+		{
+			if (root.TryGetProperty("activeVariant", out JsonElement avEl) && avEl.ValueKind != JsonValueKind.Null)
+			{
+				string? rawAv = avEl.ValueKind == JsonValueKind.String ? avEl.GetString() : null;
+				if (rawAv != "dark" && rawAv != "light")
 				{
-					return (null, ("unknown_token", $"未知 token「{prop.Name}」。只允许编辑 8 个语义色。"));
+					return (null, ("invalid_schema", "activeVariant 只能是 dark 或 light。"));
 				}
-				if (prop.Value.ValueKind != JsonValueKind.String)
-				{
-					return (null, ("invalid_color", $"token「{prop.Name}」的值必须是颜色字符串。"));
-				}
-				string value = prop.Value.GetString() ?? string.Empty;
-				var probe = new ThemeProfile { Name = "x", Tokens = new Dictionary<string, string> { [prop.Name] = value } };
-				if (ThemeProfileStore.TryValidate(probe) != null)
-				{
-					return (null, ("invalid_color", $"token「{prop.Name}」的颜色不合法（需要 #rrggbb 或 #rrggbbaa）。"));
-				}
-				tokens[prop.Name] = value;
+				activeVariant = rawAv;
+			}
+			activeVariant ??= "dark";
+			(Dictionary<string, string>? light, (string, string)? lightError) = ParseThemeTokenMap(root, "lightTokens");
+			if (lightError != null) return (null, lightError);
+			if (light == null) return (null, ("invalid_color", "pair 模式需要 lightTokens 对象。"));
+			lightTokens = ThemeProfileStore.NormalizeLightTokens(light);
+		}
+		else
+		{
+			bool hasVariant = root.TryGetProperty("activeVariant", out JsonElement singleAv) && singleAv.ValueKind != JsonValueKind.Null;
+			bool hasLight = root.TryGetProperty("lightTokens", out JsonElement singleLight) && singleLight.ValueKind != JsonValueKind.Null;
+			if (hasVariant || hasLight)
+			{
+				return (null, ("invalid_schema", "single 模式不接受 activeVariant 或 lightTokens。"));
 			}
 		}
 
@@ -470,9 +545,44 @@ public static partial class LocalApiService
 		{
 			Name = trimmed,
 			Tokens = ThemeProfileStore.NormalizeTokens(tokens),
+			LightTokens = lightTokens,
+			ActiveVariant = activeVariant,
 			Background = background,
-			Mode = "single",
-			SchemaVersion = ThemeProfileStore.SchemaVersion
+			Mode = isPair ? "pair" : "single",
+			SchemaVersion = expectedSchema
 		}, null);
+	}
+
+	/// <summary>解析一个 8 语义色映射字段（tokens/lightTokens）；缺失或非对象返回 null（无 error）。</summary>
+	private static (Dictionary<string, string>? Map, (string Code, string Message)? Error) ParseThemeTokenMap(JsonElement root, string field)
+	{
+		if (!root.TryGetProperty(field, out JsonElement el) || el.ValueKind == JsonValueKind.Null)
+		{
+			return (null, null);
+		}
+		if (el.ValueKind != JsonValueKind.Object)
+		{
+			return (null, (field == "tokens" ? "invalid_color" : "invalid_color", $"{field} 必须是对象。"));
+		}
+		var map = new Dictionary<string, string>(StringComparer.Ordinal);
+		foreach (JsonProperty prop in el.EnumerateObject())
+		{
+			if (Array.IndexOf(ThemeProfileStore.SemanticTokens, prop.Name) < 0)
+			{
+				return (null, ("unknown_token", $"{field} 含未知 token「{prop.Name}」。只允许编辑 8 个语义色。"));
+			}
+			if (prop.Value.ValueKind != JsonValueKind.String)
+			{
+				return (null, ("invalid_color", $"{field}「{prop.Name}」的值必须是颜色字符串。"));
+			}
+			string value = prop.Value.GetString() ?? string.Empty;
+			var probe = new ThemeProfile { Name = "x", Tokens = new Dictionary<string, string> { [prop.Name] = value } };
+			if (ThemeProfileStore.TryValidate(probe) != null)
+			{
+				return (null, ("invalid_color", $"{field}「{prop.Name}」的颜色不合法（需要 #rrggbb 或 #rrggbbaa）。"));
+			}
+			map[prop.Name] = value;
+		}
+		return (map, null);
 	}
 }

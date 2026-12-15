@@ -225,6 +225,9 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("POST", 3, "应用主题", (ctx, _) => HandleApplyThemeAsync(ctx.Request, ctx.Response), (1, "theme"), (2, "apply")));
 		r.Add(ApiRoute.Exact("POST", 3, "导入主题资产", (ctx, _) => HandleImportThemeAssetAsync(ctx.Request, ctx.Response), (1, "theme"), (2, "assets")));
 		r.Add(ApiRoute.Exact("GET", 4, "读取主题资产", (ctx, s) => HandleGetThemeAssetAsync(ctx.Response, s[3]), (1, "theme"), (2, "assets")));
+		// T-95：主题二期（pair 双色板/变体应用/.pgtheme 导出导入）。
+		r.Add(ApiRoute.Exact("GET", 5, "导出主题包 .pgtheme", (ctx, s) => HandleExportThemeProfileAsync(ctx.Response, s[3]), (1, "theme"), (2, "profiles"), (4, "export")));
+		r.Add(ApiRoute.Exact("POST", 3, "导入主题包 .pgtheme", (ctx, _) => HandleImportThemePackageAsync(ctx.Request, ctx.Response), (1, "theme"), (2, "import")));
 
 		r.Add(ApiRoute.Exact("GET", 2, "更新状态", (ctx, _) => HandleUpdateStatusAsync(ctx.Response), (1, "update")));
 		r.Add(ApiRoute.Exact("GET", 3, "检查更新", (ctx, _) => HandleCheckUpdateAsync(ctx.Response), (1, "update"), (2, "check")));

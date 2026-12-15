@@ -22,6 +22,9 @@ internal static class ThemeProfileStore
 {
 	public const int SchemaVersion = 1;
 
+	/// <summary>T-95：pair 双色板的模型版本。</summary>
+	public const int PairSchemaVersion = 2;
+
 	/// <summary>内置默认主题的保留字 id：不入列表、只读。</summary>
 	public const string BuiltinDefaultId = "default";
 
@@ -57,8 +60,28 @@ internal static class ThemeProfileStore
 		{
 			return ValidationError.InvalidName;
 		}
-		if (profile.SchemaVersion != SchemaVersion) return ValidationError.InvalidSchema;
-		if (!string.Equals(profile.Mode ?? string.Empty, "single", StringComparison.Ordinal))
+		string mode = profile.Mode ?? string.Empty;
+		if (mode == "single")
+		{
+			// T-95：single 保持 v1；pair 专属字段不得出现。
+			if (profile.SchemaVersion != SchemaVersion) return ValidationError.InvalidSchema;
+			if (!string.IsNullOrEmpty(profile.ActiveVariant) || profile.LightTokens != null)
+			{
+				return ValidationError.InvalidSchema;
+			}
+		}
+		else if (mode == "pair")
+		{
+			// T-95：pair = v2 + activeVariant(dark|light) + 完整 8 色 lightTokens。
+			if (profile.SchemaVersion != PairSchemaVersion) return ValidationError.InvalidSchema;
+			if (!string.IsNullOrEmpty(profile.ActiveVariant)
+				&& profile.ActiveVariant != "dark" && profile.ActiveVariant != "light")
+			{
+				return ValidationError.InvalidSchema;
+			}
+			if (!IsFullValidTokenMap(profile.LightTokens)) return ValidationError.InvalidColor;
+		}
+		else
 		{
 			return ValidationError.InvalidSchema;
 		}
@@ -91,6 +114,41 @@ internal static class ThemeProfileStore
 		if (fit != "cover" && fit != "contain" && fit != "tile") return false;
 		return background.Dim >= 0 && background.Dim <= 0.8;
 	}
+
+	/// <summary>严格 8 色映射：恰好 8 个语义键且值均为 #rrggbb/#rrggbbaa（T-95 pair 浅色板与导入包）。</summary>
+	internal static bool IsFullValidTokenMap(IReadOnlyDictionary<string, string>? map)
+	{
+		if (map == null || map.Count != SemanticTokens.Length) return false;
+		foreach (string key in SemanticTokens)
+		{
+			if (!map.TryGetValue(key, out string? value) || value == null || !ColorRegex.IsMatch(value))
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/// <summary>把缺失语义色用给定默认表补齐（按白名单键序），输出恰好 8 键。</summary>
+	internal static Dictionary<string, string> FillSemanticTokens(
+		IReadOnlyDictionary<string, string>? tokens, IReadOnlyDictionary<string, string> defaults)
+	{
+		var result = new Dictionary<string, string>(StringComparer.Ordinal);
+		foreach (string key in SemanticTokens)
+		{
+			string? value = null;
+			if (tokens != null && tokens.TryGetValue(key, out string? v) && v != null && ColorRegex.IsMatch(v))
+			{
+				value = v;
+			}
+			result[key] = value ?? defaults[key];
+		}
+		return result;
+	}
+
+	/// <summary>pair 浅色色板规范化：补齐缺失键为浅色默认值（运行时校验失败时用）。</summary>
+	internal static Dictionary<string, string> NormalizeLightTokens(IReadOnlyDictionary<string, string>? tokens)
+		=> FillSemanticTokens(tokens, DefaultLightTokens());
 
 	/// <summary>把用户提交的 tokens 字典 normalize 成服务端键序（只留白名单键）。</summary>
 	internal static Dictionary<string, string> NormalizeTokens(IReadOnlyDictionary<string, string>? tokens)
@@ -137,8 +195,18 @@ internal static class ThemeProfileStore
 	/// </para>
 	/// </summary>
 	internal static Dictionary<string, string> DeriveTokens(IReadOnlyDictionary<string, string>? tokens)
+		=> DeriveTokens(tokens, false);
+
+	/// <summary>
+	/// T-95：浅色色板派生。公式与深色完全相同（与前端 derivePreviewTokens 一致），
+	/// 只是缺失/非法语义色的回退表换成 <see cref="DefaultLightTokens"/>。
+	/// </summary>
+	internal static Dictionary<string, string> DeriveLightTokens(IReadOnlyDictionary<string, string>? tokens)
+		=> DeriveTokens(tokens, true);
+
+	internal static Dictionary<string, string> DeriveTokens(IReadOnlyDictionary<string, string>? tokens, bool light)
 	{
-		Dictionary<string, string> defaults = DefaultTokens();
+		Dictionary<string, string> defaults = light ? DefaultLightTokens() : DefaultTokens();
 		string Get(string key)
 		{
 			if (tokens != null && tokens.TryGetValue(key, out string? value) && value != null && ColorRegex.IsMatch(value))
@@ -249,6 +317,19 @@ internal static class ThemeProfileStore
 		["danger"] = "#ff7b91",
 	};
 
+	/// <summary>浅色主题默认 8 语义色（与前端 DEFAULT_LIGHT_SEMANTIC_TOKENS 逐字一致，T-95）。</summary>
+	internal static Dictionary<string, string> DefaultLightTokens() => new Dictionary<string, string>(StringComparer.Ordinal)
+	{
+		["accent"] = "#0f9f75",
+		["bg"] = "#f4f7f6",
+		["surface"] = "#ffffff",
+		["surface2"] = "#ebf1ef",
+		["border"] = "#cbd8d4",
+		["text"] = "#10211d",
+		["muted"] = "#556e67",
+		["danger"] = "#d93855",
+	};
+
 	/// <summary>与前端 mixHex 逐字对齐：a + (b-a)*w，通道四舍五入（half-up），输出小写 #rrggbb（忽略 alpha）。</summary>
 	internal static string MixHex(string a, string b, double weightB)
 	{
@@ -329,6 +410,16 @@ internal static class ThemeProfileStore
 					continue;
 				}
 				profile.Tokens = NormalizeTokens(profile.Tokens);
+				if (string.Equals(profile.Mode, "pair", StringComparison.Ordinal))
+				{
+					profile.ActiveVariant = profile.ActiveVariant == "light" ? "light" : "dark";
+					profile.LightTokens = NormalizeLightTokens(profile.LightTokens);
+				}
+				else
+				{
+					profile.ActiveVariant = null;
+					profile.LightTokens = null;
+				}
 				valid.Add(profile);
 			}
 		}
