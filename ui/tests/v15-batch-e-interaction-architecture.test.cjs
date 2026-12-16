@@ -59,7 +59,7 @@ test('T18-1: 静态契约（L-02 槽位 / PF-11 hidden 守卫 / PF-12 决策层 
 	assert.match(SIDEBAR, /aria-activedescendant/, '侧栏 listbox 必须同步 aria-activedescendant');
 	assert.match(SIDEBAR_RESIZE, /aria-valuemin[\s\S]{0,160}aria-valuemax[\s\S]{0,160}aria-valuenow/, '分隔条必须同步 aria-valuemin/max/now');
 	// P1-4 本地化
-	for (const [id, attr] of [['btnMinimize', 'data-i18n-aria="shell.minimize"'], ['btnMaximize', 'data-i18n-aria="shell.maximize"'], ['btnClose', 'data-i18n-aria="shell.close"'], ['btnSound', 'data-i18n-aria="shell.soundOff"'], ['btnProfile', 'data-i18n-aria="shell.account"'], ['sidebarInstSearch', 'data-i18n-ph="sidebar.searchPh"'], ['sidebarInstList', 'data-i18n-aria="sidebar.instancesList"'], ['sidebarSplitter', 'data-i18n-aria="sidebar.resize"']]) {
+	for (const [id, attr] of [['btnMinimize', 'data-i18n-aria="shell.minimize"'], ['btnMaximize', 'data-i18n-aria="shell.maximize"'], ['btnClose', 'data-i18n-aria="shell.close"'], ['btnTopbarMenu', 'data-i18n-aria="shell.moreActions"'], ['btnProfile', 'data-i18n-aria="shell.account"'], ['sidebarInstSearch', 'data-i18n-ph="sidebar.searchPh"'], ['sidebarInstList', 'data-i18n-aria="sidebar.instancesList"'], ['sidebarSplitter', 'data-i18n-aria="sidebar.resize"']]) {
 		const re = new RegExp(`id="${id}"[^>]*${attr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 		assert.match(HTML, re, `${id} 缺少 ${attr}`);
 	}

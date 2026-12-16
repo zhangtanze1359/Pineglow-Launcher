@@ -136,43 +136,176 @@ function wire() {
 	});
 
 	const app = document.getElementById('appShell');
-	const menu = document.getElementById('btnMenu');
-	if (menu && app) {
-		const apply = collapsed => {
-			app.classList.toggle('nav-collapsed', collapsed);
-			menu.setAttribute('aria-expanded', String(!collapsed));
-			menu.textContent = '☰';
-		};
-		try { apply(localStorage.getItem('pineglow.sidebarCollapsed') === '1'); } catch (e) {}
-		menu.addEventListener('click', () => {
-			const next = !app.classList.contains('nav-collapsed');
-			apply(next);
-			try { localStorage.setItem('pineglow.sidebarCollapsed', next ? '1' : '0'); } catch (e) {}
-		});
+	const applyCollapsed = collapsed => {
+		if (!app) return;
+		app.classList.toggle('nav-collapsed', collapsed);
+	};
+	try { applyCollapsed(localStorage.getItem('pineglow.sidebarCollapsed') === '1'); } catch (e) {}
+	function toggleCollapse() {
+		if (!app) return false;
+		const next = !app.classList.contains('nav-collapsed');
+		applyCollapsed(next);
+		try { localStorage.setItem('pineglow.sidebarCollapsed', next ? '1' : '0'); } catch (e) {}
+		return next;
 	}
-
-	const sound = document.getElementById('btnSound');
-	if (sound) sound.addEventListener('click', () => {
-		const on = sound.getAttribute('aria-pressed') !== 'true';
-		sound.setAttribute('aria-pressed', String(on));
-		const label = t(on ? 'shell.soundOn' : 'shell.soundOff');
-		sound.setAttribute('aria-label', label);
-		sound.setAttribute('title', label);
-	});
-
-	document.getElementById('btnRecoverArea')?.addEventListener('click', () => {
+	let soundOn = false;
+	function toggleSound() {
+		soundOn = !soundOn;
+		return soundOn;
+	}
+	function openRecovery() {
 		if (typeof SG.openRecoveryForSelected === 'function') SG.openRecoveryForSelected();
 		else if (SG.goTo) SG.goTo('installations');
-	});
-	document.getElementById('btnOpenFolder')?.addEventListener('click', async () => {
+	}
+	async function openFolder() {
 		const id = selectedId();
 		if (!id || !SG.api || typeof SG.api.openInstanceDirectory !== 'function') return;
 		try { await SG.api.openInstanceDirectory(id); }
 		catch (e) { if (SG.toast) SG.toast(t('sidebar.openFolderFailed')); }
-	});
+	}
+
+	/* L-01：顶栏右侧动作收敛为单个菜单按钮；菜单 DOM 仅在打开时动态创建（N1 冷启 DOM 不增反降）。 */
+	let trigger = null, menuEl = null, menuItems = [], menuIndex = 0;
+	let docClickHandler = null;
+	const ACTIONS = [
+		{ id: 'palette', icon: 'search', label: () => t('shell.quick'), kbd: 'Ctrl K', run: () => { if (typeof SG.openPalette === 'function') SG.openPalette(); } },
+		{ id: 'collapse', icon: 'panel-left', label: () => t(app && app.classList.contains('nav-collapsed') ? 'shell.expandSidebar' : 'shell.collapseSidebar'), run: toggleCollapse },
+		{ id: 'sound', icon: 'bell', label: () => t(soundOn ? 'shell.soundOn' : 'shell.soundOff'), run: toggleSound },
+		{ id: 'recover', icon: 'archive', label: () => t('shell.recoverArea'), run: openRecovery },
+		{ id: 'folder', icon: 'folder', label: () => t('shell.openDir'), run: openFolder },
+	];
+
+	function focusItem(index) {
+		if (!menuItems.length) return;
+		menuIndex = (index + menuItems.length) % menuItems.length;
+		const item = menuItems[menuIndex];
+		if (item && typeof item.focus === 'function') item.focus();
+	}
+
+	function placeMenu() {
+		if (!menuEl || !menuEl.style || !trigger || typeof trigger.getBoundingClientRect !== 'function') return;
+		const rect = trigger.getBoundingClientRect();
+		if (!rect || !rect.width) return;
+		menuEl.style.top = Math.round(rect.bottom + 8) + 'px';
+		const vw = (typeof window !== 'undefined' && window.innerWidth) || 0;
+		if (vw) menuEl.style.right = Math.max(8, Math.round(vw - rect.right)) + 'px';
+	}
+
+	function closeMenu(restoreFocus) {
+		if (!menuEl) return false;
+		menuEl.removeEventListener('keydown', onMenuKeydown);
+		menuEl.removeEventListener('click', onMenuClick);
+		if (docClickHandler) {
+			document.removeEventListener('click', docClickHandler, true);
+			docClickHandler = null;
+		}
+		menuEl.remove();
+		menuEl = null;
+		menuItems = [];
+		menuIndex = 0;
+		if (trigger) trigger.setAttribute('aria-expanded', 'false');
+		if (restoreFocus && trigger && typeof trigger.focus === 'function') trigger.focus();
+		return true;
+	}
+
+	function activate(id) {
+		const action = ACTIONS.find(a => a.id === id);
+		if (!action) return false;
+		closeMenu(true);
+		try { action.run(); } catch (e) { if (SG.toast) SG.toast(t('sidebar.openFolderFailed')); }
+		return true;
+	}
+
+	function onMenuClick(e) {
+		const item = e && e.target && e.target.closest ? e.target.closest('[data-topbar-action]') : null;
+		if (!item) return;
+		const action = item.getAttribute('data-topbar-action');
+		if (action && action !== 'folder') activate(action);
+		else if (action === 'folder') {
+			closeMenu(true);
+			Promise.resolve(openFolder()).catch(() => {});
+		}
+	}
+
+	function onMenuKeydown(e) {
+		const key = e && e.key;
+		if (key === 'Escape') { if (e.preventDefault) e.preventDefault(); if (e.stopPropagation) e.stopPropagation(); closeMenu(true); return; }
+		if (key === 'Tab') { closeMenu(false); return; }
+		if (key === 'ArrowDown') { if (e.preventDefault) e.preventDefault(); focusItem(menuIndex + 1); }
+		else if (key === 'ArrowUp') { if (e.preventDefault) e.preventDefault(); focusItem(menuIndex - 1); }
+		else if (key === 'Home') { if (e.preventDefault) e.preventDefault(); focusItem(0); }
+		else if (key === 'End') { if (e.preventDefault) e.preventDefault(); focusItem(menuItems.length - 1); }
+	}
+
+	function openMenu(index = 0) {
+		if (!trigger) return false;
+		if (menuEl) return true;
+		menuEl = document.createElement('div');
+		menuEl.id = 'topbarMenu';
+		menuEl.className = 'pg-top-menu';
+		menuEl.setAttribute('role', 'menu');
+		menuEl.setAttribute('aria-label', t('shell.topMenu'));
+		menuEl.innerHTML = ACTIONS.map(a => `<button type="button" class="pg-top-menu-item" role="menuitem" tabindex="-1" id="topbarMenu-${a.id}" data-topbar-action="${a.id}">${SG.icons && SG.icons.svg ? SG.icons.svg(a.icon, { size: 14 }) : ''}<span>${esc(a.label())}</span>${a.kbd ? `<kbd class="kbd">${esc(a.kbd)}</kbd>` : ''}</button>`).join('');
+		document.body.appendChild(menuEl);
+		menuItems = Array.from(menuEl.querySelectorAll('[data-topbar-action]'));
+		menuItems.forEach(item => item.addEventListener('click', onMenuClick));
+		menuEl.addEventListener('keydown', onMenuKeydown);
+		trigger.setAttribute('aria-expanded', 'true');
+		trigger.setAttribute('aria-controls', 'topbarMenu');
+		placeMenu();
+		focusItem(index);
+		docClickHandler = e => {
+			if (!menuEl) return;
+			const target = e && e.target;
+			if (target === trigger || (menuEl.contains && target && menuEl.contains(target))) return;
+			closeMenu(false);
+		};
+		document.addEventListener('click', docClickHandler, true);
+		return true;
+	}
+
+	function onTriggerClick() {
+		if (menuEl) closeMenu(true);
+		else openMenu(0);
+	}
+	function onTriggerKeydown(e) {
+		if (e && e.key === 'ArrowDown') {
+			if (e.preventDefault) e.preventDefault();
+			if (menuEl) focusItem(menuIndex + 1);
+			else openMenu(0);
+		} else if (e && e.key === 'Escape' && menuEl) {
+			closeMenu(true);
+		}
+	}
+	function initTopbarMenu(el) {
+		if (trigger === el) return;
+		if (trigger) {
+			trigger.removeEventListener('click', onTriggerClick);
+			trigger.removeEventListener('keydown', onTriggerKeydown);
+		}
+		trigger = el || null;
+		if (!trigger) return;
+		trigger.setAttribute('aria-haspopup', 'menu');
+		trigger.setAttribute('aria-controls', 'topbarMenu');
+		trigger.setAttribute('aria-expanded', menuEl ? 'true' : 'false');
+		trigger.addEventListener('click', onTriggerClick);
+		trigger.addEventListener('keydown', onTriggerKeydown);
+	}
+
+	SG.topbarMenu = {
+		init: initTopbarMenu,
+		open: openMenu,
+		close: closeMenu,
+		toggle: onTriggerClick,
+		isOpen: () => !!menuEl,
+		actions: () => ACTIONS.map(a => a.id),
+		isSoundOn: () => soundOn,
+		isCollapsed: () => !!(app && app.classList.contains('nav-collapsed')),
+	};
+	initTopbarMenu(document.getElementById('btnTopbarMenu'));
 }
 
-SG.sidebarInstances = { render, load, setInstances };
+SG.sidebarInstances = { render, load, setInstances, wire };
 
 if (document.readyState === 'loading') {
 	document.addEventListener('DOMContentLoaded', () => { wire(); load(); });

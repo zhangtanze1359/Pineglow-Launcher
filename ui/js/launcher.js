@@ -4194,9 +4194,17 @@ function updateShell(nav) {
 	if (sub) sub.textContent = t(keys[1]);
 	const crumb = document.getElementById('crumbInst'), env = document.getElementById('crumbEnv');
 	const inst = STATE && STATE.instances && STATE.instances.find(i => i.id === selectedInstanceId);
-	const instancePage = nav === 'installations' || nav === 'worlds' || nav === 'servers';
-	if (crumb) crumb.textContent = instancePage && inst ? inst.name : t(keys[0]);
+	if (crumb) crumb.textContent = inst ? (inst.name || t('shell.noInstance')) : t('shell.noInstance');
 	if (env) env.textContent = inst ? `${loaderDisplayName(inst.loader)} · ${inst.version || '—'}` : '—';
+	const java = (STATE && Array.isArray(STATE.java) ? STATE.java : []).find(j => j && j.valid !== false && Number(j.versionMajor) > 0);
+	const javaEl = document.getElementById('railJava');
+	if (javaEl) javaEl.textContent = java ? `Java ${java.versionMajor}${java.vendor ? ' · ' + java.vendor : ''}` : t('shell.noJava');
+	const memMb = Number(inst && inst.maxMemoryMb) || Number(STATE && STATE.config && STATE.config.maxMemoryMb) || 4096;
+	const memGb = (memMb / 1024).toFixed(1).replace(/\.0$/, '');
+	const memEl = document.getElementById('railMem');
+	if (memEl) memEl.textContent = (STATE && STATE.config && STATE.config.useAutoMemory) ? t('shell.memoryAuto', { n: memGb }) : t('shell.memoryFixed', { n: memGb });
+	const memBar = document.getElementById('railMemBar');
+	if (memBar) memBar.style.width = Math.max(6, Math.min(100, Math.round(memMb / 8192 * 100))) + '%';
  if(STATE&&STATE.instances)navigationCounts.installations=STATE.instances.length;
 	document.querySelectorAll('[data-nav-count]').forEach(e=>{const n=navigationCounts[e.dataset.navCount];e.hidden=!(n>0);if(n>0)e.textContent=String(n);});
 	document.querySelectorAll('.nav-item').forEach(b => {

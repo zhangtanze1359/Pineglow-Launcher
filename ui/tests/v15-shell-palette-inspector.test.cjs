@@ -37,11 +37,13 @@ test('T12-1: 外壳静态契约（54px 顶栏 / 7 项导航顺序 / 命令触发
 	assert.match(HTML, /<header class="title-bar pg-topbar[^"]*" id="titleBar">/, '必须存在 54px pg-topbar');
 	const navOrder = [...HTML.matchAll(/data-nav="([^"]+)"/g)].map(m => m[1]);
 	assert.deepEqual(navOrder, ['installations', 'content', 'playtime', 'skins', 'news', 'downloads', 'settings'], '7 项 data-nav 顺序必须保持 feature-map §1');
-	assert.match(HTML, /id="btnQuickOpen"[^>]*aria-haspopup="dialog"[^>]*aria-controls="pgPalette"[^>]*aria-keyshortcuts="Control\+K"/, '命令触发必须有可发现入口与 ARIA 关系');
+	assert.match(HTML, /id="btnTopbarMenu"[^>]*aria-haspopup="menu"[^>]*aria-expanded="false"[^>]*aria-controls="topbarMenu"/, '顶栏动作菜单必须有可发现入口与 ARIA 关系');
+	assert.doesNotMatch(HTML, /id="(?:btnMenu|btnQuickOpen|btnSound|btnRecoverArea|btnOpenFolder)"/, '旧顶栏图标/命令触发应已收敛到单个菜单按钮');
 	assert.match(HTML, /id="pgPaletteLayer"[^>]*hidden[\s\S]*?id="pgPalette"[^>]*role="dialog"/, '命令面板容器 #pgPalette 必须存在且默认隐藏');
 	assert.doesNotMatch(HTML, /Avalonia \+ WebView2/, '用户可见界面不得出现实现术语');
 	assert.doesNotMatch(LAUNCHER, /Avalonia \+ WebView2/, 'JS 不得再写入实现术语');
-	assert.match(LAUNCHER, /getElementById\('btnQuickOpen'\)\?\.addEventListener\('click', \(\) => openPalette\(\)\)/, '按钮点击必须打开面板');
+	assert.match(SIDEBAR, /data-topbar-action="\$\{a\.id\}"/, '顶栏菜单项必须由动作清单动态渲染');
+	assert.match(SIDEBAR, /id: 'palette'[\s\S]*?SG\.openPalette\(\)/, '顶栏菜单必须承载命令面板入口');
 	assert.match(LAUNCHER, /key\.toLowerCase\(\) === 'k'/, 'Ctrl+K 必须可打开面板');
 	assert.doesNotMatch(HTML, /btnRefreshView|btnLangToggle/, '旧死接线元素不应存在');
 	assert.match(SIDEBAR, /data-inspect-id="\$\{esc\(inst\.id\)\}"/, '实例列表必须提供实例速览入口');

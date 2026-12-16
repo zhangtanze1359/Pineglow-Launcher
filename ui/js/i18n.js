@@ -2867,4 +2867,25 @@ Object.assign(DICT.en, {
 	'view.backHome': 'Back home',
 });
 
+/* T-13 遗留 L-01/L-05 收口：顶栏动作菜单与侧栏环境摘要卡（#30） */
+Object.assign(DICT.zh, {
+	'shell.moreActions': '更多操作',
+	'shell.topMenu': '顶栏操作菜单',
+	'shell.expandSidebar': '展开侧边栏',
+	'shell.envSummary': '当前实例与环境摘要',
+	'shell.noInstance': '未选择实例',
+	'shell.noJava': 'Java 未检测',
+	'shell.memoryAuto': '自动 {n} GB',
+	'shell.memoryFixed': '{n} GB',
+});
+Object.assign(DICT.en, {
+	'shell.moreActions': 'More actions',
+	'shell.topMenu': 'Top-bar actions',
+	'shell.expandSidebar': 'Expand sidebar',
+	'shell.envSummary': 'Current instance and environment',
+	'shell.noInstance': 'No instance selected',
+	'shell.noJava': 'Java not detected',
+	'shell.memoryAuto': 'Auto {n} GB',
+	'shell.memoryFixed': '{n} GB',
+});
 })();

@@ -73,6 +73,7 @@ node ui/tests/v15-perf-budget-requests.test.cjs
 node ui/tests/w05-home-merge.test.cjs
 node ui/tests/v15-batch-b-downloads-content.test.cjs
 node ui/tests/v15-design-walkthrough.test.cjs
+node ui/tests/v15-t13-closure.test.cjs
 node ui/tests/save-recovery-ui.test.cjs
 node ui/tests/prelaunch-guide.test.cjs
 node ui/tests/playtime.test.cjs
