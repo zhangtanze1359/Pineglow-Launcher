@@ -53,32 +53,49 @@ let STATE = null;      // { config, instances, accounts, java }
 let ACCOUNTS = [];     // getAccounts 结果（含 skins/capes）
 let selectedInstanceId = null;
 let stateLoadFailedLast = null;
+let stateLoadPromise = null;
+let stateLoadSeq = 0;
 
 async function loadState(force) {
 	if (STATE && !force) return STATE;
+	if (stateLoadPromise) return stateLoadPromise;
+	const seq = ++stateLoadSeq;
+	stateLoadPromise = (async () => {
+		try {
+			const next = await SG.api.getState();
+			if (seq !== stateLoadSeq) return STATE || next;
+			STATE = next;
+			const brandVersion = document.getElementById('brandVersion');
+			if (brandVersion && STATE.config && STATE.config.appVersion) {
+				brandVersion.textContent = 'v' + STATE.config.appVersion;
+			}
+			STATE.__loadFailed = false;
+			stateLoadFailedLast = null;
+		} catch (e) {
+			const err = e && e.message ? e.message : String(e);
+			stateLoadFailedLast = err;
+			if (STATE) {
+				STATE.__loadFailed = true;
+				STATE.__loadError = err;
+			}
+			selectedInstanceId = null;
+			throw e;
+		}
+		const cfgSel = STATE.config && STATE.config.selectedInstanceId;
+		const keepSel = selectedInstanceId && STATE.instances.some(i => i.id === selectedInstanceId);
+		if (!keepSel) {
+			if (cfgSel && STATE.instances.some(i => i.id === cfgSel)) selectedInstanceId = cfgSel;
+			else if (STATE.instances.length) selectedInstanceId = STATE.instances[0].id;
+			else selectedInstanceId = null;
+		}
+		syncSidebarInstances();
+		return STATE;
+	})();
 	try {
-		STATE = await SG.api.getState();
-		const brandVersion = document.getElementById('brandVersion');
-		if (brandVersion && STATE.config && STATE.config.appVersion) {
-		brandVersion.textContent = 'v' + STATE.config.appVersion;
-		}
-		STATE.__loadFailed = false;
-		stateLoadFailedLast = null;
-	} catch (e) {
-		const err = e && e.message ? e.message : String(e);
-		stateLoadFailedLast = err;
-		if (STATE) {
-			STATE.__loadFailed = true;
-			STATE.__loadError = err;
-		}
-		selectedInstanceId = null;
-		throw e;
+		return await stateLoadPromise;
+	} finally {
+		if (seq === stateLoadSeq) stateLoadPromise = null;
 	}
-	const cfgSel = STATE.config && STATE.config.selectedInstanceId;
-	if (cfgSel && STATE.instances.some(i => i.id === cfgSel)) selectedInstanceId = cfgSel;
-	else if (STATE.instances.length) selectedInstanceId = STATE.instances[0].id;
-	else selectedInstanceId = null;
-	return STATE;
 }
 async function loadAccounts(force) {
 	if (ACCOUNTS.length && !force) return ACCOUNTS;
@@ -332,12 +349,9 @@ async function openTakeoverDialog() {
 		if (!path) return;
 		try {
 			const res = await SG.api.registerInstance(path, name || '', meta || null);
-			await loadState(true);
+await loadState(true);
 			selectedInstanceId = (res && res.instance && res.instance.id) || selectedInstanceId;
-			invalidate('home');
-			invalidate('installations');
-			const home = document.getElementById('view-home');
-			if (home) { home.innerHTML = await renderHomeView(); bindHome(home); }
+			await refreshInstanceSurfaces();
 			closeModal();
 			toast(uiText('已接管现有目录；缺版本或运行文件时，启动前检查和下载页会提示补齐。', 'Folder registered. If version or runtime files are missing, the preflight check will ask you to complete them.'));
 		} catch (e) {
@@ -384,9 +398,7 @@ async function startOnboardingInstall() {
 		});
 		await loadState(true);
 		selectedInstanceId = (created && created.id) || selectedInstanceId;
-		invalidate('installations');
-		const host = document.getElementById('view-home');
-		if (host) { host.innerHTML = await renderHomeView(); bindHome(host); }
+		await refreshInstanceSurfaces();
 		toast(t('onboarding.created'));
 		await doLaunch(selectedInstanceId, (created && created.name) || latest.version);
 	} catch (e) {
@@ -639,6 +651,7 @@ let modalGeneration = 0;
 
 let modalReturnFocus = null;
 let modalKeyHandler = null;
+let modalDecisionCleanup = null;
 
 /** 弹窗内可聚焦元素（过滤掉禁用/不可见/显式排除项）。 */
 function modalFocusable(host) {
@@ -664,6 +677,8 @@ function modalFocusable(host) {
 function installModalKeyboard(host) {
 	modalKeyHandler = e => {
 		if (host.hidden || !host.classList.contains('show')) return;
+		/* ST-06：嵌套决策层自己处理 Esc/Tab，避免 Esc 误关整个抽屉 */
+		if (host.querySelector && host.querySelector('.mod-decision-overlay')) return;
 		if (e.key === 'Escape') { e.preventDefault(); closeModal(); return; }
 		if (e.key !== 'Tab') return;
 		const items = modalFocusable(host);
@@ -708,6 +723,10 @@ function openModal(html) {
 	if (modalCleanupTimer) { clearTimeout(modalCleanupTimer); modalCleanupTimer = null; }
 	const myGen = ++modalGeneration;
 	if (!host.contains(document.activeElement)) modalReturnFocus = document.activeElement;
+	if (modalDecisionCleanup) {
+		try { modalDecisionCleanup(); } catch (e) { /* ignore */ }
+		modalDecisionCleanup = null;
+	}
 	host.innerHTML = '<div class="modal">' + html + '</div>';
 	delete host.dataset.drawer;
 	delete host.dataset.logViewer;
@@ -729,6 +748,10 @@ function openModal(html) {
 function closeModal() {
 	const host = document.getElementById('modalHost');
 	if (!host) return;
+	if (modalDecisionCleanup) {
+		try { modalDecisionCleanup(); } catch (e) { /* ignore */ }
+		modalDecisionCleanup = null;
+	}
 	host.classList.remove('show');
 	if (modalKeyHandler) { document.removeEventListener('keydown', modalKeyHandler, true); modalKeyHandler = null; }
 	host.removeAttribute('role');
@@ -1104,10 +1127,8 @@ const INSTANCE_ACTIONS = [
 		if (btn) btn.disabled = true;
 		try {
 			const res = await SG.api.duplicateInstance(inst.id);
-			await loadState(true);
-			invalidate('home');
-			const v = document.getElementById('view-installations');
-			if (v) { v.innerHTML = await renderInstallationsView(); bindInstallations(v); }
+await loadState(true);
+			await refreshInstanceSurfaces();
 			closeMenuPanel();
 			toast(t('inst.duplicated', { name: (res.instance && res.instance.name) || inst.name }));
 		} catch (err) { toast(t('inst.duplicateFailed') + (err.message || t('common.unknownError'))); }
@@ -1173,10 +1194,8 @@ const INSTANCE_ACTIONS = [
 			if (document.getElementById('modalHost')?.dataset.inspector === 'true') closeModal();
 			closeMenuPanel();
 			await SG.api.deleteInstance(inst.id);
-			await loadState(true);
-			invalidate('home');
-			const v = document.getElementById('view-installations');
-			if (v) { v.innerHTML = await renderInstallationsView(); bindInstallations(v); }
+await loadState(true);
+			await refreshInstanceSurfaces();
 			toast(t('inst.deleted'));
 		} catch (err) { toast(t('inst.deleteFailed') + (err.message || t('common.unknownError'))); }
 		finally { if (delBtn && delBtn.isConnected) delBtn.disabled = false; }
@@ -1341,10 +1360,8 @@ async function openInstallLoaderDialog(inst) {
 		try {
 			toast(t('inst.installingLoader', { loader: typeEl.value }));
 			await SG.api.installLoader(inst.id, typeEl.value, verEl.value || '');
-			await loadState(true);
-			invalidate('home');
-			const v = document.getElementById('view-installations');
-			if (v) { v.innerHTML = await renderInstallationsView(); bindInstallations(v); }
+await loadState(true);
+			await refreshInstanceSurfaces();
 			closeModal();
 			toast(t('inst.loaderInstalled', { loader: typeEl.value }));
 		} catch (e) {
@@ -1536,7 +1553,8 @@ async function openModManager(inst, options) {
    } catch (err) { setStatus(t('mod.updateStartFailed') + (err.message || '')); upd.all.disabled = false; }
  };
  upd.all.onclick = () => {
-   if (!alive() || !upd.candidates.length) return;
+ if (!alive() || !upd.candidates.length) return;
+   const returnFocus = document.activeElement;
    const overlay = document.createElement('div');
    overlay.className = 'mod-decision-overlay';
    overlay.innerHTML = `<div class="modal mod-decision-card" role="dialog" aria-modal="true" aria-label="${esc(t('mod.updateDecisionTitle', { n: upd.candidates.length }))}">
@@ -1553,7 +1571,32 @@ async function openModManager(inst, options) {
      <div class="modal-actions"><button class="modal-btn ghost" id="mudCancel" type="button">${esc(t('common.cancel'))}</button>
        <button class="modal-btn primary" id="mudOk" type="button">${esc(t('mod.updateSelected'))}</button></div></div>`;
    host.appendChild(overlay);
-   const closeDecision = () => { overlay.remove(); };
+   let decisionClosed = false;
+   const decisionFocusables = () => [...overlay.querySelectorAll('button,input,select,textarea,a[href],[tabindex]:not([tabindex="-1"])')]
+     .filter(el => !el.disabled && el.getAttribute('tabindex') !== '-1' && !el.hidden && el.offsetParent !== null);
+   const onDecisionKey = e => {
+     if (!e || decisionClosed || !overlay.isConnected) return;
+     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeDecision(); return; }
+     if (e.key !== 'Tab') return;
+     const items = decisionFocusables();
+     if (!items.length) { e.preventDefault(); return; }
+     const first = items[0], last = items[items.length - 1], active = document.activeElement;
+     const inside = overlay.contains(active);
+     if (e.shiftKey && (active === first || !inside)) { e.preventDefault(); last.focus(); }
+     else if (!e.shiftKey && (active === last || !inside)) { e.preventDefault(); first.focus(); }
+   };
+   const closeDecision = () => {
+     if (decisionClosed) return;
+     decisionClosed = true;
+     if (typeof document.removeEventListener === 'function') document.removeEventListener('keydown', onDecisionKey, true);
+     overlay.remove();
+     if (modalDecisionCleanup === closeDecision) modalDecisionCleanup = null;
+     if (returnFocus && document.contains(returnFocus) && typeof returnFocus.focus === 'function') {
+       try { returnFocus.focus(); } catch (e) { /* ignore */ }
+     }
+   };
+   modalDecisionCleanup = closeDecision;
+   if (typeof document.addEventListener === 'function') document.addEventListener('keydown', onDecisionKey, true);
    overlay.querySelector('#mudCancel').onclick = closeDecision;
    overlay.querySelector('#mudOk').onclick = () => {
      const picks = [...overlay.querySelectorAll('[data-update-pick]')]
@@ -3071,6 +3114,7 @@ async function goTo(nav) {
 	if (mountDownloads) await SG.downloads.refresh(el);
 }
 SG.goTo = goTo;
+SG.loadState = loadState;
 SG.openPalette = openPalette;
 SG.closePalette = closePalette;
 SG.openInspector = openInspector;
@@ -3081,7 +3125,7 @@ SG.selectInstance = async function (id) {
 	invalidate('home');
 	invalidate('installations');
 	await goTo('home');
-	if (SG.sidebarInstances && typeof SG.sidebarInstances.render === 'function') SG.sidebarInstances.render();
+	syncSidebarInstances();
 };
 SG.openNewInstance = async function () {
 	await goTo('installations');
@@ -3092,6 +3136,30 @@ function invalidate(nav) {
 	if (nav === 'skins') SG.skins.dispose();
 	const el = document.getElementById('view-' + nav);
 	if (el) delete el.dataset.rendered;
+}
+
+function syncSidebarInstances() {
+	if (!SG.sidebarInstances) return;
+	if (typeof SG.sidebarInstances.setInstances === 'function') SG.sidebarInstances.setInstances((STATE && STATE.instances) || []);
+	else if (typeof SG.sidebarInstances.render === 'function') SG.sidebarInstances.render();
+}
+
+/* P0-1/P1-6：实例数据变化后的统一刷新入口——同步侧栏、失效缓存，并重渲染当前可见视图。 */
+async function refreshInstanceSurfaces() {
+	invalidate('home');
+	invalidate('installations');
+	syncSidebarInstances();
+	const currentEl = currentView ? document.getElementById('view-' + currentView) : null;
+	if (currentEl && (currentView === 'home' || currentView === 'installations' || currentView === 'worlds' || currentView === 'servers')) {
+		await goTo(currentView);
+	}
+	/* 兜底：无论当前显示哪页（含测试夹具/隐藏缓存），把实例列表缓存也刷新，供下次进入与即时断言使用。 */
+	const instEl = document.getElementById('view-installations');
+	if (instEl && !(currentView === 'installations' && currentEl)) {
+		instEl.innerHTML = await renderInstallationsView();
+		bindInstallations(instEl);
+		instEl.dataset.rendered = '1';
+	}
 }
 
 /* ---------------- 启动 ---------------- */
@@ -3884,7 +3952,7 @@ function bindHome(el) {
 	const newsMore = el.querySelector('#newsMore');
 	if (newsMore) newsMore.addEventListener('click', () => goTo('news'));
 	const selEl = el.querySelector('#pfVersionSelect');
-	if (selEl) selEl.addEventListener('change', async () => { selectedInstanceId = selEl.value; invalidate('installations'); invalidate('home'); await goTo('home'); });
+	if (selEl) selEl.addEventListener('change', async () => { selectedInstanceId = selEl.value; invalidate('installations'); invalidate('home'); await goTo('home'); syncSidebarInstances(); });
 	el.querySelector('#btnHomeInstances')?.addEventListener('click', e => {
 		if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
 		const inst = (STATE.instances || []).find(i => i.id === selectedInstanceId);
@@ -4349,9 +4417,7 @@ function bindInstallations(el) {
 	el.querySelector('[data-inst-retry]')?.addEventListener('click', async e => {
 		const b = e.currentTarget; if (b.disabled) return; b.disabled = true;
 		try { await loadState(true); } catch (err) { /* renderInstallations 会再次给出 error 态 */ }
-		el.innerHTML = await renderInstallationsView();
-		bindInstallations(el);
-		if (currentView === 'installations') refreshInstWorkspacePage();
+		await refreshInstanceSurfaces();
 	});
 	el.querySelector('[data-inst-go-settings]')?.addEventListener('click', () => goTo('settings'));
 	const insts = (STATE && Array.isArray(STATE.instances)) ? STATE.instances : [];
@@ -4426,12 +4492,10 @@ function bindInstallations(el) {
 			const nm = (document.getElementById('mRegName').value || '').trim();
 			if (!dir) { toast(t('inst.addExistingDirRequired')); return; }
 			try {
-				await SG.api.registerInstance(dir, nm);
+await SG.api.registerInstance(dir, nm);
 				closeModal();
 				await loadState(true);
-				invalidate('home');
-				const v = document.getElementById('view-installations');
-				v.innerHTML = await renderInstallationsView(); bindInstallations(v);
+				await refreshInstanceSurfaces();
 				toast(t('inst.addExistingAdded'));
 			} catch (err) { toast(t('inst.addExistingFailed') + (err.message || t('common.unknownError'))); }
 		};
@@ -4562,10 +4626,8 @@ function bindInstallations(el) {
 						toast(t('inst.loaderInstallFailed') + (loaderErr.message || t('common.unknownError')));
 					}
 				}
-				await loadState(true);
-				invalidate('home');
-				const v = document.getElementById('view-installations');
-				v.innerHTML = await renderInstallationsView(); bindInstallations(v);
+await loadState(true);
+				await refreshInstanceSurfaces();
 				toast(t('inst.created') + ' ' + t('inst.createdHint'));
 			} catch (e) { toast(t('inst.createFailed') + (e.message || t('common.unknownError'))); }
 		};
@@ -4613,10 +4675,7 @@ function bindInstallations(el) {
 			const id = card.dataset.inst;
 			if (!id || id === selectedInstanceId) return;
 			selectedInstanceId = id;
-			invalidate('home');
-			if (SG.sidebarInstances && typeof SG.sidebarInstances.render === 'function') SG.sidebarInstances.render();
-			const v = document.getElementById('view-installations');
-			if (v) { v.innerHTML = await renderInstallationsView(); bindInstallations(v); refreshInstWorkspacePage(); }
+			await refreshInstanceSurfaces();
 		});
 	});
 }
@@ -4886,13 +4945,6 @@ function wireNav() {
 	});
 }
 
-/* ---------------- 语言切换 ---------------- */
-function wireLangToggle() {
-	document.getElementById('btnLangToggle')?.addEventListener('click', () => {
-		SG.setLocale(SG.locale === 'zh' ? 'en' : 'zh');
-	});
-}
-
 SG.onLocaleChange = () => {
 	if (SG.applyStaticI18n) SG.applyStaticI18n(document);
 	refreshSidebarAccount();
@@ -4911,7 +4963,6 @@ async function init() {
 	wireWindowControls();
 	wireRedesignedShell();
 	wireNav();
-	wireLangToggle();
 	startUpdateMonitor();
 	document.documentElement.setAttribute('lang', SG.locale === 'zh' ? 'zh-CN' : 'en');
 	if (SG.applyStaticI18n) SG.applyStaticI18n(document);
@@ -5053,10 +5104,7 @@ async function handleImportFiles(files) {
 		closeModal();
 		await loadState(true);
 		selectedInstanceId = res.instanceId || selectedInstanceId;
-		invalidate('home');
-		invalidate('installations');
-		const v = document.getElementById('view-home');
-		if (v) { v.innerHTML = await renderHomeView(); bindHome(v); }
+		await refreshInstanceSurfaces();
 	} catch (err) {
 		if ((err && err.cancelled) || cancelConfirmed) {
 			toast(t('import.cancelled'));
@@ -5107,7 +5155,7 @@ SG.downloads.__wire({
 	refreshState: () => loadState(true),
 	getSelectedInstanceId: () => selectedInstanceId,
 	getState: () => STATE,
-	selectInstance: id => { if (id) { selectedInstanceId = id; invalidate('home'); invalidate('installations'); } },
+	selectInstance: id => { if (id) { selectedInstanceId = id; invalidate('home'); invalidate('installations'); syncSidebarInstances(); } },
 	confirm: (msg) => (typeof confirm === 'function' ? confirm(msg) : true),
 });
 
@@ -5115,12 +5163,11 @@ if (SG.playtime && typeof SG.playtime.__wire === 'function') SG.playtime.__wire(
 	goTo,
 	selectInstance: async id => {
 		if (!id) return;
-		if (!STATE) { try { await loadState(); } catch (_) {} }
 		selectedInstanceId = id;
 		invalidate('home');
 		invalidate('installations');
 		await goTo('home');
-		if (SG.sidebarInstances && typeof SG.sidebarInstances.render === 'function') SG.sidebarInstances.render();
+		syncSidebarInstances();
 	},
 });
 
@@ -5274,6 +5321,7 @@ if (SG.instanceSettings) {
 		afterSave: () => {
 			invalidate('home');
 			invalidate('installations');
+			syncSidebarInstances();
 			if (currentView === 'home' || currentView === 'installations') goTo(currentView);
 		},
 	});

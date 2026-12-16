@@ -609,9 +609,13 @@ test('V5-9: 首次进入未完成离开再返回 → 新生命周期正常，旧
 	const { T, views } = loadV5({
 		getStateHandler: () => {
 			getStateCount++;
-			const df = deferred();
-			stateQueue.push(df);
-			return df.promise;
+			/* #18：并发/离页期间的 loadState 合并为同一请求；首次失败后返回 content 才发起新请求。 */
+			if (getStateCount === 1) {
+				const df = deferred();
+				stateQueue.push(df);
+				return df.promise;
+			}
+			return Promise.resolve(FABRIC_STATE);
 		},
 		searchHandler: () => [],
 	});
@@ -621,7 +625,6 @@ test('V5-9: 首次进入未完成离开再返回 → 新生命周期正常，旧
 	await tick(50);
 	// 第一次失败
 	stateQueue[0].reject(new Error('first-time fail'));
-	if (stateQueue[1]) stateQueue[1].resolve(FABRIC_STATE);
 	await Promise.all([firstP, homeP]);
 	await tick(80);
 	// 关键：返回 content
@@ -634,6 +637,7 @@ test('V5-9: 首次进入未完成离开再返回 → 新生命周期正常，旧
 	assert.match(html, /Fabric Test|Fabric/, 'V5-9 修复后：返回 content 后新生命周期能显示实例信息');
 	assert.equal(views.content.dataset.rendered, '1', 'V5-9 修复后：dataset.rendered 应被新生命周期设置');
 	assert.doesNotMatch(html, /class="loading-state"/, 'V5-9 修复后：返回后不应永久 loading');
+	assert.equal(getStateCount, 2, 'V5-9：离页期间 loadState 合并为一次请求，返回后失败才发起新请求');
 });
 
 /* ====================================================================

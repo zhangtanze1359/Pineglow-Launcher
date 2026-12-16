@@ -25,7 +25,7 @@
 			<span class="brand-name">松光启动器</span>
 			<span class="brand-ver" id="brandVersion">v1.0.11</span>
 		</div>
-		<nav class="navigation nav-pills" id="navigation" aria-label="主导航">
+		<nav class="navigation nav-pills" id="navigation" aria-label="主导航" data-i18n-aria="shell.navAria">
 			<button class="nav-item active" type="button" data-nav="installations" aria-current="page">
 				<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span>
 				<span class="nav-text" data-i18n="nav.installations">实例工作台</span>
@@ -57,21 +57,21 @@
 				<span class="nav-text" data-i18n="nav.settings">全局设置</span>
 			</button>
 		</nav>
-		<div class="pg-island-slot" id="islandSlot" aria-hidden="true"></div>
+		<div class="pg-island-slot" id="islandSlot"></div>
 		<div class="top-right workspace-actions pg-top-actions">
-			<button class="icon-btn pg-menu-btn" id="btnMenu" type="button" aria-label="折叠侧边栏" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-			<button class="cmd-trigger pg-cmdk" id="btnQuickOpen" type="button" aria-haspopup="dialog" aria-controls="pgPalette" aria-keyshortcuts="Control+K" aria-label="快速操作"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><span data-i18n="shell.quick">快速操作</span><kbd class="kbd">Ctrl</kbd><kbd class="kbd">K</kbd></button>
-			<button class="icon-btn" id="btnSound" type="button" aria-pressed="false" aria-label="音效：关" title="音效：关"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg></button>
-			<button class="icon-btn" id="btnRecoverArea" type="button" aria-label="恢复区" title="恢复区"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span class="visually-hidden" data-i18n="recovery.menu">恢复区</span></button>
-			<button class="icon-btn" id="btnOpenFolder" type="button" aria-label="打开目录" title="打开目录"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></button>
-			<button class="avatar-pill pg-side-foot" id="btnProfile" type="button" aria-label="账户 / Accounts">
+			<button class="icon-btn pg-menu-btn" id="btnMenu" type="button" aria-label="折叠侧边栏" aria-expanded="true" data-i18n-aria="shell.collapseSidebar" data-i18n-title="shell.collapseSidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+			<button class="cmd-trigger pg-cmdk" id="btnQuickOpen" type="button" aria-haspopup="dialog" aria-controls="pgPalette" aria-keyshortcuts="Control+K" aria-label="快速操作" data-i18n-aria="shell.quick"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><span data-i18n="shell.quick">快速操作</span><kbd class="kbd">Ctrl</kbd><kbd class="kbd">K</kbd></button>
+			<button class="icon-btn" id="btnSound" type="button" aria-pressed="false" aria-label="音效：关" title="音效：关" data-i18n-aria="shell.soundOff" data-i18n-title="shell.soundOff"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg></button>
+			<button class="icon-btn" id="btnRecoverArea" type="button" aria-label="恢复区" title="恢复区" data-i18n-aria="shell.recoverArea" data-i18n-title="shell.recoverArea"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span class="visually-hidden" data-i18n="recovery.menu">恢复区</span></button>
+			<button class="icon-btn" id="btnOpenFolder" type="button" aria-label="打开目录" title="打开目录" data-i18n-aria="shell.openDir" data-i18n-title="shell.openDir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></button>
+			<button class="avatar-pill pg-side-foot" id="btnProfile" type="button" aria-label="账户 / Accounts" data-i18n-aria="shell.account">
 				<div class="avatar-sm" id="profileAvatar"></div>
 				<span class="pg-side-foot-info"><b id="profileName" data-i18n="shell.notSignedIn">未登录</b><span id="profileStatus" data-i18n="sidebar.offlineMode">离线模式</span></span>
 			</button>
 			<div class="window-controls">
-				<button class="wc wc-min" id="btnMinimize" aria-label="最小化"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>
-				<button class="wc wc-max" id="btnMaximize" aria-label="最大化"><svg viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" rx="1"/></svg></button>
-				<button class="wc wc-close" id="btnClose" aria-label="关闭"><svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>
+				<button class="wc wc-min" id="btnMinimize" aria-label="最小化" data-i18n-aria="shell.minimize"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>
+				<button class="wc wc-max" id="btnMaximize" aria-label="最大化" data-i18n-aria="shell.maximize"><svg viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" rx="1"/></svg></button>
+				<button class="wc wc-close" id="btnClose" aria-label="关闭" data-i18n-aria="shell.close"><svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>
 			</div>
 		</div>
 		<h1 id="workspaceTitle" class="visually-hidden" data-i18n="nav.home">开始游戏</h1>
@@ -81,25 +81,25 @@
 	<!-- ============ 主区：236px 实例栏 + 内容面板 ============ -->
 	<div class="main-row app" id="appShell">
 		<aside class="sidebar pg-side" id="sidebar">
-			<div class="pg-sec-label">实例<span class="n" id="sidebarInstCount">0</span></div>
-			<label class="search pg-side-search"><span aria-hidden="true">⌕</span><input id="sidebarInstSearch" type="search" placeholder="搜索实例名" aria-label="搜索实例"></label>
-			<div class="seg pg-side-seg" id="sidebarInstSeg" role="group" aria-label="加载器筛选">
-				<button type="button" aria-pressed="true" data-inst-loader="all">全部</button>
+			<div class="pg-sec-label"><span data-i18n="sidebar.instances">实例</span><span class="n" id="sidebarInstCount">0</span></div>
+			<label class="search pg-side-search"><span aria-hidden="true">⌕</span><input id="sidebarInstSearch" type="search" placeholder="搜索实例名" aria-label="搜索实例" data-i18n-ph="sidebar.searchPh" data-i18n-aria="sidebar.searchAria"></label>
+			<div class="seg pg-side-seg" id="sidebarInstSeg" role="group" aria-label="加载器筛选" data-i18n-aria="sidebar.loaderFilter">
+				<button type="button" aria-pressed="true" data-inst-loader="all" data-i18n="sidebar.all">全部</button>
 				<button type="button" aria-pressed="false" data-inst-loader="fabric">Fabric</button>
 				<button type="button" aria-pressed="false" data-inst-loader="forge">Forge</button>
 				<button type="button" aria-pressed="false" data-inst-loader="neoforge">NeoForge</button>
 				<button type="button" aria-pressed="false" data-inst-loader="quilt">Quilt</button>
-				<button type="button" aria-pressed="false" data-inst-loader="vanilla">原版</button>
+<button type="button" aria-pressed="false" data-inst-loader="vanilla" data-i18n="sidebar.vanilla">原版</button>
 			</div>
-			<div class="pg-instances" id="sidebarInstList" role="listbox" aria-label="实例列表"></div>
-			<button class="btn sm ghost pg-add-inst rail-add" id="btnSidebarAdd" type="button">+ <span>添加实例</span></button>
+			<div class="pg-instances" id="sidebarInstList" role="listbox" aria-label="实例列表" data-i18n-aria="sidebar.instancesList"></div>
+			<button class="btn sm ghost pg-add-inst rail-add" id="btnSidebarAdd" type="button">+ <span data-i18n="sidebar.addInstance">添加实例</span></button>
 			<div class="sidebar-footer rail-foot">
 				<div class="rail-foot-row"><span data-i18n="brand.subtitle">松光启动器</span><strong id="shellVersion">PINEGLOW</strong></div>
-				<div class="rail-foot-row"><span id="crumbInst">实例工作台</span><strong id="crumbEnv">Pineglow</strong></div>
-				<div class="lang-switch" role="group" aria-label="Language"><button id="btnLangZh" type="button" aria-pressed="true">中文</button><button id="btnLangEn" type="button" aria-pressed="false">EN</button></div>
+				<div class="rail-foot-row"><span id="crumbInst" data-i18n="nav.installations">实例工作台</span><strong id="crumbEnv">Pineglow</strong></div>
+				<div class="lang-switch" role="group" aria-label="Language" data-i18n-aria="shell.language"><button id="btnLangZh" type="button" aria-pressed="true">中文</button><button id="btnLangEn" type="button" aria-pressed="false">EN</button></div>
 			</div>
 		</aside>
-		<div class="splitter" id="sidebarSplitter" role="separator" aria-orientation="vertical" aria-label="调整侧栏宽度 / Resize sidebar" tabindex="0"></div>
+		<div class="splitter" id="sidebarSplitter" role="separator" aria-orientation="vertical" aria-label="调整侧栏宽度 / Resize sidebar" data-i18n-aria="sidebar.resize" tabindex="0"></div>
 
 		<!-- 内容面板 -->
 		<main class="workspace-main pg-main">

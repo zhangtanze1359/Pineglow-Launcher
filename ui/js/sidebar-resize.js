@@ -19,6 +19,10 @@
 	function setWidth(n, persist) {
 		var w = clamp(n);
 		root.style.setProperty('--side-w', w + 'px');
+		splitter.setAttribute('aria-valuemin', String(MIN));
+		splitter.setAttribute('aria-valuemax', String(MAX));
+		splitter.setAttribute('aria-valuenow', String(w));
+		splitter.setAttribute('aria-valuetext', w + 'px');
 		if (persist) {
 			try { window.localStorage.setItem(KEY, String(w)); } catch (e) { }
 		}
@@ -30,6 +34,9 @@
 
 	function sync() { splitter.hidden = narrow(); }
 	sync();
+	splitter.setAttribute('aria-valuemin', String(MIN));
+	splitter.setAttribute('aria-valuemax', String(MAX));
+	splitter.setAttribute('aria-valuenow', String(clamp(sidebarWidth())));
 	window.addEventListener('resize', sync);
 
 	var dragging = false;

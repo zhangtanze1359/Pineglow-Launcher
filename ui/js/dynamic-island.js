@@ -760,7 +760,10 @@
 				<button type="button" class="pg-island-pill" aria-expanded="false" aria-label="${esc(t('island.ariaLabel'))}"></button>
 				<div class="pg-island-panel" hidden></div>
 			</aside>`;
-			root.document.body.appendChild(host);
+			/* L-02：优先挂到顶栏独立岛槽，避免 fixed 居中悬浮压住 7 项导航文字。 */
+			const slot = root.document.getElementById('islandSlot');
+			if (slot && typeof slot.appendChild === 'function') slot.appendChild(host);
+			else root.document.body.appendChild(host);
 
 			const island = host.querySelector('.pg-island');
 			if (island) {

@@ -2704,6 +2704,12 @@ SG.applyStaticI18n = function (root) {
 	(root || document).querySelectorAll('[data-i18n-ph]').forEach(el => {
 		el.setAttribute('placeholder', t(el.getAttribute('data-i18n-ph')));
 	});
+	(root || document).querySelectorAll('[data-i18n-aria]').forEach(el => {
+		el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria')));
+	});
+	(root || document).querySelectorAll('[data-i18n-title]').forEach(el => {
+		el.setAttribute('title', t(el.getAttribute('data-i18n-title')));
+	});
 };
 
 /* ---------------- T-15 / 批次 B：下载与资源页新增文案 ---------------- */
@@ -2783,6 +2789,60 @@ Object.assign(DICT.en, {
 	'set.accountSection': 'Account',
 	'news.viewDetails': 'View details',
 	'news.emptyDesc': 'No official updates to show right now. Try refreshing later.',
+});
+
+/* #18 / T-105 P1-4：外壳与侧栏静态文案、aria-label、title、placeholder 双语词条 */
+Object.assign(DICT.zh, {
+	'shell.navAria': '主导航',
+	'shell.collapseSidebar': '折叠侧边栏',
+	'shell.soundOff': '音效：关',
+	'shell.soundOn': '音效：开',
+	'shell.recoverArea': '恢复区',
+	'shell.openDir': '打开目录',
+	'shell.account': '账户',
+	'shell.minimize': '最小化',
+	'shell.maximize': '最大化',
+	'shell.close': '关闭',
+	'shell.language': '语言',
+	'sidebar.instances': '实例',
+	'sidebar.searchPh': '搜索实例名',
+	'sidebar.searchAria': '搜索实例',
+	'sidebar.loaderFilter': '加载器筛选',
+	'sidebar.all': '全部',
+	'sidebar.vanilla': '原版',
+	'sidebar.instancesList': '实例列表',
+	'sidebar.addInstance': '添加实例',
+	'sidebar.empty': '还没有实例，先添加一个',
+	'sidebar.noMatch': '没有匹配的实例',
+	'sidebar.loadFailed': '无法读取实例',
+	'sidebar.openFolderFailed': '打开目录失败',
+	'sidebar.resize': '调整侧栏宽度',
+});
+Object.assign(DICT.en, {
+	'shell.navAria': 'Main navigation',
+	'shell.collapseSidebar': 'Collapse sidebar',
+	'shell.soundOff': 'Sound: off',
+	'shell.soundOn': 'Sound: on',
+	'shell.recoverArea': 'Recovery area',
+	'shell.openDir': 'Open folder',
+	'shell.account': 'Account',
+	'shell.minimize': 'Minimize',
+	'shell.maximize': 'Maximize',
+	'shell.close': 'Close',
+	'shell.language': 'Language',
+	'sidebar.instances': 'Instances',
+	'sidebar.searchPh': 'Search instances',
+	'sidebar.searchAria': 'Search instances',
+	'sidebar.loaderFilter': 'Filter by loader',
+	'sidebar.all': 'All',
+	'sidebar.vanilla': 'Vanilla',
+	'sidebar.instancesList': 'Instance list',
+	'sidebar.addInstance': 'Add instance',
+	'sidebar.empty': 'No instances yet — add one first',
+	'sidebar.noMatch': 'No matching instances',
+	'sidebar.loadFailed': 'Could not load instances',
+	'sidebar.openFolderFailed': 'Failed to open folder',
+	'sidebar.resize': 'Resize sidebar',
 });
 
 })();

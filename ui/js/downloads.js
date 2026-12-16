@@ -865,11 +865,12 @@ const DL_TASKS_POLL_MS = 2000;
 let dlTasksTimer = null;
 let dlTasksPollBusy = false;
 let dlLastActiveCount = 0;
+let dlTasksVisHandler = null;
 
 function startTasksPoller(view) {
 	stopTasksPoller();
 	dlLastActiveCount = -1;
-	dlTasksTimer = setInterval(async () => {
+	const tick = async () => {
 		if (dlTasksPollBusy || _currentView() !== 'downloads') return;
 		dlTasksPollBusy = true;
 		try {
@@ -885,12 +886,30 @@ function startTasksPoller(view) {
 			dlLastActiveCount = active;
 		} catch (e) { /* 下次轮询再试 */ }
 		finally { dlTasksPollBusy = false; }
-	}, DL_TASKS_POLL_MS);
-	if (dlTasksTimer && typeof dlTasksTimer.unref === 'function') dlTasksTimer.unref();
+	};
+	const ensureTimer = () => {
+		if (dlTasksTimer !== null || (root.document && root.document.hidden)) return;
+		dlTasksTimer = setInterval(tick, DL_TASKS_POLL_MS);
+		if (dlTasksTimer && typeof dlTasksTimer.unref === 'function') dlTasksTimer.unref();
+	};
+	ensureTimer();
+	if (root.document && typeof root.document.addEventListener === 'function') {
+		dlTasksVisHandler = () => {
+			if (!root.document) return;
+			if (root.document.hidden) {
+				if (dlTasksTimer !== null) { clearInterval(dlTasksTimer); dlTasksTimer = null; }
+			} else ensureTimer();
+		};
+		root.document.addEventListener('visibilitychange', dlTasksVisHandler);
+	}
 }
 
 function stopTasksPoller() {
 	if (dlTasksTimer) { clearInterval(dlTasksTimer); dlTasksTimer = null; }
+	if (dlTasksVisHandler && root.document && typeof root.document.removeEventListener === 'function') {
+		root.document.removeEventListener('visibilitychange', dlTasksVisHandler);
+	}
+	dlTasksVisHandler = null;
 }
 
 function dlEmptyStateHtml(opts) {
@@ -1483,6 +1502,7 @@ const DL_PILL_ACTIVE_MS = 3000;
 const DL_PILL_IDLE_MS = 20000;
 let _goTo = () => {};
 let dlPillTimer = null;
+let dlPillVisHandler = null;
 let dlPillStarted = false;
 let dlPillBusy = false;
 let dlPillHideTimer = null;
@@ -1620,6 +1640,8 @@ function renderPill(tasks) {
 function schedulePill(delay) {
 	if (!root.document) return;
 	if (dlPillTimer) clearTimeout(dlPillTimer);
+	dlPillTimer = null;
+	if (root.document.hidden) return;
 	dlPillTimer = setTimeout(pillTick, delay);
 	if (dlPillTimer && typeof dlPillTimer.unref === 'function') dlPillTimer.unref();
 }
@@ -1627,7 +1649,7 @@ function schedulePill(delay) {
 async function pillTick() {
 	dlPillTimer = null;
 	if (!root.document) return;
-	if (dlPillBusy || document.hidden) { schedulePill(DL_PILL_ACTIVE_MS); return; }
+	if (dlPillBusy || root.document.hidden) return;
 	if (_currentView() === 'downloads') { hidePill(); schedulePill(DL_PILL_ACTIVE_MS); return; }
 	dlPillBusy = true;
 	let active = 0;
@@ -1643,6 +1665,15 @@ function startPillPoller() {
 	if (!root.document || dlPillStarted) return;
 	dlPillStarted = true;
 	ensurePill();
+	if (typeof root.document.addEventListener === 'function') {
+		dlPillVisHandler = () => {
+			if (!root.document) return;
+			if (root.document.hidden) {
+				if (dlPillTimer) { clearTimeout(dlPillTimer); dlPillTimer = null; }
+			} else if (!dlPillTimer && !dlPillBusy) schedulePill(0);
+		};
+		root.document.addEventListener('visibilitychange', dlPillVisHandler);
+	}
 	schedulePill(1500);
 }
 

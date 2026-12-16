@@ -6211,3 +6211,13 @@ html[data-pg-theme-bg="true"] .win::after {
 .pt-rank-track{height:4px;}
 .pt-sessions-more{margin-top:4px;}
 .pt-sessions-more .ui-button{height:26px;}
+
+/* L-02 (#18)：灵动岛进入顶栏独立槽位；收起不压导航，展开/钉住浮到顶栏下方。 */
+.title-bar.pg-topbar #islandSlot{display:flex;align-items:center;justify-content:center;min-width:0;height:100%;pointer-events:none;}
+.title-bar.pg-topbar #islandSlot .pg-island-host{position:relative;top:auto;left:auto;transform:none;z-index:auto;width:100%;max-width:100%;min-width:0;justify-content:center;}
+.title-bar.pg-topbar #islandSlot .pg-island{max-width:100%;}
+.title-bar.pg-topbar #islandSlot .pg-island-host.is-expanded,.title-bar.pg-topbar #islandSlot .pg-island-host.is-pinned{position:fixed;top:60px;left:50%;transform:translateX(-50%);width:min(384px,calc(100vw - 32px));max-width:384px;z-index:var(--z-island-pinned);}
+/* #18 返工：EN 文案更长，1440px 下收紧顶栏导航（中文布局不变） */
+html[lang="en"] .title-bar .nav-pills{gap:1px;padding:2px;}
+html[lang="en"] .title-bar .nav-pills .nav-item{padding:0 5px;gap:4px;font-size:11px;}
+html[lang="en"] .title-bar .nav-pills .nav-ico,html[lang="en"] .title-bar .nav-pills .nav-ico svg{width:14px;height:14px;}

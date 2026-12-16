@@ -11,11 +11,11 @@ const PALETTE = [
 let instances = [];
 let query = '';
 let loaderFilter = 'all';
-let timer = null;
 
 function esc(s) {
 	return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
+function t(key, vars) { return typeof SG.t === 'function' ? SG.t(key, vars) : key; }
 
 function loaderKey(v) {
 	const s = String(v || 'Vanilla').toLowerCase();
@@ -47,11 +47,11 @@ function render() {
 	const count = document.getElementById('sidebarInstCount');
 	if (count) count.textContent = String(instances.length);
 	if (!instances.length) {
-		host.innerHTML = '<div class="pg-empty">' + esc('还没有实例，先添加一个') + '</div>';
+		host.innerHTML = '<div class="pg-empty">' + esc(t('sidebar.empty')) + '</div>';
 		return;
 	}
 	if (!list.length) {
-		host.innerHTML = '<div class="pg-empty">' + esc('没有匹配的实例') + '</div>';
+		host.innerHTML = '<div class="pg-empty">' + esc(t('sidebar.noMatch')) + '</div>';
 		return;
 	}
 	host.innerHTML = list.map((inst, i) => {
@@ -59,7 +59,7 @@ function render() {
 		const isSel = inst.id === selected;
 		const inspectLabel = (typeof SG.t === 'function' ? SG.t('inspector.open', { name: inst.name }) : '实例速览') || '实例速览';
 		const icon = SG.icons && typeof SG.icons.svg === 'function' ? SG.icons.svg('search', { size: 14 }) : '';
-		return `<div class="side-inst-row"><button class="inst" type="button" role="option" data-inst-id="${esc(inst.id)}" aria-selected="${isSel}">
+		return `<div class="side-inst-row"><button class="inst" type="button" role="option" id="sidebarInst-${esc(inst.id)}" data-inst-id="${esc(inst.id)}" aria-selected="${isSel}">
 			<div class="avatar" style="background:linear-gradient(145deg,${color[0]},${color[1]})">${esc(initialOf(inst))}</div>
 			<div class="pg-inst-text"><b>${esc(inst.name)}</b><small>${esc(inst.version || '—')} · <span class="pv">${esc(inst.loader || 'Vanilla')}</span></small></div>
 			<span class="dot${isSel ? ' run' : ''}" aria-hidden="true"></span>
@@ -81,15 +81,38 @@ function render() {
 }
 
 async function load() {
-	if (!SG.api || typeof SG.api.getState !== 'function') return;
 	try {
-		const state = await SG.api.getState();
+		let state = null;
+		if (typeof SG.loadState === 'function') state = await SG.loadState(false);
+		else if (SG.api && typeof SG.api.getState === 'function') state = await SG.api.getState();
+		else return;
 		instances = (state && state.instances) || [];
 		render();
 	} catch (e) {
 		const host = document.getElementById('sidebarInstList');
-		if (host) host.innerHTML = '<div class="pg-empty">无法读取实例</div>';
+		if (host) host.innerHTML = '<div class="pg-empty">' + esc(t('sidebar.loadFailed')) + '</div>';
 	}
+}
+
+function setInstances(list) {
+	instances = Array.isArray(list) ? list.slice() : [];
+	render();
+}
+
+function onListKeydown(e) {
+	if (!e || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+	const host = e.currentTarget;
+	const btns = [...host.querySelectorAll('[data-inst-id]')];
+	if (!btns.length) return;
+	e.preventDefault();
+	const cur = btns.indexOf(document.activeElement);
+	let next;
+	if (e.key === 'Home') next = 0;
+	else if (e.key === 'End') next = btns.length - 1;
+	else if (cur < 0) next = e.key === 'ArrowDown' ? 0 : btns.length - 1;
+	else next = e.key === 'ArrowDown' ? (cur + 1) % btns.length : (cur - 1 + btns.length) % btns.length;
+	host.setAttribute('aria-activedescendant', btns[next].id || '');
+	if (typeof btns[next].focus === 'function') btns[next].focus();
 }
 
 function wire() {
@@ -106,6 +129,8 @@ function wire() {
 		loaderFilter = btn.dataset.instLoader || 'all';
 		render();
 	});
+	const listHost = document.getElementById('sidebarInstList');
+	if (listHost) listHost.addEventListener('keydown', onListKeydown);
 	document.getElementById('btnSidebarAdd')?.addEventListener('click', () => {
 		if (SG.openNewInstance) SG.openNewInstance();
 	});
@@ -130,8 +155,7 @@ function wire() {
 	if (sound) sound.addEventListener('click', () => {
 		const on = sound.getAttribute('aria-pressed') !== 'true';
 		sound.setAttribute('aria-pressed', String(on));
-		const label = on ? '音效：开' : '音效：关';
-		sound.setAttribute('aria-pressed', String(on));
+		const label = t(on ? 'shell.soundOn' : 'shell.soundOff');
 		sound.setAttribute('aria-label', label);
 		sound.setAttribute('title', label);
 	});
@@ -144,17 +168,11 @@ function wire() {
 		const id = selectedId();
 		if (!id || !SG.api || typeof SG.api.openInstanceDirectory !== 'function') return;
 		try { await SG.api.openInstanceDirectory(id); }
-		catch (e) { if (SG.toast) SG.toast('打开目录失败'); }
+		catch (e) { if (SG.toast) SG.toast(t('sidebar.openFolderFailed')); }
 	});
-
-	window.addEventListener('focus', load);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
-	timer = setInterval(() => {
-		if (!document.hidden) load();
-	}, 8000);
 }
 
-SG.sidebarInstances = { render, load };
+SG.sidebarInstances = { render, load, setInstances };
 
 if (document.readyState === 'loading') {
 	document.addEventListener('DOMContentLoaded', () => { wire(); load(); });

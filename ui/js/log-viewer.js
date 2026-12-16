@@ -258,6 +258,7 @@ function open(options) {
 
 	let reqSeq = 0;
 	let autoTimer = null;
+	let autoVisHandler = null;
 	let queryTimer = null;
 	let disposed = false;
 
@@ -280,6 +281,10 @@ function open(options) {
 	const cleanup = () => {
 		disposed = true;
 		stopAutoTail();
+		if (autoVisHandler && root.document && typeof root.document.removeEventListener === 'function') {
+			root.document.removeEventListener('visibilitychange', autoVisHandler);
+		}
+		autoVisHandler = null;
 		if (queryTimer !== null) {
 			clearTimeout(queryTimer);
 			queryTimer = null;
@@ -470,6 +475,25 @@ function open(options) {
 	const refreshBtn = host.querySelector('#logViewerRefresh');
 	if (refreshBtn) refreshBtn.onclick = () => void fetchTail(false);
 
+	const startAutoTimer = () => {
+		if (autoTimer !== null || disposed || !state.autoTail) return;
+		if (root.document && root.document.hidden) return;
+		autoTimer = setInterval(() => {
+			if (!isAlive()) { cleanup(); return; }
+			if (root.document && root.document.hidden) return;
+			void fetchTail(true);
+		}, AUTO_TAIL_MS);
+		if (autoTimer && typeof autoTimer.unref === 'function') autoTimer.unref();
+	};
+	const onAutoVisibility = () => {
+		if (!root.document || !state.autoTail || disposed) return;
+		if (root.document.hidden) {
+			if (autoTimer !== null) { clearInterval(autoTimer); autoTimer = null; }
+		} else {
+			startAutoTimer();
+			void fetchTail(true);
+		}
+	};
 	const autoBtn = host.querySelector('#logViewerAutoTail');
 	if (autoBtn) autoBtn.onclick = () => {
 		if (state.autoTail) {
@@ -478,11 +502,11 @@ function open(options) {
 			state.autoTail = true;
 			autoBtn.setAttribute('aria-pressed', 'true');
 			autoBtn.textContent = t('logs.autoTailOn');
-			autoTimer = setInterval(() => {
-				if (!isAlive()) { cleanup(); return; }
-				void fetchTail(true);
-			}, AUTO_TAIL_MS);
-			if (autoTimer && typeof autoTimer.unref === 'function') autoTimer.unref();
+			startAutoTimer();
+			if (!autoVisHandler && root.document && typeof root.document.addEventListener === 'function') {
+				autoVisHandler = onAutoVisibility;
+				root.document.addEventListener('visibilitychange', autoVisHandler);
+			}
 			void fetchTail(true);
 		}
 	};

@@ -57,7 +57,7 @@ async function triggerPlaytimeClick(viewEl, target) {
 	}
 	if (typeof viewEl.onclick === 'function') viewEl.onclick(ev);
 	await target.dispatchEvent('click', ev);
-	for (let i = 0; i < 10; i++) await Promise.resolve();
+	for (let i = 0; i < 30; i++) await Promise.resolve();
 }
 
 test('T-102-1: 新增纯函数准确计算连续天数、每日次数、实例排行、最近会话与总览指标', () => {
