@@ -17,6 +17,7 @@
 # 精确纳入（类别 F/J），CI 才能在干净检出上真正跑到它们。
 node scripts/tests/goal-validation.test.cjs
 node scripts/tests/ui-live-cdp.test.cjs
+node scripts/tests/ui-interactions-live.test.cjs
 node scripts/tests/ui-resource-closure.test.cjs
 node scripts/tests/css-token-contract.test.cjs
 node scripts/tests/gates-contract.test.cjs
