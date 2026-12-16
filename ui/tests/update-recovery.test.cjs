@@ -32,7 +32,7 @@ const API_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'api-mock.js'), 'utf8
    ★ settings.js 放前面：有几处 indexOf 取首次出现。 */
 const LAUNCHER_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'settings.js'), 'utf8')
 	+ '\n/* ---- ui/js/launcher.js ---- */\n'
-	+ ['modal-host.js','diagnostics.js','mods-packs.js','launcher.js'].map(f => fs.readFileSync(path.join(ROOT, 'ui', 'js', f), 'utf8')).join('\n');
+	+ ['modal-host.js','diagnostics.js','mods-packs.js','views-launch.js','launcher.js'].map(f => fs.readFileSync(path.join(ROOT, 'ui', 'js', f), 'utf8')).join('\n');
 
 function makeStubBrowser(opts) {
 	opts = opts || {};

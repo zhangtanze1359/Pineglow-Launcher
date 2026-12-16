@@ -41,7 +41,7 @@ test('首页清单与侧栏七项导航：HTML 接线与脚本顺序', () => {
 });
 
 test('首次安装顺序：先下载、再创建配置、最后启动', () => {
-	const src = read('ui/js/launcher.js');
+	const src = read('ui/js/views-launch.js');
 	const start = src.indexOf('async function startOnboardingInstall');
 	const end = src.indexOf('async function renderHome', start);
 	assert.ok(start > 0 && end > start, '必须存在 startOnboardingInstall');
@@ -87,7 +87,7 @@ test('Mod 更新弹窗：逐项勾选 + 变更日志', () => {
 });
 
 test('渲染器冲突：预检动作与崩溃处理入口', () => {
-	const src = read('ui/js/launcher.js');
+	const src = read('ui/js/views-launch.js');
 	assert.match(src, /disable-vulkanmod/, '预检必须能一键禁用 VulkanMod');
 	assert.match(src, /function openCrashActions/, '异常退出提示必须能打开处理弹窗');
 	assert.match(src, /launch\.crashRepair/, '崩溃弹窗要有重新下载运行文件');

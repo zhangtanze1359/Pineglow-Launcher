@@ -44,7 +44,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const LAUNCHER_JS = ['modal-host.js','diagnostics.js','mods-packs.js','launcher.js'].map(f => fs.readFileSync(path.join(ROOT, 'ui', 'js', f), 'utf8')).join('\n');
+const LAUNCHER_JS = ['modal-host.js','diagnostics.js','mods-packs.js','views-launch.js','launcher.js'].map(f => fs.readFileSync(path.join(ROOT, 'ui', 'js', f), 'utf8')).join('\n');
 const NEWS_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'news.js'), 'utf8');
 const DOWNLOADS_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'downloads.js'), 'utf8');
 const ICONS_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'icons.js'), 'utf8');
@@ -96,10 +96,19 @@ function launchHarness(check) {
 		t: k => k, esc: s => String(s), toast() {}, openModal(html) { host.innerHTML = html; }, closeModal() {}, console,
 		setTimeout, clearTimeout, setInterval, clearInterval };
 	vm.createContext(ctx);
-	const start = LAUNCHER_JS.indexOf('let launchInFlight = false;');
-	const end = LAUNCHER_JS.indexOf('/* ---------------- Play 页', start);
-	assert(start > 0 && end > start);
-	vm.runInContext(LAUNCHER_JS.slice(start, end), ctx);
+	ctx.window = ctx;
+	vm.createContext(ctx);
+	const moduleSrc = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'views-launch.js'), 'utf8');
+	vm.runInContext(moduleSrc, ctx, { filename: 'views-launch.js' });
+	ctx.SG.launchLifecycle.wire({
+		t: ctx.t, esc: ctx.esc, toast: ctx.toast, openModal: ctx.openModal, closeModal: ctx.closeModal,
+		registerModalAborter: () => {}, openAiDiagnose: () => {}, sendNative: () => {}, NATIVE_SHELL: false,
+		loadState: async () => {}, loadAccounts: async () => {}, refreshSidebarAccount: () => {},
+		openAccountSwitcherSafe: () => {}, isUsablePlayerName: () => true,
+		getState: () => ctx.STATE, getSelectedInstanceId: () => 'i1', getAccounts: () => [],
+		getCurrentView: () => 'installations',
+	});
+	ctx.doLaunch = ctx.SG.launchLifecycle.doLaunch;
 	return { ctx, host, calls, document };
 }
 

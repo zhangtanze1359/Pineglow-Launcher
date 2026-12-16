@@ -13,6 +13,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const JS_DIR = path.join(ROOT, 'ui', 'js');
@@ -90,9 +91,20 @@ test('P16-3: 全局命名空间与 launcher 同名包装保留，预览=应用�
 	assert.ok(mods.includes('openModManager') && mods.includes('openPackManager'));
 });
 
+function pureLf(file) {
+	const raw = read(file);
+	if (!raw.includes('\r')) return true;
+	// Windows core.autocrlf 干净检出可能把已提交的 LF blob 写成 CRLF；
+	// 仅当文件无未提交改动且 HEAD blob 为纯 LF 时接受，未提交的 CRLF 一律判红。
+	try {
+		const dirty = execFileSync('git', ['status', '--porcelain', '--', file], { cwd: ROOT, encoding: 'utf8' }).trim();
+		if (dirty) return false;
+		const blob = execFileSync('git', ['show', 'HEAD:' + file], { cwd: ROOT, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
+		return !blob.includes('\r');
+	} catch (e) { return false; }
+}
 test('P16-4: launcher 与新模块均为纯 LF，无整文件换行风险', () => {
 	for (const file of ['ui/js/launcher.js', ...NEW_MODULES.map(f => `ui/js/${f}`)]) {
-		const s = read(file);
-		assert.ok(!s.includes('\r'), `${file} 不得含 CR/CRLF（须纯 LF）`);
+		assert.ok(pureLf(file), `${file} 不得含 CR/CRLF（须纯 LF；未提交 CRLF 或 HEAD blob 含 CR 均判红）`);
 	}
 });

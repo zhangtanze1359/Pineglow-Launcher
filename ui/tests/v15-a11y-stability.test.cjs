@@ -16,7 +16,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const HTML = read('ui/index.html');
 const CSS = read('ui/css/visual-overlay.css').replace(/\r\n/g, '\n');
-const LAUNCHER = ['modal-host.js', 'diagnostics.js', 'mods-packs.js', 'launcher.js'].map(f => read('ui/js/' + f)).join('\n');
+const LAUNCHER = ['modal-host.js', 'diagnostics.js', 'mods-packs.js', 'views-launch.js', 'launcher.js'].map(f => read('ui/js/' + f)).join('\n');
 const SETTINGS = read('ui/js/settings.js');
 const DOWNLOADS = read('ui/js/downloads.js');
 const I18N = read('ui/js/i18n.js');

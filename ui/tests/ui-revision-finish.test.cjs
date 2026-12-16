@@ -18,7 +18,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const LAUNCHER = ['modal-host.js','diagnostics.js','mods-packs.js','launcher.js'].map(f => fs.readFileSync(path.join(ROOT, 'ui', 'js', f), 'utf8')).join('\n');
+const LAUNCHER = ['modal-host.js','diagnostics.js','mods-packs.js','views-launch.js','launcher.js'].map(f => fs.readFileSync(path.join(ROOT, 'ui', 'js', f), 'utf8')).join('\n');
 const SIDEBAR = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'sidebar-instances.js'), 'utf8');
 const ISET = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'instance-settings.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'ui', 'css', 'redesign.css'), 'utf8');

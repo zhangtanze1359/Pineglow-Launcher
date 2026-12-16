@@ -49,7 +49,7 @@ test('T-71-1: ui/js/icons.js 具备 ISC 许可声明、覆盖审计清单全部 
 });
 
 test('T-71-2: launcher.js / downloads.js / skins.js 已消除重复 uiIcon 路径表，统一委托 SG.icons', () => {
-	const launcher = ['modal-host.js','diagnostics.js','mods-packs.js','launcher.js'].map(f => fs.readFileSync(path.join(JS_DIR, f), 'utf8')).join('\n');
+	const launcher = ['modal-host.js','diagnostics.js','mods-packs.js','views-launch.js','launcher.js'].map(f => fs.readFileSync(path.join(JS_DIR, f), 'utf8')).join('\n');
 	const downloads = fs.readFileSync(path.join(JS_DIR, 'downloads.js'), 'utf8');
 	const skins = fs.readFileSync(path.join(JS_DIR, 'skins.js'), 'utf8');
 
@@ -68,7 +68,8 @@ test('T-71-3: 禁止在 ui/js/ 新增裸 <svg>（领域插画白名单与历史�
 		'icons.js': 1,
 		'skin-visuals.js': 2,
 		'settings.js': 1,
-		'launcher.js': 5,
+		'launcher.js': 0,
+		'views-launch.js': 2, // P1-6 第二阶段：存档/服务器视图的两处既有内联 svg 随代码搬移（总数由 5 降为 2，未新增）
 		'skins.js': 2,
 		'playtime.js': 2,
 		'content.js': 1,

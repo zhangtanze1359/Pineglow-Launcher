@@ -16,7 +16,7 @@ const HTML = fs.readFileSync(path.join(ROOT, 'ui/index.html'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'ui/css/visual-overlay.css'), 'utf8');
 const PLAY = fs.readFileSync(path.join(ROOT, 'ui/js/playtime.js'), 'utf8');
 const SKINS = fs.readFileSync(path.join(ROOT, 'ui/js/skins.js'), 'utf8');
-const LAUNCHER = ['modal-host.js','diagnostics.js','mods-packs.js','launcher.js'].map(f => fs.readFileSync(path.join(ROOT, 'ui/js', f), 'utf8')).join('\n');
+const LAUNCHER = ['modal-host.js','diagnostics.js','mods-packs.js','views-launch.js','launcher.js'].map(f => fs.readFileSync(path.join(ROOT, 'ui/js', f), 'utf8')).join('\n');
 const I18N = fs.readFileSync(path.join(ROOT, 'ui/js/i18n.js'), 'utf8');
 const FMAP = fs.readFileSync(path.join(ROOT, 'docs/feature-map.md'), 'utf8');
 

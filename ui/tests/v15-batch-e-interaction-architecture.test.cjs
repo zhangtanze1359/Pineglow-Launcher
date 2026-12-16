@@ -14,7 +14,7 @@ const { liveLauncher, flush } = require('./helpers/live-launcher.cjs');
 const ROOT = path.resolve(__dirname, '..', '..');
 const HTML = fs.readFileSync(path.join(ROOT, 'ui/index.html'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'ui/css/visual-overlay.css'), 'utf8');
-const LAUNCHER = ['modal-host.js','diagnostics.js','mods-packs.js','launcher.js'].map(f => fs.readFileSync(path.join(ROOT, 'ui/js', f), 'utf8')).join('\n');
+const LAUNCHER = ['modal-host.js','diagnostics.js','mods-packs.js','views-launch.js','launcher.js'].map(f => fs.readFileSync(path.join(ROOT, 'ui/js', f), 'utf8')).join('\n');
 const SIDEBAR = fs.readFileSync(path.join(ROOT, 'ui/js/sidebar-instances.js'), 'utf8');
 const SIDEBAR_RESIZE = fs.readFileSync(path.join(ROOT, 'ui/js/sidebar-resize.js'), 'utf8');
 const DOWNLOADS = fs.readFileSync(path.join(ROOT, 'ui/js/downloads.js'), 'utf8');

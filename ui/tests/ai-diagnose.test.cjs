@@ -22,7 +22,7 @@ const API_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'api-mock.js'), 'utf8
 	fs.readFileSync(path.join(ROOT, 'ui', 'js', 'api.js'), 'utf8');
 /* ⑦：mock 数据/实现在 api-mock.js 里，必须先于 api.js 求值；该文件以换行结尾，直接拼接即安全。 */
 const I18N_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'i18n.js'), 'utf8');
-const LAUNCHER_JS = ['modal-host.js','diagnostics.js','mods-packs.js','launcher.js'].map(f => fs.readFileSync(path.join(ROOT, 'ui', 'js', f), 'utf8')).join('\n');
+const LAUNCHER_JS = ['modal-host.js','diagnostics.js','mods-packs.js','views-launch.js','launcher.js'].map(f => fs.readFileSync(path.join(ROOT, 'ui', 'js', f), 'utf8')).join('\n');
 const NEWS_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'news.js'), 'utf8');
 const DOWNLOADS_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'downloads.js'), 'utf8');
 const ICONS_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'icons.js'), 'utf8');
@@ -430,7 +430,7 @@ test('Gate R1 RED: Provider/Model must come from STATE.config, not "—"', async
 /* 务实做法：直接命中生产 launcher.js 源码，对路径关键行为做静态断言。
  * 当前 RED：closeModal 仅做 setTimeout 清理 host；abort 只出现在 cancelBtn 与 dCancelRequest。
  * GREEN 期望：closeModal、遮罩 dClose、unload 都必须 abort controller。 */
-const LAUNCHER_SRC_FOR_CANCEL = ['modal-host.js','diagnostics.js','mods-packs.js','launcher.js'].map(f => fs.readFileSync(path.resolve(__dirname, '../js', f), 'utf8')).join('\n');
+const LAUNCHER_SRC_FOR_CANCEL = ['modal-host.js','diagnostics.js','mods-packs.js','views-launch.js','launcher.js'].map(f => fs.readFileSync(path.resolve(__dirname, '../js', f), 'utf8')).join('\n');
 
 function countAbortUsages(src) {
 	const hasAbortInCloseModal = /function\s+closeModal\s*\([^)]*\)\s*\{[\s\S]{0,1500}?(controller\.abort|aborter\(\)|_modalAborters)/.test(src);
@@ -463,7 +463,7 @@ test('Gate V2 RED-D: cancelBtn.onclick already aborts (contract lock)', () => {
 
 /* ========== Gate V2 RED: 设置页不一致 ========== */
 test('Gate V2 RED-F: openAiEditor must validate custom baseUrl against allowlist on save', () => {
-	const src = ['modal-host.js','diagnostics.js','mods-packs.js','launcher.js'].map(f => fs.readFileSync(path.resolve(__dirname, '../js', f), 'utf8')).join('\n');
+	const src = ['modal-host.js','diagnostics.js','mods-packs.js','views-launch.js','launcher.js'].map(f => fs.readFileSync(path.resolve(__dirname, '../js', f), 'utf8')).join('\n');
 	// v2 RED 期望：openAiEditor 的保存逻辑必须校验 baseUrl 是否在 allowlist
 	const hasSaveValidate = /aiOk[\s\S]*?isFrontendEndpointAllowed/.test(src) || /saveAiProfile[\s\S]*?isFrontendEndpointAllowed/.test(src) || /openAiEditor[\s\S]*?isFrontendEndpointAllowed[\s\S]*?\(/.test(src);
 	// 标记/列表标签
@@ -473,7 +473,7 @@ test('Gate V2 RED-F: openAiEditor must validate custom baseUrl against allowlist
 
 /* ========== Gate V2 RED: 测试 hook 默认不可见 ========== */
 test('Gate V2 RED-G: launcher.js source must guard __aiDiagnostics with test flag', () => {
-	const src = ['modal-host.js','diagnostics.js','mods-packs.js','launcher.js'].map(f => fs.readFileSync(path.resolve(__dirname, '../js', f), 'utf8')).join('\n');
+	const src = ['modal-host.js','diagnostics.js','mods-packs.js','views-launch.js','launcher.js'].map(f => fs.readFileSync(path.resolve(__dirname, '../js', f), 'utf8')).join('\n');
 	const hasGuard = /window\.__TEST_DIAG__\s*===\s*true/.test(src);
 	const unconditional = /window\.__aiDiagnostics\s*=\s*\{/.test(src) && !/__TEST_DIAG__/.test(src.split('window.__aiDiagnostics = {')[0]);
 	assert.ok(hasGuard && !unconditional, 'RED: __aiDiagnostics must be guarded by __TEST_DIAG__ flag');
@@ -1511,7 +1511,7 @@ test('3C-1 R12: cancel-after-resolve race must NOT let late response overwrite U
 test('3C-1 L13: launcher.js must NOT use timer-driven fake stage progression (contract lock — currently passes)', () => {
 	// 当前实现已正确：等待文案"正在分析崩溃日志…"是单一静态句，不随时间变化。
 	// 本测试为契约锁，未来若引入 setTimeout/setInterval + stage/phase/elapsed 伪造后端阶段，应立即失败。
-	const src = ['modal-host.js','diagnostics.js','mods-packs.js','launcher.js'].map(f => fs.readFileSync(path.resolve(__dirname, '../js', f), 'utf8')).join('\n');
+	const src = ['modal-host.js','diagnostics.js','mods-packs.js','views-launch.js','launcher.js'].map(f => fs.readFileSync(path.resolve(__dirname, '../js', f), 'utf8')).join('\n');
 	const openAiStart = src.indexOf('async function openAiDiagnose');
 	const openAiEnd = src.indexOf('\nasync function ', openAiStart + 30);
 	const block = openAiEnd > openAiStart ? src.slice(openAiStart, openAiEnd) : src.slice(openAiStart);

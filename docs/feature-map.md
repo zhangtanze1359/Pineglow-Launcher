@@ -209,7 +209,7 @@
 | P1-1 / ST-01 / ST-02 / IA-04 / PF-11 | `launcher.js loadState`（`stateLoadPromise`/`stateLoadSeq`/保留用户选择）；`syncSidebarInstances/refreshInstanceSurfaces`；`sidebar-instances.js`（消费 `SG.loadState(false)`、`setInstances`、去掉 8s 轮询与 focus/visibility 重复请求）；`downloads.js` `dlTasksVisHandler/dlPillVisHandler`；`log-viewer.js` `autoVisHandler` | 并发/离页 loadState 合并为一次 `/api/state`（序号防迟到覆盖）；侧栏单一来源、事件驱动；复制/删除/加载器/注册/创建/导入/接管/onboarding/卡片切换/重试等实例面刷新统一为 `refreshInstanceSurfaces()`（当前可见页 + 侧栏 + 隐藏 installations 缓存）；下载任务 2s 轮询、胶囊定时器与日志自动 tail 在 `document.hidden` 时停表，visibilitychange 恢复；选中实例持久化按上文遗留处理 |
 | P1-3 / ST-06 / AX-02 / ST-07（本轮部分） | `launcher.js` modalKeyHandler + `modalDecisionCleanup/onDecisionKey/closeDecision`；`sidebar-instances.js onListKeydown` + `aria-activedescendant`；`sidebar-resize.js` aria-valuemin/max/now/text | 批量更新「选择要更新的项」嵌套决策层独立处理 Esc/Tab、关闭归还焦点，modalKeyHandler 检测到决策层不再越级关闭抽屉；侧栏 listbox 支持 ArrowUp/Down/Home/End 并同步 activedescendant；分隔条补全 aria 数值；ST-07 重点危险操作（实例删除双确认合并、复制、版本删除、存储清理、账号删除）应用内确认已由 lead 决定改列 #20 承接（Thread seq7 范围变更，记录在案；#18 不做） |
 | P1-4 / AX-01 | `ui/index.html` `data-i18n-aria/data-i18n-title`；`i18n.js applyStaticI18n` + 23 个 `shell.*/sidebar.*` 双语键；`sidebar-instances.js` 全部硬编码中文改 `SG.t` | 顶栏导航/窗口按钮/菜单/快速操作/音效/恢复区/打开目录/账户/侧栏搜索/筛选/列表/添加实例/语言切换/分隔条等补齐 aria-label/title/placeholder；原版筛选补 `sidebar.vanilla`；EN 下顶栏 7 项 `.nav-text` 完整可见、`.nav-pills` 不溢出（1440×900 实测）；`index.html` 外壳/侧栏静态中文（品牌名/语言名白名单除外）全带 data-i18n 的机械扫描 T18-7；`sidebar-instances.js` 无硬编码中文；EN 暗/浅截图 after/03、04 |
-| P1-6 / AR-01（阶段 1 完成，第二阶 ≤2,500 行待续） | `launcher.js`（5,570→4,000 行）状态/工具/实例动作编排；新模块 `ui/js/modal-host.js`（`SG.modalHub`：openModal/closeModal/appConfirm/焦点陷阱/registerModalAborter）、`ui/js/diagnostics.js`（`SG.diagnostics`：AI 预设与设置、错误码映射、openAiDiagnose、openRecoveryPanel、openModBisect、openDiagnoseHistory）、`ui/js/mods-packs.js`（`SG.modsPacks`：openInstallLoaderDialog/openModManager/openPackManager）；`ui/index.html` 三脚本在 launcher 前、`ui/tests/helpers/ui-script-order.cjs` SCRIPT_ORDER 同步；守卫 `ui/tests/p16-launcher-split.test.cjs` | 第一阶段按职责抽出 3 个低耦合模块（launcher 删除 1,662 行、模块合计 1,709 行（含文件头/包装）；非空壳/注释填充）；launcher 保留同名包装与底部 `__wire` 单向注入，`SG.*`/window 全局 API、事件与稳定选择器不变；模块纯 LF；详见 §17 |
+| P1-6 / AR-01（阶段 1+2 完成） | `launcher.js`（5,651→第一阶段 4,000→第二阶段 **2,368 行**）保留导航/状态/实例动作与菜单/命令面板编排；`modal-host.js`/`diagnostics.js`/`mods-packs.js`（#32）；`views-launch.js`（#33，三个逻辑命名空间：`viewsRender` onboarding/首页/installations 渲染与 UI 纯函数、`worldsServers` 存档/服务器、`launchLifecycle` 启动/Play/退出监视/自动备份 + `dispose`）；脚本顺序 modal-host→diagnostics→mods-packs→views-launch→launcher；守卫 `p16-launcher-split.test.cjs` + `p16-phase2-split.test.cjs` | 两阶段按职责搬出约 3,280 行（非空壳/注释填充）；`__wire` 单向注入，全局 API/事件/稳定选择器不变；第一阶段三模块 + 第二阶段三逻辑命名空间（单文件 `views-launch.js` 以满足 V1 入口脚本 ≤23，当前 23）；生命周期 `render/refresh` 经既有 goTo/invalidate 代际，`launchLifecycle.dispose` 清理退出监视/提示/Play 定时器；详见 §17（含基线行数更正 5,651） |
 | P0-1/P0-2/P0-3/P0-4 回归 | `v15-batch-a/b/c/d`、`ui-script-order`、`a11y-keyboard`、`goal-core-flow` 等 | #14–#17 已落地的子页签/筛选解耦、单次启动、三态、aria-current/active 同源保持；W-05（#28）已把默认路由/视图守卫同步到 installations 单一工作台 |
 | 测试 | `ui/tests/v15-batch-e-interaction-architecture.test.cjs`（已登记 inventory）；`launcher-v5` V5-9 按 loadState 合并语义更新；`playtime-revamp-t102` 异步等待微任务从 10 增至 30（断言不变） | T18-1 静态契约；T18-2 并发 loadState 合并+保留选择；T18-3 侧栏共享状态+删除后当前页/缓存/侧栏同步；T18-4 PF-11 hidden 停表/恢复；T18-5 PF-12 嵌套决策层 Esc；T18-6 本地化静态属性与双语键；T18-7 index 静态中文机械扫描+sidebar.vanilla；L-02 遮挡、EN 导航不溢出/7 项 nav-text 可见、侧栏 Vanilla 由 ui-smoke 真实 DOM 断言 |
 
@@ -244,7 +244,7 @@
 
 ## 17. P1-6 launcher.js 拆分（第一阶段，2026-12-16）
 
-> 第一阶段只做真实职责搬移，不改行为。基线 5,570 行 → launcher **4,000 行**；三模块均已加入 `ui/index.html`（在 launcher.js 之前）与 `ui/tests/helpers/ui-script-order.cjs` SCRIPT_ORDER，闭包门自动覆盖。
+> 第一阶段只做真实职责搬移，不改行为。基线 5,651 行 → 第一阶段 4,000 行 → 第二阶段 **2,368 行**；三模块均已加入 `ui/index.html`（在 launcher.js 之前）与 `ui/tests/helpers/ui-script-order.cjs` SCRIPT_ORDER，闭包门自动覆盖。
 
 | 模块 / 文件 | 职责 | 全局命名空间 / 导出 | 依赖注入（launcher 底部 `__wire`） |
 |---|---|---|---|
@@ -255,3 +255,12 @@
 - 调用方仍使用原函数名（launcher 顶部同名解构包装），`SG.closeModal/openModal/openRecoveryForSelected` 与 `SG.__test__` 暴露保持；事件与稳定选择器不变。
 - 守卫：`ui/tests/p16-launcher-split.test.cjs`（行数 ≤4,000、模块真实函数/最小行数、脚本顺序、命名空间/包装、纯 LF）；既有 778 项前端测试全部通过（新增 4 项后 782）。
 - 第二阶段：launcher 目标 ≤2,500 行，继续拆启动/退出监视、视图/菜单或状态编排等；本轮未改 CSS/阈值/C#。
+
+### P1-6 第二阶段（#33，2026-12-17）：launcher 4,000 → 2,368 行
+
+- 在第一阶段基础上再搬出约 1,640 行，**launcher.js 2,368 行（≤2,500，第二阶段达标）**；新文件 `ui/js/views-launch.js` 承载三个逻辑命名空间（一个脚本文件以满足 V1 入口脚本数 ≤23）：
+  - `SG.viewsRender`：onboarding / 首页 / installations 渲染与通用 UI 纯函数（`renderOnboarding`/`renderHome`/`renderInstallations`/`uiText`/`uiIcon`/`uiSearch`/`bindListSearch` 等），依赖 `t/esc/toast/openModal/closeModal/doLaunch/fmtPlayTime/goTo/loadState/refreshInstanceSurfaces` 与状态 getter/setter。
+  - `SG.worldsServers`：`renderWorlds`/`bindWorlds`/`renderServers`/`bindServers`/`renderSaveRecoveryList`/`instanceIdForWorlds` 等存档与服务器视图；依赖 `t/esc/uiText/uiIcon/uiSearch/toast/openModal/closeModal/appConfirm/doLaunch/bindListSearch/goTo/invalidate/renderWorldsView/renderServersView/syncInstTabCounts/navigationCounts`。
+  - `SG.launchLifecycle`：`doLaunch`/`doLaunchInternal`/`doStopGame`/`refreshPlayButton`/退出监视/自动备份/预检动作/`openInstanceSettings/openLogViewer/openThemeStudio/openScreenshots` 等启动生命周期；带 `dispose()`（停止退出监视/提示队列/Play 形变定时器并复位 launchInFlight）与测试访问器。
+- 生命周期收口：启动模块以 `stopGameExitWatch`/`dispose` 清理退出轮询、提示与 Play 定时器；视图模块 load/render/refresh 仍由 `goTo`/`invalidate` 代际与 `SG.*` 现有生命周期收口；无新增全局状态、无空壳或重复代码。
+- `ui/index.html` 与 SCRIPT_ORDER：`modal-host → diagnostics → mods-packs → views-launch → launcher`；入口脚本 **23 个（≤23）**；新增 `ui/tests/p16-phase2-split.test.cjs`（launcher≤2,500、真实函数/最小行、脚本数/顺序、命名空间/包装、dispose 清理、纯 LF）；inventory 同步。
