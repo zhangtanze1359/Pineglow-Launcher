@@ -4,6 +4,7 @@ using Pineglow.Launcher.Services;
 
 namespace Pineglow.Launcher.Tests;
 
+[Collection("LoaderInstallHelperSeam")]
 public sealed class LoaderInstallerContractTests : IDisposable
 {
     private readonly string root = Path.Combine(Path.GetTempPath(), "pineglow-installer-" + Guid.NewGuid().ToString("N"));

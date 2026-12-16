@@ -18,6 +18,7 @@ namespace Pineglow.Launcher.Tests;
 /// T-98：Cleanroom 新版安装器 CLI（client --dir）与旧版 --installClient 的探测回退。
 /// 走进程启动测试缝验证两条参数路径、失败不半成品（installer jar 必清理、launcher_profiles 保留）。
 /// </summary>
+[Collection("LoaderInstallHelperSeam")]
 public sealed class InstallerCliFallbackTests : IDisposable
 {
 	private readonly string _root = Path.Combine(Path.GetTempPath(), "pg-cli-" + Guid.NewGuid().ToString("N").Substring(0, 8));

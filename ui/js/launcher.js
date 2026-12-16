@@ -786,6 +786,44 @@ function registerModalAborter(gen, aborter) {
 }
 function unregisterModalAborter(gen) { _modalAborters.delete(gen); }
 
+/* ST-07：把重点危险操作从原生 confirm 切到应用内可访问确认弹窗（复用 modal/focus trap/焦点归还、
+ * 危险按钮样式；取消或 Esc/遮罩关闭都不得执行）。为兼容测试/宿主注入的同步 confirm 钩子，
+ * 当 confirm 不是原生实现时保留同步路径；生产 WebView2 的 window.confirm 是原生函数 → 一律走弹窗。 */
+function isCustomSyncConfirm() {
+	try { return typeof confirm === 'function' && !/\[native code\]/.test(Function.prototype.toString.call(confirm)); }
+	catch (e) { return false; }
+}
+function appConfirm(opts) {
+	const o = opts || {};
+	const message = String(o.message || '');
+	const host = document.getElementById('modalHost');
+	const canModal = !!(host && typeof host.querySelector === 'function' && typeof openModal === 'function');
+	if (!canModal) {
+		try { return Promise.resolve(typeof confirm === 'function' ? !!confirm(message) : false); }
+		catch (e) { return Promise.resolve(false); }
+	}
+	if (isCustomSyncConfirm()) {
+		try { return Promise.resolve(!!confirm(message)); }
+		catch (e) { return Promise.resolve(false); }
+	}
+	return new Promise(resolve => {
+		let settled = false;
+		const finish = (value) => { if (settled) return; settled = true; resolve(!!value); };
+		const title = o.title ? String(o.title) : t('common.confirmTitle');
+		const okText = o.confirmLabel ? String(o.confirmLabel) : t('common.confirm');
+		const cancelText = o.cancelLabel ? String(o.cancelLabel) : t('common.cancel');
+		const html = `<div class="modal-title" id="appConfirmTitle">${esc(title)}</div><p class="page-sub app-confirm-message" id="appConfirmMessage" style="white-space:pre-line;margin:10px 0 14px">${esc(message)}</p><div class="modal-actions"><button class="modal-btn ghost" id="dConfirmCancel" type="button">${esc(cancelText)}</button><button class="modal-btn ${o.danger ? 'danger' : 'primary'}" id="dConfirmOk" type="button">${esc(okText)}</button></div>`;
+		const opened = openModal(html);
+		if (!opened) { finish(false); return; }
+		const gen = parseInt(opened.dataset.modalGeneration || '0', 10);
+		registerModalAborter(gen, () => finish(false));
+		const cancelBtn = document.getElementById('dConfirmCancel');
+		const okBtn = document.getElementById('dConfirmOk');
+		if (cancelBtn) cancelBtn.onclick = () => { finish(false); closeModal(); };
+		if (okBtn) okBtn.onclick = () => { finish(true); closeModal(); };
+	});
+}
+
 /* ================================================================
    AI 诊断错误码显式映射（Gate R2 修复 P1-2）
    snake_case 后端错误码 → camelCase i18n 键。禁止直接拼字符串。
@@ -1123,7 +1161,8 @@ const INSTANCE_ACTIONS = [
 	{ id: 'settings', menuId: 'mSettings', shortcut: 'S', key: 'iset.open', icon: 'settings', run: inst => { closeMenuPanel(); openInstanceSettings(inst.id); } },
 	{ id: 'duplicate', menuId: 'mDuplicate', shortcut: 'D', key: 'inst.duplicate', icon: 'git-fork', run: async (inst, btn) => {
 		if (btn && btn.disabled) return;
-		if (!confirm(t('inst.duplicateConfirm', { name: inst.name, dir: inst.gameDir || t('inst.defaultLabel') }))) return;
+		const dupMsg = t('inst.duplicateConfirm', { name: inst.name, dir: inst.gameDir || t('inst.defaultLabel') });
+		if (!(await appConfirm({ title: t('inst.duplicate'), message: dupMsg, confirmLabel: t('common.confirm') }))) return;
 		if (btn) btn.disabled = true;
 		try {
 			const res = await SG.api.duplicateInstance(inst.id);
@@ -1189,9 +1228,23 @@ await loadState(true);
 			const saves = (typeof inst.savesCount === 'number') ? inst.savesCount : 0;
 			let msg = t('inst.deleteConfirm', { name: inst.name, dir, saves: String(saves) });
 			if (inst.sharedGameDirectory) msg += t('inst.deleteSharedWarn');
-			if (!confirm(msg)) return;
-			if (saves > 0 && !confirm(t('inst.deleteSavesStrongWarn', { saves: String(saves) }))) return;
-			if (document.getElementById('modalHost')?.dataset.inspector === 'true') closeModal();
+			if (saves > 0) msg += '\n\n' + t('inst.deleteSavesStrongWarn', { saves: String(saves) });
+			/* ST-07：应用内确认用同一 #modalHost 时会把速览抽屉顶掉；取消/Esc/遮罩后要恢复抽屉并把焦点放回触发按钮。 */
+			const mh = document.getElementById('modalHost');
+			const inspectorOpen = !!(mh && mh.dataset && mh.dataset.inspector === 'true' && mh.classList && mh.classList.contains('show'));
+			if (isCustomSyncConfirm()) {
+				if (!confirm(msg)) return;
+			} else if (!(await appConfirm({ title: t('inst.delete'), message: msg, confirmLabel: t('inst.delete'), danger: true }))) {
+				if (inspectorOpen) {
+					try {
+						openInspector(inst);
+						const trigger = document.getElementById('inspectorDelete');
+						if (trigger && typeof trigger.focus === 'function') trigger.focus();
+					} catch (e) { /* 恢复抽屉失败时保持页面可用，不吞掉取消语义 */ }
+				}
+				return;
+			}
+			if (inspectorOpen) closeModal();
 			closeMenuPanel();
 			await SG.api.deleteInstance(inst.id);
 await loadState(true);
@@ -2947,6 +3000,11 @@ async function renderHomeView() { return await renderHome() + instSubTabsHtml('h
 async function renderInstallationsView() { return await renderInstallations(); }
 async function renderWorldsView() { return instSubTabsHtml('worlds') + await renderWorlds(); }
 async function renderServersView() { return instSubTabsHtml('servers') + await renderServers(); }
+function viewRenderErrorHtml(nav, err) {
+	const reason = String((err && err.message) || t('common.unknownError'));
+	return `<div class="content-view view-error-fallback"><div class="content-error" data-view-error="1" role="alert"><div class="state-icon state-icon--danger" aria-hidden="true">!</div><div class="state-main"><div class="state-title">${esc(t('view.loadFailedTitle'))}</div><p class="state-desc">${esc(t('view.loadFailedDesc'))} ${esc(reason)}</p><div class="state-actions"><button class="btn-tint" type="button" data-view-retry="${esc(nav)}">${esc(t('view.retry'))}</button><button class="btn-sec" type="button" data-view-home="1">${esc(t('view.backHome'))}</button></div></div></div></div>`;
+}
+
 const VIEWS = {
 	home:          { titleKey: 'view.home',          render: renderHomeView,          bind: el => { bindInstSubTabs(el); bindHome(el); } },
 	installations: { titleKey: 'view.installations', render: renderInstallationsView, bind: el => { bindInstSubTabs(el); bindInstallations(el); } },
@@ -3084,12 +3142,16 @@ async function goTo(nav) {
 		if (myseq !== navSeq) return;
 		if (nav === 'content' && expectedPageGen !== contentPageGen) return;
 		if (renderError) {
-			el.innerHTML = '<div style="padding:40px;color:#e06">' + esc(t('common.loadFailed')) + esc(renderError.message) + '</div>';
+			el.innerHTML = viewRenderErrorHtml(nav, renderError);
+			const retryBtn = el.querySelector('[data-view-retry]');
+			if (retryBtn) retryBtn.onclick = () => { delete el.dataset.rendered; try { goTo(nav); } catch (e) { /* ignore */ } };
+			const homeBtn = el.querySelector('[data-view-home]');
+			if (homeBtn) homeBtn.onclick = () => { try { goTo('home'); } catch (e) { /* ignore */ } };
 		} else {
 			el.innerHTML = renderedHtml;
 		}
 		el.dataset.rendered = '1';
-		if (def.bind) def.bind(el);
+		if (!renderError && def.bind) def.bind(el);
 	} else if (nav === 'content') {
 		const grid = el.querySelector('#contentGrid');
 		if (grid && grid.querySelector('.loading-state')) {
@@ -5162,6 +5224,7 @@ SG.downloads.__wire({
 	getState: () => STATE,
 	selectInstance: id => { if (id) { selectedInstanceId = id; invalidate('home'); invalidate('installations'); syncSidebarInstances(); } },
 	confirm: (msg) => (typeof confirm === 'function' ? confirm(msg) : true),
+	confirmAction: (opts) => appConfirm(opts),
 });
 
 if (SG.playtime && typeof SG.playtime.__wire === 'function') SG.playtime.__wire({
@@ -5236,6 +5299,7 @@ SG.settings.__wire({
 	openLogViewer,
 	openThemeStudio,
 	confirm: (msg) => (typeof confirm === 'function' ? confirm(msg) : true),
+	confirmAction: (opts) => appConfirm(opts),
 });
 
 if (SG.themeStudio) {

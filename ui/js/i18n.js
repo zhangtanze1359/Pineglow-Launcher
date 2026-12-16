@@ -2845,4 +2845,26 @@ Object.assign(DICT.en, {
 	'sidebar.resize': 'Resize sidebar',
 });
 
+Object.assign(DICT.zh, {
+	'common.confirmTitle': '请确认操作',
+	'common.delete': '删除',
+});
+Object.assign(DICT.en, {
+	'common.confirmTitle': 'Confirm action',
+	'common.delete': 'Delete',
+});
+
+Object.assign(DICT.zh, {
+	'view.loadFailedTitle': '页面加载失败',
+	'view.loadFailedDesc': '发生了什么：页面渲染时遇到错误。可重试，或先返回首页。',
+	'view.retry': '重试',
+	'view.backHome': '返回首页',
+});
+Object.assign(DICT.en, {
+	'view.loadFailedTitle': 'This page failed to load',
+	'view.loadFailedDesc': 'Something went wrong while rendering this page. Retry, or go back home.',
+	'view.retry': 'Retry',
+	'view.backHome': 'Back home',
+});
+
 })();

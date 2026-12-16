@@ -19,6 +19,7 @@ let _getState = () => null;
 let _getSelectedInstanceId = () => '';
 let _selectInstance = () => {};
 let _confirm = (msg) => (typeof root.confirm === 'function' ? root.confirm(msg) : true);
+let _confirmAction = null;
 
 function wire(deps) {
 	if (!deps) return;
@@ -31,6 +32,7 @@ function wire(deps) {
 	if (typeof deps.selectInstance === 'function') _selectInstance = deps.selectInstance;
 	if (typeof deps.goTo === 'function') _goTo = deps.goTo;
 	if (typeof deps.confirm === 'function') _confirm = deps.confirm;
+	if (typeof deps.confirmAction === 'function') _confirmAction = deps.confirmAction;
 	startPillPoller();
 }
 
@@ -1437,10 +1439,15 @@ function bindVersionList(view, list) {
 	}));
 }
 
+async function confirmDanger(opts) {
+	if (typeof _confirmAction === 'function') return !!(await _confirmAction(opts));
+	return !!(typeof _confirm === 'function' ? _confirm(String((opts && opts.message) || '')) : false);
+}
+
 async function deleteLocalVersion(view, button) {
 	const id = button.dataset.delver;
 	if (!id || button.disabled) return;
-	if (!_confirm(t('dl.deleteVersionConfirm', { id }))) return;
+	if (!(await confirmDanger({ title: t('common.confirmTitle'), message: t('dl.deleteVersionConfirm', { id }), confirmLabel: t('common.delete'), danger: true }))) return;
 	button.disabled = true;
 	try {
 		let result;
@@ -1449,7 +1456,7 @@ async function deleteLocalVersion(view, button) {
 		} catch (error) {
 			if (error && error.status === 409 && error.payload && error.payload.code === 'version_in_use') {
 				const names = (error.payload.instances || []).map(x => x.name || x.id).filter(Boolean).join('、');
-				if (!_confirm(t('dl.deleteVersionInUse', { names }))) return;
+				if (!(await confirmDanger({ title: t('common.confirmTitle'), message: t('dl.deleteVersionInUse', { names }), confirmLabel: t('common.delete'), danger: true }))) return;
 				result = await SG.api.deleteVersion(id, true);
 			} else {
 				throw error;

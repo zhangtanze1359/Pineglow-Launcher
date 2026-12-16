@@ -73,6 +73,7 @@ const DEFAULT_DEPS = Object.freeze({
 	openLogViewer: NOOP,
 	openThemeStudio: NOOP,
 	confirm: (msg) => (typeof root.confirm === 'function' ? root.confirm(msg) : true),
+	confirmAction: null,
 });
 
 let D = DEFAULT_DEPS;
@@ -84,6 +85,11 @@ function wire(deps) {
 		if (typeof deps[key] === 'function') next[key] = deps[key];
 	}
 	D = Object.freeze(next);
+}
+
+async function confirmDanger(opts) {
+	if (typeof D.confirmAction === 'function') return !!(await D.confirmAction(opts));
+	return !!(typeof D.confirm === 'function' ? D.confirm(String((opts && opts.message) || '')) : false);
 }
 
 const t = (k, vars) => (SG.t ? SG.t(k, vars) : k);
@@ -991,7 +997,7 @@ function bindSettings(el) {
 	});
 	const cleanStorage = async (target, btn) => {
 		if (!btn || btn.disabled) return;
-		if (!D.confirm(t('set.storageCleanConfirm'))) return;
+		if (typeof D.confirmAction !== 'function') { if (!D.confirm(t('set.storageCleanConfirm'))) return; } else if (!(await confirmDanger({ title: t('common.confirmTitle'), message: t('set.storageCleanConfirm'), confirmLabel: t('common.confirm'), danger: true }))) return;
 		btn.disabled = true;
 		try {
 			const res = await SG.api.cleanStorage([target]);
@@ -1104,7 +1110,7 @@ function bindSettings(el) {
 			const id = btn.dataset.del;
 			const target = accountCache.find(a => a.id === id);
 			if (!target) return;
-			if (!D.confirm(t('set.deleteConfirm', { name: target.userName }))) return;
+			if (typeof D.confirmAction !== 'function') { if (!D.confirm(t('set.deleteConfirm', { name: target.userName }))) return; } else if (!(await confirmDanger({ title: t('common.confirmTitle'), message: t('set.deleteConfirm', { name: target.userName }), confirmLabel: t('common.delete'), danger: true }))) return;
 			btn.disabled = true;
 			try {
 				await SG.api.deleteAccount(id);

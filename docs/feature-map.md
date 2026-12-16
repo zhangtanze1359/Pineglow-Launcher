@@ -211,3 +211,18 @@
 | P1-6 / AR-01（阶段 1，小步） | `launcher.js refreshInstanceSurfaces()`、移除 `wireLangToggle/btnLangToggle` 死接线、`SG.loadState` 导出；`ui/css/visual-overlay.css` | 统一实例视图刷新生命周期（替换 9+ 处直接改 DOM 的复制路径）；移除死接线；P1-6 完整拆分 launcher.js（目标 ≤2,500 行）本轮评估为高风险，未大爆炸重写，留后续增量卡（继续按 SCRIPT_ORDER + __wire 协议拆 command-palette 等职责） |
 | P0-1/P0-2/P0-3/P0-4 回归 | `v15-batch-a/b/c/d`、`ui-script-order`、`a11y-keyboard`、`goal-core-flow` 等 | #14–#17 已落地的子页签/筛选解耦、单次启动、三态、aria-current/active 同源、10 视图可达保持；本卡不改 W-05 相关默认路由/视图守卫 |
 | 测试 | `ui/tests/v15-batch-e-interaction-architecture.test.cjs`（已登记 inventory）；`launcher-v5` V5-9 按 loadState 合并语义更新；`playtime-revamp-t102` 异步等待微任务从 10 增至 30（断言不变） | T18-1 静态契约；T18-2 并发 loadState 合并+保留选择；T18-3 侧栏共享状态+删除后当前页/缓存/侧栏同步；T18-4 PF-11 hidden 停表/恢复；T18-5 PF-12 嵌套决策层 Esc；T18-6 本地化静态属性与双语键；T18-7 index 静态中文机械扫描+sidebar.vanilla；L-02 遮挡、EN 导航不溢出/7 项 nav-text 可见、侧栏 Vanilla 由 ui-smoke 真实 DOM 断言 |
+
+
+## 16. 可访问性与稳定性加固（T-20 / #20）
+
+> 批次：可访问性与稳定性（焦点/键盘/对比度/减少动效/错误兜底 + ST-07 应用内确认 + C# 静态缝隔离）。§1–§15 既有稳定选择器与功能全部保留；下列为新增钩子与行为契约。
+
+| 区域 | 稳定选择器 / 钩子 | 说明 |
+|---|---|---|
+| 应用内确认弹窗（ST-07） | `#modalHost[role="dialog"][aria-modal="true"]`、`.modal-title`、`.app-confirm-message`、`#dConfirmCancel`（`.modal-btn.ghost`，初始焦点）、`#dConfirmOk`（`.modal-btn.danger` 或 `.primary`） | 复用现有 modal 的 Esc/遮罩关闭、Tab 焦点陷阱与焦点归还；确认 Promise 仅在点击确认时 resolve true，取消/Esc/遮罩均不执行。已覆盖：实例移除（原两次确认合并为一次，含存档数量/共享目录提示；速览抽屉内删除取消/Esc/遮罩后恢复抽屉与 `#inspectorDelete` 焦点，确认后才关闭抽屉并删除）、复制配置、本地版本删除（含 409 in_use 的第二次确认）、设置页清理缓存/日志、删除账户。生产 WebView2 的原生 confirm 一律走此弹窗；测试/宿主注入的非原生同步 confirm 仍走兼容同步分支。其余旧原生确认（AI provider、主题、截图、存档/服务器、诊断禁用等）保持原语义，未在本卡改写。 |
+| 视图渲染异常兜底 | `.content-view.view-error-fallback`、`[data-view-error="1"][role="alert"]`、`.state-title`、`.state-desc`、`.state-actions`、`[data-view-retry="<nav>"]`（`.btn-tint`）、`[data-view-home="1"]`（`.btn-sec`） | goTo 的 def.render 抛错时展示标题 + 原因 + 重试 + 返回首页；重试清除 rendered 标记后重新 goTo；render 失败不调用 def.bind，避免对错误 DOM 绑定。i18n：`view.loadFailedTitle/Desc/retry/backHome`。 |
+| 焦点与热区 | 全局 `:focus-visible`（2px accent outline + offset）、`.icon-btn` 32×32、`.side-inst-inspect` 32×32、`.settings-view input[type="range"]` 命中高 24px、`.settings-view .toggle` 命中高 32px（视觉轨道仍 40×22，轨道/滑块由 ::before/::after 绘制）、`.account-card-del`/`.mod-del` ≥24px | 所有浮层保留 Esc/Tab/焦点回触发元素；危险操作默认焦点停在取消/ghost 按钮（`focusModalInitial`）。 |
+| 减动效与对比度 | `prefers-reduced-motion: reduce` 通配关闭 animation/transition、`scroll-behavior:auto`；JS 平滑滚动走 `prefersReducedMotion()`；默认暗/浅语义色对比度（正文 ≥7、muted/表面 ≥4.5、浅色主按钮深字/强调底 ≥4.5） | 本卡以静态断言 + theme-studio core 的 `contrastRatio` 硬断言；浅色 `--muted` 仅限 `--surface`/`--card-2`，不得直接放 `--bg`/`--side`/`--input`（规范 §2.5）。 |
+| 静态缝隔离（C# 测试） | `[CollectionDefinition("LoaderInstallHelperSeam", DisableParallelization = true)]`、`[Collection("LoaderInstallHelperSeam")]`、`LoaderInstallHelper.ProcessRunnerForTest` 写入守卫 | `InstallerCliFallbackTests`（静态缝写入者）与 `LoaderInstallerContractTests`（经 `LoaderInstallHelper.RunInstallerAsync` 使用同一缝）共用同一非并行 collection；`LoaderInstallHelperStaticSeamGuardTests` 逐类扫描所有测试源文件，任何写 `LoaderInstallHelper.ProcessRunnerForTest =` 的类必须声明该 collection，并带合成反例自检（仿 AiStaticSeamCollectionGuardTests）。仅改测试文件，不改生产代码。 |
+| 文案 i18n | `common.confirmTitle`、`common.delete`、`view.loadFailedTitle`、`view.loadFailedDesc`、`view.retry`、`view.backHome` | 中英同步；ST-07 沿用既有 delete/confirm/clean/account 文案与危险按钮样式。 |
+| 测试 | `ui/tests/v15-a11y-stability.test.cjs`（A20-1～A20-5，已登记 inventory）、`dev/PineglowLauncher.Tests/LoaderInstallHelperStaticSeamGuardTests.cs`（C#） | A20-1 静态/热区/减动效/对比度/i18n；A20-2 渲染异常兜底与重试；A20-3～A20-5 五类确认弹窗的取消/确认行为与单次弹窗；C# 守卫 + collection 隔离。 |
