@@ -19,7 +19,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const repoRoot = path.resolve(__dirname, '..', '..');
-const launcherSrc = fs.readFileSync(path.join(repoRoot, 'ui', 'js', 'launcher.js'), 'utf8');
+const launcherSrc = ['modal-host.js','diagnostics.js','mods-packs.js','launcher.js'].map(f => fs.readFileSync(path.join(repoRoot, 'ui', 'js', f), 'utf8')).join('\n');
 const i18nSrc = fs.readFileSync(path.join(repoRoot, 'ui', 'js', 'i18n.js'), 'utf8');
 
 /** 取出某个键在 i18n.js 里的**全部**取值（zh 与 en 各一次）。 */

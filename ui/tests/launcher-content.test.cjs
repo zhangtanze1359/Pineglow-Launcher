@@ -31,7 +31,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
    若 launcher 的委托在前，取到的就是三行委托而不是真正的实现。 */
 const LAUNCHER_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'content.js'), 'utf8')
 	+ '\n/* ---- ui/js/launcher.js ---- */\n'
-	+ fs.readFileSync(path.join(ROOT, 'ui', 'js', 'launcher.js'), 'utf8');
+	+ ['modal-host.js','diagnostics.js','mods-packs.js','launcher.js'].map(f => fs.readFileSync(path.join(ROOT, 'ui', 'js', f), 'utf8')).join('\n');
 
 let passed = 0, failed = 0;
 const failures = [];

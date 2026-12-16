@@ -61,6 +61,9 @@ const SCRIPT_ORDER = [
 	'js/settings.js',
 	'js/sidebar-resize.js',
 	'js/sidebar-instances.js',
+	'js/modal-host.js',  // P1-6：通用弹窗/应用内确认（launcher 依赖，先加载）
+	'js/diagnostics.js', // P1-6：AI 设置与诊断/恢复/bisect（launcher 依赖，先加载）
+	'js/mods-packs.js',  // P1-6：加载器安装/Mod/整合包管理（launcher 依赖，先加载）
 	'js/launcher.js',
 ];
 /* O1：3D 资源按需加载。顺序必须为 three → skin3d-core → skin3d，

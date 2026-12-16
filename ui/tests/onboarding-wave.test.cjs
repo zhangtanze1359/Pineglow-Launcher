@@ -80,7 +80,7 @@ test('新建配置：版本分组 + 模组加载器选择', () => {
 });
 
 test('Mod 更新弹窗：逐项勾选 + 变更日志', () => {
-	const src = read('ui/js/launcher.js');
+	const src = read('ui/js/mods-packs.js');
 	assert.match(src, /data-update-pick=/, '每个 Mod 必须可单独勾选/跳过');
 	assert.match(src, /installedVersionNumber.*latestVersionNumber/s, '显示当前版本 → 新版本');
 	assert.match(src, /mod\.changelog/, '有 changelog 时展示更新日志');

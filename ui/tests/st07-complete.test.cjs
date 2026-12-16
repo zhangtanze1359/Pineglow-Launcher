@@ -35,7 +35,7 @@ test('ST07-1 静态盘点：ui/js 生产路径无裸 confirm(t(...)) 调用，�
     });
   }
   assert.deepEqual(banned, [], '生产路径不得直接调用裸 confirm(t(...))');
-  const launcher = fs.readFileSync(path.join(JS_DIR, 'launcher.js'), 'utf8');
+  const launcher = ['modal-host.js','diagnostics.js','mods-packs.js','launcher.js'].map(f => fs.readFileSync(path.join(JS_DIR, f), 'utf8')).join('\n');
   for (const key of ['set.aiDeleteConfirm', 'diag.confirmDisable', 'purgeConfirm', 'worlds.deleteConfirm', 'worlds.restoreConfirm', 'servers.deleteConfirm']) {
     assert.ok(launcher.includes(`appConfirm(`), '必须使用 appConfirm');
     assert.ok(launcher.includes(key), `缺少操作消息 key: ${key}`);

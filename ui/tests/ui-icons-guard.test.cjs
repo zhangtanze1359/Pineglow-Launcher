@@ -49,7 +49,7 @@ test('T-71-1: ui/js/icons.js 具备 ISC 许可声明、覆盖审计清单全部 
 });
 
 test('T-71-2: launcher.js / downloads.js / skins.js 已消除重复 uiIcon 路径表，统一委托 SG.icons', () => {
-	const launcher = fs.readFileSync(path.join(JS_DIR, 'launcher.js'), 'utf8');
+	const launcher = ['modal-host.js','diagnostics.js','mods-packs.js','launcher.js'].map(f => fs.readFileSync(path.join(JS_DIR, f), 'utf8')).join('\n');
 	const downloads = fs.readFileSync(path.join(JS_DIR, 'downloads.js'), 'utf8');
 	const skins = fs.readFileSync(path.join(JS_DIR, 'skins.js'), 'utf8');
 

@@ -11,7 +11,7 @@ const path = require('node:path');
 const { liveLauncher } = require('./helpers/live-launcher.cjs');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const LAUNCHER = fs.readFileSync(path.join(ROOT, 'ui/js/launcher.js'), 'utf8');
+const LAUNCHER = ['modal-host.js','diagnostics.js','mods-packs.js','launcher.js'].map(f => fs.readFileSync(path.join(ROOT, 'ui/js', f), 'utf8')).join('\n');
 const I18N = fs.readFileSync(path.join(ROOT, 'ui/js/i18n.js'), 'utf8');
 const INDEX = fs.readFileSync(path.join(ROOT, 'ui/index.html'), 'utf8');
 const FEATURE_MAP = fs.readFileSync(path.join(ROOT, 'docs/feature-map.md'), 'utf8');

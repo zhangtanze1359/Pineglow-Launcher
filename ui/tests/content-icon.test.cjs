@@ -35,7 +35,7 @@ const API_LIVE_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'api.js'), 'utf8
    若委托在前，取到的就是委托而不是实现。断言本身一条没改。 */
 const LAUNCHER_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'content.js'), 'utf8')
 	+ '\n/* ---- ui/js/launcher.js ---- */\n'
-	+ fs.readFileSync(path.join(ROOT, 'ui', 'js', 'launcher.js'), 'utf8');
+	+ ['modal-host.js','diagnostics.js','mods-packs.js','launcher.js'].map(f => fs.readFileSync(path.join(ROOT, 'ui', 'js', f), 'utf8')).join('\n');
 
 function makeStubBrowser(extraSG) {
 	const elements = new Map();

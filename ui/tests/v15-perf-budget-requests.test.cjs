@@ -14,7 +14,7 @@ const { SCRIPT_ORDER, LAZY_SCRIPTS, CONDITIONAL_SCRIPTS } = require('./helpers/u
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const HTML = fs.readFileSync(path.join(ROOT, 'ui/index.html'), 'utf8');
-const LAUNCHER = fs.readFileSync(path.join(ROOT, 'ui/js/launcher.js'), 'utf8');
+const LAUNCHER = ['modal-host.js','diagnostics.js','mods-packs.js','launcher.js'].map(f => fs.readFileSync(path.join(ROOT, 'ui/js', f), 'utf8')).join('\n');
 const DOWNLOADS = fs.readFileSync(path.join(ROOT, 'ui/js/downloads.js'), 'utf8');
 const API = fs.readFileSync(path.join(ROOT, 'ui/js/api.js'), 'utf8');
 const scriptSrcs = [...HTML.matchAll(/<script\b[^>]*\bsrc="([^"]+\.js)"/g)].map(m => m[1]);

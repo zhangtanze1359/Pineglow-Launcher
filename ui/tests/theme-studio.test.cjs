@@ -21,7 +21,7 @@ const API_MOCK_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'api-mock.js'), 
 const API_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'api.js'), 'utf8');
 const THEME_STUDIO_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'theme-studio.js'), 'utf8');
 const SETTINGS_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'settings.js'), 'utf8');
-const LAUNCHER_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'launcher.js'), 'utf8');
+const LAUNCHER_JS = ['modal-host.js','diagnostics.js','mods-packs.js','launcher.js'].map(f => fs.readFileSync(path.join(ROOT, 'ui', 'js', f), 'utf8')).join('\n');
 const VISUAL_OVERLAY_CSS = fs.readFileSync(path.join(ROOT, 'ui', 'css', 'visual-overlay.css'), 'utf8');
 
 /* ==================== 轻量 DOM / 沙箱桩 ==================== */
