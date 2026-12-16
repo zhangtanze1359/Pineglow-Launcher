@@ -1401,7 +1401,7 @@ function bindVersionList(view, list) {
 		if (id) void retryOneClickLoader(view, id);
 	}));
 	list.querySelectorAll('[data-oneclick-goto]').forEach(button => button.addEventListener('click', () => {
-		const nav = button.dataset.oneclickGoto || 'home';
+		const nav = button.dataset.oneclickGoto || 'installations';
 		const instId = button.dataset.instanceId || '';
 		if (instId) _selectInstance(instId);
 		_goTo(nav);

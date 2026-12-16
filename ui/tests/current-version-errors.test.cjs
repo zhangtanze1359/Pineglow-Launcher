@@ -458,6 +458,7 @@ function loadLauncher(handlers) {
 	const mkView = (id) => { const e = document.createElement('div'); e.className = 'view'; e.id = id; document.body.appendChild(e); return e; };
 	const panel = document.createElement('div'); panel.className = 'content-panel'; panel.id = 'contentPanel'; document.body.appendChild(panel);
 	const viewHome = mkView('view-home');
+	const viewInstallations = mkView('view-installations');
 	const viewDownloads = mkView('view-downloads');
 	const viewContent = mkView('view-content');
 	const viewNews = mkView('view-news');
@@ -722,7 +723,7 @@ test('CV-04: 页面已切走时，旧请求结束不写 DOM', async () => {
 	assert.match(before, /data-error="1"/);
 
 	await T.goTo('home');
-	assert.equal(T.getCurrentView(), 'home', '应已切到首页');
+	assert.equal(T.getCurrentView(), 'installations', 'W-05：home 别名应落到 installations 默认工作台');
 	const btn = viewDownloads.querySelector('[data-dl-retry]');
 	btn.dispatchEvent('click', {});
 	await flush();

@@ -239,12 +239,12 @@ test('T-102-3: 交互筛选、自定义范围校验（无效/超 120 天）、�
 	const sessRows = (viewEl.querySelector('#ptSessions').innerHTML.match(/class="pt-session-row"/g) || []).length;
 	assert.equal(sessRows, 1, '按实例筛选后应仅显示匹配实例的会话');
 
-	// 点击会话行的前往实例按钮 -> 从默认 'b' 切换选中 'a' 并跳转 home
+	// 点击会话行的前往实例按钮 -> 从默认 'b' 切换选中 'a' 并跳转默认工作台（W-05：home 归位 installations）
 	const fakeJumpBtn = { tagName: 'BUTTON', dataset: { ptOpenInstance: 'a' }, hasAttribute: () => false, dispatchEvent: async () => {} };
 	fakeJumpBtn.closest = sel => (sel === 'button' ? fakeJumpBtn : null);
 	await triggerPlaytimeClick(viewEl, fakeJumpBtn);
 	assert.equal(app.T.getSelectedInstanceId(), 'a');
-	assert.equal(app.T.getCurrentView(), 'home');
+	assert.equal(app.T.getCurrentView(), 'installations');
 });
 
 test('T-102-4: 空态（无数据 CTA）与加载失败重试闭环', async () => {

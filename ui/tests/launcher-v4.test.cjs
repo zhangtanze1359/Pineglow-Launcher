@@ -760,7 +760,8 @@ test('T10: getState 真实 deferred pending 时离页 → 完成后不写空、�
 
 	// 关键 v5 断言：searchContent 不应被旧路径触发
 	// v5 实际允许旧 renderContent 调用 searchContent 但 result 被丢弃；关键是不要写 DOM。
-	// 这里我们检查 home 视图正常显示，且 content 视图的 dataset.rendered 未被设置。
-	const homeHtml = views.home.innerHTML;
-	assert.match(homeHtml, /Fabric Test/, 'T10：home 视图应正常显示 Fabric Test');
+	// W-05：goTo('home') 规范化到 installations 默认工作台；旧 view-home 不再渲染，content 视图不得被污染。
+	const homeHtml = views.installations.innerHTML;
+	assert.match(homeHtml, /Fabric Test/, 'T10：home 别名应落到 installations 并正常显示 Fabric Test');
+	assert.doesNotMatch(views.home.innerHTML, /Fabric Test|new-home|inst-workbench/, 'T10：view-home 兼容容器不得再渲染独立旧首页/工作台内容');
 });

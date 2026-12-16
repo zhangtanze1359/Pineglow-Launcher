@@ -47,11 +47,13 @@ const net = require('net');
 const path = require('path');
 const { spawn } = require('child_process');
 
-/* 2026-12-02 改版后的导航契约：侧栏 7 个一级项；home / worlds / servers 是
- * 「实例工作台」的子页签。VIEWS 仍按「十个视图」计数，避免验收范围缩水。 */
+/* 2026-12-02 改版后的导航契约：侧栏 7 个一级项；W-05 后默认工作台是 installations，
+ * home 是旧 hash 兼容别名（落 installations 并归位 #installations），worlds / servers 仍是
+ * 实例工作台的子页签。VIEWS 仍按「十个视图」计数（7 一级 + 1 别名 + 2 子页），避免范围缩水。 */
 const TOP_VIEWS = ['installations', 'content', 'playtime', 'skins', 'news', 'downloads', 'settings'];
-const SUB_VIEWS = ['home', 'worlds', 'servers'];
-const VIEWS = [...TOP_VIEWS, ...SUB_VIEWS];
+const ALIAS_VIEWS = ['home'];
+const SUB_VIEWS = ['worlds', 'servers'];
+const VIEWS = [...TOP_VIEWS, ...ALIAS_VIEWS, ...SUB_VIEWS];
 
 /* ------------------------------------------------------------------ *
  * HA-01：界面图片统计口径与懒加载滚动（模块作用域，便于行为验证直接执行同一份源码）
@@ -732,10 +734,32 @@ async function main() {
       return ready === true;
     }, 30000, 500);
 
-    /* 一级视图点侧栏；home / worlds / servers 先进入实例工作台，再点该视图内的子页签。
+    // W-05：未带 hash 启动必须直接落到 installations 工作台（view-home 兼容容器保持隐藏）。
+    const defaultLanded = await waitFor(async () => {
+      const r = await evaluate(`(() => {
+        const v = document.getElementById('view-installations');
+        const h = document.getElementById('view-home');
+        const active = document.querySelector('.nav-item.active');
+        const hash = (location.hash || '').replace('#', '');
+        return !!(v && !v.hidden && h && h.hidden && active && active.dataset.nav === 'installations' && (hash === '' || hash === 'installations'));
+      })()`);
+      return r === true;
+    }, 20000, 300);
+    report.defaultRoute = {
+      ok: defaultLanded === true,
+      view: 'installations',
+      hash: await evaluate(`(location.hash || '')`)
+    };
+    if (defaultLanded !== true) report.problems.push('默认路由未落到 installations 工作台（或 view-home 未保持隐藏）');
+
+    /* 一级视图点侧栏；worlds / servers 先进入实例工作台，再点该视图内的子页签；
+     * home 是旧 hash 别名：设置 #home 后必须归位到 installations（并写回 #installations）。
      * 子页签条在每个实例视图里各渲染一份，必须限定在当前可见的 #view-installations 内，
      * 否则会点到其它缓存视图里的同名按钮。 */
     const openView = async (view) => {
+      if (ALIAS_VIEWS.includes(view)) {
+        return await evaluate(`(() => { location.hash = '#home'; return true; })()`);
+      }
       if (!SUB_VIEWS.includes(view)) {
         return await evaluate(`(() => { const b = document.querySelector('.nav-item[data-nav="${view}"]'); if (!b) return false; b.click(); return true; })()`);
       }
@@ -747,6 +771,8 @@ async function main() {
 
     for (const view of VIEWS) {
       const startedAt = Date.now();
+      /* home 是 installations 的旧 hash 别名，探测/截图都以 installations 容器为准。 */
+      const containerView = view === 'home' ? 'installations' : view;
       const clicked = await openView(view);
       if (clicked !== true) {
         report.views[view] = { ok: false, reason: '找不到导航按钮或子页签' };
@@ -760,7 +786,7 @@ async function main() {
       // 一旦落到终态就立刻停等 —— content / empty / error 都是有结论的状态，
       // 不该把整段预算耗在"已经知道结果"的页面上。
       const probeExpr = `(() => {
-        const el = document.getElementById('view-${view}');
+        const el = document.getElementById('view-${containerView}');
         const text = el ? (el.innerText || '').replace(/\\s+/g, ' ').trim() : '';
         const has = (sels) => !!el && sels.some((s) => !!el.querySelector(s));
         return {
@@ -778,7 +804,15 @@ async function main() {
        *   - 一级视图：侧栏 .nav-item.active 的 data-nav 等于视图名；
        *   - 子页签视图：侧栏高亮父级「实例工作台」，且当前视图内的同名子页签为 active。
        * 只有两者同时成立才返回视图名，否则返回父级名/侧栏值，循环继续等落地。 */
-      const activeExpr = SUB_VIEWS.includes(view)
+      const activeExpr = view === 'home'
+        ? `(() => {
+            const nav = document.querySelector('.nav-item.active');
+            const v = document.getElementById('view-installations');
+            const h = document.getElementById('view-home');
+            const hash = (location.hash || '').replace('#', '');
+            return (nav && nav.dataset && nav.dataset.nav === 'installations' && v && !v.hidden && h && h.hidden && hash === 'installations') ? 'home' : (nav && nav.dataset && nav.dataset.nav) || null;
+          })()`
+        : SUB_VIEWS.includes(view)
         ? `(() => {
             const nav = document.querySelector('.nav-item.active');
             const parent = nav && nav.dataset ? nav.dataset.nav : null;
@@ -809,7 +843,7 @@ async function main() {
       // HA-01 的图片判定与懒加载滚动逻辑定义在模块作用域（IMG_VISIBLE_FN /
       // IMG_PROBE_TEMPLATE / LAZY_SCROLL_FN / LAZY_RESTORE_FN），并对外导出，
       // 使行为验证能执行与生产**同一份**源码而不是另写一份判定。
-      const imgProbeExpr = buildImgProbeExpr(view);
+      const imgProbeExpr = buildImgProbeExpr(containerView);
       const imgWaitStart = Date.now();
       let imgStats = { total: 0, loaded: 0, broken: 0, offscreen: 0, slots: 0, pendingSlots: 0 };
       while (true) {
@@ -845,7 +879,7 @@ async function main() {
       // R4-03：恢复必须放在 finally —— 探测中途抛错时也要复位，否则残留滚动会污染
       // 后续截图与判定（实测注入一次可恢复错误后停在 11808 未恢复）。
       // 表达式由 buildLazyExprs 统一构造，保证行为验证跑的是同一套接线。
-      const lazyExprs = buildLazyExprs(view);
+      const lazyExprs = buildLazyExprs(containerView);
       const lazyTargets = await evaluate(lazyExprs.targets);
       const lazyTargetList = Array.isArray(lazyTargets) ? lazyTargets : [];
       if (lazyTargetList.length > 0) {
@@ -1152,6 +1186,9 @@ if (isMainModule) {
 
 module.exports = {
   VIEWS,
+  TOP_VIEWS,
+  ALIAS_VIEWS,
+  SUB_VIEWS,
   VIEW_MIN_TEXT,
   IMG_VISIBLE_FN,
   IMG_PROBE_TEMPLATE,

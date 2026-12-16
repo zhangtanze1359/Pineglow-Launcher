@@ -71,9 +71,10 @@ test('T18-1: 静态契约（L-02 槽位 / PF-11 hidden 守卫 / PF-12 决策层 
 	for (const key of ['shell.navAria', 'shell.collapseSidebar', 'shell.soundOff', 'shell.soundOn', 'shell.recoverArea', 'shell.openDir', 'shell.account', 'shell.minimize', 'shell.maximize', 'shell.close', 'shell.language', 'sidebar.instancesList', 'sidebar.addInstance', 'sidebar.empty', 'sidebar.noMatch', 'sidebar.loadFailed', 'sidebar.openFolderFailed', 'sidebar.resize']) {
 		assert.equal((I18N.match(new RegExp(`'${key.replace('.', '\\.')}':`, 'g')) || []).length, 2, `i18n 双语缺少 ${key}`);
 	}
-	// feature-map §14 + W-05 边界
+	// feature-map §14 + W-05（已实施）边界
 	assert.match(FMAP, /## 15\. 交互与前端架构重构（#18 \/ T-105 P0\/P1 收口）/);
-	assert.match(FMAP, /W-05[^\n]*未获 Human 批准|W-05[^\n]*仍未批/);
+	assert.match(FMAP, /W-05 状态\*\*：已实施（#28）/);
+	assert.match(FMAP, /## 16\. W-05 默认路由与 home 并入 installations（#28）/);
 	assert.match(FMAP, /L-02/);
 	assert.match(FMAP, /PF-11/);
 });

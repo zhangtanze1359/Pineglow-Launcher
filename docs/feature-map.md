@@ -71,7 +71,7 @@
 
 | 元素 | 稳定选择器 / 钩子 | 期望 |
 |---|---|---|
-| 首页触发器 | `#btnHomeInstances`（实例菜单）、`#launchMore`（启动菜单） | 点击已 `stopPropagation()` 防止冒泡自关；展开时 `aria-expanded="true"` |
+| 工作台触发器（W-05） | `#instMore`（实例菜单）、`#instLaunchMore`（启动菜单） | 点击已 `stopPropagation()` 防止冒泡自关；展开时 `aria-expanded="true"`；旧 home 的 `#btnHomeInstances`/`#launchMore` 随独立首页退休（旧 `#home` hash 自动归位 installations） |
 | 实例列表触发器 | `.inst-card[data-inst="<id>"] [data-more="<id>"]` | 同上，锚定打开对应实例菜单 |
 | 菜单浮层与面板 | `#instMenuLayer[data-menu-open="true"]`、`.inst-menu-panel[data-menu-kind="instance"\|"launch"][data-menu-inst="<id>"]` | `role="menu"`；关闭或按 `Escape` 后清空 `data-menu-open` |
 | 实例菜单动作项 | `[data-menu-action="settings"\|"duplicate"\|"export"\|"export-script"\|"loader"\|"repair"\|"mods"\|"packs"\|"screenshots"\|"diagnose"\|"logs"\|"bisect"\|"recovery"\|"close"\|"delete"]` | 所有项均带稳定 `data-menu-action` 与 `id`（`#mSettings` 等） |
@@ -113,13 +113,13 @@
 
 ## 10. v1.5 外壳、导航与命令面板/实例速览（T-12 / #12）
 
-> 默认路由说明：W-05（导航/路由/设置子分区选择器守卫调整）尚未获批（待批未生效），本版保留默认 `home` 路由、既有 7 个 `data-nav` 与 10 视图/`#home` 守卫，不做 `home` 并入 `installations`；仅把 `active` 与 `aria-current` 统一按 `navParentOf` 同源。权威实现：`ui/index.html`、`ui/js/launcher.js`、`ui/js/sidebar-instances.js`、`ui/js/dynamic-island.js`、`ui/css/visual-overlay.css`。
+> 默认路由说明（W-05 已实施）：默认入口为单一「实例工作台」`installations`；旧 `#home` hash 与未知 hash 均落到 `installations` 并把 hash 归位为 `#installations`。`home` 仅保留为兼容别名（`VIEWS` 仍 10 键 = 7 个 `data-nav` + `home` 别名 + `worlds`/`servers` 子页；`#view-home` 保留隐藏兼容容器，不再渲染独立首页）。原 home 的首次设置/新闻/快捷动作/下载队列并入工作台；`active` 与 `aria-current` 继续按 `navParentOf` 同源。权威实现：`ui/index.html`、`ui/js/launcher.js`、`ui/js/sidebar-instances.js`、`ui/js/dynamic-island.js`、`ui/css/visual-overlay.css`。
 
 | 区域 | 稳定选择器 / 钩子 | 说明 |
 |---|---|---|
 | 顶栏 | `#titleBar.title-bar.pg-topbar`（54px，玻璃 subtle） | 品牌区含 `#brandVersion`（不显示实现术语）；7 项 `.nav-item[data-nav]` 横向胶囊顺序同 §1；中间 `.pg-island-slot`；右侧 `#btnMenu`、`#btnQuickOpen`、`#btnSound`、`#btnRecoverArea`、`#btnOpenFolder`、`#btnProfile`、`#btnMinimize/#btnMaximize/#btnClose` |
 | 侧栏 Rail | `#sidebar.pg-side`（236px 默认，`#sidebarSplitter` 可拖） | `#sidebarInstSearch`、`#sidebarInstSeg`、`#sidebarInstList`（每项 `.side-inst-row` 内 `.inst[data-inst-id]` + 新增 `.side-inst-inspect[data-inspect-id]` 速览入口）、`#btnSidebarAdd`、`.sidebar-footer.rail-foot`（`#shellVersion`、`#crumbInst`、`#crumbEnv`、`#btnLangZh/#btnLangEn`）；`#btnProfile` 已移至顶栏（id 不变） |
-| 导航状态 | `.nav-item.active[data-nav="<id>"]`、`.nav-item[aria-current="page"]` | `goTo`/`updateShell` 统一用 `navParentOf(nav)`：`home`/`worlds`/`servers` 归属 `installations`；冷启 `home` 时 `installations` 同时有 `active` 与 `aria-current="page"`（W-05 未批不改默认路由） |
+| 导航状态 | `.nav-item.active[data-nav="<id>"]`、`.nav-item[aria-current="page"]` | `goTo`/`updateShell` 统一用 `navParentOf(nav)`：`home` 别名与 `worlds`/`servers` 归属 `installations`；默认/`#home`/未知 hash 均落到 `installations` 并写回 `#installations`；`view-home` 保持隐藏（W-05） |
 | 命令入口 | `#btnQuickOpen`（顶栏 `.cmd-trigger.pg-cmdk`，`aria-haspopup="dialog"`、`aria-controls="pgPalette"`、`aria-keyshortcuts="Control+K"`） | 点击或 Ctrl+K 打开/关闭命令面板；Alt+1..7 直达 7 个一级视图（浮层打开时不触发） |
 | 命令面板 | `#pgPaletteLayer`（`.pg-palette-layer`，z-index `--z-palette`）、`#pgPalette.pg-palette`（560px，glass-standard，打开 200ms / 关闭 120ms，reduced-motion 即时）、`#pgPaletteInput`（`role="combobox"`、`aria-controls="pgPaletteList"`、`aria-activedescendant`）、`#pgPaletteList`（`role="listbox"`）、`.cmd-row[role="option"][data-pal-index]`、`.cmd-group`、`.cmd-foot` | 条目来自统一注册表/视图表/设置表：7 个一级视图（快捷键 Alt+1..7）+ 最近实例（按 `lastPlayedTs` 降序取前 5）+ 15 个实例动作 + 10 个设置子分区；↑↓ 选中（跳过禁用项）、Enter 执行、Tab 预览当前实例（打开实例速览）、Esc 关闭；焦点回触发元素；空结果显示 `.cmd-empty`；与抽屉互斥（抽屉/模态打开时拒绝打开，打开模态前先关闭面板） |
 | 实例速览抽屉 | `#modalHost[data-drawer="true"][data-inspector="true"] .modal.pg-inspector`（408px，glass-standard，z-index `--z-drawer`）、`#inspectorTitle`、`#inspectorClose`、`#inspectorSave`（`data-menu-action="settings"`）、`#inspectorDelete`（`data-menu-action="delete"`）、`[data-inspector-action]`（8 个既有动作：settings/logs/screenshots/mods/packs/diagnose/bisect/recovery）、`#inspectorUpdateAlert/#inspectorViewMods` | 头部徽标/实例名/版本·加载器·内存/状态胶囊；主体实例信息 + 快捷操作；底部左危险幽灵（删除实例，走既有确认与移除语义）、右唯一主按钮「保存实例配置」（打开实例设置）；只用现有动作，不实现伪「移出列表」；可经侧栏 `.side-inst-inspect` 或命令面板 Tab 打开；Esc/关闭焦点回触发元素；模态 trap 沿用 `launcher.js` 通用 modal 契约 |
@@ -129,7 +129,7 @@
 
 ## 11. 实例工作台（installations，批次 A / #14）
 
-> W-05 未获批：默认路由仍为 `home`，原 home 视图保持现状；本节为 installations 页面新增/保留的稳定选择器与钩子，不改 7 个 `data-nav`、10 视图与 `#home` 别名守卫。新页面打开方式：点击顶栏 `.nav-item[data-nav="installations"]`。既有 §1–§10 稳定选择器全部保留。
+> W-05 已实施：默认路由为 `installations`；原 home 承载的首次设置、新闻、快捷动作、下载队列已并入本工作台，旧 `#home` 深链可用并自动归位到 `installations`。`view-home` 仅保留隐藏兼容容器（不再作为独立入口/页面注册）。7 个 `data-nav`、`VIEWS` 10 键（7 一级 + `home` 别名 + `worlds`/`servers`）与既有 §1–§10 稳定选择器（除随旧首页退休的 home 专用触发器）保持。
 
 | 区域 | 稳定选择器 / 钩子 | 说明 |
 |---|---|---|
@@ -137,12 +137,13 @@
 | Hero 操作与启动 | `#instBtnPlay.btn-launch`（单次点击启动/运行中结束）、`#instLaunchMore`（启动菜单锚点）、`#instMore`（实例菜单锚点）、`#instOpenDir`、`#instDetails` | 单次 click 走 `doLaunch`（prelaunchCheck → launch），不使用长按；`#instLaunchMore` 复用 `#instMenuLayer[data-menu-kind="launch"]`（含 `#lmScreenshots` 等）；`#instDetails` 打开实例速览 |
 | 启动反馈 | `#instLaunchFeedback[data-state="ready"|"busy"|"warn"|"error"|"running"]`、`#instLaunchState` | `role="status" aria-live="polite"`；检查中/启动中/已发送/运行中/检查未通过/失败均更新；由 `doLaunch`/`doStopGame`/`refreshPlayButton` 驱动，不阻塞主按钮 |
 | 实例菜单/启动菜单快捷键 | 实例菜单项 `#mSettings` 等保留 `data-menu-key` + `.kbd`；启动菜单 `#lmCheck/#lmSettings/#lmLogs/#lmScreenshots/#lmFolder` | 单字符键触发对应安全动作（实例菜单 S/D/E/X/L/F/M/P/C/A/G/B/R；启动菜单 C/S/L/P/O）；`Esc` 关闭；删除不绑定单键 |
-| 工作台分区页签 | `.inst-workspace-tabs [data-inst-tab="overview"|"worlds"|"servers"|"content"|"files"|"isettings"|"home"]`、`[data-subtab="home"|"worlds"|"servers"]`（live 脚本兼容）、`[data-subtab-count]` | 概览为当前页；存档/服务器/首页总览跳 `worlds`/`servers`/`home`（W-05 未批仍保留旧 home 可达）；内容打开 Mod 管理；文件打开目录；实例设置打开设置抽屉；计数复用 `syncInstTabCounts` |
+| 工作台分区页签 | `.inst-workspace-tabs [data-inst-tab="overview"|"worlds"|"servers"|"content"|"files"|"isettings"]`、`[data-subtab="worlds"|"servers"]`、`[data-subtab-count]` | 概览为当前页；存档/服务器跳 `worlds`/`servers` 子页；原「首页总览」独立 home 页签已在 W-05 移除（旧 `#home` hash 归位本工作台） |
 | KPI（已有数据源） | `.inst-kpis`、`.inst-kpi`、`#instKpiWeek`/`#instKpiWeekSub`、`#instKpiMods`/`#instKpiModsSub`、`#instKpiSaves`/`#instKpiSavesSub` | 本周游玩来自 `/api/stats` 的 `sessions`（无会话显示「本周暂无记录」）；模组数来自实例字段 + `getModUpdates` 候选数；存档与备份来自 `savesCount`/`autoBackupOnExit`；不新增后端 |
 | 最近动态 | `#instRecentList`、`.inst-recent-row`、`#instRecentModsTitle`/`#instRecentModsSub`/`#instRecentModsBtn`、`[data-inst-act="details"|"mods"|"saves"]`、`#instRecentTasks` | 会话/Mod 更新/存档三行；Mod 行异步刷新；点击按钮分别打开实例速览/Mod 管理（有更新时 autoCheck）/存档页；`#instRecentTasks` 跳下载页 |
 | 社区精选动态 | `#instNewsList`、`.inst-news-row[data-inst-news]`、`[data-inst-news-retry]`、`#instNewsMore` | 复用 `SG.news` 数据与链接二次校验；空/错态用 `.pg-state` + 重试；`#instNewsMore` 跳新闻页 |
-| 全部实例 | `#instList`、`.inst-card[data-inst] [data-more]`（保留）、`[data-play]`/`[data-mods]`/`[data-folder]`、`[data-instance-updates]`、`#btnAddExisting`、`#btnNewInstall`、`#importFileInput`、`#importPickBtn`、`#importFileStatus` | 保留既有 `.inst-card` 触发器与 15 个 `data-menu-action`、导入/从已有目录添加/新建能力；卡片播放为次要按钮，整屏仅 Hero 一个填充主按钮；点击卡片切换当前实例并重绘 Hero |
-| 三态 | loading：`.inst-workbench .pg-state[data-state="loading"]` + `.pg-skeleton`；empty：`.pg-state[data-state="empty"]`（`#btnNewInstall`/`#btnAddExisting`/`#importPickBtn`）；error：`.pg-state[data-state="error"]` + `[data-inst-retry]`/`[data-inst-go-settings]` | loading 只显示骨架/加载态；失败不先闪空态；空态给 CTA；错误给原因 + 重试/设置出口 |
+| W-05 合并后的 home 内容 | 空实例：onboarding（`#btnOnboardingInstall`、`#btnOnboardingTakeover`、`#btnOnboardingManual`）+ `#btnNewInstall`/`#btnAddExisting`/`#importFileInput`/`#importPickBtn`/`#importFileStatus`；有实例：`#instBtnPlay`（原启动/继续）、`#instNewsList`（原新闻区块）、`#homeDownloadQueue`（原下载队列，挂在最近动态面板内，无活跃任务时隐藏）、`#instRecentTasks`（查看任务队列入口） | 首次设置、新闻、快捷动作、下载队列并入工作台；`view-home` 仅保留隐藏兼容容器，`#home` hash 自动归位 installations 并写回 `#installations` |
+| 全部实例 | `#instList`（首屏下按需渲染：IntersectionObserver 进入前不建卡；不支持 IO 的环境立即渲染）、`.inst-card[data-inst] [data-more]`（保留）、`[data-play]`/`[data-mods]`/`[data-folder]`、`[data-instance-updates]`、`#btnAddExisting`、`#btnNewInstall`、`#importFileInput`、`#importPickBtn`、`#importFileStatus` | 保留既有 `.inst-card` 触发器与 15 个 `data-menu-action`、导入/从已有目录添加/新建能力；卡片播放为次要按钮，整屏仅 Hero 一个填充主按钮；点击卡片切换当前实例并重绘 Hero |
+| 三态 | loading：`.inst-workbench .pg-state[data-state="loading"]` + `.pg-skeleton`；empty（无实例）：`renderOnboarding()`（`.new-home.onboarding-home` + onboarding 步骤/CTA + `#btnNewInstall`/`#btnAddExisting`/`#importPickBtn`，不渲染 Hero）；error：`.pg-state[data-state="error"]` + `[data-inst-retry]`/`[data-inst-go-settings]` | W-05 后空默认工作台复用原 home 首次设置，同时保留安装/接管/导入 CTA；错误态不变 |
 | 侧栏搜索 | 仅 `#sidebarInstSearch`（保留 §10） | 新工作台不再渲染主区第二搜索框 `#instanceSearch`；列表实例卡在「全部实例」区 |
 | 测试 | `ui/tests/v15-batch-a-installations.test.cjs`（已登记 inventory） | 覆盖静态契约/i18n/渲染/单次启动/菜单快捷键标记/三态/数据刷新/卡片切换；现有 `goal-core-flow`、`instance-removal` 等回归保持 |
 ## 12. 下载与发现批次 B（downloads / content，T-15 / #15）
@@ -200,7 +201,7 @@
 
 ## 15. 交互与前端架构重构（#18 / T-105 P0/P1 收口）
 
-> **W-05 状态**：仍未获 Human 批准——默认仍 `home`，未合并 home/installations、未改路由守卫与 10 视图；本轮只做不依赖合并的 aria-current/active 同源与跨页刷新回归。**W-01/W-02**：O1 懒加载已于 #16 实际采用，待 Human 追认/批准。**P1-5** 归 #19；**选中实例持久化**（IA-05）需后端接口，本轮不做，保留服务端回读且不因回读丢失当前会话选择，遗留另立带 dev 授权任务。
+> **W-05 状态**：已实施（#28）——默认 `installations`，`home` 作为旧 hash 别名归位；`VIEWS` 仍 10 键（7 一级 + home 别名 + worlds/servers）；`view-home` 仅保留隐藏兼容容器；路由/导航/命令面板/守卫已按新 IA 同步（详见 §16）。**W-01/W-02**：O1 懒加载已于 #16 实际采用，待 Human 追认/批准。**P1-5** 归 #19；**选中实例持久化**（IA-05）需后端接口，本轮不做，保留服务端回读且不因回读丢失当前会话选择，遗留另立带 dev 授权任务。
 
 | T-105 条目 | 落点（文件/函数） | 说明 |
 |---|---|---|
@@ -209,7 +210,7 @@
 | P1-3 / ST-06 / AX-02 / ST-07（本轮部分） | `launcher.js` modalKeyHandler + `modalDecisionCleanup/onDecisionKey/closeDecision`；`sidebar-instances.js onListKeydown` + `aria-activedescendant`；`sidebar-resize.js` aria-valuemin/max/now/text | 批量更新「选择要更新的项」嵌套决策层独立处理 Esc/Tab、关闭归还焦点，modalKeyHandler 检测到决策层不再越级关闭抽屉；侧栏 listbox 支持 ArrowUp/Down/Home/End 并同步 activedescendant；分隔条补全 aria 数值；ST-07 重点危险操作（实例删除双确认合并、复制、版本删除、存储清理、账号删除）应用内确认已由 lead 决定改列 #20 承接（Thread seq7 范围变更，记录在案；#18 不做） |
 | P1-4 / AX-01 | `ui/index.html` `data-i18n-aria/data-i18n-title`；`i18n.js applyStaticI18n` + 23 个 `shell.*/sidebar.*` 双语键；`sidebar-instances.js` 全部硬编码中文改 `SG.t` | 顶栏导航/窗口按钮/菜单/快速操作/音效/恢复区/打开目录/账户/侧栏搜索/筛选/列表/添加实例/语言切换/分隔条等补齐 aria-label/title/placeholder；原版筛选补 `sidebar.vanilla`；EN 下顶栏 7 项 `.nav-text` 完整可见、`.nav-pills` 不溢出（1440×900 实测）；`index.html` 外壳/侧栏静态中文（品牌名/语言名白名单除外）全带 data-i18n 的机械扫描 T18-7；`sidebar-instances.js` 无硬编码中文；EN 暗/浅截图 after/03、04 |
 | P1-6 / AR-01（阶段 1，小步） | `launcher.js refreshInstanceSurfaces()`、移除 `wireLangToggle/btnLangToggle` 死接线、`SG.loadState` 导出；`ui/css/visual-overlay.css` | 统一实例视图刷新生命周期（替换 9+ 处直接改 DOM 的复制路径）；移除死接线；P1-6 完整拆分 launcher.js（目标 ≤2,500 行）本轮评估为高风险，未大爆炸重写，留后续增量卡（继续按 SCRIPT_ORDER + __wire 协议拆 command-palette 等职责） |
-| P0-1/P0-2/P0-3/P0-4 回归 | `v15-batch-a/b/c/d`、`ui-script-order`、`a11y-keyboard`、`goal-core-flow` 等 | #14–#17 已落地的子页签/筛选解耦、单次启动、三态、aria-current/active 同源、10 视图可达保持；本卡不改 W-05 相关默认路由/视图守卫 |
+| P0-1/P0-2/P0-3/P0-4 回归 | `v15-batch-a/b/c/d`、`ui-script-order`、`a11y-keyboard`、`goal-core-flow` 等 | #14–#17 已落地的子页签/筛选解耦、单次启动、三态、aria-current/active 同源保持；W-05（#28）已把默认路由/视图守卫同步到 installations 单一工作台 |
 | 测试 | `ui/tests/v15-batch-e-interaction-architecture.test.cjs`（已登记 inventory）；`launcher-v5` V5-9 按 loadState 合并语义更新；`playtime-revamp-t102` 异步等待微任务从 10 增至 30（断言不变） | T18-1 静态契约；T18-2 并发 loadState 合并+保留选择；T18-3 侧栏共享状态+删除后当前页/缓存/侧栏同步；T18-4 PF-11 hidden 停表/恢复；T18-5 PF-12 嵌套决策层 Esc；T18-6 本地化静态属性与双语键；T18-7 index 静态中文机械扫描+sidebar.vanilla；L-02 遮挡、EN 导航不溢出/7 项 nav-text 可见、侧栏 Vanilla 由 ui-smoke 真实 DOM 断言 |
 
 
@@ -226,3 +227,17 @@
 | 静态缝隔离（C# 测试） | `[CollectionDefinition("LoaderInstallHelperSeam", DisableParallelization = true)]`、`[Collection("LoaderInstallHelperSeam")]`、`LoaderInstallHelper.ProcessRunnerForTest` 写入守卫 | `InstallerCliFallbackTests`（静态缝写入者）与 `LoaderInstallerContractTests`（经 `LoaderInstallHelper.RunInstallerAsync` 使用同一缝）共用同一非并行 collection；`LoaderInstallHelperStaticSeamGuardTests` 逐类扫描所有测试源文件，任何写 `LoaderInstallHelper.ProcessRunnerForTest =` 的类必须声明该 collection，并带合成反例自检（仿 AiStaticSeamCollectionGuardTests）。仅改测试文件，不改生产代码。 |
 | 文案 i18n | `common.confirmTitle`、`common.delete`、`view.loadFailedTitle`、`view.loadFailedDesc`、`view.retry`、`view.backHome` | 中英同步；ST-07 沿用既有 delete/confirm/clean/account 文案与危险按钮样式。 |
 | 测试 | `ui/tests/v15-a11y-stability.test.cjs`（A20-1～A20-5，已登记 inventory）、`dev/PineglowLauncher.Tests/LoaderInstallHelperStaticSeamGuardTests.cs`（C#） | A20-1 静态/热区/减动效/对比度/i18n；A20-2 渲染异常兜底与重试；A20-3～A20-5 五类确认弹窗的取消/确认行为与单次弹窗；C# 守卫 + collection 隔离。 |
+
+## 16. W-05 默认路由与 home 并入 installations（#28）
+
+> 权威实现：`ui/js/launcher.js`（`DEFAULT_VIEW`/`resolveView`/`goTo`/`init`/`hashchange`）、`scripts/verify-ui-pages-live.cjs`、`ui/tests/w05-home-merge.test.cjs`。
+
+| 规则 | 选择器 / 口径 | 说明 |
+|---|---|---|
+| 默认路由 | 无 hash 启动 → `#view-installations` 可见、`.nav-item.active[data-nav="installations"]`、`#view-home` 隐藏 | `init()` 以 `DEFAULT_VIEW='installations'` 兜底 |
+| `#home` 旧 hash 别名 | `#home` → 落 `installations`，并 `history.replaceState` 归位 `#installations` | 旧书签/深链可用；未知 hash 同样兜底到 `installations` |
+| 别名注册 | `VIEWS.home` 仅 `aliasOf: 'installations'`，不渲染独立页面；`PALETTE_VIEWS` 仅 7 个一级视图、`SHELL_PAGES` 无 home | `goTo('home')` 规范化为 `installations` |
+| 兼容容器 | `#view-home` 仍在 `ui/index.html`（隐藏、空内容），`#home` 不再默认显示它 | 至少兼容一个版本；后续清理需更新 `ui-live-cdp` 守卫 |
+| 覆盖口径 | `verify-ui-pages-live` 覆盖 10 项：7 一级 + `home` 别名 + `worlds`/`servers` 子页；默认落点、`#home` 归位、其余视图均断言 | 数量不缩水，别名单独计项并写明落点 |
+| 内容合并 | 首次设置/新闻/快捷动作/下载队列 → 工作台 onboarding、`#instNewsList`、`#instBtnPlay`、`#homeDownloadQueue` 等 | 旧 home 专用 `#btnHomeInstances`/`#launchMore` 退休，由 `#instMore`/`#instLaunchMore` 承接口径 |
+| 守卫 | `ui/tests/w05-home-merge.test.cjs`、`v15-boot-nav-race`、`v15-batch-a-installations`、`scripts/tests/ui-live-cdp.test.cjs`、`onboarding-wave`、`a13-doubles-and-taborder` | 意图变更处改为新 IA 断言，不删测试/不降断言 |

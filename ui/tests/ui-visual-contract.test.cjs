@@ -296,9 +296,9 @@ test('VC-13: T-93 实例菜单具备稳定 data-* 选择器与测试钩子，fea
 	assert.equal(app.T.closeMenuPanel(), true);
 	assert.equal(layer.dataset.menuOpen, undefined, '关闭菜单后必须清除 data-menu-open');
 
-	// 2) 通过首页触发器 #btnHomeInstances 点击打开（不因冒泡自关）
-	await app.click(app.get('btnHomeInstances'));
-	assert.equal(layer.dataset.menuOpen, 'true', '点击 #btnHomeInstances 必须稳定保持菜单开启');
+	// 2) 通过工作台 Hero 触发器 #instMore 点击打开（不因冒泡自关；W-05 后旧首页触发器退休）
+	await app.click(app.get('instMore'));
+	assert.equal(layer.dataset.menuOpen, 'true', '点击 #instMore 必须稳定保持菜单开启');
 	app.T.closeMenuPanel();
 
 	// 3) docs/feature-map.md 同步登记稳定选择器、测试钩子与新闻/下载 mock 口径

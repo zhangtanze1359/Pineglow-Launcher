@@ -43,12 +43,12 @@ test('T14-1: 新工作台静态契约、i18n 双语键、feature-map 与既有�
 		assert.equal((I18N.match(new RegExp(`'${k.replace('.', '\\.')}':`, 'g')) || []).length, 2, `i18n 中英双语必须同时存在 key：${k}`);
 	}
 	// 既有稳定选择器/钩子不得删除
-	for (const stable of ['#instMenuLayer[data-menu-open="true"]', 'data-menu-action=', '#launchMore', '#btnHomeInstances', '.inst-card[data-inst="<id>"] [data-more="<id>"]', '#sidebarInstSearch', 'openInstanceMenuById', '#mScreenshots', '#lmScreenshots']) {
+	for (const stable of ['#instMenuLayer[data-menu-open="true"]', 'data-menu-action=', '#instLaunchMore', '#instMore', '.inst-card[data-inst="<id>"] [data-more="<id>"]', '#sidebarInstSearch', 'openInstanceMenuById', '#mScreenshots', '#lmScreenshots']) {
 		assert.ok(FEATURE_MAP.includes(stable), `feature-map 既有稳定选择器被删改：${stable}`);
 	}
 	assert.match(FEATURE_MAP, /## 11\. 实例工作台（installations，批次 A \/ #14）/, 'feature-map 必须登记新工作台选择器');
-	assert.match(FEATURE_MAP, /W-05 未获批：默认路由仍为 `home`/, '必须记录 W-05 未批保守边界');
-	assert.match(FEATURE_MAP, /新页面打开方式：点击顶栏/);
+	assert.match(FEATURE_MAP, /W-05 已实施：默认路由为 `installations`/, '必须记录 W-05 默认路由已切到 installations');
+	assert.match(FEATURE_MAP, /`#home` 旧 hash 别名/, '必须记录旧 #home 别名归位口径');
 	const navOrder = [...INDEX.matchAll(/data-nav="([^"]+)"/g)].map(m => m[1]);
 	assert.deepEqual(navOrder, ['installations', 'content', 'playtime', 'skins', 'news', 'downloads', 'settings'], '7 项导航顺序不得改变');
 	assert.match(LAUNCHER, /data-menu-key="\$\{esc\(a\.shortcut\.toLowerCase\(\)\)\}"/, '实例菜单必须输出单键快捷键标记');
@@ -58,7 +58,8 @@ test('T14-1: 新工作台静态契约、i18n 双语键、feature-map 与既有�
 	assert.ok(LAUNCHER.includes('id="btnNewInstall"'), '既有 btnNewInstall 入口必须保留');
 	assert.match(LAUNCHER, /data-subtab="worlds" data-inst-tab="worlds"/, '存档页签需保留 data-subtab 兼容 live 脚本');
 	assert.match(LAUNCHER, /data-subtab="servers" data-inst-tab="servers"/, '服务器页签需保留 data-subtab 兼容 live 脚本');
-	assert.match(LAUNCHER, /data-subtab="home" data-inst-tab="home"/, '首页总览页签需让旧 home 视图保持可达（W-05 未批）');
+	assert.doesNotMatch(LAUNCHER, /data-subtab="home" data-inst-tab="home"/, 'W-05 后工作台不再以独立 home 页签作为入口');
+	assert.match(LAUNCHER, /home:\s*\{ aliasOf: DEFAULT_VIEW/, 'W-05：home 在 VIEWS 中只保留兼容别名，不再注册独立页面');
 });
 
 test('T14-2: 就绪态渲染、单次点击启动、状态反馈、启动/实例菜单复用', async () => {
@@ -144,13 +145,14 @@ test('T14-3: loading / empty / error 三态与错误重试', async () => {
 	await app.flush(); await app.flush();
 	assert.match(view.innerHTML, /id="instBtnPlay"/, '加载完成后进入就绪态');
 
-	// empty：无实例 → 空态 CTA，不渲染 Hero
+	// empty：无实例 → W-05 合并后默认工作台显示首次设置（onboarding）+ 空态 CTA，不渲染 Hero
 	const app2 = liveLauncher();
 	app2.raw.instances = [];
 	const v2 = addInstallationsView(app2);
 	await app2.go('installations');
 	await app2.flush();
-	assert.match(v2.innerHTML, /data-state="empty"/);
+	assert.match(v2.innerHTML, /class="new-home onboarding-home"/, 'W-05：空默认工作台必须保留原 home 的首次设置');
+	assert.match(v2.innerHTML, /id="btnOnboardingInstall"/, '首次设置入口不得丢失');
 	assert.ok(v2.querySelector('#btnNewInstall'), '空态必须有新建 CTA');
 	assert.ok(v2.querySelector('#btnAddExisting'), '空态必须有从已有目录添加 CTA');
 	assert.doesNotMatch(v2.innerHTML, /id="instBtnPlay"/, '空态不得渲染禁用 Hero');
@@ -208,13 +210,17 @@ test('T14-4: KPI/最近动态/社区动态使用既有接口并在就绪后填�
 	assert.equal(view.querySelector('.inst-card[data-inst="a"]').classList.contains('selected'), true);
 });
 
-test('T14-5: W-05 保守边界——原 home 视图保持既有入口，不被 installations 替换', async () => {
+test('T14-5: W-05——home 别名并入 installations 默认工作台，view-home 不再作为独立入口', async () => {
 	const app = liveLauncher();
 	await app.go('home');
 	await app.flush();
-	const home = app.get('view-home');
-	assert.match(home.innerHTML, /id="btnContinueLast"/, '原 home 视图继续保留现状入口');
-	assert.match(home.innerHTML, /id="btnPlay"/, '原 home 的 btnPlay 不变');
-	assert.match(home.innerHTML, /id="launchMore"/, '原 home 的 launchMore 不变');
+	assert.equal(app.T.getCurrentView(), 'installations', 'home 别名必须落到 installations 工作台');
+	const inst = app.get('view-installations');
+	assert.match(inst.innerHTML, /class="inst-workbench"/, '默认工作台渲染 installations');
+	assert.match(inst.innerHTML, /id="instBtnPlay"/, '原 home 的启动能力由工作台 Hero 承接');
+	assert.match(inst.innerHTML, /id="instNewsList"/, '原 home 的新闻区块由工作台社区动态承接');
+	assert.match(inst.innerHTML, /id="homeDownloadQueue"/, '原 home 的下载队列并入工作台');
+	assert.equal(app.get('view-home').hidden, true, 'view-home 只保留兼容容器，不再显示');
+	assert.equal(app.get('view-home').innerHTML, '', 'view-home 不得再渲染独立旧首页');
 	assert.match(LAUNCHER, /async function renderInstallationsView\(\) \{ return await renderInstallations\(\); \}/, 'installations 视图不再拼接旧页签/旧列表');
 });

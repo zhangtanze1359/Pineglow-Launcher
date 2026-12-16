@@ -213,6 +213,13 @@ function renderOnboarding() {
 				<button class="ui-button" id="btnOnboardingTakeover" type="button">${uiText('接管已有游戏', 'Use existing game')}</button>
 				<button class="ui-button" id="btnOnboardingManual" type="button">${uiText('手动选择版本', 'Choose a version')}</button>
 			</div>
+			<div class="inst-add-actions onboarding-extra">
+				<button class="btn btn-sec" id="btnNewInstall" type="button">${SG.icons.svg('plus', { size: 14 })}<span>${esc(t('inst.new'))}</span></button>
+				<button class="btn btn-sec" id="btnAddExisting" type="button">${SG.icons.svg('folder', { size: 14 })}<span>${esc(t('inst.addExisting'))}</span></button>
+				<input type="file" id="importFileInput" accept=".jar,.zip,.mrpack,.mcm" hidden>
+				<button class="btn btn-ghost" id="importPickBtn" type="button">${esc(t('import.chooseFile'))}</button>
+				<span class="inst-import-status" id="importFileStatus" role="status">${esc(t('import.noFile'))}</span>
+			</div>
 			<p class="onboarding-foot">${uiText('已经有游戏？到左侧「游戏配置」里用「从已有目录添加」把现有 .minecraft 挂回来。', 'Already have a game? Add your existing .minecraft from “Game profiles” on the left.')}</p>
 		</section>
 		<div class="home-bottom">
@@ -535,9 +542,9 @@ function instWorkspaceKpiHtml(inst) {
 	const mods = Number(inst.modsCount) || 0;
 	const saves = Number(inst.savesCount) || 0;
 	return `<section class="inst-kpis" aria-label="${esc(t('instWorkspace.kpiLabel'))}">
-		<article class="inst-kpi"><div class="inst-kpi-label">${esc(t('instWorkspace.week'))}</div><div class="inst-kpi-value" id="instKpiWeek">—</div><div class="inst-kpi-sub" id="instKpiWeekSub">${esc(t('instWorkspace.statsLoading'))}</div><span class="pg-stat-spark" data-spark="playtime" aria-hidden="true"></span></article>
-		<article class="inst-kpi"><div class="inst-kpi-label">${esc(t('instWorkspace.mods'))}</div><div class="inst-kpi-value" id="instKpiMods">${mods}</div><div class="inst-kpi-sub" id="instKpiModsSub">${esc(t('instWorkspace.modsChecking'))}</div><span class="pg-stat-spark" data-spark="count" aria-hidden="true"></span></article>
-		<article class="inst-kpi"><div class="inst-kpi-label">${esc(t('instWorkspace.saves'))}</div><div class="inst-kpi-value" id="instKpiSaves">${saves}</div><div class="inst-kpi-sub" id="instKpiSavesSub">${esc(inst.autoBackupOnExit ? t('instWorkspace.autoBackupOn') : t('instWorkspace.autoBackupOff'))}</div><span class="pg-stat-spark" data-spark="instances" aria-hidden="true"></span></article>
+		<article class="inst-kpi"><div class="inst-kpi-label">${esc(t('instWorkspace.week'))}</div><div class="inst-kpi-value" id="instKpiWeek">—</div><div class="inst-kpi-sub" id="instKpiWeekSub">${esc(t('instWorkspace.statsLoading'))}</div></article>
+		<article class="inst-kpi"><div class="inst-kpi-label">${esc(t('instWorkspace.mods'))}</div><div class="inst-kpi-value" id="instKpiMods">${mods}</div><div class="inst-kpi-sub" id="instKpiModsSub">${esc(t('instWorkspace.modsChecking'))}</div></article>
+		<article class="inst-kpi"><div class="inst-kpi-label">${esc(t('instWorkspace.saves'))}</div><div class="inst-kpi-value" id="instKpiSaves">${saves}</div><div class="inst-kpi-sub" id="instKpiSavesSub">${esc(inst.autoBackupOnExit ? t('instWorkspace.autoBackupOn') : t('instWorkspace.autoBackupOff'))}</div></article>
 	</section>`;
 }
 function instRecentHtml(inst) {
@@ -545,9 +552,9 @@ function instRecentHtml(inst) {
 	const total = fmtPlayTime(inst.totalPlaySeconds || 0);
 	const saves = Number(inst.savesCount) || 0;
 	const backup = inst.autoBackupOnExit ? t('instWorkspace.autoBackupOn') : t('instWorkspace.autoBackupOff');
-	return `<div class="inst-recent-row" role="listitem"><span class="inst-recent-dot" aria-hidden="true"></span><div class="inst-recent-main"><b>${esc(t('instWorkspace.sessionTitle', { name: inst.name }))}</b><small>${esc(t('instWorkspace.recentSessionSub', { when, time: total }))}</small></div><button class="btn btn-tint btn-sm" data-inst-act="details" type="button">${esc(t('instWorkspace.details'))}</button></div>
-	<div class="inst-recent-row" role="listitem"><span class="inst-recent-dot" aria-hidden="true"></span><div class="inst-recent-main"><b id="instRecentModsTitle">${esc(t('instWorkspace.recentModsChecking'))}</b><small id="instRecentModsSub">${esc(t('instWorkspace.recentModsSub', { n: Number(inst.modsCount) || 0 }))}</small></div><button class="btn btn-tint btn-sm" id="instRecentModsBtn" data-inst-act="mods" type="button">${esc(t('instWorkspace.actionManage'))}</button></div>
-	<div class="inst-recent-row" role="listitem"><span class="inst-recent-dot" aria-hidden="true"></span><div class="inst-recent-main"><b>${esc(t('instWorkspace.recentSaves'))}</b><small>${esc(t('instWorkspace.recentSavesSub', { n: saves, backup }))}</small></div><button class="btn btn-tint btn-sm" data-inst-act="saves" type="button">${esc(t('instWorkspace.actionView'))}</button></div>`;
+	return `<div class="inst-recent-row" role="listitem"><div class="inst-recent-main"><b>${esc(t('instWorkspace.sessionTitle', { name: inst.name }))}</b><small>${esc(t('instWorkspace.recentSessionSub', { when, time: total }))}</small></div><button class="btn btn-tint btn-sm" data-inst-act="details" type="button">${esc(t('instWorkspace.details'))}</button></div>
+	<div class="inst-recent-row" role="listitem"><div class="inst-recent-main"><b id="instRecentModsTitle">${esc(t('instWorkspace.recentModsChecking'))}</b><small id="instRecentModsSub">${esc(t('instWorkspace.recentModsSub', { n: Number(inst.modsCount) || 0 }))}</small></div><button class="btn btn-tint btn-sm" id="instRecentModsBtn" data-inst-act="mods" type="button">${esc(t('instWorkspace.actionManage'))}</button></div>
+	<div class="inst-recent-row" role="listitem"><div class="inst-recent-main"><b>${esc(t('instWorkspace.recentSaves'))}</b><small>${esc(t('instWorkspace.recentSavesSub', { n: saves, backup }))}</small></div><button class="btn btn-tint btn-sm" data-inst-act="saves" type="button">${esc(t('instWorkspace.actionView'))}</button></div>`;
 }
 function instNewsHtml() {
 	const items = (SG.news && typeof SG.news.getNewsItems === 'function' ? SG.news.getNewsItems() : null) || [];
@@ -575,6 +582,15 @@ function instCardHtml(i, isSel) {
 		<div class="inst-actions"><button class="btn btn-sec btn-sm inst-mods" type="button" data-mods="${esc(i.id)}">Mod</button><button class="btn btn-sec btn-sm inst-folder" type="button" data-folder="${esc(i.id)}">${esc(uiText('目录', 'Folder'))}</button><button class="btn btn-sec btn-sm inst-play" type="button" data-play="${esc(i.id)}">${esc(t('inst.play'))}</button><button class="icon-btn inst-more" type="button" data-more="${esc(i.id)}" aria-label="${esc(t('shell.more', { name: i.name }))}" aria-haspopup="menu" aria-expanded="false">${SG.icons.svg('ellipsis', { size: 14 })}</button></div>
 	</div>`;
 }
+function instLibraryHtml(insts) {
+	const cards = insts.map(i => instCardHtml(i, i.id === selectedInstanceId)).join('');
+	return `<section class="panel inst-library" aria-labelledby="instLibraryTitle">
+			<div class="panel-head"><h3 id="instLibraryTitle">${esc(t('instWorkspace.allInstances'))}</h3><div class="inst-add-actions"><button class="btn btn-sec" id="btnAddExisting" type="button">${SG.icons.svg('folder', { size: 14 })}<span>${esc(t('inst.addExisting'))}</span></button><button class="btn btn-sec" id="btnNewInstall" type="button">${SG.icons.svg('plus', { size: 14 })}<span>${esc(t('inst.new'))}</span></button><input type="file" id="importFileInput" accept=".jar,.zip,.mrpack,.mcm" hidden><button class="btn btn-ghost btn-sm" id="importPickBtn" type="button">${esc(t('import.chooseFile'))}</button><span class="inst-import-status" id="importFileStatus" role="status">${esc(t('import.noFile'))}</span></div></div>
+			<div class="inst-cards" id="instList">${cards}</div>
+		</section>
+`;
+}
+
 function instWorkspaceHtml(inst, insts) {
 	const mods = Number(inst.modsCount) || 0;
 	const saves = Number(inst.savesCount) || 0;
@@ -595,7 +611,7 @@ function instWorkspaceHtml(inst, insts) {
 					<button class="icon-btn" id="instMore" type="button" aria-label="${esc(t('shell.more', { name: inst.name }))}" aria-haspopup="menu" aria-expanded="false">${SG.icons.svg('ellipsis', { size: 14 })}</button>
 				</div>
 			</div>
-			<div class="inst-launch-feedback" id="instLaunchFeedback" role="status" aria-live="polite" data-state="ready"><span class="inst-launch-dot" aria-hidden="true"></span><span id="instLaunchState">${esc(t('instWorkspace.ready'))}</span><code>${mem} GB · Java</code></div>
+			<div class="inst-launch-feedback" id="instLaunchFeedback" role="status" aria-live="polite" data-state="ready"><span id="instLaunchState">${esc(t('instWorkspace.ready'))}</span><code>${mem} GB · Java</code></div>
 		</section>
 		<div class="inst-subnav-row">
 			<div class="inst-workspace-tabs" role="tablist" aria-label="${esc(t('instWorkspace.tabsLabel'))}">
@@ -605,25 +621,25 @@ function instWorkspaceHtml(inst, insts) {
 				<button class="filter" type="button" role="tab" aria-selected="false" data-inst-tab="content">${esc(t('instWorkspace.content'))}<span class="tab-count" data-subtab-count="content" hidden></span></button>
 				<button class="filter" type="button" role="tab" aria-selected="false" data-inst-tab="files">${esc(t('instWorkspace.files'))}</button>
 				<button class="filter" type="button" role="tab" aria-selected="false" data-inst-tab="isettings">${esc(t('instWorkspace.isettings'))}</button>
-				<button class="filter" type="button" role="tab" aria-selected="false" data-subtab="home" data-inst-tab="home">${esc(t('instWorkspace.homeTab'))}</button>
 			</div>
 			<code class="inst-path" id="instHeroPath" title="${esc(dir)}">${esc(dir)}</code>
 		</div>
 		${instWorkspaceKpiHtml(inst)}
 		<div class="inst-columns">
-			<section class="panel inst-recent" aria-labelledby="instRecentTitle"><div class="panel-head"><h3 id="instRecentTitle">${esc(t('instWorkspace.recent'))}</h3><button class="news-more" id="instRecentTasks" type="button">${esc(t('instWorkspace.recentTasks'))}</button></div><div id="instRecentList" class="inst-recent-list" role="list">${instRecentHtml(inst)}</div></section>
+			<section class="panel inst-recent" aria-labelledby="instRecentTitle"><div class="panel-head"><h3 id="instRecentTitle">${esc(t('instWorkspace.recent'))}</h3><button class="news-more" id="instRecentTasks" type="button">${esc(t('instWorkspace.recentTasks'))}</button></div><div id="instRecentList" class="inst-recent-list" role="list">${instRecentHtml(inst)}</div><div id="homeDownloadQueue" class="ui-muted" hidden></div></section>
 			<section class="panel inst-news-section" aria-labelledby="instNewsTitle"><div class="panel-head"><h3 id="instNewsTitle">${esc(t('instWorkspace.news'))}</h3><button class="news-more" id="instNewsMore" type="button">${esc(t('instWorkspace.newsMore'))}</button></div><div id="instNewsList" class="inst-news-list">${instNewsHtml()}</div></section>
 		</div>
-		<section class="panel inst-library" aria-labelledby="instLibraryTitle">
-			<div class="panel-head"><h3 id="instLibraryTitle">${esc(t('instWorkspace.allInstances'))}</h3><div class="inst-add-actions"><button class="btn btn-sec" id="btnAddExisting" type="button">${SG.icons.svg('folder', { size: 14 })}<span>${esc(t('inst.addExisting'))}</span></button><button class="btn btn-sec" id="btnNewInstall" type="button">${SG.icons.svg('plus', { size: 14 })}<span>${esc(t('inst.new'))}</span></button><input type="file" id="importFileInput" accept=".jar,.zip,.mrpack,.mcm" hidden><button class="btn btn-ghost btn-sm" id="importPickBtn" type="button">${esc(t('import.chooseFile'))}</button><span class="inst-import-status" id="importFileStatus" role="status">${esc(t('import.noFile'))}</span></div></div>
-			<div class="inst-cards" id="instList">${cards}</div>
-		</section>
+		<div id="instLibraryMount" data-inst-library-mount="1"></div>
 	</div>`;
 }
 async function renderInstallations() {
 	try { await loadState(); } catch (e) { return instWorkspaceErrorHtml(e); }
 	const insts = (STATE && Array.isArray(STATE.instances)) ? STATE.instances : [];
-	if (!insts.length) return instWorkspaceEmptyHtml();
+	/* W-05：home 并入 installations，空实例时保留首次设置（onboarding）作为默认工作台内容。 */
+	if (!insts.length) {
+		SG.news.loadNews().then(() => SG.news.refreshSection('home')).catch(() => {});
+		return renderOnboarding();
+	}
 	const sel = insts.find(i => i.id === selectedInstanceId) || insts[0];
 	selectedInstanceId = sel.id;
 	return instWorkspaceHtml(sel, insts);
@@ -3005,9 +3021,11 @@ function viewRenderErrorHtml(nav, err) {
 	return `<div class="content-view view-error-fallback"><div class="content-error" data-view-error="1" role="alert"><div class="state-icon state-icon--danger" aria-hidden="true">!</div><div class="state-main"><div class="state-title">${esc(t('view.loadFailedTitle'))}</div><p class="state-desc">${esc(t('view.loadFailedDesc'))} ${esc(reason)}</p><div class="state-actions"><button class="btn-tint" type="button" data-view-retry="${esc(nav)}">${esc(t('view.retry'))}</button><button class="btn-sec" type="button" data-view-home="1">${esc(t('view.backHome'))}</button></div></div></div></div>`;
 }
 
+/* W-05：默认工作台收口到 installations；home 只保留旧 hash/兼容别名，不再注册独立页面（VIEWS 保留 10 键）。 */
+const DEFAULT_VIEW = 'installations';
 const VIEWS = {
-	home:          { titleKey: 'view.home',          render: renderHomeView,          bind: el => { bindInstSubTabs(el); bindHome(el); } },
-	installations: { titleKey: 'view.installations', render: renderInstallationsView, bind: el => { bindInstSubTabs(el); bindInstallations(el); } },
+	home:          { aliasOf: DEFAULT_VIEW, titleKey: 'view.installations', render: renderInstallationsView, bind: el => { bindInstSubTabs(el); bindInstallations(el); bindHome(el); } },
+	installations: { titleKey: 'view.installations', render: renderInstallationsView, bind: el => { bindInstSubTabs(el); bindInstallations(el); bindHome(el); } },
 	worlds:        { titleKey: 'view.worlds',        render: renderWorldsView,        bind: el => { bindInstSubTabs(el); bindWorlds(el); } },
 	servers:       { titleKey: 'view.servers',       render: renderServersView,       bind: el => { bindInstSubTabs(el); bindServers(el); } },
 	content:       { titleKey: 'view.content',       render: renderContent,       bind: bindContent },
@@ -3023,6 +3041,8 @@ let navSeq = 0;
 /* 侧栏 7 项结构：概览 / 存档 / 服务器 作为「实例工作台」的子页签，侧栏高亮归属实例工作台。 */
 const NAV_PARENT = { home: 'installations', worlds: 'installations', servers: 'installations' };
 function navParentOf(nav) { return NAV_PARENT[nav] || nav; }
+/* W-05：home 是 installations 的别名；未知 hash 由调用方兜底到默认工作台。 */
+function resolveView(nav) { if (nav === 'home') return DEFAULT_VIEW; return VIEWS[nav] && !VIEWS[nav].aliasOf ? nav : null; }
 let instTabCountsPromise = null;
 
 function syncInstTabCounts() {
@@ -3093,8 +3113,9 @@ function bindInstSubTabs(el) {
 }
 
 async function goTo(nav) {
+	if (nav === 'home') nav = DEFAULT_VIEW;
 	const def = VIEWS[nav];
-	if (!def) return;
+	if (!def || def.aliasOf) return;
 	const myseq = ++navSeq;
 	try {
 		const _mh = document.getElementById('modalHost');
@@ -3146,7 +3167,7 @@ async function goTo(nav) {
 			const retryBtn = el.querySelector('[data-view-retry]');
 			if (retryBtn) retryBtn.onclick = () => { delete el.dataset.rendered; try { goTo(nav); } catch (e) { /* ignore */ } };
 			const homeBtn = el.querySelector('[data-view-home]');
-			if (homeBtn) homeBtn.onclick = () => { try { goTo('home'); } catch (e) { /* ignore */ } };
+			if (homeBtn) homeBtn.onclick = () => { try { goTo('installations'); } catch (e) { /* ignore */ } };
 		} else {
 			el.innerHTML = renderedHtml;
 		}
@@ -3187,9 +3208,8 @@ SG.getSelectedInstanceId = () => selectedInstanceId;
 SG.selectInstance = async function (id) {
 	if (!id) return;
 	selectedInstanceId = id;
-	invalidate('home');
 	invalidate('installations');
-	await goTo('home');
+	await goTo('installations');
 	syncSidebarInstances();
 };
 SG.openNewInstance = async function () {
@@ -3198,6 +3218,7 @@ SG.openNewInstance = async function () {
 };
 
 function invalidate(nav) {
+	if (nav === 'home') nav = DEFAULT_VIEW;
 	if (nav === 'skins') SG.skins.dispose();
 	const el = document.getElementById('view-' + nav);
 	if (el) delete el.dataset.rendered;
@@ -3222,7 +3243,7 @@ async function refreshInstanceSurfaces() {
 	const instEl = document.getElementById('view-installations');
 	if (instEl && !(currentView === 'installations' && currentEl)) {
 		instEl.innerHTML = await renderInstallationsView();
-		bindInstallations(instEl);
+		VIEWS.installations.bind(instEl);
 		instEl.dataset.rendered = '1';
 	}
 }
@@ -4017,7 +4038,7 @@ function bindHome(el) {
 	const newsMore = el.querySelector('#newsMore');
 	if (newsMore) newsMore.addEventListener('click', () => goTo('news'));
 	const selEl = el.querySelector('#pfVersionSelect');
-	if (selEl) selEl.addEventListener('change', async () => { selectedInstanceId = selEl.value; invalidate('installations'); invalidate('home'); await goTo('home'); syncSidebarInstances(); });
+	if (selEl) selEl.addEventListener('change', async () => { selectedInstanceId = selEl.value; invalidate('installations'); await goTo('installations'); syncSidebarInstances(); });
 	el.querySelector('#btnHomeInstances')?.addEventListener('click', e => {
 		if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
 		const inst = (STATE.instances || []).find(i => i.id === selectedInstanceId);
@@ -4104,6 +4125,7 @@ async function refreshHomeQueue(el) {
 		if (!host.isConnected) return;
 		const step3 = el.querySelector('#step3');
 		if (step3) step3.textContent = tasks.length ? `3 ${uiText('后台', 'Background')} ${tasks.length}` : `3 ${uiText('后台空闲', 'Idle')}`;
+		if (el.id === 'view-installations') { host.hidden = !tasks.length; if (!tasks.length) { host.innerHTML = ''; return; } }
 		host.innerHTML = tasks.length ? tasks.slice(0, 4).map(task => {
 			const pct = Math.min(100, Math.max(0, Number(task.progress) || 0));
 			return `<div class="home-task"><div class="home-task-line"><span>${esc(task.name || task.id)}</span><span class="home-task-state">${esc(t('shell.task.' + (task.status || 'queued')))} · ${Math.round(pct)}%</span></div><div class="home-task-track"><span class="is-active" style="width:${pct}%"></span></div></div>`;
@@ -4112,20 +4134,20 @@ async function refreshHomeQueue(el) {
 }
 
 const SHELL_PAGES = {
-	home:['nav.home','shell.homeSub'], installations:['nav.installations','inst.subtitle'],
+	installations:['nav.installations','inst.subtitle'],
 	worlds:['nav.worlds','worlds.subtitle'], servers:['nav.servers','servers.subtitle'],
 	playtime:['nav.playtime','pt.subtitle'], content:['nav.content','content.subtitle'],
 	skins:['nav.skins','skin.previewFirst'], downloads:['nav.downloads','dl.subtitle'],
 	news:['nav.news','news.subtitle'], settings:['nav.settings','shell.settingsSub'],
 };
 function updateShell(nav) {
-	const keys = SHELL_PAGES[nav] || SHELL_PAGES.home;
+	const keys = SHELL_PAGES[nav] || SHELL_PAGES.installations;
 	const title = document.getElementById('workspaceTitle'), sub = document.getElementById('workspaceSubtitle');
 	if (title) title.textContent = t(keys[0]);
 	if (sub) sub.textContent = t(keys[1]);
 	const crumb = document.getElementById('crumbInst'), env = document.getElementById('crumbEnv');
 	const inst = STATE && STATE.instances && STATE.instances.find(i => i.id === selectedInstanceId);
-	const instancePage = nav === 'home' || nav === 'installations' || nav === 'worlds' || nav === 'servers';
+	const instancePage = nav === 'installations' || nav === 'worlds' || nav === 'servers';
 	if (crumb) crumb.textContent = instancePage && inst ? inst.name : t(keys[0]);
 	if (env) env.textContent = inst ? `${loaderDisplayName(inst.loader)} · ${inst.version || '—'}` : '—';
  if(STATE&&STATE.instances)navigationCounts.installations=STATE.instances.length;
@@ -4523,7 +4545,7 @@ function bindInstallations(el) {
 		el.querySelectorAll('[data-inst-tab]').forEach(btn => btn.addEventListener('click', () => {
 			const k = btn.dataset.instTab;
 			if (!k || k === 'overview') return;
-			if (k === 'home' || k === 'worlds' || k === 'servers') { goTo(k); return; }
+			if (k === 'worlds' || k === 'servers') { goTo(k); return; }
 			if (k === 'content') { openModManager(currentInst); return; }
 			if (k === 'files') { SG.api.openInstanceDirectory(currentInst.id).catch(() => toast(t('inst.openFolderFailed'))); return; }
 			if (k === 'isettings') { if (SG.instanceSettings && typeof SG.instanceSettings.open === 'function') SG.instanceSettings.open(currentInst); else openInstanceSettings(currentInst.id); return; }
@@ -4532,6 +4554,27 @@ function bindInstallations(el) {
 		void refreshInstTabCounts();
 		bindInstNews(el);
 	}
+	/* W-05/T1：全部实例区在首屏之下，按需渲染（IntersectionObserver；不支持时立即渲染）以减少首屏 DOM。 */
+	bindInstLibrary(el);
+	const libMount = el.querySelector('[data-inst-library-mount]');
+	if (libMount) {
+		const renderLibrary = () => {
+			if (libMount.dataset.libraryRendered === '1') return;
+			libMount.dataset.libraryRendered = '1';
+			const insts = (STATE && Array.isArray(STATE.instances)) ? STATE.instances : [];
+			libMount.innerHTML = instLibraryHtml(insts);
+			bindInstLibrary(el);
+		};
+		if (typeof IntersectionObserver === 'function') {
+			const io = new IntersectionObserver((entries) => {
+				if (entries.some(en => en.isIntersecting)) { io.disconnect(); renderLibrary(); }
+			}, { rootMargin: '0px 0px -120px 0px' });
+			io.observe(libMount);
+		} else renderLibrary();
+	}
+}
+
+function bindInstLibrary(el) {
 	const importInput = el.querySelector('#importFileInput');
 	const importBtn = el.querySelector('#importPickBtn');
 	const importStatus = el.querySelector('#importFileStatus');
@@ -5046,6 +5089,8 @@ async function init() {
 	if (SG.applyStaticI18n) SG.applyStaticI18n(document);
 	loadAccounts().then(refreshSidebarAccount).catch(() => {});
 	const startNav = (location.hash || '').replace('#', '');
+	/* W-05：无 hash / #home / 未知 hash 一律落默认工作台 installations。 */
+	const targetNav = resolveView(startNav) || DEFAULT_VIEW;
 	if (startNav === 'content') {
 		try { await loadState(); } catch (e) { /* loadState 内部已降级 */ }
 	}
@@ -5060,13 +5105,15 @@ async function init() {
 	}
 	/* 启动期（如主题恢复 await）用户可能已经点了导航；启动导航不得覆盖用户导航并留下加载占位。 */
 	if (navSeq === bootNavSeq) {
-		if (startNav === 'downloads') void goTo(startNav);
-		else await goTo(VIEWS[startNav] ? startNav : 'home');
+		if (targetNav === 'downloads') void goTo(targetNav);
+		else await goTo(targetNav);
 	}
 	revealBootSidebar();
 	window.addEventListener('hashchange', () => {
-		const nav = (location.hash || '').replace('#', '');
-		if (VIEWS[nav] && nav !== currentView) goTo(nav);
+		const raw = (location.hash || '').replace('#', '');
+		const nav = resolveView(raw) || DEFAULT_VIEW;
+		if (nav !== currentView) goTo(nav);
+		else if (raw !== nav) { try { history.replaceState(null, '', '#' + nav); } catch (e) { /* file:// 下忽略 */ } }
 	});
 	wireDragImport();
 }
@@ -5247,9 +5294,8 @@ if (SG.playtime && typeof SG.playtime.__wire === 'function') SG.playtime.__wire(
 	selectInstance: async id => {
 		if (!id) return;
 		selectedInstanceId = id;
-		invalidate('home');
 		invalidate('installations');
-		await goTo('home');
+		await goTo('installations');
 		syncSidebarInstances();
 	},
 });
@@ -5403,10 +5449,9 @@ if (SG.instanceSettings) {
 		getState: () => STATE,
 		uiIcon,
 		afterSave: () => {
-			invalidate('home');
 			invalidate('installations');
 			syncSidebarInstances();
-			if (currentView === 'home' || currentView === 'installations') goTo(currentView);
+			if (currentView === 'installations') goTo(currentView);
 		},
 	});
 }

@@ -69,14 +69,14 @@ test('T12-2: CSS 外壳/浮层规格与预算（54px 顶栏、560 palette、408 
 	assert.ok(bf <= 6, `backdrop-filter 声明 ${bf} 必须 ≤6`);
 });
 
-test('T12-3: 导航 active 与 aria-current 同源（home 归 installations 父项）', async () => {
+test('T12-3: 导航 active 与 aria-current 同源（W-05：home 别名归位 installations 默认工作台）', async () => {
 	const app = liveLauncher();
 	const navs = {};
 	for (const n of ['installations', 'content', 'playtime', 'skins', 'news', 'downloads', 'settings']) {
 		const b = app.document.createElement('button'); b.className = 'nav-item'; b.dataset.nav = n; app.document.body.appendChild(b); navs[n] = b;
 	}
 	await app.go('home');
-	assert.equal(app.T.getCurrentView(), 'home');
+	assert.equal(app.T.getCurrentView(), 'installations');
 	for (const n of Object.keys(navs)) {
 		const on = n === 'installations';
 		assert.equal(navs[n].classList.contains('active'), on, `${n} active 状态`);

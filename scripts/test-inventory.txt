@@ -69,6 +69,7 @@ node ui/tests/v15-boot-nav-race.test.cjs
 node ui/tests/v15-o4-app-icon.test.cjs
 node ui/tests/v15-batch-e-interaction-architecture.test.cjs
 node ui/tests/v15-perf-budget-requests.test.cjs
+node ui/tests/w05-home-merge.test.cjs
 node ui/tests/v15-batch-b-downloads-content.test.cjs
 node ui/tests/v15-design-walkthrough.test.cjs
 node ui/tests/save-recovery-ui.test.cjs

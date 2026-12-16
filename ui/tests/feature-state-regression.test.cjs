@@ -6,8 +6,9 @@ const { liveLauncher } = require('./helpers/live-launcher.cjs');
 test('FA01_LiveStatePreservesSavedSelection', async () => {
 	const h = liveLauncher(); await h.go('home');
 	assert.equal(h.T.getSelectedInstanceId(), 'b');
-	assert.match(h.get('view-home').innerHTML, /Instance B/);
-	await h.click(h.get('btnPlay'));
+	assert.equal(h.T.getCurrentView(), 'installations', 'W-05：home 别名必须落到 installations 工作台');
+	assert.match(h.get('view-installations').innerHTML, /Instance B/);
+	await h.click(h.get('instBtnPlay'));
 	assert(h.calls.some(r => r.path === '/api/instances/b/launch'));
 	assert(!h.calls.some(r => r.path === '/api/instances/a/launch'));
 });

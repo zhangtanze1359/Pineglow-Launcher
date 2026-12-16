@@ -300,13 +300,18 @@ test('CV-07: 验收主流程只在本文件被直接运行时执行（require �
 	assert.equal(typeof mod.redactReport, 'function');
 });
 
-test('HA-01: 巡检范围覆盖全部 nav 入口与实例子页，且不重复、不遗漏 playtime', () => {
-	// 实例页改版后，worlds/servers 并入实例页签、home 不再单占导航，但三者仍是真实页面，
-	// 巡检必须继续覆盖；导航集合则改为「每个 data-nav 都必须出现在 VIEWS 里」的单向约束。
+test('HA-01: 巡检范围覆盖全部 nav 入口、home 旧 hash 别名与实例子页，且不重复、不遗漏 playtime', () => {
+	// W-05：默认工作台为 installations，home 是旧 hash 兼容别名（单独计项并断言归位）；
+	// worlds/servers 仍是实例子页。VIEWS 仍按 10 项覆盖，导航集合用「每个 data-nav 必须出现在 VIEWS」约束。
 	assert.equal(mod.VIEWS.length, 10, `巡检范围应为 10 个页面，实际 ${mod.VIEWS.length}：${mod.VIEWS.join(',')}`);
 	assert.equal(new Set(mod.VIEWS).size, mod.VIEWS.length, `页面不得重复：${mod.VIEWS.join(',')}`);
 	assert.ok(mod.VIEWS.includes('playtime'), '必须包含实际存在的 playtime 页');
-	for (const view of ['home', 'worlds', 'servers']) assert.ok(mod.VIEWS.includes(view), `必须包含实例子页 ${view}`);
+	assert.ok(mod.ALIAS_VIEWS.includes('home') && mod.VIEWS.includes('home'), '必须保留 home 别名覆盖');
+	for (const view of ['worlds', 'servers']) {
+		assert.ok(mod.VIEWS.includes(view), `必须包含实例子页 ${view}`);
+		assert.ok(mod.SUB_VIEWS.includes(view), `实例子页清单必须包含 ${view}`);
+	}
+	assert.ok(!mod.SUB_VIEWS.includes('home'), 'W-05 后 home 不再是实例子页，而是旧 hash 别名');
 
 	// 与 ui/index.html 的真实 nav 集合做单向核对：导航可以合并，但不能有入口漏巡检。
 	const html = fs.readFileSync(path.join(ROOT, 'ui', 'index.html'), 'utf8');

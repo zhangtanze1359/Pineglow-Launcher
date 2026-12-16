@@ -43,7 +43,7 @@ function liveLauncher(options = {}) {
 		el.contains = node => { while (node) { if (node === el) return true; node = node.parent; } return false; };
 		return el;
 	};
-	for (const id of ['contentPanel', 'modalHost', 'toast', ...['home', 'settings', 'worlds', 'servers', 'downloads', 'news'].map(n => 'view-' + n)]) {
+	for (const id of ['contentPanel', 'modalHost', 'toast', ...['home', 'installations', 'settings', 'worlds', 'servers', 'downloads', 'news'].map(n => 'view-' + n)]) {
 		const el = document.createElement('div'); el.id = id;
 		if (id.startsWith('view-')) el.className = 'view';
 		if (id === 'modalHost') el.hidden = true;

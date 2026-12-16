@@ -76,7 +76,7 @@ test('G23-1 启动主题恢复等待期间用户切到 installations：启动导
   assert.equal(app.document.getElementById('view-home').hidden, true, 'home 视图不得抢占显示');
 });
 
-test('G23-2 启动无用户导航时仍正常落到 home', async () => {
+test('G23-2 启动无用户导航时默认落到 installations（W-05）', async () => {
   const { app, releaseTheme, releaseState } = setupApp();
   const initP = app.T.init();
   await flush();
@@ -84,10 +84,11 @@ test('G23-2 启动无用户导航时仍正常落到 home', async () => {
   await flush();
   releaseState();
   await initP;
-  await waitFor(() => app.T.getCurrentView() === 'home', 1000);
+  await waitFor(() => app.T.getCurrentView() === 'installations', 1000);
   await flush();
-  assert.equal(app.T.getCurrentView(), 'home', '无用户导航时启动应仍进入 home');
-  assert.equal(app.document.getElementById('view-home').hidden, false);
+  assert.equal(app.T.getCurrentView(), 'installations', 'W-05：无用户导航时启动应进入 installations 默认工作台');
+  assert.equal(app.document.getElementById('view-installations').hidden, false);
+  assert.equal(app.document.getElementById('view-home').hidden, true, '旧 home 容器不得作为独立默认入口显示');
   const active = app.document.querySelectorAll('.nav-item').filter((b) => b.classList.contains('active')).map((b) => b.dataset.nav);
-  assert.deepEqual([...active], ['installations'], 'home 归属实例工作台导航高亮');
+  assert.deepEqual([...active], ['installations'], '默认工作台导航高亮必须为 installations');
 });

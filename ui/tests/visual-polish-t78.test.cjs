@@ -122,19 +122,19 @@ test('T-78-4: ① 开启灵动岛自动设 data-pg-island="on" 隐藏旧 .dl-pil
 	app.ctx.SG.island.unmount();
 });
 
-test('T-78-5: v2 主页结构（去三步条、3 层松林场景、右上悬浮玻璃卡、34px 大字、3 段 sparkline 统计卡）', async () => {
+test('T-78-5: W-05 默认工作台结构（去三步条、3 层松林场景、Hero 大字/KPI；原 home 主视觉并入 installations）', async () => {
 	const app = liveLauncher();
 	await app.go('home');
-	const homeHtml = app.get('view-home').innerHTML;
+	const homeHtml = app.get('view-installations').innerHTML;
 
 	assert.doesNotMatch(homeHtml, /pg-hero-steps/, 'Hero 冗余三步条应已移除');
 	assert.match(homeHtml, /class="pg-hero-scene"/, 'Hero 必须含 3 层 CSS-mask 场景容器');
 	assert.match(homeHtml, /class="pg-scene-stars"/);
 	assert.match(homeHtml, /class="pg-scene-mountains"/);
 	assert.match(homeHtml, /class="pg-scene-forest"/);
-	assert.match(homeHtml, /class="pg-hero-float"/, 'Hero 必须含右上悬浮玻璃小卡');
-	assert.match(homeHtml, /id="homeTitle"/, 'Hero 大字标题 ID 必须保留');
-	assert.match(homeHtml, /data-spark="playtime"/);
-	assert.match(homeHtml, /data-spark="count"/);
-	assert.match(homeHtml, /data-spark="instances"/);
+	assert.match(homeHtml, /class="inst-hero-note"/, '工作台 Hero 必须保留右上总游玩信息卡');
+	assert.match(homeHtml, /id="instHeroTitle"/, '工作台 Hero 大字标题 ID 必须保留');
+	assert.match(homeHtml, /id="instKpiWeek"/);
+	assert.match(homeHtml, /id="instKpiMods"/);
+	assert.match(homeHtml, /id="instKpiSaves"/);
 });
