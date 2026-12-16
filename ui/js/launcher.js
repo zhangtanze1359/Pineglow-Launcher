@@ -5027,6 +5027,7 @@ SG.onLocaleChange = () => {
 };
 
 async function init() {
+	const bootNavSeq = navSeq;
 	wireWindowControls();
 	wireRedesignedShell();
 	wireNav();
@@ -5047,8 +5048,11 @@ async function init() {
 	if (SG.island && typeof SG.island.mount === 'function') {
 		SG.island.mount();
 	}
-	if (startNav === 'downloads') void goTo(startNav);
-	else await goTo(VIEWS[startNav] ? startNav : 'home');
+	/* 启动期（如主题恢复 await）用户可能已经点了导航；启动导航不得覆盖用户导航并留下加载占位。 */
+	if (navSeq === bootNavSeq) {
+		if (startNav === 'downloads') void goTo(startNav);
+		else await goTo(VIEWS[startNav] ? startNav : 'home');
+	}
 	window.addEventListener('hashchange', () => {
 		const nav = (location.hash || '').replace('#', '');
 		if (VIEWS[nav] && nav !== currentView) goTo(nav);
@@ -5421,6 +5425,7 @@ SG.__test__ = {
 	bindGoTo(nav) { return () => goTo(nav); },
 	getNavSeq() { return navSeq; },
 	getCurrentView() { return currentView; },
+	init,
 	getState() { return STATE; },
 	setState(s) { STATE = s; },
 	resetState() { STATE = null; },
