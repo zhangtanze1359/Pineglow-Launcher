@@ -66,6 +66,7 @@ node ui/tests/v15-batch-d-settings-news.test.cjs
 node ui/tests/v15-a11y-stability.test.cjs
 node ui/tests/v15-acceptance-gates.test.cjs
 node ui/tests/v15-boot-nav-race.test.cjs
+node ui/tests/v15-o4-app-icon.test.cjs
 node ui/tests/v15-batch-e-interaction-architecture.test.cjs
 node ui/tests/v15-perf-budget-requests.test.cjs
 node ui/tests/v15-batch-b-downloads-content.test.cjs
