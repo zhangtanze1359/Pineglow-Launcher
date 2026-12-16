@@ -62,6 +62,7 @@ node ui/tests/v15-components-states.test.cjs
 node ui/tests/v15-shell-palette-inspector.test.cjs
 node ui/tests/v15-batch-a-installations.test.cjs
 node ui/tests/v15-batch-c-playtime-skins.test.cjs
+node ui/tests/v15-batch-d-settings-news.test.cjs
 node ui/tests/v15-batch-b-downloads-content.test.cjs
 node ui/tests/v15-design-walkthrough.test.cjs
 node ui/tests/save-recovery-ui.test.cjs

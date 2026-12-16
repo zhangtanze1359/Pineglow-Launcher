@@ -249,10 +249,23 @@ function openNewsLinkWithDedup(linkId, triggerEl) {
 	});
 }
 
-function newsArtInner(n, cls) {
+function newsCoverVars(n, idx) {
+	const key = String((n && n.category) || '');
+	let h = Number(idx) || 0;
+	for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) % 9973;
+	const pal = [
+		['color-mix(in srgb, var(--accent) 36%, var(--card-2))', 'color-mix(in srgb, var(--info) 22%, var(--surface))'],
+		['color-mix(in srgb, var(--info) 32%, var(--card-2))', 'color-mix(in srgb, var(--accent) 16%, var(--surface))'],
+		['color-mix(in srgb, var(--warn) 26%, var(--card-2))', 'color-mix(in srgb, var(--accent) 20%, var(--surface))'],
+	][Math.abs(h) % 3];
+	return `--cover-from:${pal[0]};--cover-to:${pal[1]};`;
+}
+
+function newsArtInner(n, cls, idx) {
 	// 图片不直接 <img src>（无法携带会话令牌，真实 WebView 实测 401）；
 	// 由 bindNewsArt 经 SG.api.getNewsImage（fetch+blob，带令牌）加载，失败显示本地占位。
-	return `<div class="${cls}" data-news-art-id="${esc(n.imageId || '')}"></div>`;
+	const cover = n.imageId ? '' : ` style="${newsCoverVars(n, idx)}"`;
+	return `<div class="${cls}"${cover} data-news-art-id="${esc(n.imageId || '')}"></div>`;
 }
 
 function bindNewsArt(root) {
@@ -301,14 +314,13 @@ function newsStatusHtml() {
 function newsEmptyOrErrorHtml() {
 	const state = NEWS_META ? NEWS_META.state : 'loading';
 	if (state === 'empty') {
-		return `<div class="empty-state" data-news-state="empty" data-state="empty"><div class="es-icon">📰</div>${esc(t('news.empty'))}</div>
-		<div class="news-retry-row"><button class="modal-btn ghost" id="newsRetry" data-news-retry="1">${esc(t('news.retry'))}</button></div>`;
+		return `<div class="empty-state" data-news-state="empty" data-state="empty"><div class="es-icon" aria-hidden="true">📰</div><div class="state-title">${esc(t('news.empty'))}</div><p class="state-desc news-empty-desc">${esc(t('news.emptyDesc'))}</p><div class="state-actions"><button class="btn-tint" id="newsRetry" data-news-retry="1" type="button">${esc(t('news.refresh'))}</button></div></div>`;
 	}
 	if (state === 'error') {
 		return `<div class="content-error news-error-state" data-news-state="error" data-state="error" role="alert"><div class="state-icon state-icon--danger" aria-hidden="true">!</div>
 		<div class="state-main"><div class="state-title">${esc(t('news.loadFailed'))}</div>
 		<p class="state-desc">${esc(newsErrorText())}</p>
-		<div class="state-actions"><button class="modal-btn ghost" id="newsRetry" data-news-retry="1">${esc(t('news.retry'))}</button></div></div></div>`;
+		<div class="state-actions"><button class="btn-tint" id="newsRetry" data-news-retry="1" type="button">${esc(t('news.retry'))}</button></div></div></div>`;
 	}
 	return `<div class="news-skeleton" data-news-skeleton="1" data-state="loading">
 		<div class="news-skeleton-card"></div><div class="news-skeleton-card"></div><div class="news-skeleton-card"></div>
@@ -353,15 +365,15 @@ async function renderNews() {
 function newsPageHtml() {
 	const items = newsList();
 	return `
-	<div class="content-view news-view">
-		<div class="page-head">
-			<div>
-				<div class="page-title">${esc(t('news.title'))}</div>
-				<div class="page-sub">${esc(t('news.subtitle'))}</div>
+	<div class="content-view news-view news-view-v15">
+		<header class="news-page-head">
+			<div class="news-head-main">
+				<h1 class="page-title news-page-title">${esc(t('news.title'))}</h1>
+				<p class="page-sub news-page-sub">${esc(t('news.subtitle'))}</p>
 			</div>
-			<button class="modal-btn ghost" id="newsRefresh">${esc(t('news.refresh'))}</button>
-		</div>
-		<h2 class="content-library-title news-library-title">${uiText('官方动态','Official news')}</h2><div id="newsViewContent">
+			<button class="btn-sec news-refresh-btn" id="newsRefresh" type="button">${esc(t('news.refresh'))}</button>
+		</header>
+		<div id="newsViewContent">
 			${newsStatusHtml()}
 			<div class="news-full-list">${items.length ? items.map((n, idx) => newsFullCardHtml(n, idx)).join('') : newsEmptyOrErrorHtml()}</div>
 		</div>
@@ -391,12 +403,12 @@ function refreshNewsSectionInView(viewName) {
 function newsFullCardHtml(n, idx) {
 	return `
 	<article class="news-full-card" data-idx="${idx}" data-link-ok="${n.linkOk ? '1' : '0'}" data-news-title="${esc(n.title)}"${(n.linkOk && n.linkId) ? ` data-link-id="${esc(n.linkId)}"` : ''}>
-		${newsArtInner(n, 'news-full-art')}
+		${newsArtInner(n, 'news-full-art', idx)}
 		<div class="news-full-body">
 			<div class="news-meta-row"><span class="news-cat">${esc(n.category || '')}</span><span class="news-date">${esc(fmtDate(n.date))}</span></div>
 			<h3 class="news-full-title">${esc(n.title)}</h3>
 			<p class="news-full-desc">${esc(n.text || '')}</p>
-			<button class="ui-button news-details">${uiText('查看详情','View details')}</button>
+			<button class="btn-tint news-details" type="button">${esc(t('news.viewDetails'))}</button>
 		</div>
 	</article>`;
 }

@@ -101,13 +101,33 @@ function extractErrorReason(err) {
 let aiSettingsSaving = false;
 /** renderSettings 最近一次加载到的账号；bindSettings 里的切换/删除用它，避免引用 launcher 的私有变量。 */
 let accountCache = [];
+/** 批次 D：设置页聚焦子分区（左栏切换，rerender 后保持） */
+let settingsActiveSection = 'appearance';
 
 /* ---------------- 整页重渲染（本模块自递归） ---------------- */
 async function rerenderInPlace() {
 	const v = document.getElementById('view-settings');
 	if (!v) return;
+	const ae = document.activeElement;
+	let activeSel = null;
+	if (ae && v.contains && v.contains(ae)) {
+		if (ae.id) activeSel = '#' + ae.id;
+		else if (ae.dataset && ae.dataset.toggle) activeSel = '[data-toggle="' + ae.dataset.toggle + '"]';
+		else if (ae.dataset && ae.dataset.sub) activeSel = '.settings-subnav [data-sub="' + ae.dataset.sub + '"]';
+	}
+	const cp = document.getElementById('contentPanel');
+	const scrollTop = cp && typeof cp.scrollTop === 'number' ? cp.scrollTop : 0;
+	const winScroll = (typeof window !== 'undefined' && window.scrollY) ? window.scrollY : 0;
 	v.innerHTML = await renderSettings();
 	bindSettings(v);
+	try { if (cp) cp.scrollTop = scrollTop; } catch (e) { /* ignore */ }
+	try { if (winScroll && typeof window.scrollTo === 'function') window.scrollTo(0, winScroll); } catch (e) { /* ignore */ }
+	if (activeSel) {
+		try {
+			const target = v.querySelector(activeSel);
+			if (target && typeof target.focus === 'function') target.focus();
+		} catch (e) { /* ignore */ }
+	}
 }
 
 /* ==================== 原文：Settings 页预设与来源选择 ==================== */
@@ -463,22 +483,30 @@ async function renderSettings() {
 		: (java.length ? t('set.javaAuto', { n: java.length }) : t('set.javaBundled'));
 
 
+	const navIcon = (name) => {
+		try { return (SG.icons && typeof SG.icons.svg === 'function') ? SG.icons.svg(name, { size: 16 }) : ''; } catch (e) { return ''; }
+	};
+	const activeSub = (key) => settingsActiveSection === key ? ' aria-current="page"' : '';
 	return `
-	<div class="settings-view">
-		<div class="page-head"><div><h1 class="page-title">${esc(t('nav.settings'))}</h1><p class="page-sub">${uiText('Java、下载、账户、更新与存储。', 'Java, downloads, accounts, updates and storage.')}</p></div></div>
-		<div class="settings-search"><input type="search" id="settingsSearch" placeholder="${esc(t('set.searchPlaceholder'))}" aria-label="${esc(t('set.searchPlaceholder'))}"></div>
-		<div class="settings-subnav" role="navigation" aria-label="${esc(t('set.navLabel'))}">
-			<button type="button" data-sub="appearance" data-settings-jump="set-appearance">${esc(t('set.appearanceSection'))}</button>
-			<button type="button" data-sub="java" data-settings-jump="set-java">${esc(t('set.javaSection'))}</button>
-			<button type="button" data-sub="download" data-settings-jump="set-download">${esc(t('set.downloadSection'))}</button>
-			<button type="button" data-sub="account" data-settings-jump="set-account">${esc(t('set.accountSection'))}</button>
-			<button type="button" data-sub="ai" data-settings-jump="set-ai">${esc(t('set.aiSection'))}</button>
-			<button type="button" data-sub="update" data-settings-jump="set-update">${esc(t('set.updateSection'))}</button>
-			<button type="button" data-sub="storage" data-settings-jump="set-storage">${esc(t('set.storageName'))}</button>
-			<button type="button" data-sub="logs" data-settings-jump="set-logs">${esc(t('set.logsName'))}</button>
-			<button type="button" data-sub="advanced" data-settings-jump="set-advanced">${esc(t('set.advancedSection'))}</button>
-		</div>
-		<div class="settings-grid">
+	<div class="settings-view settings-view-v15">
+		<div class="settings-shell">
+			<aside class="settings-side">
+				<div class="settings-search"><input type="search" id="settingsSearch" placeholder="${esc(t('set.searchPlaceholder'))}" aria-label="${esc(t('set.searchPlaceholder'))}"></div>
+				<nav class="settings-subnav" role="navigation" aria-label="${esc(t('set.navLabel'))}">
+					<button type="button" class="subnav-item set-nav-item" data-sub="appearance" data-settings-jump="set-appearance"${activeSub('appearance')}><span class="set-nav-ico" aria-hidden="true">${navIcon('gem')}</span><span class="set-nav-label">${esc(t('set.appearanceSection'))}</span></button>
+					<button type="button" class="subnav-item set-nav-item" data-sub="java" data-settings-jump="set-java"${activeSub('java')}><span class="set-nav-ico" aria-hidden="true">${navIcon('layers')}</span><span class="set-nav-label">${esc(t('set.javaSection'))}</span></button>
+					<button type="button" class="subnav-item set-nav-item" data-sub="download" data-settings-jump="set-download"${activeSub('download')}><span class="set-nav-ico" aria-hidden="true">${navIcon('download')}</span><span class="set-nav-label">${esc(t('set.downloadSection'))}</span></button>
+					<button type="button" class="subnav-item set-nav-item" data-sub="account" data-settings-jump="set-account"${activeSub('account')}><span class="set-nav-ico" aria-hidden="true">${navIcon('user')}</span><span class="set-nav-label">${esc(t('set.accountSection'))}</span></button>
+					<button type="button" class="subnav-item set-nav-item" data-sub="ai" data-settings-jump="set-ai"${activeSub('ai')}><span class="set-nav-ico" aria-hidden="true">${navIcon('bell')}</span><span class="set-nav-label">${esc(t('set.aiSection'))}</span></button>
+					<button type="button" class="subnav-item set-nav-item" data-sub="update" data-settings-jump="set-update"${activeSub('update')}><span class="set-nav-ico" aria-hidden="true">${navIcon('arrow-up-circle')}</span><span class="set-nav-label">${esc(t('set.updateSection'))}</span></button>
+					<button type="button" class="subnav-item set-nav-item" data-sub="storage" data-settings-jump="set-storage"${activeSub('storage')}><span class="set-nav-ico" aria-hidden="true">${navIcon('archive')}</span><span class="set-nav-label">${esc(t('set.storageName'))}</span></button>
+					<button type="button" class="subnav-item set-nav-item" data-sub="logs" data-settings-jump="set-logs"${activeSub('logs')}><span class="set-nav-ico" aria-hidden="true">${navIcon('file-text')}</span><span class="set-nav-label">${esc(t('set.logsName'))}</span></button>
+					<button type="button" class="subnav-item set-nav-item" data-sub="advanced" data-settings-jump="set-advanced"${activeSub('advanced')}><span class="set-nav-ico" aria-hidden="true">${navIcon('settings')}</span><span class="set-nav-label">${esc(t('set.advancedSection'))}</span></button>
+				</nav>
+			</aside>
+			<div class="settings-main">
+				<div class="page-head settings-panel-head"><div><h1 class="page-title">${esc(t('nav.settings'))}</h1><p class="page-sub">${esc(t('set.subtitle'))}</p></div></div>
+				<div class="settings-sections">
 		<section class="settings-section settings-appearance" id="set-appearance">
 			<div class="section-heading">${esc(t('set.appearanceSection'))}</div>
 			<div class="section-content">
@@ -648,6 +676,9 @@ async function renderSettings() {
 				</div>
 			</div>
 		</div>
+			</div>
+		</div>
+	</div>
 	</div>`;
 }
 // GENSETTINGS-RENDER-END
@@ -656,41 +687,55 @@ async function renderSettings() {
 
 // GENSETTINGS-BIND-BEGIN
 function bindSettings(el) {
-	// 设置页实时搜索：按设置项名称过滤行，清空后恢复全部。
+	// 批次 D：左栏聚焦子分区（只展示当前分区；搜索时跨分区展示匹配行）
 	const searchInput = el.querySelector('#settingsSearch');
-	if (searchInput) {
-		let emptyTip = el.querySelector('.settings-search-empty');
-		if (!emptyTip) {
-			emptyTip = document.createElement('div');
-			emptyTip.className = 'settings-search-empty';
-			emptyTip.hidden = true;
-			emptyTip.textContent = t('set.searchEmpty');
-			const host = searchInput.parentElement;
-			if (host && host.parentNode) host.parentNode.insertBefore(emptyTip, host.nextSibling);
-			else el.appendChild(emptyTip);
-		}
-		searchInput.addEventListener('input', () => {
-			const q = searchInput.value.trim().toLowerCase();
-			let matched = 0;
-			el.querySelectorAll('.setting-row').forEach(row => {
-				const name = (row.querySelector('.setting-name') || row).textContent.toLowerCase();
-				const hide = !!q && !name.includes(q);
-				row.hidden = hide;
-				if (!hide) matched++;
-			});
-			emptyTip.hidden = !q || matched > 0;
-		});
+	let emptyTip = searchInput ? el.querySelector('.settings-search-empty') : null;
+	if (searchInput && !emptyTip) {
+		emptyTip = document.createElement('div');
+		emptyTip.className = 'settings-search-empty';
+		if (emptyTip) emptyTip.hidden = true;
+		emptyTip.textContent = t('set.searchEmpty');
+		const host = searchInput ? searchInput.parentElement : null;
+		if (host && host.parentNode) host.parentNode.insertBefore(emptyTip, host.nextSibling);
+		else el.appendChild(emptyTip);
 	}
-	// 设置分组导航：跳转并高亮目标分区，避免在长页里反复滚动找下载线路/日志。
-	el.querySelectorAll('[data-settings-jump]').forEach(btn => {
+	const sectionPanels = [...el.querySelectorAll('.settings-section')].filter(s => /^set-(appearance|java|download|account|ai|update|storage|logs|advanced)$/.test(s.id || ''));
+	const navButtons = [...el.querySelectorAll('.settings-subnav [data-sub]')];
+	const showSection = (sub) => {
+		if (!navButtons.some(b => b.dataset.sub === sub)) return;
+		settingsActiveSection = sub;
+		navButtons.forEach(b => b.setAttribute('aria-current', b.dataset.sub === sub ? 'page' : 'false'));
+		sectionPanels.forEach(p => { p.hidden = p.id !== 'set-' + sub; });
+	};
+	const filterRows = (q) => {
+		let matched = 0;
+		el.querySelectorAll('.setting-row').forEach(row => {
+			const name = (row.querySelector('.setting-name') || row).textContent.toLowerCase();
+			const hide = !!q && !name.includes(q);
+			row.hidden = hide;
+			if (!hide) matched++;
+		});
+		if (q) {
+			navButtons.forEach(b => b.setAttribute('aria-current', 'false'));
+			sectionPanels.forEach(p => { p.hidden = ![...p.querySelectorAll('.setting-row')].some(r => !r.hidden); });
+		} else {
+			showSection(settingsActiveSection);
+		}
+		if (emptyTip) emptyTip.hidden = !q || matched > 0;
+	};
+	if (searchInput) {
+		searchInput.addEventListener('input', () => filterRows(searchInput.value.trim().toLowerCase()));
+	}
+	navButtons.forEach(btn => {
 		btn.addEventListener('click', () => {
-			const target = document.getElementById(btn.dataset.settingsJump);
-			if (!target) return;
-			try { target.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { /* ignore */ }
-			target.classList.add('is-focus');
-			setTimeout(() => target.classList.remove('is-focus'), 1600);
+			if (searchInput && searchInput.value) searchInput.value = '';
+			el.querySelectorAll('.setting-row').forEach(row => { row.hidden = false; });
+			if (emptyTip) emptyTip.hidden = true;
+			showSection(btn.dataset.sub || 'appearance');
+			try { const cp = document.getElementById('contentPanel'); if (cp) cp.scrollTop = 0; } catch (e) { /* ignore */ }
 		});
 	});
+	showSection(settingsActiveSection);
 	// 内存滑块（2–16 GB）→ 真实写入 maxMemoryMb
  const slider=el.querySelector('#memSlider');
  if(slider){

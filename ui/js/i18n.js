@@ -2766,4 +2766,23 @@ Object.assign(DICT.en, {
 	'dl.recommendMore': 'View all',
 });
 
+Object.assign(DICT.zh, {
+	'set.subtitle': 'Java、下载、账户、更新与存储。',
+	'set.appearanceSection': '外观',
+	'set.javaSection': 'Java 与内存',
+	'set.downloadSection': '下载与网络',
+	'set.accountSection': '账号',
+	'news.viewDetails': '查看详情',
+	'news.emptyDesc': '暂时没有可展示的官方动态，稍后刷新试试。',
+});
+Object.assign(DICT.en, {
+	'set.subtitle': 'Java, downloads, accounts, updates and storage.',
+	'set.appearanceSection': 'Appearance',
+	'set.javaSection': 'Java & Memory',
+	'set.downloadSection': 'Downloads & Network',
+	'set.accountSection': 'Account',
+	'news.viewDetails': 'View details',
+	'news.emptyDesc': 'No official updates to show right now. Try refreshing later.',
+});
+
 })();
