@@ -54,6 +54,10 @@ function skinAvatar(w, url, model) {
 }
 function skinThumb(scale, skin) {
 	if (skin && skin.url) return skinAvatar(scale, skin.url, skin.model);
+	if (skin && skin.colors) {
+		const palette = Object.assign({ head: '#b5835a', face: '#7d5a3c', body: '#3aa0a0', arm: '#b5835a', leg: '#3a4a80' }, skin.colors);
+		return steveSvg(scale, palette);
+	}
 	return `<span class="ui-muted" role="status">${esc(t('skin.textureUnavailable'))}</span>`;
 }
 /* 仅头部大头照：裁剪图集头层(8,8)+帽层(40,8)填满 w×w 方块，用于账户身份头像 */

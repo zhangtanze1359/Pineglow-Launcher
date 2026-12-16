@@ -3030,8 +3030,10 @@ async function goTo(nav) {
 			? instWorkspaceLoadingHtml()
 			: (nav === 'content'
 				? '<div class="content-loading-wrap"><div class="loading-state" data-state="loading" role="status" aria-busy="true">' + esc(t('common.loading')) + '</div></div>'
-				: '<div style="padding:40px;color:var(--muted,#8b91a1);font-size:13px">' + esc(t('common.loading')) + '</div>');
-		if (nav === 'installations' || nav === 'content') el.hidden = false;
+				: (nav === 'playtime'
+					? `<div class="playtime-view" aria-busy="true">${SG.ui.state({ kind: 'loading', title: t('common.loading'), desc: '' })}${SG.ui.skeleton({ lines: 5, label: t('common.loading') })}</div>`
+					: '<div style="padding:40px;color:var(--muted,#8b91a1);font-size:13px">' + esc(t('common.loading')) + '</div>'));
+		if (nav === 'installations' || nav === 'content' || nav === 'playtime') el.hidden = false;
 		let renderedHtml = null;
 		let renderError = null;
 		try { renderedHtml = await def.render(); } catch (e) { renderError = e; }

@@ -368,7 +368,7 @@ function __wire(deps) {
 	if (deps.selectInstance) _selectInstance = deps.selectInstance;
 }
 
-const INITIAL_SESSION_LIMIT = 15;
+const INITIAL_SESSION_LIMIT = 3;
 let state = {
 	range: 'month',
 	from: '',
@@ -435,11 +435,7 @@ function overviewHtml(metrics, rangeLabel, allTimeSeconds) {
 				<span class="pt-hero-eyebrow">${esc(rangeLabel)} · ${esc(tr('rangeTotal'))}</span>
 				<div class="pt-hero-total" id="ptHeroTotal">${esc(durationMono(metrics.rangeTotal))}</div>
 			</div>
-			<div class="pt-hero-chips">
-				<span class="pt-chip">${esc(tr('sessionsCountSub', { n: metrics.sessionCount }))}</span>
-				<span class="pt-chip">${esc(tr('activeDaysSub', { n: metrics.activeDays }))}</span>
-				<span class="pt-chip pt-chip--muted">${esc(tr('allTimeBadge', { v: duration(allTimeSeconds, true) }))}</span>
-			</div>
+			<div class="pt-hero-chips"><span class="pt-hero-sub">${esc(tr('sessionsCountSub', { n: metrics.sessionCount }))} · ${esc(tr('activeDaysSub', { n: metrics.activeDays }))} · ${esc(tr('allTimeBadge', { v: duration(allTimeSeconds, true) }))}</span></div>
 		</div>
 		<div class="pt-kpi-grid">
 			<article class="pt-kpi-card" data-pt-kpi="week">
@@ -538,7 +534,7 @@ function rankingHtml(ranking, colorMap, activeInstanceId) {
 				</div>
 				<div class="pt-rank-track"><span class="pt-rank-fill" data-pt-palette="${slot}" style="width:${widthPct}%"></span></div>
 			</button>
-			<button type="button" class="pt-icon-jump" data-pt-open-instance="${esc(item.id)}" title="${esc(tr('openInstance'))}" aria-label="${esc(tr('openInstance') + ': ' + item.name)}">${uiIcon('chevron-right', 14)}</button>
+			<button type="button" class="pt-icon-jump pt-jump-label" data-pt-open-instance="${esc(item.id)}" title="${esc(tr('openInstance'))}" aria-label="${esc(tr('openInstance') + ': ' + item.name)}"><span>${esc(tr('openInstance'))}</span>${uiIcon('chevron-right', 12)}</button>
 		</li>`;
 	}).join('')}</ol>`;
 }
@@ -553,7 +549,7 @@ function treemapHtml(ranking, colorMap, activeInstanceId) {
 		const readout = `${r.name} · ${pctText(r.share)} · ${duration(r.value, true)} · ${tr('treeCount', { n: r.count })}`;
 		return `<button type="button" class="pt-tm-tile${sizeCls}${picked ? ' is-picked' : ''}" data-pt-palette="${slot}" data-pt-pick-instance="${esc(r.id)}" data-readout="${esc(readout)}" aria-pressed="${picked}" aria-label="${esc(readout)}" style="left:${r.x.toFixed(3)}%;top:${r.y.toFixed(3)}%;width:${r.w.toFixed(3)}%;height:${r.h.toFixed(3)}%">
 			<span class="pt-tm-name">${esc(r.name)}</span>
-			<span class="pt-tm-meta">${esc(pctText(r.share))} · ${esc(duration(r.value))}</span>
+			<span class="pt-tm-meta">${esc(pctText(r.share))} · ${esc(durationMono(r.value))}</span>
 		</button>`;
 	}).join('')}</div>`;
 	const legend = `<ul class="pt-tm-legend">${ranking.map((r, idx) => {
@@ -563,7 +559,7 @@ function treemapHtml(ranking, colorMap, activeInstanceId) {
 			<i class="pt-swatch" data-pt-palette="${slot}" aria-hidden="true"></i>
 			<span class="pt-legend-name">${esc(r.name)}</span>
 			<span class="pt-legend-share">${esc(pctText(r.share))}</span>
-			<strong class="pt-legend-dur">${esc(duration(r.seconds))}</strong>
+			<strong class="pt-legend-dur">${esc(durationMono(r.seconds))}</strong>
 		</button></li>`;
 	}).join('')}</ul>`;
 	return { stage, legend };
@@ -573,16 +569,9 @@ function sessionsHtml(sessions, colorMap, hasAnyData, isFiltered) {
 	if (!sessions.length) {
 		const desc = hasAnyData && isFiltered ? tr('emptyFiltered') : tr('emptyNoData');
 		const cta = hasAnyData && isFiltered
-			? `<button type="button" class="ui-button" data-pt-reset>${esc(tr('resetFilters'))}</button>`
-			: `<button type="button" class="ui-button primary" data-pt-go-instances>${esc(tr('goInstances'))}</button>`;
-		return `<div class="pt-empty-box" data-pt-empty="true" data-state="empty">
-			<div class="pt-empty-ico" aria-hidden="true">${uiIcon('clock', 20)}</div>
-			<div class="pt-empty-body">
-				<div class="pt-empty-title">${esc(tr('empty'))}</div>
-				<p class="pt-empty-desc">${esc(desc)}</p>
-				<div class="pt-empty-actions">${cta}</div>
-			</div>
-		</div>`;
+			? `<button type="button" class="btn-tint" data-pt-reset>${esc(tr('resetFilters'))}</button>`
+			: `<button type="button" class="btn-pri" data-pt-go-instances>${esc(tr('goInstances'))}</button>`;
+		return `<div class="pt-empty-box" data-pt-empty="true" data-state="empty">${SG.ui.state({ kind: 'empty', icon: 'clock', title: tr('empty'), desc, actions: cta })}</div>`;
 	}
 	const visible = sessions.slice(0, state.sessionLimit);
 	const remaining = sessions.length - visible.length;
@@ -622,7 +611,8 @@ function collectInstances(stats, allParts) {
 }
 
 function renderErrorState(message) {
-	return `<div class="playtime-view"><div class="page-head"><div><h1 class="page-title">${esc(SG.t('nav.playtime'))}</h1><p class="page-sub">${esc(tr('subtitle'))}</p></div></div><div class="ui-card" data-pt-error="true"><div class="content-error" data-state="error" role="alert"><div class="state-icon state-icon--danger" aria-hidden="true">!</div><div class="state-main"><div class="state-title">${esc(tr('loadFailed'))}</div><p class="state-desc">${esc(message || '')}</p><div class="state-actions"><button type="button" class="ui-button" data-pt-retry>${esc(SG.t('content.retry'))}</button></div></div></div></div></div>`;
+	const actions = `<button type="button" class="btn-tint" data-pt-retry>${esc(SG.t('content.retry'))}</button>`;
+	return `<div class="playtime-view"><div class="page-head"><div><h1 class="page-title">${esc(SG.t('nav.playtime'))}</h1><p class="page-sub">${esc(tr('subtitle'))}</p></div></div><div class="pt-error-box" data-pt-error="true"><div class="content-error" data-state="error" role="alert">${SG.ui.state({ kind: 'error', icon: 'alert-circle', title: tr('loadFailed'), desc: message || '', actions })}</div></div></div>`;
 }
 
 async function render() {
@@ -650,8 +640,6 @@ async function render() {
 			</div>
 		</div>
 
-		<section class="ui-card pt-summary" id="ptSummary" aria-live="polite"></section>
-
 		<div class="pt-filter-bar" role="region" aria-label="${esc(tr('range'))}">
 			<div class="pt-filter-left">
 				<div class="pt-controls" role="group" aria-label="${esc(tr('range'))}">${rangeButtons}</div>
@@ -669,6 +657,8 @@ async function render() {
 			</div>
 			<p id="ptError" role="alert" class="pt-filter-error" hidden></p>
 		</div>
+
+		<section class="ui-card pt-summary" id="ptSummary" aria-live="polite"></section>
 
 		<div class="pt-main-grid">
 			<section class="ui-card pt-daily-card" id="ptDailyCard">
@@ -692,6 +682,7 @@ async function render() {
 			</section>
 		</div>
 
+		<div class="pt-bottom-grid">
 		<section class="ui-card pt-share-card" id="ptChartCard">
 			<div class="ui-card-head">
 				<div>
@@ -715,6 +706,7 @@ async function render() {
 			</div>
 			<div id="ptSessions"></div>
 		</section>
+		</div>
 
 		<details class="pt-history ui-muted">
 			<summary>${esc(tr('recordingInfo'))}</summary>

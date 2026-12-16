@@ -26,7 +26,7 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const UI = path.join(ROOT, 'ui');
-const { SCRIPT_ORDER, toJsRelative, parseIndexHtmlOrder } = require('./helpers/ui-script-order.cjs');
+const { SCRIPT_ORDER, LAZY_SCRIPTS, toJsRelative, parseIndexHtmlOrder } = require('./helpers/ui-script-order.cjs');
 
 function indexHtml() {
 	return fs.readFileSync(path.join(UI, 'index.html'), 'utf8');
@@ -61,7 +61,7 @@ test('index.html 里不存在清单之外的内联业务脚本', () => {
 
 test('清单里每一项在磁盘上都必须存在', () => {
 	const missing = [];
-	for (const entry of SCRIPT_ORDER) {
+	for (const entry of [...SCRIPT_ORDER, ...LAZY_SCRIPTS]) {
 		const full = path.join(UI, entry);
 		if (!fs.existsSync(full)) missing.push(entry);
 	}
@@ -79,6 +79,7 @@ test('ui/js 下的每个 .js 都必须登记进 SCRIPT_ORDER（防"新拆的脚�
 	const declared = SCRIPT_ORDER
 		.map(toJsRelative)
 		.filter(Boolean)
+		.concat(LAZY_SCRIPTS.map(toJsRelative).filter(Boolean))
 		.sort();
 
 	assert.deepEqual(onDisk, declared,
@@ -95,9 +96,23 @@ test('依赖关系满足：i18n 在 api 之前，api 在 playtime 之前，playt
 	assert.ok(idx('i18n.js') < idx('api.js'), 'api.js 使用 SG.t，必须排在 i18n.js 之后');
 	assert.ok(idx('api.js') < idx('playtime.js'), 'playtime.js 使用 SG.api，必须排在 api.js 之后');
 	assert.ok(idx('playtime.js') < idx('launcher.js'), 'launcher.js 通过 SG.playtime 引用，必须排在其后');
-	assert.ok(idx('skin3d-core.js') < idx('skin3d.js'), 'skin3d.js 使用 Skin3DCore，必须排在 core 之后');
-	assert.ok(SCRIPT_ORDER.indexOf('vendor/three.min.js') < idx('skin3d.js'), 'skin3d.js 使用全局 THREE，必须排在 vendor 之后');
+	const lazyIdx = (entry) => LAZY_SCRIPTS.indexOf(entry);
+	assert.ok(lazyIdx('js/skin3d-core.js') < lazyIdx('js/skin3d.js'), 'skin3d.js 使用 Skin3DCore，懒加载必须排在 core 之后');
+	assert.ok(lazyIdx('vendor/three.min.js') < lazyIdx('js/skin3d.js'), 'skin3d.js 使用全局 THREE，懒加载必须排在 vendor 之后');
 	assert.equal(idx('launcher.js'), SCRIPT_ORDER.length - 1, 'launcher.js 是主壳，必须最后加载');
+});
+
+test('O1 懒加载：three/skin3d 三件套不在 index.html 的 eager 清单，由 skins.js 按依赖顺序动态加载', () => {
+	const declared = parseIndexHtmlOrder(indexHtml());
+	for (const entry of LAZY_SCRIPTS) {
+		assert.ok(!declared.includes(entry), `${entry} 不得在 index.html 中急切加载（O1）`);
+		assert.ok(!SCRIPT_ORDER.includes(entry), `${entry} 不得留在 eager SCRIPT_ORDER`);
+	}
+	const skinsSrc = fs.readFileSync(path.join(UI, 'js', 'skins.js'), 'utf8');
+	const order = ['vendor/three.min.js', 'js/skin3d-core.js', 'js/skin3d.js'].map(s => skinsSrc.indexOf(s));
+	assert.ok(order.every(n => n >= 0), 'skins.js 必须引用 three/skin3d-core/skin3d 三个懒加载条目');
+	assert.ok(order[0] < order[1] && order[1] < order[2], 'skins.js 懒加载顺序必须是 three → core → skin3d');
+	assert.match(skinsSrc, /document\.createElement\('script'\)/, '必须通过动态创建 script 标签懒加载');
 });
 
 /* ==================== ⑤ 拆出去的视图脚本必须真的被生产加载 ==================== */

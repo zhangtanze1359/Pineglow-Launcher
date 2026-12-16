@@ -146,6 +146,24 @@
 | 侧栏搜索 | 仅 `#sidebarInstSearch`（保留 §10） | 新工作台不再渲染主区第二搜索框 `#instanceSearch`；列表实例卡在「全部实例」区 |
 | 测试 | `ui/tests/v15-batch-a-installations.test.cjs`（已登记 inventory） | 覆盖静态契约/i18n/渲染/单次启动/菜单快捷键标记/三态/数据刷新/卡片切换；现有 `goal-core-flow`、`instance-removal` 等回归保持 |
 
+## 13. 游玩统计与皮肤（批次 C / #16）
+
+> **W-01/W-02 状态机读**：3D 三件套懒加载因 #16/#19 已实际采用；脚本顺序守卫按「只强化」更新为 eager+lazy 双清单，资源闭包门继续 PASS；W-01/W-02 仍**待 Human 追认/批准**，不写成已获批。§8 全部 playtime 稳定选择器与 `.skins-*` 既有 ID 保留。
+
+| 区域 | 稳定选择器 / 钩子 | 说明 |
+|---|---|---|
+| playtime 筛选先于结果 | `.pt-filter-bar`（sticky、无 backdrop）、`[data-pt-range]`、`#ptFrom`/`#ptTo`、`[data-pt-apply]`、`#ptInstanceFilter`、`[data-pt-clear]`、`#ptResetFilter`、`#ptRangeLabel`、`#ptError` | 筛选条移动到 `#ptSummary` 之前；120 天/日期校验不变；重绘不替换筛选条 DOM；loading 态可见骨架（`goTo` 分支） |
+| playtime 总览带 | `#ptSummary`（310px + repeat(4,minmax(0,1fr))）、`#ptHeroTotal`、4×`[data-pt-kpi="week|dailyAvg|longest|streak"]`、4×`.pt-kpi-spark`、`.pt-hero-sub` | 五卡一排；主数值 mono/tabular-nums；说明句统一中文单位；`#ptSummary` 仍含全部旧子节点 |
+| playtime 主/下排布局 | `.pt-main-grid`（1.4fr/1fr，`#ptDailyCard`/`#ptTrend` + `#ptRankCard`/`#ptRanking`）、`.pt-bottom-grid`（1.05fr/1.25fr，`#ptChartCard`/`#ptTreemap`/`#ptTreemapLegend`/`#ptReadout` + `#ptSessionsCard`/`#ptSessions`）、`[data-pt-more-sessions]` | 六块在 1440×900 首屏收口（首屏区块底边 ≤846px）；默认展示 3 条最近会话，可展开更多 |
+| playtime 排行跳转 | `[data-pt-pick-instance]`（行主体筛选）、`[data-pt-open-instance]`（`.pt-icon-jump.pt-jump-label` 文字次级按钮「前往实例」） | 两个可点目标语义分离；保留旧 class 与 data-* |
+| playtime 三态 | 空态：`#ptSessions [data-pt-empty="true"]` 内含 `.pg-state[data-state="empty"]` + `[data-pt-reset]`/`[data-pt-go-instances]`；错误态：`[data-pt-error="true"]` 内 `.content-error[data-state="error"]` + `.pg-state[data-state="error"]` + `[data-pt-retry]` | 保留旧 class 字面与 data-* 钩子；loading 不闪空态 |
+| skins 布局 | `.skins-view`（预览+右栏两列）、`.skin-preview-panel`、`#previewCanvas`、`#skin3dContainer`、`#skin2dFallback`、`#skinFallbackMessage`、`#skinFallbackArt`、`#btnSkinReset`、`#btnSkinRotate`、`#btnSkinLogin` | 画布高度收敛；底部按钮/下一分区首屏完整；无内容/加载中时控制按钮禁用 |
+| skins 模型去重 | `.skin-model-segment [data-skin-model="classic|slim"]`、`#skinModelSelect`（hidden）、`#skinHeaderModel`（画布下方唯一只读说明） | 顶栏只读胶囊已移除；可切换控件只保留右栏一处 |
+| skins 空态 | `#skinsGrid[hidden]`（空时隐藏，状态移出网格）+ `.pg-state.pg-state--empty.skin-empty[data-state="empty"]` + 内 `[data-skin-pick]`/`[data-skin-browse]` | 空态跨整行；`#btnBrowseSkin` 独立保留并完整可见；`#btnApplyLocalSkin` 无本地文件时禁用 |
+| skins 加载/回退 | `#skin3dLoading[data-state="loading"]`（role=status aria-busy）、`#skin2dFallback[data-state="error"]` + `.skin-fallback-title` + `.skin-fallback-actions`（`[data-skin-3d-retry]` 重试、`[data-skin-pick]` 选本地、`#btnSkinLogin` 登录/切换账户） | 进入 skins 才动态加载 3D；脚本失败/WebGL 不可用/纹理不可用统一回退并给原因与就地 CTA；重试会重建 viewer |
+| O1 懒加载资源登记 | `LAZY_SCRIPTS`（`ui/tests/helpers/ui-script-order.cjs`）：`vendor/three.min.js` → `js/skin3d-core.js` → `js/skin3d.js`；`<meta name="pineglow-lazy-three" data-src="vendor/three.min.js">`、`skin3d-core`、`skin3d` 三条登记供资源闭包门扫描；`SG.skins.ensure3DLoaded()` | index.html/SCRIPT_ORDER 不再 eager 引用三者；进入 skins 时按 three→core→skin3d 动态注入并缓存 Promise，成功后重复进入不重复加载，失败清缓存可重试；冷启首屏不请求三者；`skinThumb` 无 URL 时以 colors 渲染 steve 占位 |
+| 测试 | `ui/tests/v15-batch-c-playtime-skins.test.cjs`（已登记 inventory）；`ui/tests/ui-script-order.test.cjs` 更新为 eager+lazy 双清单（保留/强化依赖顺序断言） | playtime 布局/首屏/格式化/三态/焦点，skins 空态/回退/懒加载成功与失败重试、模型单一入口；闭包门由 `data-src` 覆盖懒加载资源 |
+
 ## 12. 下载与发现批次 B（downloads / content，T-15 / #15）
 
 > 批次 B 改造：downloads 左侧 236px 队列栏 + 右侧主列（筛选/版本行/推荐 Mod）；content 页头/筛选条/3 列内容卡/三态。**§1–§11 既有稳定选择器与 data-* 钩子全部保留，不删除、不改名。** 导航显示名统一：`nav.downloads` 中英改为「下载 / Downloads」（H1 与导航同名）；`nav.content` 仍为「发现 Mod / Content」，H1 同名。筛选组 UI 颜色/分隔变化不改变 data-* 语义。
