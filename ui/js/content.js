@@ -2,27 +2,28 @@
 'use strict';
 if (!root || !root.SG) return;
 const SG = root.SG;
-/* content.js — 资源库视图（M1-3 拆分；注入面与 pageGen/搜索代际见 wire） */
 
-/* 分类表：与 launcher 的 CONTENT_CATS 保持逐项一致（拆分前是同一个常量）。
-   放在本文件是安全的：它只被 content 视图使用。 */
 const CONTENT_CATS = [
 	{ key: 'mod', labelKey: 'content.mods' },
 	{ key: 'modpack', labelKey: 'content.modpacks' },
 	{ key: 'shader', labelKey: 'content.shaders' },
 	{ key: 'resourcepack', labelKey: 'content.resourcepacks' },
 ];
+const CONTENT_LOADER_FILTERS = [
+	{ key: 'fabric', label: 'Fabric' },
+	{ key: 'forge', label: 'Forge' },
+	{ key: 'neoforge', label: 'NeoForge' },
+	{ key: 'quilt', label: 'Quilt' },
+];
 
 let contentCat = 'mod';
 let contentQuery = '';
 let contentSource = 'modrinth'; // modrinth / curseforge
+let contentLoaderFilter = 'auto'; // auto / all / fabric / forge / neoforge / quilt
 let contentSearchToken = 0;
 let contentLoadError = null;
-/* 关键：state retry 防重。连续双击只让第一次进入 retryLoadStateAndRefresh。
-   这是纯视图内状态，与 pageGen 不同，可以由本文件持有。 */
 let contentStateRetryInFlight = false;
 
-/* ---------------- 注入的外部访问器 ---------------- */
 let _toast = () => {};
 let _getState = () => null;
 let _loadState = async () => {};
@@ -30,6 +31,7 @@ let _selectedInstanceId = () => null;
 let _stateLoadFailedLast = () => null;
 let _pageGen = () => 0;        // 只读：-1 表示已离页
 let _setDebounce = () => {};   // 挂/清 debounce 定时器（实现在 launcher，因为 goTo 也要清）
+let _goTo = () => {};
 
 function wire(deps) {
 	if (!deps) return;
@@ -40,6 +42,7 @@ function wire(deps) {
 	if (typeof deps.stateLoadFailedLast === 'function') _stateLoadFailedLast = deps.stateLoadFailedLast;
 	if (typeof deps.pageGen === 'function') _pageGen = deps.pageGen;
 	if (typeof deps.setDebounce === 'function') _setDebounce = deps.setDebounce;
+	if (typeof deps.goTo === 'function') _goTo = deps.goTo;
 	if (typeof deps.uiIcon === 'function') _uiIcon = deps.uiIcon;
 	if (typeof deps.uiSearch === 'function') _uiSearch = deps.uiSearch;
 }
@@ -47,36 +50,29 @@ function wire(deps) {
 const t = (k, vars) => (SG.t ? SG.t(k, vars) : k);
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function uiText(zh, en) { return SG.locale === 'en' ? en : zh; }
-/* uiIcon / uiSearch 在 launcher 里有一张 13 项图标总表，本视图只用 download 与 search。
- * 为保证渲染逐字符一致，这两个不在本文件复刻，而是由 __wire 注入原实现
- * （复刻一旦与原表漂移，卡片上的 SVG 就会静默变样）。 */
 let _uiIcon = () => '';
 let _uiSearch = (id, label, value = '') => '';
 
-/* ---------------- 渲染 ---------------- */
 
 function contentCardHtml(c) {
-	// Phase 2：图标必须只引用本地图标端点（c.iconUrl 在 api.js mapContent 中已被替换）。
-	// 任何包含 http(s):// 的 iconUrl 都是后端契约错误，绝不能写进 DOM。
 	const hasLocalIcon = !!(c.iconUrl && c.iconUrl.indexOf && c.iconUrl.indexOf('/api/content/icon') === 0);
-	const placeholder = esc(c.icon || '📦');
+	const phSource = String(c.title || c.icon || '?').trim() || '?';
+	const placeholder = esc(phSource.slice(0, 1).toUpperCase());
 	const iconInner = hasLocalIcon
 		? `<span class="mod-icon-placeholder" aria-hidden="true">${placeholder}</span>`
 		+ `<img class="content-icon-img" data-icon-state="loading" src="${esc(c.iconUrl)}" alt="" width="52" height="52" loading="lazy" decoding="async" style="opacity:0">`
 		: `<span class="mod-icon-placeholder" aria-hidden="true">${placeholder}</span>`;
-	const badges = [...new Set([...(c.versions || []).slice(0, 2),...(c.loaders&&c.loaders.length?c.loaders:c.loader?[c.loader]:[])])].map(v => `<span class="mod-badge">${esc(v)}</span>`).join('');
-	// 卡片必须携带自身的 source / category / projectId 身份信息，
-	// 安装时使用 data-* 读取，不再依赖可能已经变化的全局筛选状态。
+	const tagLabel = v => { const raw = String(v == null ? '' : v); const k = raw.toLowerCase(); return ({ fabric: 'Fabric', forge: 'Forge', neoforge: 'NeoForge', quilt: 'Quilt', optifine: 'OptiFine', vanilla: 'Vanilla' })[k] || raw; };
+	const badges = [...new Set([...(c.versions || []).slice(0, 2), ...(c.loaders && c.loaders.length ? c.loaders.slice(0, 2) : (c.loader ? [c.loader] : []))])].map(v => `<span class="mod-badge">${esc(tagLabel(v))}</span>`).join('');
 	const cardSource = (c.source && /^(modrinth|curseforge)$/i.test(c.source)) ? c.source.toLowerCase() : 'modrinth';
 	const cardCategory = (c.category && /^(mod|modpack|shader|resourcepack)$/i.test(c.category)) ? c.category.toLowerCase() : 'mod';
-	// websiteUrl 仅作 data-* 留档，不出现在可视文本中
 	return `
 	<div class="mod-card" data-source="${esc(cardSource)}" data-category="${esc(cardCategory)}" data-icon-state="${hasLocalIcon ? 'loading' : 'missing'}">
 		<div class="mod-icon">${iconInner}</div>
 		<div class="mod-body">
 			<div class="mod-top">
 				<div class="mod-title-group"><span class="mod-name">${esc(c.title)}</span><span class="mod-author">${esc(t('content.by', { author: c.author || t('common.unknown') }))}</span></div>
-				<button class="mod-install" data-install="${esc(c.id)}" data-source="${esc(cardSource)}" data-category="${esc(cardCategory)}">${_uiIcon('download')}${esc(t('content.install'))}</button>
+				<button class="mod-install" type="button" data-install="${esc(c.id)}" data-source="${esc(cardSource)}" data-category="${esc(cardCategory)}">${_uiIcon('download')}${esc(t('content.install'))}</button>
 			</div>
 			<span class="mod-desc">${esc(c.desc || '')}</span>
 			<div class="mod-meta">
@@ -87,6 +83,47 @@ function contentCardHtml(c) {
 	</div>`;
 }
 
+function contentEmptyHtml(mode) {
+	const cf = mode === 'cf';
+	const searchEmpty = mode === 'search';
+	const title = t(cf || searchEmpty ? 'content.emptyTitle' : 'content.emptyPopularTitle');
+	const desc = t(cf ? 'content.cfNeedsQuery' : (searchEmpty ? 'content.emptyShort' : 'content.popularEmpty'));
+	let actions = '';
+	if (cf) {
+		actions = `<button class="btn-tint" type="button" data-content-empty-action="source-modrinth">${esc(t('content.ctaModrinth'))}</button><button class="btn-sec" type="button" data-content-empty-action="downloads">${esc(t('content.ctaDownloads'))}</button>`;
+	} else if (searchEmpty) {
+		actions = `<button class="btn-tint" type="button" data-content-empty-action="clear-search">${esc(t('content.ctaClearSearch'))}</button><button class="btn-sec" type="button" data-content-empty-action="downloads">${esc(t('content.ctaDownloads'))}</button>`;
+	} else {
+		actions = `<button class="btn-tint" type="button" data-content-empty-action="downloads">${esc(t('content.ctaDownloads'))}</button><button class="btn-sec" type="button" data-content-empty-action="refresh">${esc(t('content.refresh'))}</button>`;
+	}
+	if (SG.ui && typeof SG.ui.state === 'function') {
+		return SG.ui.state({ kind: 'empty', icon: cf ? 'compass' : (searchEmpty ? 'search' : 'archive'), title, desc, actions, className: 'content-empty-state', attrs: 'data-empty="content"' });
+	}
+	return `<div class="empty-state" data-state="empty" data-empty="content"><div class="es-icon">${cf ? '🔎' : (searchEmpty ? '🔍' : '📦')}</div><div class="state-main"><div class="state-title">${esc(title)}</div><p class="state-desc">${esc(desc)}</p><div class="state-actions">${actions}</div></div></div>`;
+}
+
+function contentLoaderChipsHtml() {
+	const st = _getState();
+	if (!st || _stateLoadFailedLast() || st.__loadError) return '';
+	const chips = [
+		{ key: 'auto', label: t('content.loaderAuto') },
+		{ key: 'all', label: t('content.loaderAll') },
+		...CONTENT_LOADER_FILTERS,
+	];
+	return chips.map(c => {
+		const on = contentLoaderFilter === c.key;
+		return `<button class="dl-chip loader-chip${on ? ' active' : ''}" type="button" data-clfilter="${esc(c.key)}" aria-pressed="${on}">${esc(c.label)}</button>`;
+	}).join('');
+}
+
+function syncContentSourceButtons(el) {
+	el.querySelectorAll('#contentSourceSwitch .source-btn[data-source]').forEach(x => {
+		const on = x.dataset.source === contentSource;
+		x.classList.toggle('active', on);
+		x.setAttribute('aria-pressed', String(on));
+	});
+}
+
 function contentErrorBlockHtml(errText) {
 	const tech = String(errText == null ? '' : errText);
 	return `<div class="content-error" data-error="1" data-state="error" role="alert">
@@ -94,7 +131,7 @@ function contentErrorBlockHtml(errText) {
 		<div class="state-main">
 			<div class="state-title">${esc(t('content.errorTitle'))}</div>
 			<p class="state-desc">${esc(t('content.errorDesc'))}</p>
-			<div class="state-actions"><button class="content-retry-btn" type="button" data-retry-btn="1">${esc(t('content.retry'))}</button></div>
+			<div class="state-actions"><button class="content-retry-btn" type="button" data-retry-btn="1">${esc(t('content.retry'))}</button><button class="btn-sec" type="button" data-content-error-action="settings">${esc(t('content.goSettings'))}</button></div>
 			${tech ? `<details class="tech-details"><summary>${esc(t('content.techDetails'))}</summary><pre class="tech-body">${esc(tech)}</pre></details>` : ''}
 		</div>
 	</div>`;
@@ -103,14 +140,10 @@ function contentErrorBlockHtml(errText) {
 async function renderContent() {
 	const token = ++contentSearchToken;
 	contentLoadError = null;
-	// 渲染前确保 STATE 已就绪；#content 直进时 init 阶段也未必加载过。
-	// 注意：不把 STATE 取成局部快照——await loadState() 之后全局 STATE 会被整体替换，
-	// 用快照会读到加载前的空值（拆分前用的就是全局 STATE 的最新值）。
 	if (!_getState()) {
 		try { await _loadState(); } catch (e) { /* loadState throws on failure; STATE stays null so next call retries */ }
 		if (token !== contentSearchToken) return '';
 	}
-	// 关键：v4 pageGen 校验。content 已切走（goTo 切到别处）时不再继续。
 	if (_pageGen() === -1) return '';
 	const instance = ((_getState() && _getState().instances) || []).find(i => i.id === _selectedInstanceId());
 	const popular = !String(contentQuery || '').trim();
@@ -123,144 +156,149 @@ async function renderContent() {
 	try {
 		results = await SG.api.searchContent(contentQuery, contentCat, searchContentOptions());
 	} catch (e) {
-		// 即使失败也要在 await 之后检查序号，避免旧请求的失败错误覆盖到新的请求上下文。
 		if (token !== contentSearchToken) return '';
-		// 关键：await 期间页面已切走，放弃。
 		if (_pageGen() === -1) return '';
 		contentLoadError = e && e.message ? e.message : String(e);
 	}
-	// 成功路径同样要检查序号：A 请求慢、B 请求快，最终必须显示 B。
 	if (token !== contentSearchToken) return '';
-	// 关键：await 期间页面已切走，放弃。
 	if (_pageGen() === -1) return '';
 	const tabs = CONTENT_CATS.map(c => `<button class="filter ${c.key === contentCat ? 'active' : ''}" data-cat="${c.key}" aria-pressed="${c.key===contentCat}">${esc(t(c.labelKey))}</button>`).join('');
-	// 关键：错误块必须放在 content-grid 内部。
-	// rerenderGrid 走 grid.innerHTML 重置时，会连同错误块与重试按钮一起被替换，
-	// 避免"列表已恢复但错误块与按钮仍残留"的双重状态。
+	const loaderChips = contentLoaderChipsHtml();
 	const errorBlock = contentLoadError ? contentErrorBlockHtml(contentLoadError) : '';
+	const emptyMode = cfPopular ? 'cf' : (popular ? 'popular' : 'search');
 	const gridInner = results.length
 		? results.map(contentCardHtml).join('')
-		: (contentLoadError
-			? ''
-			: cfPopular
-				? `<div class="empty-state" data-state="empty"><div class="es-icon">🔎</div>${esc(t('content.cfNeedsQuery'))}</div>`
-				: `<div class="empty-state" data-state="empty"><div class="es-icon">\u{1F50D}</div>${esc(popular ? t('content.popularEmpty') : t('content.empty'))}</div>`);
+		: (contentLoadError ? '' : contentEmptyHtml(emptyMode));
 	const grid = errorBlock + gridInner;
 	return `
-	<div class="content-view">
-		<div class="page-head">
-			<div>
-				<h2 class="content-library-title">${esc(t('shell.contentLibrary'))}</h2><p class="ui-muted" id="contentSubtitle">${esc(popular ? t('content.popularSubtitle') : uiText('查找适合当前实例的内容','Find content for your current instance'))}</p>
+	<div class="content-view content-view-v15">
+		<header class="page-head content-page-head">
+			<div class="content-head-main">
+				<h1 class="page-title content-library-title">${esc(t('nav.content'))}</h1>
+				<p class="page-sub" id="contentSubtitle">${esc(t('content.subtitle'))}</p>
 			</div>
-            ${_uiSearch('contentSearch',t('content.searchPlaceholder'),contentQuery)}
-        </div>
-        <div class="content-toolbar"><div class="content-tabs">${tabs}</div><div class="content-context">${filterBadge}<div class="content-source-switch" id="contentSourceSwitch" style="display:${contentCat === 'mod' ? '' : 'none'}"><button class="source-btn ${contentSource === 'modrinth' ? 'active' : ''}" data-source="modrinth">Modrinth</button><button class="source-btn ${contentSource === 'curseforge' ? 'active' : ''}" data-source="curseforge">CurseForge</button></div></div></div>
-		<div class="content-grid" id="contentGrid">${grid}</div>
+			<div class="content-head-tools">
+				<span class="content-source-label">${esc(t('content.sourceLabel'))}</span>
+				<div class="content-source-switch" id="contentSourceSwitch" style="display:${contentCat === 'mod' ? '' : 'none'}"><button class="source-btn ${contentSource === 'modrinth' ? 'active' : ''}" data-source="modrinth" aria-pressed="${contentSource === 'modrinth'}">Modrinth</button><button class="source-btn ${contentSource === 'curseforge' ? 'active' : ''}" data-source="curseforge" aria-pressed="${contentSource === 'curseforge'}">CurseForge</button></div>
+				<span class="visually-hidden content-filter-state">${filterBadge}</span>
+			</div>
+		</header>
+		<div class="content-filter-bar dl-filter-bar" id="contentFilterBar" role="region" aria-label="${esc(t('content.filterAria'))}">
+			<div class="content-filter-row">
+				<div class="content-search-wrap">${_uiSearch('contentSearch', t('content.searchPlaceholder'), contentQuery)}</div>
+				<span class="dl-filter-label">${esc(t('content.categoryLabel'))}</span>
+				<div class="content-tabs content-tab seg" role="group" aria-label="${esc(t('content.categoryLabel'))}">${tabs}</div>
+			</div>
+			<div class="content-filter-row">
+				<span class="dl-filter-label">${esc(t('content.loaderLabel'))}</span>
+				<div class="content-loader-chips" role="group" aria-label="${esc(t('content.loaderLabel'))}">${loaderChips}</div>
+			</div>
+		</div>
+		<div class="content-grid mod-grid" id="contentGrid">${grid}</div>
 	</div>`;
 }
 
-/* 关键（v4）：把 filter badge 渲染抽出来，让 retryLoadStateAndRefresh
- * 可以单独更新它而不写整个 el.innerHTML。instance 与 filterHint 仍由
- * 调用方传入（与 renderContent 计算口径一致）。 */
 function renderContentFilterBadge(instance, filterHint) {
 	const stateFailedMsg = _stateLoadFailedLast() || (_getState() && _getState().__loadError);
 	return stateFailedMsg
-		? `<span class="content-filter-warn" data-state="failed">${esc(t('content.stateLoadFailed'))}${stateFailedMsg ? '：' + esc(stateFailedMsg) : ''} <button class="content-state-retry-btn" data-state-retry-btn="1">${esc(t('content.retry'))}</button></span>`
-		: `<span class="content-filter-hint" data-state="${instance ? 'filtered' : 'unfiltered'}">${filterHint}</span>`;
+		? `<span class="content-filter-warn visually-hidden" data-state="failed">${esc(t('content.stateLoadFailed'))}${stateFailedMsg ? '：' + esc(stateFailedMsg) : ''} <button class="content-state-retry-btn" data-state-retry-btn="1">${esc(t('content.retry'))}</button></span>`
+		: `<span class="content-filter-hint visually-hidden" data-state="${instance ? 'filtered' : 'unfiltered'}">${filterHint}</span>`;
 }
 
-/* 关键（v4）：把原 bindContent 内的 rerenderGrid 提升为模块级。
- * - source / 分类 / 搜索 debounce / 状态重试后都走它
- * - 仅替换 #contentGrid 的 innerHTML，不动父容器 el 上的 click 监听器
- * - token 校验保证 A 慢 B 快时只写最后一次完成的
- * - pageGen 校验保证离页后的迟到请求不会复活隐藏页面 */
 async function contentRerenderGrid(el) {
 	if (!el) return;
 	const token = ++contentSearchToken;
 	const grid = el.querySelector('#contentGrid');
 	const switchEl = el.querySelector('#contentSourceSwitch');
 	if (switchEl) switchEl.style.display = contentCat === 'mod' ? '' : 'none';
-	// 若 STATE 尚未就绪（例如 #content 直进），先拉取一次；
-	// 拉取后再次比对 token 与 pageGen，避免把过期实例状态写到当前页面。
 	if (!_getState()) {
 		try { await _loadState(); } catch (e) { /* loadState 内部已降级 */ }
 		if (token !== contentSearchToken) return;
 	}
-	// 关键：await loadState 期间页面可能已切走。
 	if (_pageGen() === -1) return;
-	// 始终先清空 grid（包括所有旧错误块、旧重试按钮、旧 loading 提示），
-	// 然后显示新的 loading。重试路径下也走这条统一逻辑，避免双重状态。
-	if (grid) grid.innerHTML = `<div class="loading-state" data-state="loading">${esc(t('common.loading'))}</div>`;
-	// 清空 grid 外的旧错误块（兼容性兜底；如果未来有人重新把错误块放外面，
-	// 这里仍然能保证外层不留旧块）。
+	if (grid) grid.innerHTML = `<div class="loading-state" data-state="loading" role="status" aria-busy="true">${esc(t('common.loading'))}</div>`;
 	const oldError = el.querySelector('.content-error[data-error="1"]');
 	if (oldError) oldError.remove();
 	let results = [];
 	contentLoadError = null;
 	const popular = !String(contentQuery || '').trim();
 	const cfPopular = popular && contentSource === 'curseforge';
-	const subtitle = el.querySelector('#contentSubtitle');
-	if (subtitle) subtitle.textContent = popular ? t('content.popularSubtitle') : t('content.searchSubtitle');
 	try {
 		results = await SG.api.searchContent(contentQuery, contentCat, searchContentOptions());
 	} catch (e) {
 		if (token !== contentSearchToken) return;
-		// 关键：失败时同样校验 pageGen，避免把过期错误写回已切走的页面。
 		if (_pageGen() === -1) return;
-		// S9：CurseForge 需要用户自己的 Key（程序不再内置）。这不是"功能坏了"，要给可执行的引导。
 		const code = e && e.payload && e.payload.code;
 		contentLoadError = (code === 'curseforge_key_required')
 			? t('content.cfKeyRequired')
 			: (e && e.message ? e.message : String(e));
 	}
 	if (token !== contentSearchToken) return;
-	// 关键：成功路径也要校验 pageGen。
 	if (_pageGen() === -1) return;
 	const errorBlock = contentLoadError ? contentErrorBlockHtml(contentLoadError) : '';
 	const gridInner = results.length
 		? results.map(contentCardHtml).join('')
-		: (contentLoadError
-			? ''
-			: cfPopular
-				? `<div class="empty-state" data-state="empty"><div class="es-icon">🔎</div>${esc(t('content.cfNeedsQuery'))}</div>`
-				: `<div class="empty-state" data-state="empty"><div class="es-icon">🔍</div>${esc(popular ? t('content.popularEmpty') : t('content.emptyShort'))}</div>`);
+		: (contentLoadError ? '' : contentEmptyHtml(cfPopular ? 'cf' : (popular ? 'popular' : 'search')));
 	if (grid) grid.innerHTML = errorBlock + gridInner;
 	bindContentInstalls(el);
-	// 关键：重渲染后旧 img 被回收，必须重新绑定图标四状态（否则永远停留在 loading）。
 	bindContentIcons(el);
+	bindContentStateActions(el);
 }
 
 function searchContentOptions() {
 	const instance = ((_getState() && _getState().instances) || []).find(i => i.id === _selectedInstanceId());
+	const autoLoader = instance && instance.loader !== 'Vanilla' ? instance.loader : '';
+	const picked = CONTENT_LOADER_FILTERS.find(x => x.key === contentLoaderFilter);
+	const loader = contentLoaderFilter === 'auto' ? autoLoader : (contentLoaderFilter === 'all' ? '' : (picked ? picked.label : autoLoader));
 	return {
-		// 显式传递当前来源与实例过滤条件，api.js 不再依赖任何私有状态。
 		source: contentSource,
 		gameVersion: instance ? instance.version : '',
-		loader: instance && instance.loader !== 'Vanilla' ? instance.loader : '',
+		loader: loader,
 	};
 }
 
-function bindContent(el) {
-	// 关键（v4）：父容器 el 自身的 click 监听器只绑一次。
-	// 之前每次 bindContent 都给 el addEventListener('click', ...)，但 el.innerHTML 替换
-	// 只清子节点、不清 el 自身的监听器，导致多次 bindContent 后单击一次触发 N 次搜索。
-	// 用 el._contentClickBound 幂等标记：第一次绑定后不再添加捕获监听器。
-	if (!el._contentClickBound) {
-		el._contentClickBound = true;
-		el.addEventListener('click', (e) => {
-			const t = e.target;
-			if (t && t.matches && t.matches('[data-retry-btn]')) {
-				e.preventDefault();
+function bindContentStateActions(el) {
+	if (!el) return;
+	el.querySelectorAll('[data-retry-btn]').forEach(b => {
+		if (b._contentActionBound) return;
+		b._contentActionBound = true;
+		b.addEventListener('click', (e) => { if (e && typeof e.preventDefault === 'function') e.preventDefault(); contentRerenderGrid(el); });
+	});
+	el.querySelectorAll('[data-state-retry-btn]').forEach(b => {
+		if (b._contentActionBound) return;
+		b._contentActionBound = true;
+		b.addEventListener('click', (e) => { if (e && typeof e.preventDefault === 'function') e.preventDefault(); retryLoadStateAndRefresh(el); });
+	});
+	el.querySelectorAll('[data-content-empty-action]').forEach(b => {
+		if (b._contentActionBound) return;
+		b._contentActionBound = true;
+		b.addEventListener('click', (e) => {
+			if (e && typeof e.preventDefault === 'function') e.preventDefault();
+			const action = b.dataset ? b.dataset.contentEmptyAction : '';
+			if (action === 'clear-search') {
+				contentQuery = '';
+				const si = el.querySelector('#contentSearch');
+				if (si) { si.value = ''; if (typeof si.focus === 'function') si.focus(); }
 				contentRerenderGrid(el);
-			} else if (t && t.matches && t.matches('[data-state-retry-btn]')) {
-				e.preventDefault();
-				retryLoadStateAndRefresh(el);
+			} else if (action === 'downloads') {
+				_goTo('downloads');
+			} else if (action === 'source-modrinth') {
+				contentSource = 'modrinth';
+				syncContentSourceButtons(el);
+				contentRerenderGrid(el);
+			} else if (action === 'refresh') {
+				contentRerenderGrid(el);
 			}
-		}, true);
-	}
-	// 严格限定：来源按钮只在 #contentSourceSwitch 容器内的 .source-btn 绑定。
-	// 卡片和安装按钮也带 data-source，但绝不能继承"切换来源"事件。
-	// 关键（v4）：innerHTML 替换后子节点换新，这里每次都重新 querySelector 与绑定即可。
+		});
+	});
+	el.querySelectorAll('[data-content-error-action]').forEach(b => {
+		if (b._contentActionBound) return;
+		b._contentActionBound = true;
+		b.addEventListener('click', (e) => { if (e && typeof e.preventDefault === 'function') e.preventDefault(); _goTo('settings'); });
+	});
+}
+
+function bindContent(el) {
 	const sourceButtons = el.querySelectorAll('#contentSourceSwitch .source-btn[data-source]');
 	sourceButtons.forEach(b => b.addEventListener('click', () => {
 		sourceButtons.forEach(x => {x.classList.remove('active');x.setAttribute('aria-pressed','false');});
@@ -268,6 +306,15 @@ function bindContent(el) {
 		const next = b.dataset.source;
 		if (!/^(modrinth|curseforge)$/i.test(next)) return;
 		contentSource = next.toLowerCase();
+		contentRerenderGrid(el);
+	}));
+	el.querySelectorAll('[data-clfilter]').forEach(b => b.addEventListener('click', () => {
+		contentLoaderFilter = b.dataset.clfilter || 'auto';
+		el.querySelectorAll('[data-clfilter]').forEach(x => {
+			const on = x.dataset.clfilter === contentLoaderFilter;
+			x.classList.toggle('active', on);
+			x.setAttribute('aria-pressed', String(on));
+		});
 		contentRerenderGrid(el);
 	}));
 	el.querySelectorAll('[data-cat]').forEach(b => b.addEventListener('click', () => {
@@ -278,11 +325,6 @@ function bindContent(el) {
 	}));
 	const search = el.querySelector('#contentSearch');
 	if (search) {
-		// 关键（v4）：debounce 定时器改用模块级 contentDebTimer。
-		// goTo 切走 content 时清空，避免离页后到期仍触发 searchContent。
-		// 重新进入 content 时由新的 bindContent 接管，不复用旧 timer。
-		// M1-3：定时器句柄仍归 launcher（goTo 也要清它），这里通过注入的
-		// setDebounce(fn, ms) 挂新的、内部负责先清旧的。
 		search.addEventListener('input', () => {
 			contentQuery = search.value;
 			_setDebounce(() => contentRerenderGrid(el), 350);
@@ -290,33 +332,22 @@ function bindContent(el) {
 	}
 	bindContentInstalls(el);
 	bindContentIcons(el);
+	bindContentStateActions(el);
 }
 
-/* Phase 2：资源卡片图标的四状态事件绑定（loading/loaded/missing/failed）。
- * 关键不变量：
- *   1. 只能对当前 el 范围内的 img 绑定。grid 重渲染后旧 img 被回收，新 img 会重新绑定。
- *   2. error 监听器移除失败 img、保留占位层，禁止无限重试（不修改 src）。
- *   3. 加载成功时淡入；不影响 install 按钮的 source/category。
- *   4. 不修改 data-source / data-category，不触发额外搜索。
- *   5. error 不暴露上游 URL / token / 内部错误到 DOM。 */
 function bindContentIcons(el) {
 	if (!el) return;
 	const grid = el.querySelector('#contentGrid');
 	if (!grid) return;
 	const imgs = grid.querySelectorAll('img.content-icon-img');
 	imgs.forEach((img) => {
-		// 每个 img 只绑定一次；如已绑定则跳过（grid 重渲染后旧 img 已消失，不会重复）
 		if (img.dataset.iconBound === '1') return;
 		img.dataset.iconBound = '1';
 
-		// 标记卡片初始为 loading 状态（contentCardHtml 已设）
 		const card = img.closest('.mod-card');
 		if (card && card.dataset.iconState === 'loading') {
-			// 默认显示占位；img 已 style="display:none" 等成功后再切到 loaded
 		}
 
-		// 关键：磁盘缓存命中时 img 在绑定前已 complete（load 事件已错过），
-		// 必须同步兜底判定，否则图标永远停留在 loading 占位。
 		if (img.complete && img.naturalWidth > 0) {
 			img.style.opacity = '1';
 			img.dataset.iconState = 'loaded';
@@ -329,7 +360,6 @@ function bindContentIcons(el) {
 			return;
 		}
 		if (img.complete && img.naturalWidth === 0) {
-			// 绑定前已失败（如 404/415）→ 与 error 监听器同路径：failed + 移除 img
 			img.dataset.iconState = 'failed';
 			const c1 = img.closest('.mod-card');
 			if (c1) c1.dataset.iconState = 'failed';
@@ -338,30 +368,21 @@ function bindContentIcons(el) {
 		}
 
 		img.addEventListener('load', () => {
-			// 关键：grid 重渲染后旧 img 不会触发 load 事件（已被 GC），
-			// 因此这里的 load 必然来自当前 el 范围内的 img。
 			if (!img.isConnected) return;
-			// opacity:0 初始隐藏保留布局框（display:none + loading=lazy 在 Chromium 中
-			// 永不与视口相交 → 请求永不发出）；load 后置 1 淡入。
 			img.style.opacity = '1';
 			img.dataset.iconState = 'loaded';
 			const c = img.closest('.mod-card');
 			if (c) c.dataset.iconState = 'loaded';
-			// 隐藏占位层
 			const ph = c ? c.querySelector('.mod-icon-placeholder') : null;
 			if (ph) ph.style.display = 'none';
 		}, { once: true });
 
 		img.addEventListener('error', () => {
-			// 关键：error 后只切到 failed 状态、隐藏 img、保留占位。
-			// 严禁重新设置 src、严禁重试请求。
 			if (!img.isConnected) return;
 			img.dataset.iconState = 'failed';
 			const c = img.closest('.mod-card');
 			if (c) c.dataset.iconState = 'failed';
-			// 移除 img 而不是保留隐藏，避免 listener 反复触发
 			try { img.remove(); } catch (e) { /* ignore */ }
-			// 确保占位层可见
 			if (c) {
 				const ph = c.querySelector('.mod-icon-placeholder');
 				if (ph) ph.style.display = '';
@@ -379,12 +400,7 @@ async function retryLoadStateAndRefresh(el) {
 	if (stateBadge) stateBadge.setAttribute('data-loading', '1');
 	try {
 		try { await _loadState(true); } catch (e) { /* loadState 内部已更新 stateLoadFailedLast，throw 仅用于通知调用方 */ }
-		// 关键：await loadState 期间页面可能已切走或再次进入新生命周期。
 		if (myGen !== _pageGen()) return;
-		// 成功或失败路径都用同样的更新方式：替换 filter badge + 触发 grid 重渲染。
-		// filter badge 用 pageGen 校验的 renderContentFilterBadge 同步替换；
-		// 替换时若元素已不存在（被新内容替换）则跳过。
-		// 注意：此处必须取**await 之后**的最新 STATE（loadState 会整体替换它）。
 		const instance = ((_getState() && _getState().instances) || []).find(i => i.id === _selectedInstanceId());
 		const filterHint = instance
 			? `${esc(instance.name || '')} · ${esc(instance.version || '')}${instance.loader && instance.loader !== 'Vanilla' ? ' · ' + esc(instance.loader) : ''}`
@@ -392,29 +408,20 @@ async function retryLoadStateAndRefresh(el) {
 		const newBadge = renderContentFilterBadge(instance, filterHint);
 		const oldBadge = el.querySelector('[data-state]');
 		if (oldBadge) {
-			// 关键（v5）：改用浏览器标准 DOM API，避免依赖 .parent（测试桩专有）
-			// 与 children.indexOf()（HTMLCollection 不提供）。先构造新节点，
-			// 再原子替换旧节点；任何一步失败至少保留旧提示，不让页面陷入"提示消失"。
 			const parent = oldBadge.parentNode;
 			if (parent) {
 				let newNode = null;
 				try {
-					// 关键：把 HTML 字符串先写到临时容器，再用 firstElementChild
-					// 提取第一个元素节点。newBadge 已经过 esc() 编码，不含未受信任脚本。
 					const tmp = document.createElement('div');
 					tmp.innerHTML = newBadge;
 					newNode = tmp.firstElementChild;
 				} catch (e) { newNode = null; }
 				if (newNode) {
-					// 关键：parentNode.replaceChild 是原子操作；旧节点先被替换、
-					// 不会留下"oldBadge 已 remove 但 newBadge 未插入"的真空。
 					try {
 						parent.replaceChild(newNode, oldBadge);
 					} catch (e) {
-						// 极端失败（如 parentNode 已被离页清理）：保留旧提示
 					}
 				}
-				// 若 newNode 构造失败：保留旧提示；不删除旧节点
 			}
 		}
 		if (myGen !== _pageGen()) return;
@@ -426,15 +433,11 @@ async function retryLoadStateAndRefresh(el) {
 
 function bindContentInstalls(el) {
 	el.querySelectorAll('[data-install]').forEach(b => b.addEventListener('click', async (event) => {
-		// 防止事件冒泡导致多次触发（卡片 click + 按钮 click）。
 		if (event) { try { event.stopPropagation(); } catch (e) { /* ignore */ } }
-		// 防止 rerender 后旧按钮（已被 DOM 替换）仍能触发 install。
 		if (b.isConnected === false) return;
 		const projectId = b.dataset.install;
 		if (!projectId || b.dataset.busy) return;
 		const card = b.closest('.mod-card');
-		// 身份必须来自被点击的卡片 / 按钮自身；缺失或非法时直接拒绝并提示，
-		// 不允许悄悄回退到全局 contentSource / contentCat 猜测。
 		const rawSource = (b.dataset && b.dataset.source) || (card && card.dataset && card.dataset.source) || '';
 		const rawCategory = (b.dataset && b.dataset.category) || (card && card.dataset && card.dataset.category) || '';
 		if (!/^(modrinth|curseforge)$/i.test(rawSource)) {
@@ -453,7 +456,6 @@ function bindContentInstalls(el) {
 		try {
 			const res = await SG.api.installContent({ category, projectId, instanceId: _selectedInstanceId(), source });
 			_toast(t('content.queued', { id: res.id }));
-			// 轮询任务直至完成（live 模式下有真实进度；mock 立即 completed）
 			const poll = async () => {
 				let tasks = [];
 				try { tasks = await SG.api.getContentTasks(); } catch (e) { tasks = []; }
@@ -469,7 +471,6 @@ function bindContentInstalls(el) {
 					b.classList.add(task.status === 'completed' ? 'installed' : 'failed');
 					if (task.status === 'completed') {
 						_toast(t('content.installed'));
-						// modpack 创建了新实例，刷新实例列表
 						if (task.category === 'modpack') await _loadState(true);
 					} else {
 						_toast(t('content.installFailed') + ': ' + (task.message || t('common.unknownError')));
@@ -500,18 +501,17 @@ SG_NS.content = {
 	bindContentInstalls,
 	bindContentIcons,
 	searchContentOptions,
-	// 状态读写（SG.__test__ 委托到这里）
 	getState() {
-		return { cat: contentCat, query: contentQuery, source: contentSource,
+		return { cat: contentCat, query: contentQuery, source: contentSource, loaderFilter: contentLoaderFilter,
 			searchToken: contentSearchToken, loadError: contentLoadError };
 	},
 	setCat(v) { if (/^(mod|modpack|shader|resourcepack)$/i.test(v)) contentCat = v.toLowerCase(); },
 	setQuery(v) { contentQuery = String(v == null ? '' : v); },
 	setSource(v) { if (/^(modrinth|curseforge)$/i.test(v)) contentSource = v.toLowerCase(); },
+	setLoaderFilter(v) { if (/^(auto|all|fabric|forge|neoforge|quilt)$/i.test(v)) contentLoaderFilter = String(v).toLowerCase(); },
 	setLoadError(v) { contentLoadError = v == null ? null : String(v); },
 	resetSearchToken() { contentSearchToken = 0; },
 	__wire: wire,
-	// 纯函数区（无 DOM / 无网络 / 无状态）：供 node:test 直接断言
 	core: { contentCardHtml, contentErrorBlockHtml, CONTENT_CATS },
 };
 

@@ -1,47 +1,14 @@
-/* ================================================================
-   松光启动器 · Figma 1:1 复刻样式
-   设计稿：Pwa1XD6w8bMbwGRn6pkt8D（launcher-home/installations/skins/settings）
-   ================================================================
-   Wave3 冻结声明：本层只删不加。新样式一律写 redesign.css（最终层）；
-   本层的重复定义（toast / scrollbar / focus-visible / 断点）逐步向
-   redesign.css 收敛，删一处必须跑通 css-tokens + closure 门槛。 */
 
-/* ---------------- Design Tokens ---------------- */
-/* M1-3（2026-11-06）：本文件的 :root 只保留**本层默认值**，会被 pineglow.css
-   与 redesign.css 依次覆盖（最终生效值见 redesign.css 的 :root）。
-   新增语义 token 时，三层的同名项要同步，否则会出现"改了不生效"的假象。 */
 :root {
-	--base:        #0d0e11;   /* 窗口/内容底色 */
-	--sidebar-bg:  #0b0c0e;   /* 侧栏更深 */
-	--card:        #15171e;   /* 主卡片 */
-	--card-2:      #1f222b;   /* 次级卡片/激活 filter */
-	--border:      #252936;   /* 描边 */
-	--green:       #38e04d;   /* 强调绿 */
-	--green-dark:  #1e832a;   /* 主按钮绿 */
-	--text:        #ffffff;   /* 主文字 */
-	--muted:       #8b91a1;   /* 次要文字 */
-	--subtle:      #5f6473;   /* 更弱文字 */
-	--danger:      #e0463c;   /* 危险/错误 */
-	--warn:        #ffd650;   /* 警告 */
-
-	/* M1-3 新增：此前散落在各选择器里的硬编码色值，收上来成为语义 token。
-	   三层同名覆盖，本处只是第一层默认值。 */
-	--info:        #60a5fa;   /* 信息/中性提示（蓝） */
-	--success:     #34d399;   /* 成功/已发起（青绿） */
-	--line:        #2a2f3a;   /* 弱分隔线（比 --border 更轻） */
-	--font-mono:   "Cascadia Mono", Consolas, monospace;
+	--base:        #0d0e11;	--sidebar-bg:  #0b0c0e;	--card:        #15171e;	--card-2:      #1f222b;	--border:      #252936;	--green:       #38e04d;	--green-dark:  #1e832a;	--text:        #ffffff;	--muted:       #8b91a1;	--subtle:      #5f6473;	--danger:      #e0463c;	--warn:        #ffd650;
+	--info:        #60a5fa;	--success:     #34d399;	--line:        #2a2f3a;	--font-mono:   "Cascadia Mono", Consolas, monospace;
 	--mono:        var(--font-mono);
-	--ink-on-green: #06210b;  /* 绿底上的深色文字 */
-	--brand-curseforge: #f16436; /* CurseForge 品牌橙（第三方标识，不参与主题） */
-	--art-banner-bg: #1b1408;  /* 首屏 banner 兜底底色 */
-	--art-news-bg: #222222;    /* 新闻图兜底底色 */
-	--art-news-gradient-from: #2a2f3a;
+	--ink-on-green: #06210b;	--brand-curseforge: #f16436;	--art-banner-bg: #1b1408;	--art-news-bg: #222222;	--art-news-gradient-from: #2a2f3a;
 	--art-news-gradient-mid: #241a0d;
 	--art-news-gradient-to: #1c2028;
 	--skeleton-base: #23262e;
 	--skeleton-highlight: #2c303b;
 
-	/* T-71 统一圆角基底（10px）与语义梯队，消除跨层漂移 */
 	--radius: 10px;
 	--r-xs: 4px;
 	--r-control: 8px;
@@ -50,7 +17,6 @@
 	--r-pill: 999px;
 	--r-win: 0;
 
-	/* T-71 统一系统字体栈（移除已被后续层覆盖的 Outfit/Geist 死声明） */
 	--font-head: "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
 	--font-body: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
 }
@@ -69,7 +35,6 @@ html, body {
 }
 
 button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
-/* 所有操作按钮：文字不换行、不被 flex 挤压（消除中文竖排/变形） */
 .mod-install, .version-dl-btn, .skin-btn, .play-btn, .modal-btn, .lang-toggle,
 .filter, .content-tab, .header-btn { white-space: nowrap; flex-shrink: 0; }
 svg { display: block; }
@@ -78,7 +43,6 @@ svg { display: block; }
 ::-webkit-scrollbar-thumb:hover { background: var(--border); }
 ::-webkit-scrollbar-track { background: transparent; }
 
-/* ---------------- 窗口外壳 ---------------- */
 .win {
 	width: 100vw;
 	height: 100vh;
@@ -88,7 +52,6 @@ svg { display: block; }
 	flex-direction: column;
 }
 
-/* ---------------- 标题栏 ---------------- */
 .title-bar {
 	height: 40px;
 	flex: 0 0 40px;
@@ -118,10 +81,8 @@ svg { display: block; }
 .wc:hover { background: var(--card); color: var(--text); }
 .wc-close:hover { background: var(--danger); color: var(--text); }
 
-/* ---------------- 主行 ---------------- */
 .main-row { flex: 1 1 auto; display: flex; min-height: 0; }
 
-/* ---------------- 侧栏 ---------------- */
 .sidebar {
 	width: 220px;
 	flex: 0 0 220px;
@@ -175,7 +136,6 @@ svg { display: block; }
 .realms-status { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
 .realms-status svg { width: 14px; height: 14px; fill: none; stroke: var(--green); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-/* ---------------- 内容面板 ---------------- */
 .content-panel {
 	flex: 1 1 auto;
 	background: var(--base);
@@ -186,12 +146,8 @@ svg { display: block; }
 .view { height: 100%; }
 .view[hidden] { display: none; }
 
-/* ================================================================
-   Play（首页）
-   ================================================================ */
 .play-view { display: flex; flex-direction: column; gap: 24px; height: 100%; }
 
-/* 横幅 */
 .banner {
 	position: relative;
 	border-radius: var(--r-card);
@@ -226,7 +182,6 @@ svg { display: block; }
 .banner-title { font-family: var(--font-head); font-weight: 600; font-size: 28px; line-height: 1.1; color: var(--text); }
 .banner-desc { font-family: var(--font-body); font-weight: 400; font-size: 14px; color: var(--muted); margin-top: 8px; max-width: 560px; }
 
-/* Recent News */
 .news-section { flex: 1 1 auto; min-height: 0; }
 .section-title { font-family: var(--font-head); font-weight: 600; font-size: 16px; color: var(--text); }
 .news-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
@@ -251,7 +206,6 @@ svg { display: block; }
 .news-card:hover { border-color: var(--border); }
 .news-art { height: 96px; background: var(--art-news-bg) center/cover no-repeat; }
 
-/* ===== Phase 3A：新闻状态样式 ===== */
 .news-art-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .news-card-art, .news-full-art, .news-art { position: relative; overflow: hidden; background: linear-gradient(135deg, var(--art-news-gradient-from), var(--art-news-gradient-to)) center/cover no-repeat; }
 .news-art-failed { background: repeating-linear-gradient(45deg, var(--skeleton-base), var(--skeleton-base) 10px, var(--art-news-gradient-to) 10px, var(--art-news-gradient-to) 20px) !important; }
@@ -269,7 +223,6 @@ svg { display: block; }
 .news-title { font-family: var(--font-head); font-weight: 600; font-size: 13px; color: var(--text); line-height: 1.3; }
 .news-date { font-size: 11px; color: var(--muted); }
 
-/* 底部 PLAY 栏 */
 .play-footer {
 	flex: 0 0 auto;
 	background: var(--card);
@@ -305,9 +258,6 @@ svg { display: block; }
 .pf-edition { font-size: 11px; color: var(--muted); }
 .pf-status { font-family: var(--font-body); font-weight: 600; font-size: 13px; color: var(--green); }
 
-/* ================================================================
-   Installations
-   ================================================================ */
 .filters { display: flex; align-items: center; gap: 12px; }
 .filter {
 	height: 28px; padding: 0 14px;
@@ -371,9 +321,6 @@ svg { display: block; }
 .inst-more:hover { background: var(--card); color: var(--text); }
 .inst-more svg { width: 16px; height: 16px; fill: currentColor; }
 
-/* ================================================================
-   Skins
-   ================================================================ */
 .skins-view { display: flex; gap: 32px; height: 100%; }
 .skin-preview-panel {
 	width: 280px; flex: 0 0 280px;
@@ -448,7 +395,6 @@ svg { display: block; }
 .skin-thumb img { width: 44px; image-rendering: pixelated; }
 .skin-card-name { font-family: var(--font-head); font-weight: 600; font-size: 13px; color: var(--text); text-align: center; }
 
-/* 768 档：skins-view 单列已由 redesign.css 的 1000 档覆盖，此处只删不加 */
 @media (max-width: 768px) {
 	.skins-view { flex-direction: column; height: auto; gap: 20px; }
 }
@@ -458,9 +404,6 @@ svg { display: block; }
 	.skin-card:hover { transform: none; }
 }
 
-/* ================================================================
-   Settings
-   ================================================================ */
 .settings-view { display: flex; flex-direction: column; gap: 20px; }
 .settings-section {
 	background: var(--card);
@@ -547,7 +490,6 @@ svg { display: block; }
 .account-empty { font-size: 12px; color: var(--muted); padding: 8px 0; }
 
 
-/* ---------------- Toast ---------------- */
 .toast {
 	position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%) translateY(20px);
 	background: var(--card); border: 1px solid var(--border);
@@ -557,9 +499,6 @@ svg { display: block; }
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-/* ================================================================
-   导航分组标签
-   ================================================================ */
 .nav-group-label {
 	font-family: var(--font-body); font-weight: 700; font-size: 11px;
 	letter-spacing: .8px; color: var(--subtle); text-transform: uppercase;
@@ -567,9 +506,6 @@ svg { display: block; }
 }
 .nav-group-label:first-child { margin-top: 0; }
 
-/* ================================================================
-   通用弹窗 Modal
-   ================================================================ */
 .modal-host {
 	position: fixed; inset: 0; z-index: var(--z-drawer);
 	display: flex; align-items: center; justify-content: center;
@@ -578,13 +514,11 @@ svg { display: block; }
 }
 .modal-host.show { opacity: 1; }
 .modal-host[hidden] { display: none; }
-/* 批量更新决策层叠在已打开的 Mod 抽屉上，不能替换抽屉 DOM。 */
 .mod-decision-overlay {
 	position: absolute; inset: 0; z-index: 2;
 	display: flex; align-items: center; justify-content: center;
 	background: var(--scrim);
 }
-/* 抽屉模式下的 `.modal` 默认铺满整高；内层确认卡要恢复成居中卡片。 */
 #modalHost[data-drawer="true"] .mod-decision-overlay .mod-decision-card {
 	width: min(490px, 92vw);
 	height: auto; max-height: 80vh;
@@ -621,15 +555,10 @@ svg { display: block; }
 .modal-btn.primary:hover { filter: brightness(1.1); }
 .modal-btn.ghost { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
 .modal-btn.ghost:hover { background: var(--border); }
-/* LONG-QUALITY-GOAL / G2：忙态与失败重试入口的最小样式（保持既有整体设计）。
-   忙态由 launcher.js 的 btn.disabled 承担，这里只让禁用态可见；重试按钮左对齐。 */
 .modal-btn:disabled { opacity: .55; cursor: default; filter: none; }
 .modal-btn.primary:disabled:hover { filter: none; }
 .modal-btn.retry-action { align-self: flex-start; margin-top: 2px; }
 
-/* ================================================================
-   通用页面头 + 搜索
-   ================================================================ */
 .page-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; gap: 16px; }
 .page-title { font-family: var(--font-head); font-weight: 600; font-size: 20px; color: var(--text); }
 .page-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
@@ -643,7 +572,6 @@ svg { display: block; }
 .search-box input::placeholder { color: var(--subtle); }
 .head-actions { display: flex; align-items: center; gap: 10px; }
 
-/* 模组下载源分段控制器（Modrinth / CurseForge） */
 .content-source-switch {
 	display: flex; align-items: center; gap: 2px; padding: 3px;
 	background: var(--card); border: 1px solid var(--border); border-radius: var(--r-control);
@@ -660,14 +588,10 @@ svg { display: block; }
 .source-btn.active { background: var(--card-2); color: var(--text); }
 .source-btn:not(.active):hover { color: var(--text); }
 
-/* 空态 / 加载态 */
 .empty-state { padding: 60px 24px; text-align: center; color: var(--muted); font-size: 14px; }
 .empty-state .es-icon { font-size: 28px; margin-bottom: 12px; opacity: .6; }
 .loading-state { padding: 60px 24px; text-align: center; color: var(--muted); font-size: 13px; }
 
-/* ================================================================
-   Content 内容中心
-   ================================================================ */
 .content-view { display: flex; flex-direction: column; }
 .content-tabs { display: flex; gap: 10px; margin-bottom: 20px; }
 .content-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
@@ -693,9 +617,6 @@ svg { display: block; }
 .mod-install { height: 28px; padding: 0 14px; border-radius: var(--r-btn); background: var(--green-dark); color: var(--text); font-family: var(--font-head); font-weight: 600; font-size: 12px; }
 .mod-install:hover { filter: brightness(1.1); }
 
-/* ================================================================
-   Worlds 世界
-   ================================================================ */
 .list-grid { display: flex; flex-direction: column; gap: 12px; }
 .world-card, .server-card {
 	background: var(--card); border: 1px solid var(--border); border-radius: var(--r-card);
@@ -712,9 +633,6 @@ svg { display: block; }
 .world-sub, .server-sub { font-size: 12px; color: var(--muted); }
 .world-size { font-size: 12px; color: var(--subtle); font-family: var(--font-head); }
 
-/* ================================================================
-   Servers 服务器
-   ================================================================ */
 .server-status { display: flex; align-items: center; gap: 14px; }
 .server-players { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .server-count { font-family: var(--font-head); font-weight: 700; font-size: 14px; color: var(--text); }
@@ -727,9 +645,6 @@ svg { display: block; }
 .server-dot.on { background: var(--green); }
 .server-dot.off { background: var(--subtle); }
 
-/* ================================================================
-   Downloads 下载中心
-   ================================================================ */
 .dl-layout { display: flex; flex-direction: column; gap: 24px; }
 .dl-section-title { font-family: var(--font-head); font-weight: 600; font-size: 14px; color: var(--text); margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
 .version-list { display: flex; flex-direction: column; gap: 8px; max-height: 340px; overflow-y: auto; padding-right: 4px; }
@@ -759,9 +674,6 @@ svg { display: block; }
 .dl-progress { height: 5px; border-radius: var(--r-xs); background: var(--border); overflow: hidden; }
 .dl-progress-fill { height: 100%; background: var(--green); border-radius: var(--r-xs); transition: width .3s; }
 
-/* ================================================================
-   Mod 管理弹窗列表
-   ================================================================ */
 .mod-manage-list { display: flex; flex-direction: column; gap: 8px; max-height: 380px; overflow-y: auto; }
 .mod-row {
 	display: flex; align-items: center; justify-content: space-between;
@@ -772,9 +684,6 @@ svg { display: block; }
 .mod-row-sub { font-size: 11px; color: var(--subtle); }
 .mod-row.disabled .mod-row-name { color: var(--subtle); }
 
-/* ================================================================
-   设置页 · 更新区
-   ================================================================ */
 .update-status { display: flex; flex-direction: column; gap: 10px; min-height: 20px; font-size: 13px; color: var(--muted); }
 .update-available { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .update-title { font-family: var(--font-head); font-weight: 600; font-size: 13px; color: var(--text); }
@@ -786,7 +695,6 @@ svg { display: block; }
 .update-notes { overflow-wrap: anywhere; max-height: 280px; overflow-y: auto; }
 .update-downloading { font-size: 13px; color: var(--green); }
 
-/* Download-source choices use full-width rows, including latency and current selection. */
 .source-list { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .source-option { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-btn); background: var(--card-2); color: var(--text); text-align: left; cursor: pointer; }
 .source-option:hover { border-color: var(--green); }
@@ -795,14 +703,12 @@ svg { display: block; }
 .source-lat { color: var(--muted); font-size: 12px; }
 .source-check { width: 16px; text-align: center; }
 
-/* 拖拽导入遮罩 */
 .drop-overlay {
 	position: fixed; inset: 0; z-index: var(--z-drop-overlay);
 	background: rgba(14, 16, 21, 0.75);
 	display: flex; align-items: center; justify-content: center;
 	opacity: 0; pointer-events: none; transition: opacity 0.15s;
 }
-/* 覆盖层只做视觉提示：拖放事件必须留给页面本身（Mod 抽屉要接收 .jar）。 */
 .drop-overlay.active { opacity: 1; pointer-events: none; }
 .drop-box {
 	border: 2px dashed var(--green, var(--green));
@@ -813,7 +719,6 @@ svg { display: block; }
 .drop-icon { font-size: 28px; margin-bottom: 12px; }
 .drop-text { font-size: 14px; font-weight: 600; color: var(--text, var(--text)); }
 
-/* 启动前检查 */
 .prelaunch-issues { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
 .check-line {
 	font-size: 13px; line-height: 1.5; padding: 8px 12px; border-radius: var(--r-control);
@@ -823,7 +728,6 @@ svg { display: block; }
 .check-line.err { background: rgba(255, 94, 94, 0.1); color: var(--danger); }
 .check-line.warn { background: rgba(255, 214, 80, 0.08); color: var(--warn); }
 
-/* 外置登录预设 */
 .auth-presets { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
 .auth-preset {
 	display: flex; flex-direction: column; gap: 2px;
@@ -835,12 +739,10 @@ svg { display: block; }
 .auth-preset.active { border-color: var(--green, var(--green)); background: rgba(56, 224, 77, 0.06); }
 .auth-preset-desc { font-size: 11px; color: var(--muted, var(--muted)); }
 
-/* 首页统计 */
 .banner-stats { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 14px; padding: 28px; flex: 0 0 auto; }
 .bs-item { display: inline-flex; align-items: baseline; gap: 6px; font-size: 12px; color: rgba(232, 236, 244, 0.7); }
 .bs-item b { font-size: 16px; font-weight: 700; color: var(--green, var(--green)); font-variant-numeric: tabular-nums; }
 
-/* 新闻页 */
 .news-full-list { display: flex; flex-direction: column; gap: 14px; }
 .news-full-card {
 	display: flex; gap: 16px; padding: 14px; border-radius: var(--r-card);
@@ -854,11 +756,6 @@ svg { display: block; }
 .news-full-desc { font-size: 12px; line-height: 1.6; color: var(--muted, var(--muted)); margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .news-meta { margin: 10px 0 14px; font-size: 12px; color: var(--muted, var(--muted)); }
 .mod-icon.icon-error { color: var(--muted, var(--muted)); }
-/* Phase 2：四状态资源图标
- * loading  → 仅占位，img 隐藏
- * loaded   → 真实图标淡入
- * missing  → 持续占位（无上游图标）
- * failed   → 持续占位（已移除 img，禁止重试） */
 .mod-card[data-icon-state="loading"] .mod-icon { background: var(--card-2); }
 .mod-card[data-icon-state="loaded"]  .content-icon-img { display: block; }
 .mod-card[data-icon-state="missing"] .content-icon-img { display: none; }
@@ -892,11 +789,6 @@ svg { display: block; }
 .diag-local-only-hint { margin-top: 6px; }
 .diag-local-only-banner { padding: 6px 10px; background: rgba(96, 165, 250, 0.08); border-left: 3px solid var(--info); color: var(--text, var(--text)); font-size: 12px; border-radius: var(--r-xs); }
 
-/* Phase 3C-2：真实发送元数据 badge。
- * - 仅在服务端 SendAsync 入口被触发时显示；
- * - 失败/取消时显示为 diag-dispatch-failed 状态，明确区分 "已发起请求但失败" 与 "未发起"。
- * - HTML 由 launcher.js 渲染，所有动态字段（provider/model/time）都经过 esc()；
- *   此处只负责视觉样式，不参与业务判断。 */
 .diag-dispatch-block { margin-top: 6px; }
 .diag-dispatch {
   display: inline-flex; align-items: center; gap: 6px;
@@ -915,11 +807,9 @@ svg { display: block; }
 .diag-dispatch-failed .diag-dispatch-dot { background: var(--warn); }
 .diag-dispatch-text { line-height: 1.4; word-break: break-word; }
 
-/* 快捷操作 */
 .quick-opt { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
 .quick-label { font-size: 13px; color: var(--text, var(--text)); }
 
-/* MR04：Mod 可恢复删除入口与恢复区面板 */
 .mod-row-actions { display: flex; align-items: center; gap: 8px; }
 .mod-del {
 	background: transparent;
@@ -934,7 +824,6 @@ svg { display: block; }
 .mod-del:hover { color: var(--danger); background: rgba(224, 70, 60, 0.12); }
 .mod-del:disabled { opacity: 0.5; cursor: default; }
 
-/* T-25：资源包 / 光影列表与删除入口；结构与 Mod 行保持一致，便于抽屉内统一阅读。 */
 .pack-manage-list { display: flex; flex-direction: column; gap: 8px; max-height: 380px; overflow-y: auto; }
 .pack-row {
 	display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
@@ -972,23 +861,17 @@ svg { display: block; }
    便于复验方一眼看清本包改了什么、也能整块回退。
    ================================================================ */
 
-/* 焦点可见（WCAG 2.4.7 / AA）。
-   上面有几处 `outline: none`（输入框），若没有本规则，键盘用户将完全看不到焦点在哪。
-   用 :focus-visible 只在键盘导航时显示，不影响鼠标点击观感。 */
 :focus-visible {
 	outline: 2px solid var(--green);
 	outline-offset: 2px;
 	border-radius: var(--r-xs);
 }
 
-/* 焦点不被遮挡（WCAG 2.4.11 / AA 2.2 新增）：
-   滚动到获得焦点的元素时，给它留出上下边距，避免被标题栏或底部操作区盖住。 */
 :focus-visible {
 	scroll-margin-top: 12px;
 	scroll-margin-bottom: 12px;
 }
 
-/* 屏幕阅读器专用文本（跳转链接等处使用） */
 .visually-hidden {
 	position: absolute;
 	width: 1px;
@@ -1001,8 +884,6 @@ svg { display: block; }
 	border: 0;
 }
 
-/* 跳转链接（WCAG 2.4.1）：键盘用户可跳过标题栏直接到主内容。
-   平时不可见，获得焦点时才出现。 */
 .skip-link {
 	position: absolute;
 	left: 12px;
@@ -1021,9 +902,6 @@ svg { display: block; }
 	top: 12px;
 }
 
-/* 小窗口 / 高缩放下的操作区可达（WCAG 1.4.4 / 1.4.10）：
-   .modal 已经会整体滚动，但确认/取消按钮会随内容滚走；
-   让操作区粘在底部，滚动时始终可点。 */
 .modal-actions {
 	position: sticky;
 	bottom: -24px;
@@ -1032,8 +910,6 @@ svg { display: block; }
 	padding-bottom: 24px;
 }
 
-/* 目标尺寸（WCAG 2.5.8 / AA 2.2 新增，最小 24×24 CSS px）：
-   .account-card-del 原本约 19px 高（11px 字号 + 3px 内边距），低于最小值。 */
 .account-card-del,
 .mod-del {
 	min-width: 24px;
@@ -1043,7 +919,5 @@ svg { display: block; }
 	justify-content: center;
 }
 
-/* 颜色不是唯一的状态信号（WCAG 1.4.1）：
-   危险/失败/告警文案统一加一个前置记号，色盲用户也能分辨。 */
 .update-warn::before { content: '! '; font-weight: 700; }
 .check-line.warn::before { content: '! '; font-weight: 700; }

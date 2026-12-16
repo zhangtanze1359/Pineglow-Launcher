@@ -1,13 +1,7 @@
-/* ============================================================================
-   Pineglow Launcher · 二次元森系星夜 × 朋克拼贴 × 动态漫画 × 实验排版
-   设计协作：OpenDesign (pineglow-anime-v2)
-   严格遵循 tokens 契约：:root 外零字面 #hex，无死回退，无未定义 var(--*)
-   ============================================================================ */
 
 :root {
 	color-scheme: dark;
 
-	/* 深海夜林基底（零纯黑，零荧光高反光底） */
 	--bg: #101414;
 	--sidebar-bg: #0d1211;
 	--surface: #161d1c;
@@ -22,12 +16,10 @@
 	--input2: #0c1211;
 	--log: #0b100f;
 	--overlay: #121918;
-	/* 首页封面无图时的三段底色 */
 	--cover-top: #1b2724;
 	--cover-mid: #15211e;
 	--cover-bottom: #101817;
 
-	/* 文本层级 */
 	--fg: #f0f4f2;
 	--text: var(--fg);
 	--fg-2: #c5d0cc;
@@ -37,7 +29,6 @@
 	--meta: var(--muted);
 	--subtle: var(--muted);
 
-	/* 边框与分割线 */
 	--border: #25302e;
 	--border-hover: #2e3b38;
 	--border-ink: #2e3b38;
@@ -49,7 +40,6 @@
 	--border-strong: #43534f;
 	--focus-ring: rgba(82, 209, 168, 0.15);
 
-	/* 荧光薄荷主强调色 + 樱红朋克副强调色 + 星芒金 */
 	--accent: #52d1a8;
 	--accent-hover: #6ae3bc;
 	--accent-bright: #8ff0c8;
@@ -78,7 +68,6 @@
 	--star-gold-soft: rgba(197, 208, 204, 0.08);
 	--star-gold-border: rgba(197, 208, 204, 0.24);
 
-	/* 语义状态 */
 	--danger: #ff7a90;
 	--danger-soft: rgba(255, 122, 144, 0.10);
 	--danger-t: #ff9dad;
@@ -89,7 +78,6 @@
 	--brand-curseforge: #f16436;
 	--blue: #7cc7ff;
 
-	/* 光晕、网格点阵、漫画面框阴影与遮罩 */
 	--bg-glow-mint: rgba(82, 209, 168, 0.05);
 	--bg-glow-pink: transparent;
 	--topbar-bg: rgba(16, 20, 20, 0.92);
@@ -104,7 +92,6 @@
 	--chip-bg: rgba(27, 36, 34, 0.92);
 	--scrim: rgba(8, 12, 11, 0.82);
 
-	/* T-76：阴影两级（深色底用黑 + 低透明），旧别名统一收口 */
 	--shadow-1: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 4px 14px rgba(0, 0, 0, 0.24);
 	--shadow-2: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 16px 40px rgba(0, 0, 0, 0.44);
 	--shadow: var(--shadow-1);
@@ -116,7 +103,6 @@
 	--glow-mint: none;
 	--glow-pink: none;
 
-	/* T-76 / T-80：三档玻璃 token（subtle / standard / elevated），底色随主题 --bg/--surface 派生 */
 	--glass-subtle-tint: rgba(255, 255, 255, 0.08);
 	--glass-subtle-base: color-mix(in srgb, var(--bg) 78%, transparent);
 	--glass-subtle-blur: 12px;
@@ -137,7 +123,6 @@
 	--glass-hi: var(--glass-standard-hi);
 	--glass-shadow: var(--glass-standard-shadow);
 
-	/* 兼容底层样式与 JS 图标/新闻/播放时长变量 */
 	--card-grad-top: #18211f;
 	--card-grad-bottom: #131a19;
 	--btn-grad-top: #1b2623;
@@ -157,7 +142,6 @@
 	--tm-head: rgba(82, 209, 168, 0.10);
 	--color: var(--accent);
 
-	/* 圆角与字体系统 */
 	--r-win: 0;
 	--radius: 10px;
 	--r-xs: 4px;
@@ -168,7 +152,6 @@
 	--r-btn: var(--r-control);
 	--r-pill: 999px;
 	--fs-display: 34px;
-	/* T-76：4px 基数间距阶梯 */
 	--space-1: 4px;
 	--space-2: 8px;
 	--space-3: 12px;
@@ -190,7 +173,6 @@
 	--font-m: var(--font-mono);
 	--mono: var(--font-mono);
 
-	/* 动效 token（冻结旧层、只在此收敛）：时长 + 缓动统一入口 */
 	--dur-fast: 120ms;
 	--dur-base: 200ms;
 	--dur-slow: 320ms;
@@ -231,7 +213,6 @@ svg { flex-shrink: 0; }
 }
 ::-webkit-scrollbar-thumb:hover { background: var(--accent-deep); }
 
-/* ==================== 窗口外壳与标题栏 ==================== */
 .win {
 	border-radius: 0;
 	border: 0;
@@ -335,7 +316,6 @@ svg { flex-shrink: 0; }
 	border-color: var(--pink);
 }
 
-/* ==================== 左侧漫画档案栏 ==================== */
 .main-row { flex: 1; min-height: 0; }
 
 .sidebar {
@@ -594,7 +574,6 @@ svg { flex-shrink: 0; }
 }
 .build-note span:last-child { color: var(--pink); }
 
-/* ==================== 主工作区顶栏 ==================== */
 .workspace-main {
 	flex: 1;
 	min-width: 0;
@@ -714,7 +693,6 @@ svg { flex-shrink: 0; }
 	stroke-linejoin: round;
 }
 
-/* ==================== 内容面板与通用组件 ==================== */
 .content-panel {
 	flex: 1;
 	min-height: 0;
@@ -860,7 +838,6 @@ svg { flex-shrink: 0; }
 .ui-chip-gold { border-color: var(--star-gold-border); color: var(--star-gold); }
 .ui-muted { color: var(--muted); font-size: 13px; }
 
-/* ==================== 首页 HERO 漫画跨页 ==================== */
 .new-home {
 	display: flex;
 	flex-direction: column;
@@ -1036,7 +1013,6 @@ svg { flex-shrink: 0; }
 	box-shadow: var(--comic-shadow-pink);
 }
 
-/* 4格漫画遥测条（CSS counter 自动序号 01 //） */
 .home-stats {
 	counter-reset: stat-panel;
 	display: grid;
@@ -1080,7 +1056,6 @@ svg { flex-shrink: 0; }
 	color: var(--muted);
 }
 
-/* 首页底部双栏卡片 */
 .home-bottom {
 	display: grid;
 	grid-template-columns: 1.08fr 1fr;
@@ -1166,7 +1141,6 @@ svg { flex-shrink: 0; }
 	color: var(--muted);
 }
 
-/* ==================== 次级视图通用页头 ==================== */
 .page-head {
 	display: flex;
 	align-items: flex-end;
@@ -1202,7 +1176,6 @@ svg { flex-shrink: 0; }
 	gap: 8px;
 }
 
-/* ==================== 安装实例 / 世界 / 服务器 ==================== */
 .installations-view > .page-head,
 .worlds-view > .page-head,
 .servers-view > .page-head {
@@ -1332,7 +1305,6 @@ svg { flex-shrink: 0; }
 .server-ping.ok, .server-status.ok { color: var(--success); }
 .server-ping.err, .server-status.err { color: var(--danger); }
 
-/* ==================== 游戏时长（月历 + 会话树） ==================== */
 .playtime-view {
 	display: flex;
 	flex-direction: column;
@@ -1419,7 +1391,6 @@ svg { flex-shrink: 0; }
 }
 .pt-empty { color: var(--muted); font-size: 13px; padding: 12px 0; }
 
-/* 每日趋势 + 星期×小时热力图：全部由真实会话时间戳计算，无预置假数据 */
 .pt-viz { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; }
 .pt-trend-card, .pt-heat-card { padding: 16px; }
 .pt-trend-bars { display: grid; gap: 6px; align-items: end; min-height: 190px; padding-top: 10px; overflow-x: auto; }
@@ -1434,7 +1405,6 @@ svg { flex-shrink: 0; }
 .pt-heat-legend { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 11px; color: var(--muted); }
 .pt-heat-scale { width: 64px; height: 8px; border-radius: var(--r-pill); background: linear-gradient(90deg, var(--accent-tint), var(--accent)); }
 
-/* ==================== 内容中心 (Mods / 资源包 / 光影) ==================== */
 .content-view { display: flex; flex-direction: column; gap: 14px; }
 .content-toolbar {
 	display: flex;
@@ -1637,7 +1607,6 @@ svg { flex-shrink: 0; }
 	margin-bottom: 12px;
 }
 
-/* ==================== 皮肤工坊（3D 星夜舞台） ==================== */
 .skins-view {
 	display: grid;
 	grid-template-columns: 350px minmax(0, 1fr);
@@ -1825,7 +1794,6 @@ svg { flex-shrink: 0; }
 	text-align: center;
 }
 
-/* ==================== 下载中心 ==================== */
 .dl-layout {
 	display: grid;
 	grid-template-columns: 320px minmax(0, 1fr);
@@ -1877,10 +1845,6 @@ svg { flex-shrink: 0; }
 	transition: width .2s ease;
 }
 
-/* N10-04 + Wave3：进度条流动感与完成反馈。
- * 双层解耦：外层 .dl-progress-fill 只做 width（合成器可跳过 paint），
- * 内层流动条纹走 ::after 的 transform（合成器属性），替代背景位移动画。
- * 动画只挂在活动任务上；完成态切成实色绿。 */
 .dl-progress-fill {
 	position: relative;
 	overflow: hidden;
@@ -1930,7 +1894,6 @@ svg { flex-shrink: 0; }
 .dl-progress-fill.is-done::after {
 	display: none;
 }
-/* 全站兜底：reduce 下一律停动画去过渡（旧层各自的 reduce 规则逐步向此处收敛） */
 @media (prefers-reduced-motion: reduce) {
 	*, *::before, *::after {
 		animation: none !important;
@@ -1938,7 +1901,6 @@ svg { flex-shrink: 0; }
 	}
 }
 
-/* ==================== 资讯页（ZINE 刊物风） ==================== */
 .news-view { display: flex; flex-direction: column; gap: 16px; }
 .news-view > .page-head { display: none; }
 .news-banner {
@@ -2007,7 +1969,6 @@ svg { flex-shrink: 0; }
 .news-full-title { font-family: var(--font-head); font-size: 14px; font-weight: 600; color: var(--fg); }
 .news-full-desc { font-size: 12px; color: var(--fg-2); line-height: 1.55; }
 
-/* ==================== 设置与账户 ==================== */
 .settings-view { display: flex; flex-direction: column; gap: 16px; }
 .settings-quick {
 	display: flex;
@@ -2103,7 +2064,6 @@ svg { flex-shrink: 0; }
 .auth-preset:hover { border-color: var(--accent); }
 .auth-preset-desc { font-size: 11px; color: var(--muted); }
 
-/* ==================== 状态面板 / 模态框 / 右侧抽屉 / 命令面板 ==================== */
 .empty-state, .loading-state, .content-error, .download-source-error, .download-tasks-error, .news-error-state {
 	background: var(--surface);
 	border: 1.5px dashed var(--border-ink);
@@ -2120,7 +2080,6 @@ svg { flex-shrink: 0; }
 .state-title { font-family: var(--font-head); font-size: 14px; font-weight: 600; color: var(--fg); }
 .state-desc, .pg-state-desc { font-size: 12px; color: var(--muted); margin: 6px 0 0; overflow-wrap: anywhere; }
 .state-actions, .pg-state-actions { margin-top: 12px; display: flex; justify-content: flex-start; gap: 8px; flex-wrap: wrap; }
-/* 弹窗内错误复用：替代散落的 style="padding:24px;color:var(--danger…)" 内联样式 */
 .empty-state--danger { color: var(--danger); }
 
 .modal-host {
@@ -2180,7 +2139,6 @@ svg { flex-shrink: 0; }
 	border-color: var(--accent);
 	outline: none;
 }
-/* N10-06b：3 档玩法预设卡与诚实摘要行（纯展示，创建仍由后端按 name+version 完成） */
 .preset-cards { display: flex; gap: 8px; flex-wrap: wrap; }
 .preset-card {
 	flex: 1 1 30%;
@@ -2273,7 +2231,6 @@ svg { flex-shrink: 0; }
 	color: var(--fg);
 	box-shadow: var(--comic-shadow-pink);
 	font-family: var(--font-head);
-	/* v1.0.10 收口：窄窗长文案不再折行成一柱状；仍受全局 max-width 保护。 */
 	width: max-content;
 	max-width: calc(100vw - 32px);
 }
@@ -2291,8 +2248,6 @@ svg { flex-shrink: 0; }
 	color: var(--fg);
 }
 
-/* ==================== 响应式断点 (1000 / 768 / 560) ==================== */
-/* ==================== 全局下载胶囊（原型 Status Island） ==================== */
 .dl-pill-wrap {
 	position: fixed;
 	left: 50%;
@@ -2374,7 +2329,6 @@ svg { flex-shrink: 0; }
 	.brand-sub, .quick-open kbd { display: none; }
 }
 
-/* ==================== 首次清单 / 配置设置 / 侧栏更多 ==================== */
 .onboarding-home { max-width: 920px; margin: 0 auto; }
 .home-onboarding { padding: 28px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); box-shadow: var(--comic-shadow-pink); }
 .onboarding-head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 18px; }
@@ -2453,9 +2407,7 @@ svg { flex-shrink: 0; }
 	.iset-grid { grid-template-columns: 1fr; }
 }
 
-/* 旧的 reduce 分支已删除：redesign.css 顶部的 prefers-reduced-motion 通配兜底覆盖全站。 */
 
-/* ---- ��һ����ǣ�������� / ʵ�������Ǳ� / �������� ---- */
 .settings-search {
 	display: flex;
 	align-items: center;
@@ -2474,13 +2426,7 @@ svg { flex-shrink: 0; }
 }
 .settings-search-empty { color: var(--muted); font-size: 13px; padding: 12px 0; }
 
-/* ============================================================================
-   Tier 2 · 编辑式克制皮肤（逐屏收敛：壳层 / 首页 / 实例 / 时长 / 内容
-   / 皮肤 / 下载 / 新闻 / 设置 / 浮层）
-   原则：单一薄荷强调、细描边、零装饰贴纸、无厚投影；动效只做位移与透明度。
-   ============================================================================ */
 
-/* --- 01 壳层：去掉贴纸、彩条与漫画投影 --- */
 .brand-sticker, .topbar-edition, .topbar-slash, .home-hero-badge,
 .home-hero-speedlines, .profile-spark { display: none; }
 .title-bar { border-bottom: 1px solid var(--hairline); }
@@ -2520,7 +2466,6 @@ svg { flex-shrink: 0; }
 .quick-open { background: var(--surface); border: 1px solid var(--border); box-shadow: none; }
 .quick-open:hover { border-color: var(--border-hover); background: var(--card-2); }
 
-/* --- 02 通用按钮、标签与卡片 --- */
 .ui-button, .setting-btn, .inst-more, .world-btn, .server-btn, .skin-btn,
 .modal-btn, .quick-opt {
 	border: 1px solid var(--border);
@@ -2590,7 +2535,6 @@ svg { flex-shrink: 0; }
 }
 .content-icon-img, .skin-thumb, .news-full-art, .news-thumb { border-radius: 0; }
 
-/* --- 03 首页：单一强调数字与克制的实例 Hero --- */
 .home-hero {
 	border: 1px solid var(--border);
 	border-radius: var(--radius);
@@ -2645,7 +2589,6 @@ svg { flex-shrink: 0; }
 .home-task-track { border: 1px solid var(--border); border-radius: var(--r-xs); height: 6px; }
 .home-task-track span { background: var(--accent); }
 
-/* --- 04 游玩时长：图表与日历降噪 --- */
 .pt-controls { background: var(--surface); border: 1px solid var(--border); box-shadow: none; }
 .pt-calendar, .pt-history { background: var(--surface); border: 1px solid var(--border); box-shadow: none; }
 .pt-bar { background: var(--accent); box-shadow: none; border-radius: var(--r-xs) var(--r-xs) 0 0; }
@@ -2656,7 +2599,6 @@ svg { flex-shrink: 0; }
 .pt-tree-node, .pt-instance-node, .pt-date-node, .pt-session-node { background: var(--card-2); border: 1px solid var(--border); }
 .pt-tree-dot { background: var(--accent); }
 
-/* --- 05 内容 / 皮肤 / 下载 --- */
 .content-context { background: var(--surface); border: 1px solid var(--border); }
 .content-filter-warn { background: var(--card-2); border: 1px solid var(--border); color: var(--fg-2); }
 .source-btn, .filter, .skin-control, .skin-btn.ghost { border: 1px solid var(--border); }
@@ -2670,7 +2612,6 @@ svg { flex-shrink: 0; }
 .dl-progress-fill { background: var(--accent); }
 .dl-progress-fill.is-done { background: var(--success); }
 
-/* --- 06 新闻 / 设置 / 状态块 --- */
 .news-banner { background: var(--info-soft); border: 1px solid var(--info); }
 .news-banner-warn { background: var(--card-2); border-color: var(--border); color: var(--fg-2); }
 .news-full-art, .news-thumb { background: var(--card-2); border-bottom: 1px solid var(--border); }
@@ -2691,7 +2632,6 @@ svg { flex-shrink: 0; }
 .state-title { font-weight: 600; }
 .diag-confirm-panel { background: var(--card-2); border: 1px solid var(--border); }
 
-/* --- 07 浮层：弹窗 / 抽屉 / 命令面板 / Toast / 拖拽 --- */
 .modal, .modal-box {
 	background: var(--surface);
 	border: 1px solid var(--border-hover);
@@ -2711,17 +2651,10 @@ svg { flex-shrink: 0; }
 .toast { background: var(--surface); border: 1px solid var(--accent); box-shadow: var(--shadow-lg); }
 .drop-box { background: var(--surface); border: 1px dashed var(--accent); border-radius: var(--radius); box-shadow: none; }
 
-/* --- 08 动效纪律：只保留位移与透明度，统一 150–250ms --- */
 .view, .tabBody, .palette-card, .toast, .home-hero, .inst-card, .mod-card,
 .news-full-card, .settings-section { animation-duration: var(--motion-med); }
 
-/* ============================================================================
-   Pineglow Design System 对齐层
-   依据 docs/pineglow-design-system.html：288px 侧栏、28px 主区留白、
-   16px 面板圆角、渐变面、细描边、单一薄荷强调。
-   ============================================================================ */
 
-/* --- 布局：侧栏 + 主区 --- */
 .sidebar {
 	width: var(--side-w);
 	flex: 0 0 var(--side-w);
@@ -2764,7 +2697,6 @@ svg { flex-shrink: 0; }
 }
 .quick-open:hover { border-color: var(--hair2); background: var(--input); }
 
-/* --- 侧栏导航与分组 --- */
 .nav-group-label {
 	margin: 14px 8px 4px;
 	padding: 0;
@@ -2810,7 +2742,6 @@ svg { flex-shrink: 0; }
 .lang-switch { background: var(--input); border: 1px solid var(--hair); border-radius: var(--radius); }
 .build-note { font-family: var(--font-m); }
 
-/* --- 页头与标题层级 --- */
 .page-head { border-bottom: 1px solid var(--hair); }
 .page-title { font-family: var(--font-d); font-size: 28px; font-weight: 600; letter-spacing: -.01em; }
 .page-sub { font-size: 13px; color: var(--muted); }
@@ -2826,7 +2757,6 @@ svg { flex-shrink: 0; }
 .ui-card-head h2 { font-family: var(--font-b); font-size: 14px; font-weight: 600; letter-spacing: 0; }
 .ui-muted { font-size: 13px; }
 
-/* --- 按钮：默认 / 主 / 幽灵 / 危险 --- */
 .ui-button, .setting-btn, .inst-more, .world-btn, .server-btn, .skin-btn,
 .modal-btn, .quick-opt {
 	height: 36px;
@@ -2875,7 +2805,6 @@ svg { flex-shrink: 0; }
 	color: var(--fg);
 }
 
-/* --- 标签、徽标、状态 --- */
 .ui-chip, .sticker-mini, .inst-tag, .mod-badge, .news-cat { transform: none; }
 .ui-chip {
 	padding: 4px 10px;
@@ -2897,7 +2826,6 @@ svg { flex-shrink: 0; }
 .inst-tag, .mod-badge { border-radius: var(--r-pill); background: var(--band2); border: 1px solid var(--hair); color: var(--muted); font-family: var(--font-m); font-size: 11px; }
 .mod-badge.brand-cf { border-color: rgba(241, 100, 54, 0.45); color: var(--brand-curseforge); background: transparent; }
 
-/* --- 面板与卡片 --- */
 .ui-card, .inst-card, .world-card, .server-card, .mod-card, .content-toolbar,
 .mod-updates, .inventory-panel, .skin-preview-panel, .skin-card, .source-option,
 .dl-task, .news-full-card, .settings-section, .quick-opt, .account-card, .mod-row,
@@ -2928,7 +2856,6 @@ svg { flex-shrink: 0; }
 }
 .content-icon-img, .skin-thumb, .news-thumb { border-radius: var(--radius); }
 
-/* --- 首页 Hero：封面 110 + 标题信息 + 启动区 --- */
 .home-hero {
 	border-radius: var(--r-card);
 	border: 1px solid var(--hair);
@@ -3000,7 +2927,6 @@ svg { flex-shrink: 0; }
 }
 #btnHomeInstances:hover { border-color: var(--border-strong); }
 
-/* --- 首页统计卡 --- */
 .home-stats { gap: 14px; margin-top: 18px; padding-top: 0; border-top: 1px solid var(--hair); }
 .home-stat {
 	padding: 18px;
@@ -3034,7 +2960,6 @@ svg { flex-shrink: 0; }
 .home-task-track span { background: var(--accent); }
 .news-more { font-family: var(--font-m); font-size: 12px; font-weight: 400; color: var(--accent-t); }
 
-/* --- 实例页签：矩形页签 --- */
 .inst-subtabs {
 	display: flex;
 	gap: 6px;
@@ -3065,7 +2990,6 @@ svg { flex-shrink: 0; }
 	box-shadow: none;
 }
 
-/* --- 输入与搜索 --- */
 .modal-input, .modal-select, .modal-textarea, .settings-search input,
 .mod-search, #modSearch, #commandQuery, .palette-search {
 	background: var(--input);
@@ -3084,7 +3008,6 @@ svg { flex-shrink: 0; }
 }
 ::placeholder { color: var(--placeholder); }
 
-/* --- 进度与数据 --- */
 .dl-progress { height: 6px; background: var(--input2); border: 1px solid var(--hair); border-radius: var(--r-pill); }
 .dl-progress-fill { background: var(--accent); }
 .dl-progress-fill.is-done { background: var(--success); }
@@ -3094,7 +3017,6 @@ svg { flex-shrink: 0; }
 .cal-cell.active { border-color: var(--accent); }
 .pt-tree-node, .pt-instance-node, .pt-date-node, .pt-session-node { background: var(--band); border: 1px solid var(--hair); border-radius: var(--radius); }
 
-/* --- 内容 / 皮肤 / 新闻 / 设置 --- */
 .source-btn, .filter, .skin-control, .skin-btn.ghost { border: 1px solid var(--hair); border-radius: var(--radius); background: var(--input); color: var(--ink2); }
 .source-btn.active, .filter.active, .skin-control.active {
 	background: var(--band2);
@@ -3120,7 +3042,6 @@ svg { flex-shrink: 0; }
 .state-title, .pg-state-title { font-family: var(--font-b); font-size: 14px; font-weight: 600; color: var(--fg); margin-bottom: 4px; }
 .empty-state { border-style: dashed; border-color: var(--hair2); }
 
-/* --- 浮层、抽屉、提示 --- */
 .modal, .modal-box {
 	background: var(--overlay);
 	border: 1px solid var(--hair2);
@@ -3159,7 +3080,6 @@ svg { flex-shrink: 0; }
 .dl-pill.is-idle .bar { opacity: 0.55; }
 .dl-pill-empty { padding: 8px 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
 
-/* --- 响应式：1080 两列、860 侧栏收窄 --- */
 @media (max-width: 1080px) {
 	.home-bottom, .pt-grid, .pt-viz, .dl-layout, .skins-view, .skins-stage {
 		grid-template-columns: 1fr;
@@ -3176,7 +3096,6 @@ svg { flex-shrink: 0; }
 	.workspace-topbar { padding: 10px 16px; }
 }
 
-/* --- 侧栏拖拽手柄 --- */
 .splitter {
 	width: var(--splitter-w);
 	flex: 0 0 var(--splitter-w);
@@ -3199,20 +3118,13 @@ svg { flex-shrink: 0; }
 body.is-resizing .splitter::before { background: var(--accent); }
 body.is-resizing { cursor: col-resize; user-select: none; }
 
-/* ============================================================================
-   Pineglow Design System · 应用层（2026-12-03）
-   依据 pineglow-design-system.html / pineglow-prototype.html。
-   约定：:root 之外不写死颜色；不写未定义的 token；不写无效回退值。
-   ============================================================================ */
 
-/* ---------- 0. 基础 ---------- */
 html, body { background: var(--bg); color: var(--fg); }
 body { font-family: var(--font-b); font-size: 14px; line-height: 1.65; }
 ::selection { background: var(--accent-dim); color: var(--fg); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-control); }
 button, input, select, textarea { font-family: var(--font-b); }
 
-/* ---------- 1. 壳层 ---------- */
 .title-bar {
 	height: 40px;
 	flex: 0 0 40px;
@@ -3591,7 +3503,6 @@ button, input, select, textarea { font-family: var(--font-b); }
 .content-panel { padding: 22px var(--content-pad) 96px; }
 .view { max-width: none; margin: 0; }
 
-/* ---------- 2. 页头与标题 ---------- */
 .page-head {
 	display: flex;
 	align-items: flex-end;
@@ -3624,7 +3535,6 @@ button, input, select, textarea { font-family: var(--font-b); }
 .ui-card-head h2 { font-family: var(--font-b); font-size: 14px; font-weight: 600; color: var(--fg); }
 .ui-muted { font-size: 12px; color: var(--muted); }
 
-/* ---------- 3. 按钮 ---------- */
 .btn,
 .ui-button,
 .inst-play,
@@ -3798,7 +3708,6 @@ button:disabled {
 .inst-more svg { width: 15px; height: 15px; fill: currentColor; }
 .pg-launch-more { width: 46px; height: 46px; padding: 0; border-radius: var(--radius); }
 
-/* ---------- 4. 标签、胶囊、状态 ---------- */
 .ui-chip,
 .sticker-mini,
 .inst-tag,
@@ -3840,7 +3749,6 @@ button:disabled {
 }
 .mod-badge.brand-cf { border-color: rgba(241, 100, 54, 0.45); color: var(--brand-curseforge); background: transparent; }
 
-/* ---------- 5. 面板、卡片、列表 ---------- */
 .ui-card,
 .inst-card,
 .world-card,
@@ -3900,7 +3808,6 @@ button:disabled {
 }
 .inst-cover { filter: saturate(.72) brightness(.92); }
 
-/* ---------- 6. 输入与筛选 ---------- */
 .search-box {
 	height: 34px;
 	max-width: 340px;
@@ -3982,7 +3889,6 @@ button:disabled {
 	font-weight: 600;
 }
 
-/* ---------- 7. 首页 ---------- */
 .pg-continue {
 	margin: 24px 0 0;
 	padding: 12px 16px;
@@ -4203,12 +4109,10 @@ button:disabled {
 .news-card-meta { display: block; margin-top: 4px; font-family: var(--font-m); font-size: 11px; color: var(--muted); }
 .news-more { font-family: var(--font-m); font-size: 12px; font-weight: 400; color: var(--accent-t); }
 
-/* ---------- 8. 实例列表 ---------- */
 .list-heading { font-family: var(--font-d); font-size: 28px; font-weight: 600; line-height: 1.15; color: var(--fg); }
 .inventory-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .inst-list, .list-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
 
-/* ---------- 9. 游玩时长 ---------- */
 .playtime-view { display: flex; flex-direction: column; gap: 18px; }
 .pt-summary { padding: 0; background: none; border: 0; box-shadow: none; border-radius: 0; }
 .pt-summary .home-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 0; border: 0; }
@@ -4256,7 +4160,6 @@ button:disabled {
 .pt-heat-cell { border-radius: var(--r-control); border: 1px solid var(--hair); }
 .pt-heat-scale { background: linear-gradient(90deg, var(--accent-tint), var(--accent)); }
 
-/* ---------- 10. 内容库 ---------- */
 .content-view { display: flex; flex-direction: column; gap: 18px; }
 .content-toolbar { padding: 12px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .content-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
@@ -4271,7 +4174,6 @@ button:disabled {
 .mod-install { height: 30px; padding: 0 12px; border-radius: var(--radius); font-size: 12px; }
 .mod-icon-placeholder { width: 44px; height: 44px; border-radius: var(--radius); background: var(--band2); border: 1px solid var(--hair); }
 
-/* ---------- 11. 皮肤 ---------- */
 .skins-view { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 18px; align-items: start; }
 .skin-preview-panel, .inventory-panel { padding: 16px; border-radius: var(--r-card); }
 .skin-preview-panel { width: auto; max-width: none; }
@@ -4318,7 +4220,6 @@ button:disabled {
 .skin-model-segment { background: var(--input); border: 1px solid var(--hair); border-radius: var(--radius); }
 .skin-local-preview { padding: 16px; border-radius: var(--r-card); }
 
-/* ---------- 12. 下载 ---------- */
 .dl-layout { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .version-list { background: linear-gradient(180deg, var(--card-grad-top), var(--card-grad-bottom)); border: 1px solid var(--hair); border-radius: var(--r-card); box-shadow: var(--shadow); overflow: hidden; }
 .version-item { border-bottom: 1px solid var(--hair); }
@@ -4367,7 +4268,6 @@ button:disabled {
 .dl-progress-fill { background: var(--accent); }
 .dl-progress-fill.is-done { background: var(--success); }
 
-/* ---------- 13. 新闻 ---------- */
 .news-view .page-head { margin-bottom: 18px; }
 .news-full-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 16px; }
 .news-full-card { overflow: hidden; border-radius: var(--r-card); display: flex; flex-direction: column; }
@@ -4395,7 +4295,6 @@ button:disabled {
 .news-library-title { font-family: var(--font-d); font-size: 20px; font-weight: 600; color: var(--fg); }
 .news-meta, .news-meta-row { font-family: var(--font-m); font-size: 11px; color: var(--muted); }
 
-/* ---------- 14. 设置 ---------- */
 .settings-view .page-head { margin-bottom: 18px; }
 .settings-subnav { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 0 14px; background: transparent; }
 .settings-subnav button {
@@ -4424,7 +4323,6 @@ button:disabled {
 .account-card-stats { font-family: var(--font-m); font-size: 11px; color: var(--muted); }
 .storage-row { border-bottom: 1px solid var(--hair); }
 
-/* ---------- 15. 浮层、抽屉、提示 ---------- */
 .modal, .modal-box { background: var(--overlay); border: 1px solid var(--hair2); border-radius: var(--r-card); box-shadow: var(--shadow-lg); }
 .modal-title { font-family: var(--font-d); font-size: 20px; font-weight: 600; color: var(--fg); }
 .modal-label { font-family: var(--font-m); font-size: 11px; letter-spacing: .08em; color: var(--muted); }
@@ -4496,14 +4394,12 @@ button:disabled {
 .empty-state, .pg-state[data-state="empty"], .pg-state[data-state="loading"] { border-style: dashed; border-color: var(--hair2); }
 .content-error, .download-source-error, .download-tasks-error, .news-error-state, .pg-state[data-state="error"] { background: var(--surface); border-color: var(--danger-border); color: var(--fg); }
 
-/* ---------- 16. 滚动条与动效 ---------- */
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-thumb { background: var(--hair2); border-radius: var(--r-pill); }
 ::-webkit-scrollbar-thumb:hover { background: var(--border-strong); }
 ::-webkit-scrollbar-track { background: transparent; }
 .view, .tabBody, .palette-card, .toast, .home-hero, .inst-card, .mod-card, .news-full-card, .settings-section { animation-duration: var(--motion-med); }
 
-/* ---------- 17. 响应式 ---------- */
 @media (max-width: 1080px) {
 	.pt-viz, .pt-grid, .dl-layout { grid-template-columns: 1fr; }
 	.skins-view { grid-template-columns: 1fr; }
@@ -4545,9 +4441,6 @@ button:disabled {
 	*, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-/* ---------- 16. 右侧抽屉（2026-12-03 UI 收尾） ---------- */
-/* 说明：openModal() 统一生成 .modal；需要抽屉的调用方设置 host.dataset.drawer='true'。
-   所有规则都限定在 #modalHost[data-drawer="true"] 下，普通居中弹窗不受影响。 */
 #modalHost[data-drawer="true"] {
 	justify-content: flex-end;
 	align-items: stretch;
@@ -4626,7 +4519,6 @@ button:disabled {
 	min-height: 0;
 	flex: 1 1 auto;
 }
-/* 拖入 .jar 时的可投放反馈：只描边，不改变布局，避免拖拽经过时列表跳动。 */
 #modalHost[data-drawer="true"] .mod-workspace.mod-drop-active {
 	outline: 2px dashed var(--accent);
 	outline-offset: -4px;
@@ -4706,7 +4598,6 @@ button:disabled {
 	flex-wrap: wrap;
 }
 
-/* ---------- 17. 锚定操作菜单（2026-12-03 UI 收尾） ---------- */
 .inst-menu-layer {
 	position: fixed;
 	inset: 0;
@@ -4787,14 +4678,7 @@ button:disabled {
 	}
 }
 
-/* ==========================================================================
-   18. 视觉打磨（以 1920×1200 实机基准做最后一层，全部限定选择器，不改变结构）
-   --------------------------------------------------------------------------
-   目标：收敛原型里悬空的小标签、拉直侧栏换行、给空态和统计卡明确的视觉重心。
-   ========================================================================== */
 
-/* ---------- 18.1 侧栏 ---------- */
-/* 流程提示从「虚线告警框」降为安静的说明条，减少与实例列表抢注意力 */
 .pg-flow-hint {
 	padding: 8px 10px;
 	font-size: 11px;
@@ -4808,7 +4692,6 @@ button:disabled {
 }
 .pg-flow-hint b { color: var(--accent-t); font-weight: 600; }
 
-/* 加载器筛选：3×2 等宽网格，避免 6 个按钮参差换行 */
 .pg-side-seg {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -4832,7 +4715,6 @@ button:disabled {
 	box-shadow: inset 0 0 0 1px var(--hair);
 }
 
-/* 选中实例：左侧 2px 薄荷轨，扫视时不用读文字也能定位 */
 .pg-instances .inst[aria-selected="true"] {
 	box-shadow: inset 2px 0 0 var(--accent);
 }
@@ -4843,7 +4725,6 @@ button:disabled {
 .pg-side .nav-item.active .nav-ico,
 .pg-side .nav-item[aria-current="page"] .nav-ico { color: var(--accent-t); }
 
-/* ---------- 18.2 顶栏 ---------- */
 .pg-top-actions {
 	gap: 2px;
 	padding: 2px;
@@ -4870,7 +4751,6 @@ button:disabled {
 .pg-crumbs { font-family: var(--font-b); letter-spacing: .01em; }
 .pg-crumbs > span { font-family: var(--font-m); font-size: 11px; letter-spacing: .06em; }
 
-/* ---------- 18.3 首页：继续条降为安静上下文行 ---------- */
 .pg-continue {
 	position: relative;
 	margin: 18px 0 0;
@@ -4894,8 +4774,6 @@ button:disabled {
 .pg-continue .sub { margin-top: 3px; font-size: 12px; }
 .pg-continue .btn { height: 28px; padding: 0 12px; font-size: 12px; }
 
-/* ---------- 18.4 首页：封面与信息层 ---------- */
-/* 无封面图时也像一张有层次的图，而不是一块空渐变 */
 .pg-cover {
 	height: 142px;
 	background:
@@ -4988,7 +4866,6 @@ button:disabled {
 }
 .pg-hero-meta .pg-more { margin-left: 2px; }
 
-/* ---------- 18.5 首页：页签 ---------- */
 .inst-subtabs { gap: 2px; margin-top: 16px; }
 .inst-subtabs .filter {
 	height: 38px;
@@ -5019,7 +4896,6 @@ button:disabled {
 	border-color: rgba(82, 209, 168, 0.32);
 }
 
-/* ---------- 18.6 首页：统计卡 ---------- */
 .pg-overview .cards.home-stats { gap: 12px; }
 .pg-overview .home-stats .card {
 	position: relative;
@@ -5059,7 +4935,6 @@ button:disabled {
 }
 .pg-overview .stat-num small { font-size: 14px; }
 
-/* ---------- 18.7 首页：底部面板 ---------- */
 .pg-overview .panel { display: flex; flex-direction: column; }
 .pg-overview .panel-head {
 	display: flex;
@@ -5099,7 +4974,6 @@ button:disabled {
 .home-task { padding: 8px 0; border-top: 1px solid var(--hair); }
 .home-task:first-child { padding-top: 0; border-top: 0; }
 
-/* ---------- 18.8 窄窗回收 ---------- */
 @media (max-width: 960px) {
 	.pg-cover { height: 128px; }
 	.pg-hero-body { padding: 18px 18px 20px; }
@@ -5110,10 +4984,6 @@ button:disabled {
 	.pg-overview .home-stats .card { min-height: 96px; }
 }
 
-/* ---------- 19. 设置页披风预览（T-27） ----------
-   冻结文档要求「设置页渲染披风缩略图/名称与空态」「披风为空时不撑破布局」。
-   尺寸策略：min-height 让空态与有内容同高（账户切换不跳动），卡片带横向滚动不换行；
-   有内容时的自然高度 = 24(padding) + 14(head) + 10(gap) + 10(gap) + 84(card) + 2 ≈ 144px。 */
 .cape-strip {
 	display: flex;
 	flex-direction: column;
@@ -5173,7 +5043,6 @@ button:disabled {
 }
 .cape-note { font-size: 11px; color: var(--muted); }
 
-/* ---------- T-29 只读日志查看器抽屉 ---------- */
 .settings-logs-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 #modalHost[data-drawer="true"][data-log-viewer="true"] .modal {
 	width: min(760px, 96vw);
@@ -5290,7 +5159,6 @@ button:disabled {
 .log-empty p { margin: 0; max-width: 420px; font-size: 12px; line-height: 1.55; }
 .log-empty-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
 
-/* ---------- T-61 主题工作室抽屉（全量走现有 token，零字面色值） ---------- */
 #modalHost[data-drawer="true"][data-theme-studio="true"] .modal {
 	width: min(640px, 95vw);
 	display: flex;

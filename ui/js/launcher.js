@@ -3028,8 +3028,10 @@ async function goTo(nav) {
 	} else if (!el.dataset.rendered) {
 		el.innerHTML = nav === 'installations'
 			? instWorkspaceLoadingHtml()
-			: '<div style="padding:40px;color:var(--muted,#8b91a1);font-size:13px">' + esc(t('common.loading')) + '</div>';
-		if (nav === 'installations') el.hidden = false;
+			: (nav === 'content'
+				? '<div class="content-loading-wrap"><div class="loading-state" data-state="loading" role="status" aria-busy="true">' + esc(t('common.loading')) + '</div></div>'
+				: '<div style="padding:40px;color:var(--muted,#8b91a1);font-size:13px">' + esc(t('common.loading')) + '</div>');
+		if (nav === 'installations' || nav === 'content') el.hidden = false;
 		let renderedHtml = null;
 		let renderError = null;
 		try { renderedHtml = await def.render(); } catch (e) { renderError = e; }
@@ -5102,6 +5104,7 @@ SG.downloads.__wire({
 	navigationCounts,
 	refreshState: () => loadState(true),
 	getSelectedInstanceId: () => selectedInstanceId,
+	getState: () => STATE,
 	selectInstance: id => { if (id) { selectedInstanceId = id; invalidate('home'); invalidate('installations'); } },
 	confirm: (msg) => (typeof confirm === 'function' ? confirm(msg) : true),
 });
@@ -5154,6 +5157,7 @@ SG.content.__wire({
 	},
 	uiIcon,
 	uiSearch,
+	goTo,
 });
 
 /* M1-3 第三步收尾：设置页已拆至 js/settings.js（SG.settings）。

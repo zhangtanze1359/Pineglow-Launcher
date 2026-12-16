@@ -15,6 +15,7 @@ let _toast = () => {};
 let _currentView = () => null;
 let _navigationCounts = null;
 let _refreshState = () => {};
+let _getState = () => null;
 let _getSelectedInstanceId = () => '';
 let _selectInstance = () => {};
 let _confirm = (msg) => (typeof root.confirm === 'function' ? root.confirm(msg) : true);
@@ -25,6 +26,7 @@ function wire(deps) {
 	if (typeof deps.currentView === 'function') _currentView = deps.currentView;
 	if (deps.navigationCounts && typeof deps.navigationCounts === 'object') _navigationCounts = deps.navigationCounts;
 	if (typeof deps.refreshState === 'function') _refreshState = deps.refreshState;
+	if (typeof deps.getState === 'function') _getState = deps.getState;
 	if (typeof deps.getSelectedInstanceId === 'function') _getSelectedInstanceId = deps.getSelectedInstanceId;
 	if (typeof deps.selectInstance === 'function') _selectInstance = deps.selectInstance;
 	if (typeof deps.goTo === 'function') _goTo = deps.goTo;
@@ -63,6 +65,8 @@ let dlLoaderGen = 0;
 let dlLoaderProbeGen = 0;
 let dlLoaderProbeState = { active: false, loader: '', done: 0, total: 0 };
 let dlOneClickSeq = 0;
+let dlRecs = { status: 'idle', items: [] };
+let dlRecGen = 0;
 
 function safeDomId(raw) {
 	return String(raw || '').replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -98,8 +102,9 @@ function matchesBaseFilters(v, opts) {
 	} else if (channelFilter === 'snapshot') {
 		if (v.type !== 'snapshot') return false;
 	} else if (channelFilter === 'rc') {
-		const ch = classifyVersionChannel(v);
-		if (ch !== 'rc' && ch !== 'preview') return false;
+		if (classifyVersionChannel(v) !== 'rc') return false;
+	} else if (channelFilter === 'preview') {
+		if (classifyVersionChannel(v) !== 'preview') return false;
 	}
 	if (q) {
 		const hay = `${v.id} ${v.releaseTime || ''}`.toLowerCase();
@@ -232,7 +237,7 @@ function oneClickBarHtml(v, loaders) {
 		sel.loaderVersion = '';
 	}
 
-	const loaderBtns = loaderOptions.map(o => `<button class="dl-chip${activeLoader === o.key ? ' active' : ''}" type="button" data-oneclick-loader="${esc(o.key)}" data-version-target="${esc(v.id)}" aria-pressed="${activeLoader === o.key}"${(!o.usable || isRunning) ? ' disabled' : ''}>${esc(o.label)}</button>`).join('');
+	const loaderBtns = loaderOptions.map(o => `<button class="dl-chip loader-chip${activeLoader === o.key ? ' active' : ''}" type="button" data-oneclick-loader="${esc(o.key)}" data-version-target="${esc(v.id)}" aria-pressed="${activeLoader === o.key}"${(!o.usable || isRunning) ? ' disabled' : ''}>${esc(o.label)}</button>`).join('');
 
 	let verSelectHtml = '';
 	if (activeLoader !== 'vanilla') {
@@ -274,7 +279,7 @@ function oneClickBarHtml(v, loaders) {
 		statusHtml = `<div class="dl-oneclick-status is-done" data-oneclick-stage="done" role="status">
 			<span>${esc(t('dl.install.done', { name: job.instanceName || defaultInstanceName(v.id, job.loader) }))}</span>
 			<div class="dl-oneclick-status-actions">
-				<button class="ui-button primary" type="button" data-oneclick-goto="home" data-instance-id="${esc(job.instanceId || '')}">${esc(t('dl.install.goLaunch'))}</button>
+				<button class="btn-tint" type="button" data-oneclick-goto="home" data-instance-id="${esc(job.instanceId || '')}">${esc(t('dl.install.goLaunch'))}</button>
 				<button class="ui-button" type="button" data-oneclick-goto="installations" data-instance-id="${esc(job.instanceId || '')}">${esc(t('dl.install.goInstances'))}</button>
 			</div>
 		</div>`;
@@ -282,28 +287,28 @@ function oneClickBarHtml(v, loaders) {
 		statusHtml = `<div class="dl-oneclick-status is-cancelled" data-oneclick-stage="cancelled" role="status">
 			<span>${esc(t('dl.install.cancelled'))}</span>
 			<div class="dl-oneclick-status-actions">
-				<button class="ui-button primary" type="button" data-oneclick-install="${esc(v.id)}">${esc(t('dl.install.retry'))}</button>
+				<button class="btn-tint" type="button" data-oneclick-install="${esc(v.id)}">${esc(t('dl.install.retry'))}</button>
 			</div>
 		</div>`;
 	} else if (job && job.stage === 'error-download') {
 		statusHtml = `<div class="dl-oneclick-status is-error" data-oneclick-stage="error-download" role="alert">
 			<span>${esc(t('dl.install.downloadFailed') + (job.error || t('common.unknownError')))}</span>
 			<div class="dl-oneclick-status-actions">
-				<button class="ui-button primary" type="button" data-oneclick-install="${esc(v.id)}">${esc(t('dl.install.retry'))}</button>
+				<button class="btn-tint" type="button" data-oneclick-install="${esc(v.id)}">${esc(t('dl.install.retry'))}</button>
 			</div>
 		</div>`;
 	} else if (job && job.stage === 'error-create') {
 		statusHtml = `<div class="dl-oneclick-status is-error" data-oneclick-stage="error-create" role="alert">
 			<span>${esc(t('dl.install.createFailed') + (job.error || t('common.unknownError')))}</span>
 			<div class="dl-oneclick-status-actions">
-				<button class="ui-button primary" type="button" data-oneclick-install="${esc(v.id)}">${esc(t('dl.install.retry'))}</button>
+				<button class="btn-tint" type="button" data-oneclick-install="${esc(v.id)}">${esc(t('dl.install.retry'))}</button>
 			</div>
 		</div>`;
 	} else if (job && job.stage === 'error-loader') {
 		statusHtml = `<div class="dl-oneclick-status is-error" data-oneclick-stage="error-loader" role="alert">
 			<span>${esc(t('dl.install.loaderFailed', { name: job.instanceName || v.id, loader: loaderLabel(job.loader) }) + (job.error || t('common.unknownError')))}</span>
 			<div class="dl-oneclick-status-actions">
-				<button class="ui-button primary" type="button" data-oneclick-retry-loader="${esc(v.id)}">${esc(t('dl.install.retryLoader'))}</button>
+				<button class="btn-tint" type="button" data-oneclick-retry-loader="${esc(v.id)}">${esc(t('dl.install.retryLoader'))}</button>
 				<button class="ui-button" type="button" data-oneclick-goto="installations" data-instance-id="${esc(job.instanceId || '')}">${esc(t('dl.install.goInstances'))}</button>
 			</div>
 		</div>`;
@@ -314,7 +319,7 @@ function oneClickBarHtml(v, loaders) {
 			<span class="dl-oneclick-title">${esc(t('dl.install.title'))}</span>
 			<div class="dl-oneclick-controls">
 				${verSelectHtml}
-				<button class="ui-button primary" type="button" data-oneclick-install="${esc(v.id)}"${isRunning ? ' disabled' : ''}>${esc(t('dl.install.cta'))}</button>
+				<button class="btn-pri dl-oneclick-cta" type="button" data-oneclick-install="${esc(v.id)}"${isRunning ? ' disabled' : ''}>${esc(t('dl.install.cta'))}</button>
 			</div>
 		</div>
 		<div class="dl-oneclick-loaders" role="group" aria-label="${esc(t('dl.install.title'))}">${loaderBtns}</div>
@@ -398,12 +403,12 @@ function versionRowHtml(v, latestMeta) {
 		? `<div class="version-loaders-bar" role="list" aria-label="${esc(t('dl.loader.panelTitle', { id: v.id }))}">${LOADER_LIST.map(l => loaderBadgeHtml(l, loaders[l.key])).join('')}</div>`
 		: '';
 	const panelId = 'loader-panel-' + safeDomId(v.id);
-	const checkBtn = `<button class="ui-button version-loader-toggle" type="button" data-loader-check="${esc(v.id)}" aria-expanded="${expanded ? 'true' : 'false'}" aria-controls="${esc(panelId)}">${uiIcon('layers')}<span>${esc(expanded ? t('dl.loader.toggleHide') : t('dl.loader.toggle'))}</span></button>`;
+	const checkBtn = `<button class="ui-button version-loader-toggle" type="button" data-loader-check="${esc(v.id)}" aria-expanded="${expanded ? 'true' : 'false'}" aria-controls="${esc(panelId)}">${uiIcon('settings')}<span>${esc(expanded ? t('dl.loader.toggleHide') : t('dl.loader.toggle'))}</span></button>`;
 	const action = installed
 		? `<div class="version-actions">
 			${checkBtn}
 			<button class="version-dl-btn installed" type="button" disabled>${esc(t('dl.installed'))}</button>
-			<button class="ui-button danger" type="button" data-delver="${esc(v.id)}">${esc(t('dl.delete'))}</button>
+			<button class="icon-btn dl-row-delete" type="button" data-delver="${esc(v.id)}" aria-label="${esc(t('dl.delete'))}" title="${esc(t('dl.delete'))}">${uiIcon('trash-2')}</button>
 		</div>`
 		: `<div class="version-actions">
 			${checkBtn}
@@ -543,12 +548,15 @@ function mountDownloads(view) {
 	hidePill();
 	dlVersions = emptySection();
 	dlTasks = emptySection();
+	dlRecs = { status: 'idle', items: [] };
 	view.innerHTML = downloadsPageHtml();
 	bindDownloads(view);
 	startTasksPoller(view);
+	void loadDlRecommendations(view);
 }
 
 function refreshDownloads(view) {
+	void loadDlRecommendations(view);
 	return Promise.all([reloadSection(view, 'versions'), reloadSection(view, 'tasks')]);
 }
 
@@ -557,6 +565,7 @@ function leaveDownloads() {
 	dlRequests.tasks++;
 	dlLoaderGen++;
 	dlLoaderProbeGen++;
+	dlRecGen++;
 	dlLoaderProbeState = { active: false, loader: '', done: 0, total: 0 };
 	for (const job of dlInstallJobs.values()) {
 		stopOneClickTimer(job);
@@ -884,6 +893,44 @@ function stopTasksPoller() {
 	if (dlTasksTimer) { clearInterval(dlTasksTimer); dlTasksTimer = null; }
 }
 
+function dlEmptyStateHtml(opts) {
+	const o = opts || {};
+	if (SG.ui && typeof SG.ui.state === 'function') {
+		return SG.ui.state({ kind: 'empty', icon: o.icon || 'archive', title: o.title || '', desc: o.desc || '', actions: o.actions || '', className: o.className || '', attrs: o.attrs || '' });
+	}
+	return `<div class="empty-state" data-state="empty"${o.attrs ? ' ' + o.attrs : ''}><div class="es-icon">${o.icon === 'search' ? '🔍' : '📦'}</div><div class="state-main"><div class="state-title">${esc(o.title || '')}</div><div class="state-actions">${o.actions || ''}</div></div></div>`;
+}
+
+function dlRailInfo() {
+	const st = _getState();
+	const cfg = (st && st.config) || {};
+	const sourceOn = String(cfg.downloadSource || 'official') !== 'official';
+	const sourceName = sourceOn ? String(cfg.downloadSource || 'bmclapi').toUpperCase() : t('set.sourceOfficial');
+	const installed = (dlVersions.items || []).filter(v => v && v.installed);
+	const activeTasks = dlTasks.status === 'ready' ? (dlTasks.items || []).filter(x => x.status === 'queued' || x.status === 'downloading').length : 0;
+	return { sourceName, installed, activeTasks };
+}
+
+function dlCachedCardHtml(rail) {
+	const list = rail.installed.slice(0, 6).map(v => `<span class="meta-pill dl-cached-chip">${esc(v.id)}</span>`).join('');
+	return `<div class="dl-rail-head">
+		<div class="dl-rail-label">${esc(t('dl.cachedRailTitle'))}</div>
+		<span class="ui-chip" data-dl-cached-count>${esc(t('dl.cachedRailCount', { n: String(rail.installed.length) }))}</span>
+	</div>
+	${rail.installed.length ? `<div class="dl-cached-list">${list}</div>` : `<div class="dl-rail-empty" data-dl-cached-empty>${esc(t('dl.cachedRailEmpty'))}</div>`}`;
+}
+
+function syncRailMeta(view) {
+	if (!view) return;
+	const rail = dlRailInfo();
+	const cached = view.querySelector('#dlCachedCard');
+	if (cached) cached.innerHTML = dlCachedCardHtml(rail);
+	const qc = view.querySelector('[data-dl-queue-count]');
+	if (qc) qc.textContent = t('dl.queueCount', { n: String(rail.activeTasks) });
+	const sn = view.querySelector('[data-dl-source-name]');
+	if (sn) sn.textContent = rail.sourceName;
+}
+
 function versionsHtml() {
 	const versions = dlVersions.items || [];
 	const latestMeta = computeLatestVersionIds(versions);
@@ -910,8 +957,8 @@ function versionsHtml() {
 		}))}</div>`;
 	}
 	return versions.length
-		? `<div class="empty-state" data-state="empty" data-empty="filter"><div>${esc(t('dl.noVersionsForFilter'))}</div><button class="ui-button" type="button" data-dl-reset-filters="1">${esc(t('dl.filterReset'))}</button></div>`
-		: `<div class="empty-state" data-state="empty" data-empty="source">${esc(t('dl.noVersions'))}</div>`;
+		? dlEmptyStateHtml({ icon: 'search', title: t('dl.noVersionsForFilter'), actions: `<button class="btn-tint" type="button" data-dl-reset-filters="1">${esc(t('dl.filterReset'))}</button>`, className: 'dl-empty-filter', attrs: 'data-empty="filter"' })
+		: dlEmptyStateHtml({ icon: 'archive', title: t('dl.noVersions'), className: 'dl-empty-source', attrs: 'data-empty="source"' });
 }
 
 function tasksHtml() {
@@ -922,7 +969,7 @@ function tasksHtml() {
 	if (dlTasks.status === 'error') return dlTasksErrorHtml(dlTasks.error);
 	if (dlTasks.status === 'loading') return `<div class="loading-state" data-state="loading">${esc(t('common.loading'))}</div>`;
 	if (tasks.length) return tasks.map(dlTaskHtml).join('');
-	return `<div class="empty-state" data-state="empty" style="padding:32px" data-empty="tasks"><div class="es-icon">📥</div>${esc(t('dl.noTasks'))}</div>`;
+	return dlEmptyStateHtml({ icon: 'download', title: t('dl.noTasks'), className: 'dl-tasks-empty', attrs: 'data-empty="tasks"' });
 }
 
 function filterMetaText() {
@@ -957,24 +1004,91 @@ function syncFilterMeta(view) {
 	if (clearBtn) clearBtn.hidden = !dlSearchQuery;
 }
 
+function dlRecommendCardHtml(c) {
+	const title = String((c && c.title) || '?');
+	const initial = esc(title.trim().slice(0, 1).toUpperCase() || '?');
+	const source = (c && c.source && /^(modrinth|curseforge)$/i.test(c.source)) ? c.source.toLowerCase() : 'modrinth';
+	const author = esc(t('content.by', { author: (c && c.author) || t('common.unknown') }));
+	return `<div class="mod-card dl-rec-card" data-source="${source}" data-category="mod"><div class="mod-icon"><span class="mod-icon-placeholder" aria-hidden="true">${initial}</span></div><div class="mod-body"><div class="mod-top"><div class="mod-title-group"><span class="mod-name">${esc(title)}</span><span class="mod-author">${author}</span></div><button class="mod-install" type="button" data-install="${esc((c && c.id) || '')}" data-source="${source}" data-category="mod">${uiIcon('download')}${esc(t('content.install'))}</button></div><span class="mod-desc">${esc((c && c.desc) || '')}</span><div class="mod-meta"><span class="mod-dl">${uiIcon('download')}${esc((c && c.downloads) || '0')}</span><span class="mod-badge">${esc(t('content.mods'))}</span></div></div></div>`;
+}
+
+function dlRecommendInnerHtml() {
+	const head = `<div class="dl-section-head"><h2 class="dl-recommend-title">${esc(t('dl.recommendTitle'))}</h2><button class="btn-ghost dl-recommend-more" type="button" data-dl-recommend-more="1">${esc(t('dl.recommendMore'))}</button></div>`;
+	if (dlRecs.status === 'loading' || dlRecs.status === 'idle') return `${head}<div class="loading-state" data-state="loading" role="status" aria-busy="true">${esc(t('common.loading'))}</div>`;
+	if (dlRecs.status !== 'ready' || !dlRecs.items.length) return '';
+	return `${head}<div class="dl-recommend-grid">${dlRecs.items.slice(0, 3).map(dlRecommendCardHtml).join('')}</div>`;
+}
+
+function dlRecommendSectionHtml() {
+	return `<section class="dl-recommend" id="dlRecommend" aria-label="${esc(t('dl.recommendTitle'))}">${dlRecommendInnerHtml()}</section>`;
+}
+
+async function loadDlRecommendations(view) {
+	if (!view || !SG.api || typeof SG.api.searchContent !== 'function') return;
+	if (dlRecs.status === 'loading' || dlRecs.status === 'ready') return;
+	const gen = ++dlRecGen;
+	dlRecs = { status: 'loading', items: [] };
+	const st = _getState();
+	const inst = st && st.instances && st.instances.find(i => i.id === _getSelectedInstanceId());
+	let hits = [];
+	try {
+		hits = await SG.api.searchContent('', 'mod', {
+			source: 'modrinth',
+			gameVersion: (inst && inst.version) || '',
+			loader: inst && inst.loader !== 'Vanilla' ? inst.loader : '',
+		});
+	} catch (e) {
+		hits = [];
+	}
+	if (gen !== dlRecGen || _currentView() !== 'downloads') return;
+	dlRecs = { status: 'ready', items: Array.isArray(hits) ? hits.slice(0, 3) : [] };
+	const sec = view.querySelector('#dlRecommend');
+	if (!sec) return;
+	sec.innerHTML = dlRecommendInnerHtml();
+	if (dlRecs.items.length && SG.content && typeof SG.content.bindContentInstalls === 'function') SG.content.bindContentInstalls(sec);
+}
+
 function downloadsPageHtml() {
 	const vlist = versionsHtml();
 	const tlist = tasksHtml();
 	const { countText, probeText } = filterMetaText();
+	const rail = dlRailInfo();
+	const versionFilters = [
+		['release', t('dl.release')],
+		['snapshot', t('dl.snapshot')],
+		['rc', t('dl.rc')],
+		['preview', t('dl.preview')],
+		['all', t('dl.all')],
+	].map(([key, label]) => `<button class="filter${dlVersionFilter === key ? ' active' : ''}" type="button" data-vfilter="${key}" aria-pressed="${dlVersionFilter === key}">${esc(label)}</button>`).join('');
 	const loaderChips = [
-		`<button class="dl-chip${dlLoaderFilter === 'all' ? ' active' : ''}" type="button" data-lfilter="all" aria-pressed="${dlLoaderFilter === 'all'}">${esc(t('dl.loaderFilterAll'))}</button>`,
-		...LOADER_LIST.map(l => `<button class="dl-chip${dlLoaderFilter === l.key ? ' active' : ''}" type="button" data-lfilter="${esc(l.key)}" aria-pressed="${dlLoaderFilter === l.key}">${esc(l.label)}</button>`),
+		`<button class="dl-chip loader-chip${dlLoaderFilter === 'all' ? ' active' : ''}" type="button" data-lfilter="all" aria-pressed="${dlLoaderFilter === 'all'}">${esc(t('dl.loaderFilterAll'))}</button>`,
+		...LOADER_LIST.map(l => `<button class="dl-chip loader-chip${dlLoaderFilter === l.key ? ' active' : ''}" type="button" data-lfilter="${esc(l.key)}" aria-pressed="${dlLoaderFilter === l.key}">${esc(l.label)}</button>`),
 	].join('');
 	return `
-	<div class="content-view">
-		<div class="page-head">
-			<div>
-				<div class="page-title">${esc(t('dl.title'))}</div>
-				<div class="page-sub">${esc(t('dl.subtitle'))}</div>
-			</div>
-		</div>
+	<div class="content-view downloads-view">
 		<div class="dl-layout">
+			<aside class="dl-rail" aria-label="${esc(t('dl.railAria'))}">
+				<section class="dl-rail-card dl-queue-card">
+					<div class="dl-rail-head">
+						<h2 class="dl-rail-title">${esc(t('dl.tasks'))}</h2>
+						<span class="ui-chip" data-dl-queue-count>${esc(t('dl.queueCount', { n: String(rail.activeTasks) }))}</span>
+					</div>
+					<div class="download-tasks" id="dlTasks">${tlist}</div>
+				</section>
+				<section class="dl-rail-card dl-source-card" id="dlSourceCard">
+					<div class="dl-rail-label">${esc(t('dl.sourceRailTitle'))}</div>
+					<div class="dl-source-name" data-dl-source-name>${esc(rail.sourceName)}</div>
+					<p class="dl-rail-note">${esc(t('dl.sourceRailNote'))}</p>
+				</section>
+				<section class="dl-rail-card dl-cached-card" id="dlCachedCard">${dlCachedCardHtml(rail)}</section>
+			</aside>
 			<div class="dl-catalog-col">
+				<header class="page-head downloads-head">
+					<div>
+						<h1 class="page-title downloads-title">${esc(t('dl.title'))}</h1>
+						<p class="page-sub" id="downloadsSubtitle">${esc(t('dl.subtitle'))}</p>
+					</div>
+				</header>
 				<div class="dl-filter-bar" id="dlFilterBar" role="region" aria-label="${esc(t('dl.available'))}">
 					<div class="dl-filter-row">
 						<div class="dl-search-wrap">
@@ -982,14 +1096,11 @@ function downloadsPageHtml() {
 							<input class="dl-search-input" id="dlSearchInput" type="search" value="${esc(dlSearchQuery)}" placeholder="${esc(t('dl.searchPlaceholder'))}" aria-label="${esc(t('dl.searchPlaceholder'))}">
 							<button class="dl-search-clear" id="dlSearchClear" type="button" aria-label="${esc(t('dl.searchClear'))}"${dlSearchQuery ? '' : ' hidden'}>${uiIcon('close')}</button>
 						</div>
-						<div class="filters" role="group" aria-label="${esc(t('dl.available'))}">
-							<button class="filter ${dlVersionFilter === 'release' ? 'active' : ''}" type="button" data-vfilter="release" aria-pressed="${dlVersionFilter === 'release'}">${esc(t('dl.release'))}</button>
-							<button class="filter ${dlVersionFilter === 'snapshot' ? 'active' : ''}" type="button" data-vfilter="snapshot" aria-pressed="${dlVersionFilter === 'snapshot'}">${esc(t('dl.snapshot'))}</button>
-							<button class="filter ${dlVersionFilter === 'rc' ? 'active' : ''}" type="button" data-vfilter="rc" aria-pressed="${dlVersionFilter === 'rc'}">${esc(t('dl.rc'))}</button>
-							<button class="filter ${dlVersionFilter === 'all' ? 'active' : ''}" type="button" data-vfilter="all" aria-pressed="${dlVersionFilter === 'all'}">${esc(t('dl.all'))}</button>
-						</div>
+						<span class="dl-filter-label">${esc(t('dl.versionType'))}</span>
+						<div class="filters seg" role="group" aria-label="${esc(t('dl.versionType'))}">${versionFilters}</div>
 					</div>
 					<div class="dl-filter-row">
+						<span class="dl-filter-label">${esc(t('dl.loaderLabel'))}</span>
 						<div class="dl-loader-chips" role="group" aria-label="${esc(t('dl.loaderFilterAll'))}">${loaderChips}</div>
 						<label class="dl-installed-toggle">
 							<input type="checkbox" id="dlOnlyInstalled"${dlOnlyInstalled ? ' checked' : ''}>
@@ -1002,10 +1113,7 @@ function downloadsPageHtml() {
 					</div>
 				</div>
 				<div class="version-list" id="versionList">${vlist}</div>
-			</div>
-			<div>
-				<div class="dl-section-title"><span>${esc(t('dl.tasks'))}</span></div>
-				<div class="list-grid download-tasks" id="dlTasks">${tlist}</div>
+				${dlRecommendSectionHtml()}
 			</div>
 		</div>
 	</div>`;
@@ -1045,6 +1153,7 @@ function paintSection(view, section) {
 		list.innerHTML = versionsHtml();
 		bindVersionList(view, list);
 		syncFilterMeta(view);
+		syncRailMeta(view);
 		if (focusSel) {
 			const restored = list.querySelector(focusSel);
 			if (restored && typeof restored.focus === 'function' && !restored.disabled) {
@@ -1058,6 +1167,7 @@ function paintSection(view, section) {
 			list.innerHTML = tasksHtml();
 			bindTaskList(view, list);
 		}
+		syncRailMeta(view);
 	}
 }
 
@@ -1189,6 +1299,15 @@ function bindDownloads(view) {
 	}
 	bindVersionList(view, view.querySelector('#versionList') || view);
 	bindTaskList(view, view.querySelector('#dlTasks') || view);
+	const recSec = view.querySelector('#dlRecommend');
+	if (recSec && !recSec._dlRecClickBound) {
+		recSec._dlRecClickBound = true;
+		recSec.addEventListener('click', (e) => {
+			const tgt = e.target;
+			const more = tgt && typeof tgt.closest === 'function' ? tgt.closest('[data-dl-recommend-more]') : (tgt && tgt.matches && tgt.matches('[data-dl-recommend-more]') ? tgt : null);
+			if (more) { if (typeof e.preventDefault === 'function') e.preventDefault(); _goTo('content'); }
+		});
+	}
 }
 
 function bindVersionList(view, list) {
