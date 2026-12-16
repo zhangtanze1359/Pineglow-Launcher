@@ -132,13 +132,13 @@ test('V15-T3: 主题工作室默认语义色、白名单与派生公式覆盖 v1
 
 	const dark = core.derivePreviewTokens(core.DEFAULT_SEMANTIC_TOKENS, {});
 	const expectedDark = {
-		'--bg': '#080d0d', '--side': '#0d1212', '--surface': '#111918', '--card': '#131f1c',
-		'--card-2': '#182422', '--input': '#0b1111', '--overlay': '#101716',
-		'--fg': '#f1f6f4', '--fg-2': '#c9d4d0', '--muted': '#7f958e', '--accent': '#4dd8a8',
+		'--bg': '#080d0d', '--side': '#0c1212', '--surface': '#111918', '--card': '#141e1d',
+		'--card-2': '#182422', '--input': '#0b1111', '--overlay': '#121b1a',
+		'--fg': '#f1f6f4', '--fg-2': '#c2d1cc', '--muted': '#7f958e', '--accent': '#4dd8a8',
 		'--accent-dim': 'rgba(77, 216, 168, 0.12)', '--accent-border': 'rgba(77, 216, 168, 0.32)',
-		'--hair2': '#3f4947', '--hair-2': '#3f4947', '--hair-soft': 'rgba(37, 48, 46, 0.05)',
-		'--moon-gold': '#76dcad', '--moon-gold-soft': 'rgba(118, 220, 173, 0.12)',
-		'--moon-gold-border': 'rgba(118, 220, 173, 0.32)',
+		'--hair2': 'rgba(206, 238, 226, 0.15)', '--hair-2': 'rgba(206, 238, 226, 0.15)', '--hair-soft': 'rgba(206, 238, 226, 0.048)',
+		'--moon-gold': '#cde3b8', '--moon-gold-soft': 'rgba(205, 227, 184, 0.12)',
+		'--moon-gold-border': 'rgba(205, 227, 184, 0.32)',
 		'--warn': '#f5b95b', '--warn-soft': 'rgba(245, 185, 91, 0.12)',
 		'--warn-border': 'rgba(245, 185, 91, 0.34)',
 		'--danger-soft': 'rgba(255, 123, 145, 0.12)',
@@ -154,10 +154,10 @@ test('V15-T3: 主题工作室默认语义色、白名单与派生公式覆盖 v1
 
 	const light = core.derivePreviewTokens(core.DEFAULT_LIGHT_SEMANTIC_TOKENS, {});
 	const expectedLight = {
-		'--bg': '#f3f7f5', '--side': '#eaeeec', '--surface': '#ffffff', '--card': '#ffffff',
-		'--card-2': '#f6faf8', '--input': '#ecf1ee', '--fg': '#10201b', '--muted': '#5e7870',
-		'--accent': '#0f9b6e', '--accent-dim': 'rgba(15, 155, 110, 0.12)',
-		'--accent-border': 'rgba(15, 155, 110, 0.32)',
+		'--bg': '#f3f7f5', '--side': '#e9f0ed', '--surface': '#ffffff', '--card': '#ffffff',
+		'--card-2': '#f6faf8', '--input': '#edf3f0', '--fg': '#10201b', '--muted': '#5e7870',
+		'--accent': '#0f9b6e', '--accent-dim': 'rgba(15, 155, 110, 0.1)',
+		'--accent-border': 'rgba(15, 155, 110, 0.28)',
 		'--warn-soft': 'rgba(245, 185, 91, 0.12)',
 	};
 	for (const [key, value] of Object.entries(expectedLight)) {
