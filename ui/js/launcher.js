@@ -769,6 +769,10 @@ function closeModal() {
 		modalDecisionCleanup = null;
 	}
 	host.classList.remove('show');
+	delete host.dataset.drawer;
+	delete host.dataset.logViewer;
+	delete host.dataset.themeStudio;
+	delete host.dataset.inspector;
 	if (modalKeyHandler) { document.removeEventListener('keydown', modalKeyHandler, true); modalKeyHandler = null; }
 	host.removeAttribute('role');
 	host.removeAttribute('aria-modal');
@@ -828,8 +832,49 @@ function appConfirm(opts) {
 		const title = o.title ? String(o.title) : t('common.confirmTitle');
 		const okText = o.confirmLabel ? String(o.confirmLabel) : t('common.confirm');
 		const cancelText = o.cancelLabel ? String(o.cancelLabel) : t('common.cancel');
-		const html = `<div class="modal-title" id="appConfirmTitle">${esc(title)}</div><p class="page-sub app-confirm-message" id="appConfirmMessage" style="white-space:pre-line;margin:10px 0 14px">${esc(message)}</p><div class="modal-actions"><button class="modal-btn ghost" id="dConfirmCancel" type="button">${esc(cancelText)}</button><button class="modal-btn ${o.danger ? 'danger' : 'primary'}" id="dConfirmOk" type="button">${esc(okText)}</button></div>`;
-		const opened = openModal(html);
+		const inner = `<div class="modal-title" id="appConfirmTitle">${esc(title)}</div><p class="page-sub app-confirm-message" id="appConfirmMessage" style="white-space:pre-line;margin:10px 0 14px">${esc(message)}</p><div class="modal-actions"><button class="modal-btn ghost" id="dConfirmCancel" type="button">${esc(cancelText)}</button><button class="modal-btn ${o.danger ? 'danger' : 'primary'}" id="dConfirmOk" type="button">${esc(okText)}</button></div>`;
+		/* ST-07 收口：已有 modal/drawer 打开时（AI 管理、诊断结果、存档操作、截图/主题抽屉等）
+		 * 用 .mod-decision-overlay 嵌套层叠在它上面，不替换底层内容；取消/Esc/遮罩只关确认层并归还原焦点。 */
+		const baseOpen = !!(host && !host.hidden && host.classList && host.classList.contains('show') && host.querySelector('.modal'));
+		if (baseOpen) {
+			const overlay = document.createElement('div');
+			overlay.className = 'mod-decision-overlay';
+			overlay.setAttribute('data-app-confirm', 'nested');
+			overlay.innerHTML = `<div class="modal mod-decision-card" role="dialog" aria-modal="true" aria-label="${esc(title)}">${inner}</div>`;
+			const returnFocus = document.activeElement;
+			let closed = false;
+			let closeNested = () => {};
+			const onKey = (e) => {
+				if (!e || closed || !overlay.isConnected) return;
+				if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); closeNested(); return; }
+				if (e.key !== 'Tab') return;
+				const items = modalFocusable(overlay);
+				if (!items.length) { e.preventDefault(); return; }
+				const first = items[0], last = items[items.length - 1], active = document.activeElement;
+				const inside = overlay.contains(active);
+				if (e.shiftKey && (active === first || !inside)) { e.preventDefault(); last.focus(); }
+				else if (!e.shiftKey && (active === last || !inside)) { e.preventDefault(); first.focus(); }
+			};
+			closeNested = () => {
+				if (closed) return;
+				closed = true;
+				if (typeof document.removeEventListener === 'function') document.removeEventListener('keydown', onKey, true);
+				if (typeof overlay.remove === 'function') overlay.remove(); else if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+				const baseStillOpen = !!(host && !host.hidden && host.querySelector && host.querySelector('.modal'));
+				if (baseStillOpen && returnFocus && document.contains(returnFocus) && typeof returnFocus.focus === 'function') { try { returnFocus.focus(); } catch (e) { /* ignore */ } }
+			};
+			host.appendChild(overlay);
+			overlay.onclick = (e) => { if (e && e.target === overlay) { finish(false); closeNested(); } };
+			const cancelBtn = overlay.querySelector('#dConfirmCancel');
+			const okBtn = overlay.querySelector('#dConfirmOk');
+			if (cancelBtn) cancelBtn.onclick = () => { finish(false); closeNested(); };
+			if (okBtn) okBtn.onclick = () => { finish(true); closeNested(); };
+			if (typeof document.addEventListener === 'function') document.addEventListener('keydown', onKey, true);
+			focusModalInitial(overlay);
+			if (cancelBtn && typeof cancelBtn.focus === 'function' && document.activeElement !== cancelBtn) { try { cancelBtn.focus(); } catch (e) { /* ignore */ } }
+			return;
+		}
+		const opened = openModal(inner);
 		if (!opened) { finish(false); return; }
 		const gen = parseInt(opened.dataset.modalGeneration || '0', 10);
 		registerModalAborter(gen, () => finish(false));
@@ -965,7 +1010,7 @@ function openAiManage() {
 		};
 		const delBtn = row.querySelector('[data-act="del"]');
 		if (delBtn) delBtn.onclick = async () => {
-			if (!confirm(t('set.aiDeleteConfirm'))) return;
+			if (!(await appConfirm({ message: t('set.aiDeleteConfirm'), confirmLabel: t('common.delete'), danger: true }))) return;
 			const rest = (STATE.config.aiProviders || []).filter(x => x.id !== id);
 			await saveAiProviders({ aiProviders: rest, selectedAiProviderId: id === STATE.config.selectedAiProviderId ? '' : STATE.config.selectedAiProviderId });
 			addRowRefresh();
@@ -1252,11 +1297,13 @@ await loadState(true);
 				if (!confirm(msg)) return;
 			} else if (!(await appConfirm({ title: t('inst.delete'), message: msg, confirmLabel: t('inst.delete'), danger: true }))) {
 				if (inspectorOpen) {
-					try {
-						openInspector(inst);
-						const trigger = document.getElementById('inspectorDelete');
-						if (trigger && typeof trigger.focus === 'function') trigger.focus();
-					} catch (e) { /* 恢复抽屉失败时保持页面可用，不吞掉取消语义 */ }
+					const mh2 = document.getElementById('modalHost');
+					const stillOpen = !!(mh2 && mh2.dataset && mh2.dataset.inspector === 'true' && mh2.querySelector && mh2.querySelector('#inspectorTitle'));
+					if (!stillOpen) {
+						try { openInspector(inst); } catch (e) { /* 恢复抽屉失败时保持页面可用，不吞掉取消语义 */ }
+					}
+					const trigger = document.getElementById('inspectorDelete');
+					if (trigger && typeof trigger.focus === 'function') { try { trigger.focus(); } catch (e) { /* ignore */ } }
 				}
 				return;
 			}
@@ -2547,7 +2594,7 @@ async function openAiDiagnose(inst) {
 			const actionType = btn.dataset.action;
 			const target = btn.dataset.target;
 			if (actionType !== 'disable_mod' || !target) return;
-			if (!confirm(t('diag.confirmDisable', { name: target }))) return;
+			if (!(await appConfirm({ message: t('diag.confirmDisable', { name: target }), confirmLabel: t('diag.disableMod'), danger: true }))) return;
 			btn.disabled = true;
 			try {
 				await SG.api.toggleMod(inst.id, target);
@@ -2578,7 +2625,7 @@ async function openAiDiagnose(inst) {
 		content.querySelectorAll('[data-suspect]').forEach(btn => btn.addEventListener('click', async () => {
 			const name = btn.dataset.suspect;
 			if (!name) return;
-			if (!confirm(t('diag.confirmDisable', { name }))) return;
+			if (!(await appConfirm({ message: t('diag.confirmDisable', { name }), confirmLabel: t('diag.disableMod'), danger: true }))) return;
 			btn.disabled = true;
 			try {
 				await SG.api.toggleMod(inst.id, name);
@@ -2771,7 +2818,7 @@ function bindWorlds(el) {
 		});
 		row.querySelector('[data-recovery-purge]')?.addEventListener('click', async (ev) => {
 			ev.stopPropagation();
-			if (!confirm(t('purgeConfirm', { name }))) return;
+			if (!(await appConfirm({ message: t('purgeConfirm', { name }), confirmLabel: t('common.delete'), danger: true }))) return;
 			const btn = ev.currentTarget;
 			btn.disabled = true;
 			try {
@@ -2830,7 +2877,7 @@ async function openWorldActions(instanceId, folderName, name) {
 		} catch (err) { toast(t('worlds.openFailed') + (err.message || t('common.unknownError'))); }
 	};
 	document.getElementById('waDelete').onclick = async () => {
-		if (!confirm(t('worlds.deleteConfirm', { name }))) return;
+		if (!(await appConfirm({ title: t('worlds.delete'), message: t('worlds.deleteConfirm', { name }), confirmLabel: t('common.delete'), danger: true }))) return;
 		try {
 			await SG.api.deleteSave(instanceId, folderName);
 			toast(t('worlds.deleted'));
@@ -2843,7 +2890,7 @@ async function openWorldActions(instanceId, folderName, name) {
 	if (listEl) {
 		listEl.querySelectorAll('[data-restore]').forEach(b => b.addEventListener('click', async () => {
 			const backupName = b.dataset.restore;
-			if (!confirm(t('worlds.restoreConfirm', { name: backupName }))) return;
+			if (!(await appConfirm({ message: t('worlds.restoreConfirm', { name: backupName }), confirmLabel: t('worlds.restore') }))) return;
 			b.disabled = true;
 			if (SG.island && typeof SG.island.setBackupState === 'function') {
 				SG.island.setBackupState({ mode: 'restore', done: 0, total: 1, currentFile: backupName, instanceId, cancelable: false });
@@ -2953,7 +3000,7 @@ function bindServers(el) {
 	el.querySelectorAll('[data-server-del]').forEach(b => b.addEventListener('click', async e => {
 		e.stopPropagation();
 		const id = b.dataset.serverDel;
-		if (!confirm(t('servers.deleteConfirm'))) return;
+		if (!(await appConfirm({ message: t('servers.deleteConfirm'), confirmLabel: t('common.delete'), danger: true }))) return;
 		try {
 			await SG.api.deleteServer(id);
 			const v = document.getElementById('view-servers');
@@ -5370,6 +5417,7 @@ if (SG.themeStudio) {
 		toast,
 		getState: () => STATE,
 		uiIcon,
+		confirmAction: (opts) => appConfirm(opts),
 		onThemeChanged: () => {
 			const nameEl = document.getElementById('settingsActiveThemeName');
 			if (nameEl && SG.themeStudio && typeof SG.themeStudio.getActiveSummary === 'function') {
@@ -5397,6 +5445,7 @@ if (SG.screenshots) {
 		closeModal,
 		toast,
 		confirm: (msg) => (typeof confirm === 'function' ? confirm(msg) : true),
+		confirmAction: (opts) => appConfirm(opts),
 		uiIcon,
 	});
 }

@@ -317,7 +317,10 @@ test('A20-6 ST-07 速览抽屉内删除：取消/Esc 恢复抽屉，确认后关
   // 取消：抽屉必须恢复，且不删除
   await app.click(host.querySelector('#inspectorDelete'));
   assert.ok(await waitFor(() => !!app.document.getElementById('dConfirmCancel'), 800), '速览内删除打开应用内确认');
-  assert.match(host.innerHTML, /从列表移除/, '确认文案为实例移除');
+  const overlay = host.querySelector('.mod-decision-overlay[data-app-confirm="nested"]');
+  assert.ok(overlay, '速览内确认使用嵌套层，不销毁速览抽屉');
+  assert.match(overlay.innerHTML, /从列表移除/, '确认文案为实例移除');
+  assert.equal(overlay.querySelector('#inspectorTitle'), null, '嵌套确认层自身不替换抽屉');
   await app.click(app.document.getElementById('dConfirmCancel'));
   assert.ok(await waitFor(() => host.dataset.inspector === 'true' && !!app.document.getElementById('inspectorTitle'), 1500), '取消后速览抽屉恢复');
   assert.equal(deleteCalls, 0, '取消不得删除');

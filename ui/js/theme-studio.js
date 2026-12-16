@@ -72,12 +72,19 @@ const DEFAULT_DEPS = Object.freeze({
 	getState: () => null,
 	uiIcon: () => '',
 	confirm: (msg) => (typeof root.confirm === 'function' ? root.confirm(msg) : true),
+	confirmAction: null,
 	onThemeChanged: NOOP,
 	readFileBase64: null,
 	readFileText: null,
 	downloadBlob: null,
 });
 let D = DEFAULT_DEPS;
+
+async function confirmDanger(opts) {
+	if (typeof D.confirmAction === 'function') return !!(await D.confirmAction(opts));
+	const msg = String((opts && opts.message) || '');
+	try { return !!(typeof D.confirm === 'function' ? D.confirm(msg) : false); } catch (e) { return false; }
+}
 
 function wire(deps) {
 	if (!deps) return;
@@ -1230,7 +1237,7 @@ function open(options) {
 		if (busy || !id || id === 'default') return;
 		const target = profiles.find(p => p.id === id);
 		if (!target) return;
-		if (!D.confirm(t('theme.deleteConfirm', { name: target.name }))) return;
+		if (!(await confirmDanger({ message: t('theme.deleteConfirm', { name: target.name }), confirmLabel: t('common.delete'), danger: true }))) return;
 		busy = true;
 		try {
 			const res = await SG.api.deleteThemeProfile(id);

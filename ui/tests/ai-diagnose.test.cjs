@@ -256,11 +256,11 @@ test('A-03: confirmAiSend=true 返回 mock 的完整 AI 诊断数据', async () 
 });
 
 /* ========== A-05 launcher.js 静态扫描：两条 disable_mod 路径都接 confirm ========== */
-test('A-05: launcher.js 中 [data-action] 与 [data-suspect] 两个分支都先调用 confirm()', () => {
-	const actionMatches = LAUNCHER_JS.match(/data-action[\s\S]*?addEventListener[\s\S]*?confirm\(/g) || [];
-	const suspectMatches = LAUNCHER_JS.match(/data-suspect[\s\S]*?addEventListener[\s\S]*?confirm\(/g) || [];
-	assert.ok(actionMatches.length >= 1, 'data-action 路径必须包含 confirm() 调用');
-	assert.ok(suspectMatches.length >= 1, 'data-suspect 路径必须包含 confirm() 调用（Phase 3B A-05）');
+test('A-05: launcher.js 中 [data-action] 与 [data-suspect] 两个分支都先调用应用内确认 appConfirm()', () => {
+	const actionMatches = LAUNCHER_JS.match(/data-action[\s\S]*?addEventListener[\s\S]*?appConfirm\(/g) || [];
+	const suspectMatches = LAUNCHER_JS.match(/data-suspect[\s\S]*?addEventListener[\s\S]*?appConfirm\(/g) || [];
+	assert.ok(actionMatches.length >= 1, 'data-action 路径必须包含 appConfirm() 调用');
+	assert.ok(suspectMatches.length >= 1, 'data-suspect 路径必须包含 appConfirm() 调用（Phase 3B A-05，ST-07 收口改为应用内确认）');
 });
 
 /* ========== A-07 launcher.js 静态扫描：使用 AbortController ========== */

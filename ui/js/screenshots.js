@@ -4,7 +4,7 @@
  * 与 log-viewer.js / theme-studio.js 共用同一套 IIFE + __wire + core 协议：
  *   - 入口：实例操作菜单 (#mScreenshots) / 启动菜单 (#lmScreenshots) / 命令面板；
  *   - 视图：网格缩略图、文件名、拍摄时间、分辨率与体积；
- *   - 操作：打开单张截图、打开截图目录、单张删除与多选批量删除（均走 D.confirm 确认框）；
+ *   - 操作：打开单张截图、打开截图目录、单张删除与多选批量删除（应用内确认；无 confirmAction 时兼容注入同步 confirm 钩子）；
  *   - 状态：加载态、空态（含打开目录 CTA）、失败态（含原因与重试，绝不永久 disabled）。
  */
 (function (root) {
@@ -18,9 +18,16 @@ const DEFAULT_DEPS = Object.freeze({
 	closeModal: NOOP,
 	toast: NOOP,
 	confirm: () => true,
+	confirmAction: null,
 	uiIcon: () => '',
 });
 let D = DEFAULT_DEPS;
+
+async function confirmDanger(opts) {
+	if (typeof D.confirmAction === 'function') return !!(await D.confirmAction(opts));
+	const msg = String((opts && opts.message) || '');
+	try { return !!(typeof D.confirm === 'function' ? D.confirm(msg) : false); } catch (e) { return false; }
+}
 
 function wire(deps) {
 	if (!deps) return;
@@ -252,7 +259,7 @@ function open(inst) {
 		const msg = targets.length === 1
 			? t('ss.deleteConfirmOne', { name: targets[0] })
 			: t('ss.deleteConfirmBatch', { n: String(targets.length) });
-		if (!D.confirm(msg)) return;
+		if (!(await confirmDanger({ message: msg, confirmLabel: t('common.delete'), danger: true }))) return;
 
 		busy = true;
 		syncToolbar();
