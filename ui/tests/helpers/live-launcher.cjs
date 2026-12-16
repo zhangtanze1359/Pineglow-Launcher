@@ -74,6 +74,8 @@ function liveLauncher(options = {}) {
 	 * vendor/three.min.js 跳过：本夹具不测 3D 预览，launcher.js 对 THREE 缺失有显式兜底。
 	 * 用 sourceDir 而不是 root/ui，保留 PINEGLOW_UI_TEST_SOURCE_DIR 的旧 HEAD 复验能力。 */
 	for (const entry of SCRIPT_ORDER.filter(e => !e.startsWith('vendor/'))) {
+		/* 测试夹具：生产 live 页已不加载 api-mock（O5）；夹具仍需 SG.mock 数据，按旧语义在 api.js 前预载。 */
+		if (entry === 'js/api.js') vm.runInContext(fs.readFileSync(path.join(sourceDir, 'api-mock.js'), 'utf8'), ctx);
 		vm.runInContext(fs.readFileSync(path.join(sourceDir, path.basename(entry)), 'utf8'), ctx);
 	}
 	async function click(el) {

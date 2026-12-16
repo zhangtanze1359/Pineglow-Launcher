@@ -45,7 +45,6 @@
 const SCRIPT_ORDER = [
 	'js/i18n.js',
 	'js/icons.js',      // T-71：Lucide 本地 UI 图标子集（跨视图单一权威源）
-	'js/api-mock.js',   // ⑦：mock 数据+实现（必须先于 api.js）
 	'js/api.js',
 	'js/playtime.js',
 	'js/update-monitor.js',
@@ -67,6 +66,9 @@ const SCRIPT_ORDER = [
 /* O1：3D 资源按需加载。顺序必须为 three → skin3d-core → skin3d，
  * 由 skins.js 在进入皮肤视图/3D 场景时动态注入；不进入则不加载、不占冷启脚本字节。 */
 const LAZY_SCRIPTS = ['vendor/three.min.js', 'js/skin3d-core.js', 'js/skin3d.js'];
+/* O5：api-mock 只在非 live（file:// / 测试夹具）由 index 内联引导按需写入；
+ * live 正式页面不加载、api.js 不构造 mock（显式 SG.apiAllowMockFallback 除外）。 */
+const CONDITIONAL_SCRIPTS = ['js/api-mock.js'];
 
 /** 相对 `ui/` 的路径 → 相对 `ui/js/` 的文件名。vendor 不属于 js/，返回 null。 */
 function toJsRelative(entry) {
@@ -96,4 +98,4 @@ function parseIndexHtmlOrder(html) {
 	return out;
 }
 
-module.exports = { SCRIPT_ORDER, LAZY_SCRIPTS, toJsRelative, parseIndexHtmlOrder };
+module.exports = { SCRIPT_ORDER, LAZY_SCRIPTS, CONDITIONAL_SCRIPTS, toJsRelative, parseIndexHtmlOrder };

@@ -1503,6 +1503,15 @@ const DL_PILL_IDLE_MS = 20000;
 let _goTo = () => {};
 let dlPillTimer = null;
 let dlPillVisHandler = null;
+let dlLastTasksSnapshot = null;
+let dlLastTasksAt = 0;
+
+/* O2：首页队列拉取结果可直接喂给胶囊，避免冷启 /api/downloads 双发。 */
+function noteTasks(tasks) {
+	if (!Array.isArray(tasks)) return;
+	dlLastTasksSnapshot = tasks;
+	dlLastTasksAt = Date.now();
+}
 let dlPillStarted = false;
 let dlPillBusy = false;
 let dlPillHideTimer = null;
@@ -1651,6 +1660,13 @@ async function pillTick() {
 	if (!root.document) return;
 	if (dlPillBusy || root.document.hidden) return;
 	if (_currentView() === 'downloads') { hidePill(); schedulePill(DL_PILL_ACTIVE_MS); return; }
+	if (dlLastTasksSnapshot && (Date.now() - dlLastTasksAt) < 5000) {
+		const tasks = dlLastTasksSnapshot;
+		dlLastTasksSnapshot = null;
+		const activeSnapshot = renderPill(tasks);
+		schedulePill(activeSnapshot ? DL_PILL_ACTIVE_MS : DL_PILL_IDLE_MS);
+		return;
+	}
 	dlPillBusy = true;
 	let active = 0;
 	try {
@@ -1683,6 +1699,7 @@ SG.downloads = {
 	mount: mountDownloads,
 	refresh: refreshDownloads,
 	leave: leaveDownloads,
+	noteTasks,
 	getState() {
 		return {
 			versions: { status: dlVersions.status, error: dlVersions.error },

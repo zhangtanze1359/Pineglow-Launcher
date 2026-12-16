@@ -76,7 +76,7 @@ test('T16-1: 静态契约（playtime 布局/三态字面/懒加载双清单/feat
 	for (const entry of LAZY_SCRIPTS) {
 		assert.ok(!scriptSrcs.includes(entry), `${entry} 不得在 index 中 eager 加载`);
 		assert.ok(!SCRIPT_ORDER.includes(entry), `${entry} 不得在 eager SCRIPT_ORDER`);
-		assert.ok(HTML.includes(`data-src="${entry}"`), `${entry} 必须通过 meta[data-src] 登记给闭包门`);
+		assert.ok(HTML.includes(`data-src="./${entry}"`), `${entry} 必须通过 meta[data-src="./…"] 登记给闭包门（T-106 static-audit 不把它误计入 image）`);
 	}
 	assert.ok(SCRIPT_ORDER.includes('js/skins.js'), 'skins.js 仍属 eager 脚本');
 	const lazyOrder = ['vendor/three.min.js', 'js/skin3d-core.js', 'js/skin3d.js'].map(x => SKINS.indexOf(x));

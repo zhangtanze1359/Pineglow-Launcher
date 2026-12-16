@@ -26,7 +26,7 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const UI = path.join(ROOT, 'ui');
-const { SCRIPT_ORDER, LAZY_SCRIPTS, toJsRelative, parseIndexHtmlOrder } = require('./helpers/ui-script-order.cjs');
+const { SCRIPT_ORDER, LAZY_SCRIPTS, CONDITIONAL_SCRIPTS, toJsRelative, parseIndexHtmlOrder } = require('./helpers/ui-script-order.cjs');
 
 function indexHtml() {
 	return fs.readFileSync(path.join(UI, 'index.html'), 'utf8');
@@ -61,7 +61,7 @@ test('index.html 里不存在清单之外的内联业务脚本', () => {
 
 test('清单里每一项在磁盘上都必须存在', () => {
 	const missing = [];
-	for (const entry of [...SCRIPT_ORDER, ...LAZY_SCRIPTS]) {
+	for (const entry of [...SCRIPT_ORDER, ...LAZY_SCRIPTS, ...CONDITIONAL_SCRIPTS]) {
 		const full = path.join(UI, entry);
 		if (!fs.existsSync(full)) missing.push(entry);
 	}
@@ -80,6 +80,7 @@ test('ui/js 下的每个 .js 都必须登记进 SCRIPT_ORDER（防"新拆的脚�
 		.map(toJsRelative)
 		.filter(Boolean)
 		.concat(LAZY_SCRIPTS.map(toJsRelative).filter(Boolean))
+		.concat(CONDITIONAL_SCRIPTS.map(toJsRelative).filter(Boolean))
 		.sort();
 
 	assert.deepEqual(onDisk, declared,
@@ -113,6 +114,20 @@ test('O1 懒加载：three/skin3d 三件套不在 index.html 的 eager 清单，
 	assert.ok(order.every(n => n >= 0), 'skins.js 必须引用 three/skin3d-core/skin3d 三个懒加载条目');
 	assert.ok(order[0] < order[1] && order[1] < order[2], 'skins.js 懒加载顺序必须是 three → core → skin3d');
 	assert.match(skinsSrc, /document\.createElement\('script'\)/, '必须通过动态创建 script 标签懒加载');
+});
+
+test('O5 条件加载：api-mock 不随 live 首屏加载，仅非 live 由内联引导写入；api.js live 不构造 mock', () => {
+	const declared = parseIndexHtmlOrder(indexHtml());
+	for (const entry of CONDITIONAL_SCRIPTS) {
+		assert.ok(!declared.includes(entry), `${entry} 不得作为静态 <script src> 出现在 index.html（live 首屏不加载）`);
+		assert.ok(!SCRIPT_ORDER.includes(entry), `${entry} 不得留在 eager SCRIPT_ORDER`);
+		assert.ok(indexHtml().includes(`data-src="./${entry}"`), `${entry} 必须通过 meta[data-src="./…"] 登记给闭包门`);
+	}
+	const html = indexHtml();
+	assert.match(html, /location\.protocol!=='http:'\|\|!document\.documentElement\.hasAttribute\('data-pineglow-product'\)/, '内联引导必须仅在非 live（file:///无产品标记）时写入 mock');
+	assert.match(html, /document\.write\('<scr'\+'ipt src="js\/api-mock\.js"><\/scr'\+'ipt>'\)/, '非 live 时必须同步写入 api-mock 脚本（先于 api.js）');
+	const apiSrc = fs.readFileSync(path.join(UI, 'js', 'api.js'), 'utf8');
+	assert.match(apiSrc, /const allowMockFallback = !!\(window\.SG && window\.SG\.apiAllowMockFallback\);[\s\S]{0,200}const mock = \(!isLive \|\| allowMockFallback\) && typeof SG\.createMockApi === 'function'/, 'live 默认不构造 mock，仅允许显式 fallback 或 mock 模式');
 });
 
 /* ==================== ⑤ 拆出去的视图脚本必须真的被生产加载 ==================== */

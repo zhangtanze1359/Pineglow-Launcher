@@ -736,11 +736,11 @@ SG.api = (() => {
 				})),
 			};
 		},
-		async getWorlds() {
-			const data = await _req('/api/worlds');
-			const instances = await this.getInstances();
-			return (data.worlds || []).map(w => mapWorld(w, instances));
-		},
+	async getWorlds(instances) {
+		const data = await _req('/api/worlds');
+		const list = Array.isArray(instances) ? instances : await this.getInstances();
+		return (data.worlds || []).map(w => mapWorld(w, list));
+	},
 		async getServers() {
 			const data = await _req('/api/servers');
 			return (data.servers || []).map(mapServer);
@@ -1653,8 +1653,9 @@ SG.api = (() => {
 		},
 	};
 
-// ⑦：mock 实现也从 api-mock.js 来；live 模式下它就是 null。
-	const mock = typeof SG.createMockApi === 'function' ? SG.createMockApi(delay) : null;
+// ⑦ / O5：live 模式默认不加载也不构造 api-mock；仅在 mock 模式或显式 apiAllowMockFallback 时构造。
+	const allowMockFallback = !!(window.SG && window.SG.apiAllowMockFallback);
+	const mock = (!isLive || allowMockFallback) && typeof SG.createMockApi === 'function' ? SG.createMockApi(delay) : null;
 	if (!isLive && !mock) {
 		throw new Error('mock 模式需要 ui/js/api-mock.js（必须先于 api.js 加载）');
 	}
@@ -1662,7 +1663,6 @@ SG.api = (() => {
 
 	// 显式开关：默认 false（正式模式绝不静默回退到 mock）。
 	// 策略本身住在 createFallbackApi，这里只负责把两个 adapter 交给它。
-	const allowMockFallback = !!(window.SG && window.SG.apiAllowMockFallback);
 	const wrapped = createFallbackApi(live, mock, {
 		isLive,
 		allowMockFallback,

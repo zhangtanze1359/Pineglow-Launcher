@@ -2597,7 +2597,7 @@ function bindCollectionRetry(el, nav) {
 async function renderWorlds() {
 	let worlds = [];
 	let error = null;
-	try { worlds = await SG.api.getWorlds(); navigationCounts.worlds = worlds.length; syncInstTabCounts(); } catch (e) { error = e; }
+	try { worlds = await SG.api.getWorlds(STATE && Array.isArray(STATE.instances) ? STATE.instances : undefined); navigationCounts.worlds = worlds.length; syncInstTabCounts(); } catch (e) { error = e; }
 	let recoveries = [];
 	let recoveryError = null;
 	try {
@@ -2990,7 +2990,7 @@ async function refreshInstTabCounts() {
 	if (!canWorlds && !canServers) return;
 	instTabCountsPromise = (async () => {
 		const [worlds, servers] = await Promise.allSettled([
-			canWorlds ? SG.api.getWorlds() : Promise.resolve(null),
+			canWorlds ? SG.api.getWorlds(STATE && Array.isArray(STATE.instances) ? STATE.instances : undefined) : Promise.resolve(null),
 			canServers ? SG.api.getServers() : Promise.resolve(null),
 		]);
 		if (worlds.status === 'fulfilled' && Array.isArray(worlds.value)) navigationCounts.worlds = worlds.value.length;
@@ -3062,6 +3062,7 @@ async function goTo(nav) {
 	document.querySelectorAll('.view').forEach(v => { v.hidden = true; });
 	const el = document.getElementById('view-' + nav);
 	if (!el) return;
+	const wasCachedBeforeRender = !!el.dataset.rendered;
 	if (nav === 'playtime') delete el.dataset.rendered;
 	let expectedPageGen = (nav === 'content') ? contentPageGen : null;
 	const mountDownloads = nav === 'downloads' && !el.dataset.rendered;
@@ -3103,7 +3104,8 @@ async function goTo(nav) {
 	updateShell(nav);
 	currentView = nav;
 	if (nav === 'home') {
-		refreshHomeStats();
+		/* O2：首次渲染 renderHome 内已发起 /api/stats；仅缓存页回访时在此补刷新，避免冷启双发。 */
+		if (wasCachedBeforeRender) refreshHomeStats();
 		if (SG.news && typeof SG.news.refreshSection === 'function') {
 			SG.news.refreshSection('home');
 			if (typeof SG.news.loadNews === 'function') SG.news.loadNews().then(() => SG.news.refreshSection('home')).catch(() => {});
@@ -4032,7 +4034,10 @@ async function refreshHomeQueue(el) {
 	const host = el.querySelector('#homeDownloadQueue');
 	if (!host) return;
 	try {
-		const tasks = (await SG.api.getDownloads()).filter(task=>task.status==='queued'||task.status==='downloading');
+		const rawTasks = await SG.api.getDownloads();
+		/* O2：把首页队列结果共享给下载胶囊，避免 1.5s 后胶囊再拉一次 /api/downloads。 */
+		if (SG.downloads && typeof SG.downloads.noteTasks === 'function') SG.downloads.noteTasks(rawTasks);
+		const tasks = rawTasks.filter(task=>task.status==='queued'||task.status==='downloading');
 		if (!host.isConnected) return;
 		const step3 = el.querySelector('#step3');
 		if (step3) step3.textContent = tasks.length ? `3 ${uiText('后台', 'Background')} ${tasks.length}` : `3 ${uiText('后台空闲', 'Idle')}`;

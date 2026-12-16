@@ -4,9 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- O1 懒加载资源登记（由 skins.js 进入皮肤/3D 场景时动态加载；data-src 同时供资源闭包门扫描） -->
-<meta name="pineglow-lazy-three" data-src="vendor/three.min.js">
-<meta name="pineglow-lazy-skin3d-core" data-src="js/skin3d-core.js">
-<meta name="pineglow-lazy-skin3d" data-src="js/skin3d.js">
+<meta name="pineglow-lazy-three" data-src="./vendor/three.min.js">
+<meta name="pineglow-lazy-skin3d-core" data-src="./js/skin3d-core.js">
+<meta name="pineglow-lazy-skin3d" data-src="./js/skin3d.js">
+<meta name="pineglow-conditional-api-mock" data-src="./js/api-mock.js">
 <link rel="icon" type="image/png" href="assets/app-icon.png">
 <title>Pineglow · 松光启动器</title>
 <link rel="stylesheet" href="css/figma.css">
@@ -139,7 +140,7 @@
 
 <script src="js/i18n.js"></script>
 <script src="js/icons.js"></script>
-<script src="js/api-mock.js"></script>
+<script>if(location.protocol!=='http:'||!document.documentElement.hasAttribute('data-pineglow-product'))document.write('<scr'+'ipt src="js/api-mock.js"></scr'+'ipt>');</script>
 <script src="js/api.js"></script>
 <script src="js/playtime.js"></script>
 <script src="js/update-monitor.js"></script>

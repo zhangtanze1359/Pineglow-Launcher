@@ -64,6 +64,7 @@ node ui/tests/v15-batch-a-installations.test.cjs
 node ui/tests/v15-batch-c-playtime-skins.test.cjs
 node ui/tests/v15-batch-d-settings-news.test.cjs
 node ui/tests/v15-batch-e-interaction-architecture.test.cjs
+node ui/tests/v15-perf-budget-requests.test.cjs
 node ui/tests/v15-batch-b-downloads-content.test.cjs
 node ui/tests/v15-design-walkthrough.test.cjs
 node ui/tests/save-recovery-ui.test.cjs
