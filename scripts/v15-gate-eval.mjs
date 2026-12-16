@@ -90,7 +90,7 @@ if (phase === 0) {
   const v = (fn) => (runs.length ? maxOf(runs, fn) : null);
   const dom = v(r => r.cold.dom.elements), rules = v(r => r.cold.dom.styleRules), bd = v(r => r.cold.dom.backdropNodes), inf = v(r => r.cold.dom.animatedInfinite), sk = v(r => r.cold.dom.skeletonNodes), cv = v(r => r.cold.dom.canvasCount);
   const pass = dom !== null && dom <= B.coldDom && rules <= B.styleRules && bd <= B.backdrop && inf === 0 && sk === 0 && cv === 0;
-  gate('N1', '冷启 DOM/样式/玻璃/动画预算（≤295 / ≤2,609 / ≤6 / 0 / 0 / 0）', pass, `maxElements=${R(dom)}, maxStyleRules=${R(rules)}, maxBackdrop=${R(bd)}, maxAnimatedInfinite=${R(inf)}, maxSkeletons=${R(sk)}, maxCanvas=${R(cv)}`);
+  gate('N1', `冷启 DOM/样式/玻璃/动画预算（≤${B.coldDom} / ≤${B.styleRules} / ≤${B.backdrop} / 0 / 0 / 0）`, pass, `maxElements=${R(dom)}, maxStyleRules=${R(rules)}, maxBackdrop=${R(bd)}, maxAnimatedInfinite=${R(inf)}, maxSkeletons=${R(sk)}, maxCanvas=${R(cv)}`);
 }
 /* N2 六视图切换后 DOM 累积 + 视图可达 */
 {
@@ -104,7 +104,7 @@ if (phase === 0) {
     for (const vw of vs) if (!(vw.hidden === false && vw.len > 20 && typeof vw.ms === 'number')) { viewsOk = false; bad.push(`r${r.run}:${vw.nav}`); }
   }
   const pass = dom !== null && dom <= B.finalDom && rules <= B.styleRules && bd <= B.backdrop && inf === 0 && viewsOk;
-  gate('N2', '六视图切换后 DOM 累积（≤810）与视图可达', pass, `maxFinalElements=${R(dom)}, maxFinalStyleRules=${R(rules)}, maxBackdrop=${R(bd)}, maxAnimatedInfinite=${R(inf)}, viewsOk=${viewsOk}${bad.length ? ', bad=' + bad.join(',') : ''}`);
+  gate('N2', `六视图切换后 DOM 累积（≤${B.finalDom}）与视图可达`, pass, `maxFinalElements=${R(dom)}, maxFinalStyleRules=${R(rules)}, maxBackdrop=${R(bd)}, maxAnimatedInfinite=${R(inf)}, viewsOk=${viewsOk}${bad.length ? ', bad=' + bad.join(',') : ''}`);
 }
 /* T1 冷启耗时与长任务 */
 {

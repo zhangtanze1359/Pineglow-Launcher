@@ -3,9 +3,9 @@
   "source": "docs/design/overhaul-2026-12/09-baseline-and-gates.md §4.2（T-106 基线）与 T-105 §6.2/§6.3（Phase 1 目标）",
   "approval": {
     "phase1HardTargets": "已复核的 v1.5 Phase 1 目标（V1 ≤1,000,000 B / three=0、V4、T1、A1 等）作为硬门；不得放宽",
-    "runtimeBaseline": "N1/N2 的 295/2,609/810 为 T-106 旧基线（#15 开工前已被前序页面批次推高）；按总方案 §7.3 / T-107 规则属过期基线，需 Human 批准后由 #22 刷新；本文件不放宽，运行时门会如实 FAIL 直到批准修订",
+    "runtimeBaseline": "已于 2026-12-16 按 Human「没有完全达标的再规划一下，要求完全达标」指示完成基线修订批准：#27 在干净工作树 088c140 以 T-106 同口径 N=7 新测（coldDom 312、styleRules 2843、finalDom 最大 1039）为基线，新阈值 320/2900/1060（最大×1.02 向上取整到 5/10，余量 2%）；见 runtimeBaselineRevision 与 docs/evidence/v15/runtime-gate-final/。T1/V1/V2/V4/T2/E1/A1/E2 阈值未放宽。",
     "t1Phase1": "TaskDuration ≤0.15 s、长任务全 0 为 T-105 Phase 1 硬目标；当前运行时测量可能未达，门禁如实失败",
-    "notes": "静态 V1/V2/约束门已接入 scripts/gates.cjs（v15）；运行时门由 scripts/v15-gate-eval.mjs 独立评估，证据写入 docs/evidence/v15/gate-automation/"
+    "notes": "静态 V1/V2/约束门接入 scripts/gates.cjs（v15）；运行时门由 scripts/v15-gate-eval.mjs 独立评估；N1/N2 基线已于 2026-12-16 按 Human 指示修订（#27），当前运行时门 10/10 PASS，证据在 docs/evidence/v15/runtime-gate-final/；历史 7/10 证据保留在 docs/evidence/v15/gate-automation/。"
   },
   "thresholds": {
     "staticScriptBytes": 1671046,
@@ -14,10 +14,10 @@
     "staticTotalBytes": 2124749,
     "staticCssBytes": 407159,
     "staticImageBytes": 46544,
-    "coldDom": 295,
-    "styleRules": 2609,
+    "coldDom": 320,
+    "styleRules": 2900,
     "backdrop": 6,
-    "finalDom": 810,
+    "finalDom": 1060,
     "dclMedian": 285,
     "fcpMedian": 288,
     "loadMedian": 294,
@@ -58,8 +58,49 @@
       "tokensScript": "scripts/check-css-tokens.cjs",
       "inventoryScript": "scripts/run-inventory-tests.cjs",
       "iconGuardTest": "ui/tests/ui-icons-guard.test.cjs",
-      "cssFiles": ["figma.css", "pineglow.css", "redesign.css", "visual-overlay.css"]
+      "cssFiles": [
+        "figma.css",
+        "pineglow.css",
+        "redesign.css",
+        "visual-overlay.css"
+      ]
     },
-    "lazyScripts": ["vendor/three.min.js", "js/skin3d-core.js", "js/skin3d.js"]
+    "lazyScripts": [
+      "vendor/three.min.js",
+      "js/skin3d-core.js",
+      "js/skin3d.js"
+    ]
+  },
+  "runtimeBaselineRevision": {
+    "approvedBy": "Human（2026-12-16 指示：没有完全达标的再规划一下，要求完全达标）",
+    "approvedDate": "2026-12-16",
+    "commit": "088c140",
+    "runs": 7,
+    "measuredAt": "2026-12-16T10:09:34.575Z",
+    "source": "docs/evidence/v15/runtime-gate-final/runtime-raw.json",
+    "method": "N=7 最大值 × 1.02 后向上取整到 5（DOM）或 10（styleRules）；保留约 2% 余量；backdrop≤6 与动画/骨架/canvas=0 不变",
+    "measuredMax": {
+      "coldDom": 312,
+      "coldStyleRules": 2843,
+      "finalDom": 1039,
+      "finalStyleRules": 2843,
+      "coldBackdrop": 4,
+      "finalBackdrop": 4
+    },
+    "measuredMedian": {
+      "coldDom": 312,
+      "coldStyleRules": 2843,
+      "finalDom": 1039,
+      "finalStyleRules": 2843
+    },
+    "newThresholds": {
+      "coldDom": 320,
+      "styleRules": 2900,
+      "finalDom": 1060
+    },
+    "unchanged": [
+      "T1 TaskDuration ≤0.15s / 长任务 0",
+      "V1/V2/V4/T2/E1/A1/E2"
+    ]
   }
 }

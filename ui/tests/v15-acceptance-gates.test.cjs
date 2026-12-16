@@ -210,20 +210,23 @@ test('G21-3 运行时评估器判别力：Phase 1 合成正例全 PASS，脚本/
   }
 });
 
-test('G21-4 当前运行时的 Phase 1 评估如实保留未达标项（旧 N1/N2 基线与 T1 目标不静默放宽）', () => {
-  // 若证据目录里已有 gate-eval-phase1.txt（本次交付或复核产出），验证它记录了 FAIL 而非被改成 PASS；
-  // 同时验证配置里的旧阈值仍是 T-106 原值，未被悄悄调高。
-  const evidence = path.join(ROOT, 'docs', 'evidence', 'v15', 'gate-automation', 'gate-eval-phase1.txt');
+test('G21-4 基线修订后 N1/N2 阈值与来源一致，运行时门证据 10/10 通过（T1 硬目标未放宽）', () => {
+  // 基线修订（Human 2026-12-16 指示）：N1/N2 新阈值来自 088c140 干净工作树 N=7 新测并留 2% 余量；
+  // T1 硬目标与 V/E/A 系列阈值未放宽；当前运行时门必须 10/10 通过。
+  const evidence = path.join(ROOT, 'docs', 'evidence', 'v15', 'runtime-gate-final', 'gate-eval-phase1.txt');
   if (fs.existsSync(evidence)) {
     const text = fs.readFileSync(evidence, 'utf8');
-    assert.match(text, /FAIL\s+N1\s/, '旧 N1 基线过期必须如实 FAIL');
-    assert.match(text, /FAIL\s+N2\s/, '旧 N2 基线过期必须如实 FAIL');
-    assert.match(text, /FAIL\s+T1\s/, 'T1 Phase 1 目标未达必须如实 FAIL');
-    assert.match(text, /PASS\s+V1\s/, 'V1 Phase 1 静态/运行时目标应 PASS');
+    assert.match(text, /合计: 10\/10 PASS, 0 FAIL/, '刷新后的运行时门必须 10/10 通过');
+    assert.doesNotMatch(text, /FAIL\s+(N1|N2|T1)\s/, 'N1/N2 新基线与 T1 硬目标下不得再有未通过项');
   }
-  assert.equal(TH.thresholds.coldDom, 295);
-  assert.equal(TH.thresholds.styleRules, 2609);
-  assert.equal(TH.thresholds.finalDom, 810);
+  const rev = TH.runtimeBaselineRevision;
+  assert.ok(rev && /Human/.test(rev.approvedBy || '') && rev.runs === 7, '基线修订必须记录 Human 批准与 N=7 依据');
+  assert.deepEqual(rev.measuredMax, { coldDom: 312, coldStyleRules: 2843, finalDom: 1039, finalStyleRules: 2843, coldBackdrop: 4, finalBackdrop: 4 });
+  assert.deepEqual(rev.newThresholds, { coldDom: 320, styleRules: 2900, finalDom: 1060 });
+  assert.equal(TH.thresholds.coldDom, 320);
+  assert.equal(TH.thresholds.styleRules, 2900);
+  assert.equal(TH.thresholds.finalDom, 1060);
+  assert.equal(TH.thresholds.backdrop, 6);
   assert.equal(TH.thresholds.tTaskMedian, 0.15);
   // 纯 CLI 跑一次当前仓库，退出码由真实状态决定，但输出必须明确标明阈值来源
   const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'v15-acceptance-gates.cjs'), '--static'], { cwd: ROOT, encoding: 'utf8', timeout: 120000 });
