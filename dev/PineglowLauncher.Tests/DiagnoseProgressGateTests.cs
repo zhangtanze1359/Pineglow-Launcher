@@ -246,7 +246,7 @@ public class DiagnoseProgressGateTests
 		_out.WriteLine($"[gate] AI 等待上界 = {OutboundHttp.AiTimeoutSeconds} s（客户端超时）");
 
 		// 界面在等待时的状态：必须只有"等待中"文案 + 取消按钮，**不得**有虚假百分比。
-		string launcher = File.ReadAllText(FindUiFile("launcher.js"));
+		string launcher = File.ReadAllText(FindUiFile("diagnostics.js"));
 		int idx = launcher.IndexOf("diag.analyzing", StringComparison.Ordinal);
 		Assert.True(idx > 0, "诊断等待状态必须存在");
 		string block = launcher.Substring(Math.Max(0, idx - 200), Math.Min(600, launcher.Length - Math.Max(0, idx - 200)));
