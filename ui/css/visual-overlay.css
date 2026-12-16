@@ -611,6 +611,8 @@ body.is-resizing .main-row.app .splitter::after {
 .pg-hero-float {
   background: linear-gradient(180deg, var(--glass-subtle-tint), transparent 52%), var(--glass-subtle-base);
   box-shadow: var(--glass-subtle-shadow);
+}
+.pg-topbar {
   backdrop-filter: blur(var(--glass-subtle-blur));
 }
 .pg-menu-btn,
@@ -6165,7 +6167,6 @@ html[data-pg-theme-bg="true"] .win::after {
 .inst-recent .panel-head,.inst-news-section .panel-head,.inst-library .panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;}
 .inst-recent .panel-head h3,.inst-news-section .panel-head h3,.inst-library .panel-head h3{margin:0;font-family:var(--font-b);font-size:14px;font-weight:600;color:var(--fg);}
 .menu-item>.kbd{margin-left:auto;}
-/* v1.5 playtime + skins */
 .playtime-view{gap:8px;}
 .playtime-view .page-head{margin-bottom:0;padding-bottom:0;border-bottom:0;}
 .playtime-view .pt-summary.ui-card{display:grid;grid-template-columns:310px repeat(4,minmax(0,1fr));gap:12px;padding:0;background:none;border:0;box-shadow:none;border-radius:0;}
@@ -6254,7 +6255,6 @@ html[data-pg-theme-bg="true"] .win::after {
 .pt-sessions-more{margin-top:4px;}
 .pt-sessions-more .ui-button{height:26px;}
 
-/* L-02 (#18)：灵动岛进入顶栏独立槽位；收起不压导航，展开/钉住浮到顶栏下方。 */
 .title-bar.pg-topbar #islandSlot{display:flex;align-items:center;justify-content:center;min-width:0;height:100%;pointer-events:none;}
 .title-bar.pg-topbar #islandSlot .pg-island-host{position:relative;top:auto;left:auto;transform:none;z-index:auto;width:100%;max-width:100%;min-width:0;justify-content:center;}
 .title-bar.pg-topbar #islandSlot .pg-island{max-width:100%;}
@@ -6264,3 +6264,5 @@ html[lang="en"] .title-bar .nav-pills{gap:1px;padding:2px;}
 html[lang="en"] .title-bar .nav-pills .nav-item{padding:0 5px;gap:4px;font-size:11px;}
 html[lang="en"] .title-bar .nav-pills .nav-ico,html[lang="en"] .title-bar .nav-pills .nav-ico svg{width:14px;height:14px;}
 .title-bar .pg-top-actions .icon-btn{width:32px;height:32px;min-width:32px;flex:0 0 32px;}
+.new-home>*{contain:layout style;}
+.sidebar-boot-pending .sidebar{content-visibility:hidden;}

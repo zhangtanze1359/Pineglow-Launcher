@@ -3168,7 +3168,8 @@ async function goTo(nav) {
 	if (nav === 'home') {
 		/* O2：首次渲染 renderHome 内已发起 /api/stats；仅缓存页回访时在此补刷新，避免冷启双发。 */
 		if (wasCachedBeforeRender) refreshHomeStats();
-		if (SG.news && typeof SG.news.refreshSection === 'function') {
+		/* T1：首次渲染的 renderHome 已发起新闻加载并在完成后刷新区块；仅缓存页回访时在此补刷新。 */
+		if (wasCachedBeforeRender && SG.news && typeof SG.news.refreshSection === 'function') {
 			SG.news.refreshSection('home');
 			if (typeof SG.news.loadNews === 'function') SG.news.loadNews().then(() => SG.news.refreshSection('home')).catch(() => {});
 		}
@@ -5028,6 +5029,15 @@ SG.onLocaleChange = () => {
 
 async function init() {
 	const bootNavSeq = navSeq;
+	/* T1：首帧只布局顶栏，侧栏在首屏渲染完成后下一帧再显示，避免首帧一次性布局全部外壳文本形成长任务。 */
+	const revealBootSidebar = () => {
+		const bootBody = document.body;
+		if (!bootBody || !bootBody.classList || !bootBody.classList.contains('sidebar-boot-pending')) return;
+		const reveal = () => { if (bootBody.classList.contains('sidebar-boot-pending')) bootBody.classList.remove('sidebar-boot-pending'); };
+		if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(reveal));
+		else setTimeout(reveal, 0);
+	};
+	setTimeout(revealBootSidebar, 400);
 	wireWindowControls();
 	wireRedesignedShell();
 	wireNav();
@@ -5053,6 +5063,7 @@ async function init() {
 		if (startNav === 'downloads') void goTo(startNav);
 		else await goTo(VIEWS[startNav] ? startNav : 'home');
 	}
+	revealBootSidebar();
 	window.addEventListener('hashchange', () => {
 		const nav = (location.hash || '').replace('#', '');
 		if (VIEWS[nav] && nav !== currentView) goTo(nav);

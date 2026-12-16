@@ -75,3 +75,27 @@ test('P19-4: O2 首页队列结果供下载胶囊复用，冷启 /api/downloads 
 	assert.match(DOWNLOADS, /function noteTasks\(tasks\)/, 'downloads 必须提供 noteTasks 共享入口');
 	assert.match(LAUNCHER, /SG\.downloads\.noteTasks\(rawTasks\)/, 'refreshHomeQueue 必须把队列结果共享给胶囊');
 });
+
+test('P19-5: T1 首屏优化——首页区块布局隔离 + 冷启 /api/news 只请求 1 次', async () => {
+	const css = fs.readFileSync(path.join(ROOT, 'ui/css/visual-overlay.css'), 'utf8');
+	assert.match(css, /\.new-home>\*\{contain:layout style;\}/, '首屏主要区块必须做 layout/style containment 以降低重排成本');
+	assert.ok(!/\.pg-topbar,\s*\.pg-hero-float\s*\{[^}]*backdrop-filter/.test(css), 'hero-float 不得再与 topbar 共享 backdrop-filter（首屏玻璃重绘热点）');
+	assert.match(css, /\.pg-topbar \{\s*backdrop-filter: blur\(var\(--glass-subtle-blur\)\);/, 'topbar 保留原有玻璃模糊（其余玻璃浮层不变）');
+	assert.match(LAUNCHER, /if \(wasCachedBeforeRender && SG\.news && typeof SG\.news\.refreshSection === 'function'\)/, '首次进入 home 不得在 goTo 末再次触发新闻刷新（renderHome 已触发）');
+	const app = liveLauncher();
+	await app.go('home');
+	await flush();
+	const newsCalls = app.calls.filter(c => c.path === '/api/news').length;
+	assert.equal(newsCalls, 1, `冷启 home 只应请求 1 次 /api/news，实际 ${newsCalls}`);
+	assert.equal(app.calls.filter(c => c.path === '/api/stats').length, 1, '冷启 home 只应请求 1 次 /api/stats');
+});
+
+test('P19-6: T1 首帧只布局顶栏，侧栏在首屏渲染后下一帧再显示（避免首帧外壳长任务）', () => {
+	const html = fs.readFileSync(path.join(ROOT, 'ui/index.html'), 'utf8');
+	const css = fs.readFileSync(path.join(ROOT, 'ui/css/visual-overlay.css'), 'utf8');
+	assert.match(html, /<body class="sidebar-boot-pending">/, '初始 body 必须标记侧栏待显示（首帧不参与布局/文字成型）');
+	assert.match(css, /\.sidebar-boot-pending \.sidebar\{content-visibility:hidden;\}/, '待显示态必须跳过侧栏内容的样式/布局');
+	assert.match(LAUNCHER, /const revealBootSidebar = \(\) => \{/, 'launcher 必须在首屏渲染后移除待显示态');
+	assert.match(LAUNCHER, /requestAnimationFrame\(\(\) => requestAnimationFrame\(reveal\)\)/, '侧栏应在首屏渲染后的下一帧 reveal（与首屏布局分属不同任务）');
+	assert.match(LAUNCHER, /setTimeout\(revealBootSidebar, 400\)/, '必须有兜底定时 reveal，初始化异常时侧栏不会永久隐藏');
+});
