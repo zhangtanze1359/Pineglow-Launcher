@@ -97,6 +97,14 @@ const GATES = [
     required: true,
     summary: /\[closure\]/,
   },
+  {
+    id: 'v15',
+    label: 'v1.5 自动验收门（静态预算 + token/backdrop/icon/清单）',
+    cmd: process.execPath,
+    args: [path.join(ROOT, 'scripts', 'v15-acceptance-gates.cjs'), '--static'],
+    required: true,
+    summary: /^\[v15\]/,
+  },
 ];
 
 function parseArgs(argv) {

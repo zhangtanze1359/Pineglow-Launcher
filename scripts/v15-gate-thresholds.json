@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "source": "docs/design/overhaul-2026-12/09-baseline-and-gates.md §4.2（T-106 基线）与 T-105 §6.2/§6.3（Phase 1 目标）",
+  "approval": {
+    "phase1HardTargets": "已复核的 v1.5 Phase 1 目标（V1 ≤1,000,000 B / three=0、V4、T1、A1 等）作为硬门；不得放宽",
+    "runtimeBaseline": "N1/N2 的 295/2,609/810 为 T-106 旧基线（#15 开工前已被前序页面批次推高）；按总方案 §7.3 / T-107 规则属过期基线，需 Human 批准后由 #22 刷新；本文件不放宽，运行时门会如实 FAIL 直到批准修订",
+    "t1Phase1": "TaskDuration ≤0.15 s、长任务全 0 为 T-105 Phase 1 硬目标；当前运行时测量可能未达，门禁如实失败",
+    "notes": "静态 V1/V2/约束门已接入 scripts/gates.cjs（v15）；运行时门由 scripts/v15-gate-eval.mjs 独立评估，证据写入 docs/evidence/v15/gate-automation/"
+  },
+  "thresholds": {
+    "staticScriptBytes": 1671046,
+    "staticScriptCount": 23,
+    "threeBytes": 682834,
+    "staticTotalBytes": 2124749,
+    "staticCssBytes": 407159,
+    "staticImageBytes": 46544,
+    "coldDom": 295,
+    "styleRules": 2609,
+    "backdrop": 6,
+    "finalDom": 810,
+    "dclMedian": 285,
+    "fcpMedian": 288,
+    "loadMedian": 294,
+    "taskMedian": 0.36,
+    "longtaskMaxRuns": 1,
+    "longtaskMaxTotalMs": 100,
+    "views": {
+      "skins": 205,
+      "downloads": 40,
+      "content": 35,
+      "playtime": 60,
+      "settings": 95,
+      "installations": 45
+    },
+    "maxRequests": 43,
+    "maxStateStatsDownloads": 2,
+    "maxAppIcon": 3,
+    "maxInstances": 1,
+    "maxFetch": 12,
+    "tScriptBytes": 1000000,
+    "tTaskMedian": 0.15,
+    "tDclMedian": 150,
+    "tFcpMedian": 180,
+    "tSkins": 200,
+    "tRequests": 39,
+    "tDuplicateApi": 1,
+    "tInstances": 0,
+    "e2InventoryMin": 684,
+    "e2TokensMin": 167,
+    "tokensMin": 167,
+    "backdropDeclsMax": 6
+  },
+  "staticGate": {
+    "id": "v15",
+    "version": "1.5",
+    "entryHtml": "ui/index.html",
+    "constraintPaths": {
+      "tokensScript": "scripts/check-css-tokens.cjs",
+      "inventoryScript": "scripts/run-inventory-tests.cjs",
+      "iconGuardTest": "ui/tests/ui-icons-guard.test.cjs",
+      "cssFiles": ["figma.css", "pineglow.css", "redesign.css", "visual-overlay.css"]
+    },
+    "lazyScripts": ["vendor/three.min.js", "js/skin3d-core.js", "js/skin3d.js"]
+  }
+}
