@@ -449,6 +449,7 @@
 - **建议、待 Human 拍板**：倾向 **B（或 C）**——午间表述在交付报告内被明确定性为「目标（待执行项，不得写成已上线）」，且项目历史惯例是逐批明确授权；用二次勾选换取授权链完整，成本仅是 Human 一句话。无论选哪项，请在拍板记录中写明「哪份表述算数」，消除双口径。
 决定：B（2026-12-17，用户委托队长按建议定夺，captain 落实）依据：用户原话「你觉得怎么样比较好就怎么来」；采建议 B——「午间上线目标」仅意向/排期目标，`FormalPhaseApproval` 维持 NOT_GRANTED；push/tag/Release/版本号落盘继续 BLOCKED，release-prep-gated 只备到 tag 前，正式发版须 Human 二次明确勾选。已解锁：B-4 检查单草稿、候选验证、notes 起草。
 二次授权（2026-12-17 16:26，Human 回复「授权发版」）：`FormalPhaseApproval=GRANTED_FOR_V1.5.0_ONLY`，范围 push main / tag v1.5.0 / GitHub Release / CDN releases/v1.5.0/ / Gitee update.json；授权记录与执行证据见 `docs/handoff/v1.5.0-release-record-2026-12-17.md`。
+已执行（2026-12-17 17:13 +08）：v1.5.0 已发布——tag 指向 `91cb704`，Release run 50013906108 success，CDN/Gitee 清单 `--full` 核验 exit 0。剩余未完成项（另批）：17 棵脏工作树审阅归档、静态门进 CI 实施卡、G10 未验证子项、H-7 两个未合并工作树 owner 签字后处置。
 - **BLOCKED**：H-1 拍板前，release-prep-gated 的 **push、tag、Release、版本号落盘改动**一律 BLOCKED（B-4 检查单草稿、候选验证、notes 起草不 BLOCKED，可先做）；任何执行者不得以「午间目标」自证授权。
 
 ### H-2 · G1：W-01/W-02 是否追认（来源：G1 / B-1）
