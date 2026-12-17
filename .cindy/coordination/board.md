@@ -90,7 +90,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | T-35 | 独立复核 T-24 本地 Mod 导入（含 `file-recovery.test.cjs` 改动是否相关） | L3 | done | 功能 PASS 附缺口；API 清单 FAIL（T-24 新路由未登记，另含 T-02 遗留）；UI 仅静态接线，不能置 done | T-24 |
 | T-33 | 为下载删除竞态加只测试生效的 seam（`AfterDownloadGateReleaseForTest`，`4d71a16`） | L2 | done | seam 默认 null、不改生产行为；合入后 L3 补并发测试 | T-31 |
 
-统计：99 张卡；`done` 99、`in_progress` 0、其余 0。全部卡片完成。当前 main=39e3fe9。
+统计：83 张卡；`done` 83、`in_progress` 0、其余 0。全部卡片完成。当前 main=da6e925（2026-12-17 回写基线时点；其后提交见变更记录）。
 
 > **整体进度（v1.3/UI 质量阶段）**：阶段共 6 项（T-67 审计 → T-59 → T-64 → T-65 → T-66 → 视觉/交互打磨批），6 项全部完成；审计附带 T-70 token 漂移已修复完成。剩余收尾：L5 全量四门+刷基线、qa 终验 spot-check。
 > ████████████████████ 100%（6/6 项完成；上一阶段 v1.2.0 已发布）
@@ -108,64 +108,14 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 
 ## 三、阻塞与待决策
 
-- **高**：`v1.0.17` 轻量 tag 指向 `18b56e3`（树内版本 1.0.16、无 `release-notes/v1.0.17.md`），而 Release 产物是 1.0.17 的 exe（sha `9ae788b1…`），`check-release-consistency` 退出 1。tag 树 ≠ 发布产物。
-- **中**：Gitee `update.json` 已是 1.0.17，CDN `releases/v1.0.17/` 对象 200；客户端可下载，但清单指向与 tag 不一致，回滚版本时会混乱。
-- **中**：78 个 worktree 中有大量历史残留，部分属于 T3/Orca 工具（`C:/Users/Administrator/.t3/...`、`C:/Users/Administrator/orca/...`），不能按仓库自管目录清理。
+- **已解决（历史，2026-12-17 回写清理）**：`v1.0.17` tag 一致性阻塞已由 A2 关闭（tag→`642159c`、run `48394074325`、T-18 PASS），旧「高/中」阻塞条目已删除。2026-12-17 只读复核：本地与远端 tag 均为 `642159c9871786ea44f4d123366dbfb801f726b8`（`git ls-remote --tags origin v1.0.17` exit 0），tag 树 csproj 为 `1.0.17`。
+- **中**：`git worktree` 登记数订正——2026-12-17 回写基线时点（执行工作树创建前）`git worktree list --porcelain` 计数 **28**（含主仓）；旧「78」为含他工具目录的历史口径，已废。磁盘 `pg-t*` 目录甄别与清理待 G 组执行，本行只登记计数、不预判去留；他工具目录（T3/Orca）只登记不删。
 
-### T-09 核对结果与修复方案（L4，2026-12-10 03:58，待用户批准）
+### T-09 历史摘要（已关闭，2026-12-17 回写压缩）
 
-**只读实测**（worktree `D:/Projects/松光启动器/.cindy-worktrees/l4-20261210`，HEAD `7fd101d`）
-- `v1.0.17` 是轻量 tag（`cat-file -t = commit`），指向 `18b56e3`；该树 `csproj` 为 `1.0.16`，`release-notes/v1.0.17.md` 不存在（`cat-file -e` exit 128）。
-- `node scripts/check-release-consistency.cjs` exit 1：`csproj=1.0.16 · 最新说明=v1.0.16.md · 最新 tag=v1.0.17`，报错「v1.0.17 这个 tag 的树里没有 release-notes/v1.0.17.md」。
-- GitHub tag ref：type `commit`、sha `18b56e3`；Release `target_commitish=main`、published `19:38:29Z`；manifest version 1.0.17、sha256 `9ae788b1…`、size 53,597,667；Gitee `update.json` 同为 1.0.17 / `9ae788b1…`。
-- 原发布提交 `642159c`（含 csproj 1.0.17 与 release-notes/v1.0.17.md）是 `18b56e3` 的祖先，仍在 main 历史里。
-- 注：04:01 复核时 `pg-l4-20261210` 工作树已被并行清理；分支 `release/l4-20261210` 仍在 `7fd101d`，后续执行前需从该分支重建工作树。
-
-**影响面**
-1. 任何按 tag 重跑 release 都会用 1.0.16 的 csproj 构建，覆盖现有 1.0.17 资产/清单，风险高。
-2. `check-release-consistency` 持续 exit 1，发版门槛与 L4/L6 版本一致性检查被阻断。
-3. GitHub Release 页面源码树显示 1.0.16，与资产/清单不符，审计不自洽；GitHub fallback 指向的 tag 树也是 1.0.16。
-4. 已下载客户端不受影响：CDN `releases/v1.0.17/` 对象与 update.json 仍是 1.0.17。
-
-**修复选项（均需用户批准，L4 未执行任何 tag/Release/版本号变更）**
-- **A 最小修复**：把 tag ref 指回 `642159c`（GitHub API PATCH ref）。注意 `release.yml` 监听 `push tags: v*`，ref 更新可能触发一次从 `642159c`（1.0.17 正确源）的完整重建；执行时要么立即取消该 run，要么接受重建并复核资产。保留/重建后 update.json 仍应为 1.0.17，`check-release-consistency`（本地 `fetch --tags --force` 后）预期 exit 0。风险是 force-move tag 影响已 fetch 的引用。
-- **B 正式重切**：从 `642159c` 重打 tag，删旧 Release 后重跑发布，重建资产/清单；工作量与风险最大。
-- **C 撤销 v1.0.17**：删 Release/tag，跑 `sync-update-json` 把 update.json 回 1.0.16，CDN 对象可保留；与 `18b56e3` 回退意图一致，但放弃 save-recovery 修复发布。
-- 建议：确认仍要发 1.0.17 → A；确认跟随 `18b56e3` 回退 → C。
-
-### T-09 执行子路径与前置/回滚点（L4，2026-12-10 04:05，只读补充；授权状态以任务行为准）
-
-**共同前置（A/B/C 执行前一次做完，存 `docs/evidence/2026-12-10-t09/`）**
-- 记录 tag：`git rev-parse v1.0.17^{}` = `18b56e3`，远端 `git ls-remote --tags origin v1.0.17` 同。
-- 备份 Release 资产（exe / manifest.json / LICENSE）与各自 sha256；备份 CDN 对象 `releases/v1.0.17/…exe`（HEAD ETag=`61decb23…`、size 53,597,667，最好下载全文）。
-- 备份 Gitee `update.json` 原文与 contents API 的 `sha`；记录当前 release run 列表，确认没有在跑的 `release.yml`。
-- 执行后统一复验：`git fetch --tags --force` → `node scripts/check-release-consistency.cjs`；`node scripts/check-gitee-mirror.mjs --tag v1.0.17 --cdn-base <CDN>/releases/v1.0.17 --full`；证据写文件再提交。
-
-**A（tag 指回 642159c，保留 1.0.17 产物）**
-
-- **A1 移动后立即取消 run**（tag 生效、产物不变）
-  - 前置：用户已批准；`gh` 已登录且有 `repo`/`workflow` scope；无在跑 release。
-  - 执行：`PATCH /repos/.../git/refs/tags/v1.0.17`，`sha=642159c`、`force=true`；立刻 `gh run list --workflow=release.yml --limit=1`，在 `release` job 开始前 `gh run cancel <id>`。
-  - 判据：run 结论 `cancelled`；Release 三资产 sha256 不变；CDN ETag、Gitee update.json 不变；本地 fetch 后 consistency exit 0。
-  - 回滚点：PATCH 回 `18b56e3`（会再触发 run，需同样立即取消）；资产未动，退回当前不一致状态但不丢数据。
-  - 风险：取消晚于 `release` job 启动就无法保证产物不变；此时转 A2 流程，不重复重试。
-
-- **A2 接受重建**（用户已选时用这条）
-  - 前置：A1 的备份；接受新构建 sha 与旧 `9ae788b1…` 不同；接受最多约 60 分钟的 release run。
-  - 执行顺序（`release.yml`）：verify 测试 → 构建 1.0.17 → 覆盖 CDN 同 key `releases/v1.0.17/…exe` → 写 Gitee `update.json`（`continue-on-error`）→ 校验 manifest → `Create GitHub Release` 覆盖 exe/manifest/LICENSE。
-  - 中间态风险：CDN 与 update.json 可能先变成新 sha，而 GitHub Release 还是旧资产；若后续步骤失败，三方会短暂不一致，必须按回滚点收口。
-  - 判据：run success；Release manifest 的 version/sha256/size 与新 exe 一致；CDN HEAD ETag=新 exe MD5；Gitee update.json 与 Release manifest 三项一致；consistency exit 0；`check-gitee-mirror --full` 七项全绿。
-  - 回滚点：release job 前失败→取消并保持旧资产；CDN 已覆盖但 Release 未覆盖→用备份 exe 重传 CDN 同 key，再用旧 Release manifest 跑 `sync-update-json` 回写；Release 已覆盖→用备份资产 `gh release upload --clobber` 恢复，再回写 update.json；tag 回 `18b56e3` 需再次批准（会触发 run）。
-
-**B（正式重切，工作量最大）**
-- 前置：A1 全部备份 + 用户明确批准删除旧 Release/tag；确认 `642159c` 含 `release-notes/v1.0.17.md` 与 csproj 1.0.17；无在跑 release。
-- 执行：删 GitHub Release `v1.0.17`（先不删 tag 或一并删，按批准口径）→ 删 tag → 在 `642159c` 重建 tag 并推送 → 让 `release.yml` 从干净状态重建资产/清单/update.json → 复验同上。
-- 回滚点：删除前可直接放弃；删完未重建→用备份资产重建 Release 并恢复 tag（tag 创建会触发 run，需立即取消）；重建中途失败→按 A2 的回滚点恢复 CDN/Release/update.json。B 的回滚成本高于 A2，执行前必须确认备份可下载。
-
-**C（撤销 v1.0.17）**
-- 前置：A1 全部备份 + 用户明确批准撤销；确认 v1.0.16 Release 的 manifest 与 CDN 对象可用（已核：version 1.0.16、sha256 `4bf32aa6…`、size 53,597,667、CDN HTTP 200 / ETag `7f091142…`）；无在跑 release。
-- 执行：`gh release delete v1.0.17 --yes`（不带 `--cleanup-tag`）→ 删除 tag ref `v1.0.17`（API DELETE 或 `git push origin :refs/tags/v1.0.17`）→ 手动跑 `sync-update-json`，`tag=v1.0.16` → 复验 update.json=1.0.16、`check-release-consistency` exit 0；CDN 的 v1.0.17 对象可保留（不再被引用），清理需另批。
-- 回滚点：删除前可直接放弃；删完→用备份重建 tag（`18b56e3`）与 Release 资产，再跑 `sync-update-json` `tag=v1.0.17`；tag 创建会触发 release run，需立即取消。C 的“撤回”不是一键可逆，必须保留完整备份。
+- 核对结论（2026-12-10）：`v1.0.17` 轻量 tag 原指向 `18b56e3`（树内版本 1.0.16、无 `release-notes/v1.0.17.md`），与 1.0.17 发布产物不一致，`check-release-consistency` exit 1（旧阻塞快照，见 §三已解决条）。
+- 修复决策：采用 A2——tag 指回 `642159c` 并接受重建复核；A1/B/C 方案、前置备份与回滚点原文见本文件 git 历史（2026-12-17 回写前版本）及 `docs/evidence/2026-12-10-t09/`、`docs/evidence/2026-12-10-t09-a2/`。
+- 收口：A2 执行结果见下段；T-18 独立复核 PASS 后 T-09 转 done（见任务卡 T-09/T-18）。
 
 ### T-09 A2 执行结果（L4，2026-12-10 04:21，证据 commit `5598249`）
 
@@ -177,18 +127,17 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 - 证据：`docs/evidence/2026-12-10-t09-a2/`（7 个文件，结果 commit `5598249`）与 `docs/evidence/2026-12-10-t09/`（备份清单与快照，commit `e64d30f`）；分支 `release/l4-20261210`，均未推送。执行前大体积 exe 备份在 `C:/Users/Administrator/AppData/Local/doubao_cli/agent_mode/4484270918741546/workspace/t09-20261210-backup/`。
 - 结论：A2 完成，T-09 三条验收均满足；按“执行者 ≠ 裁判”，等待 L5 的 T-18 独立复核后转 done。
 
-### T-10 现状（L4，2026-12-10 04:00）
+### T-10 收口记录（历史，2026-12-17 回写）
 
-- 镜像竞态修复 `362f4c7` 于 03:09:34 落地；此后只有一次发版：v1.0.17 重建（published `19:38:29Z`）。v1.0.16 重发（`19:06:54Z`）在修复前，不计入。
-- 当前 Gitee `update.json` 与 GitHub `v1.0.17` manifest 三项一致：version 1.0.17、sha256 `9ae788b1…`、size 53,597,667（`match=True`）。
-- 验收要求「连续两次发版后一致」还差第二次；且 T-09 未决前不应再发版。
-- 结论：T-10 阻塞，待 T-09 拍板并完成下一次授权发版后复验关闭。
-- 04:21 更新：A2 重建是竞态修复后的第二次 Release 运行（第一次为 v1.0.17 重建 `19:38Z`），本次 `--full` 七项全绿。若按“两次 Release 运行”计入，T-10 已具备转 review 的证据；因两次是同一版本重建，是否计入由 L5/L0 判定，暂保持 blocked。
+- 原 2026-12-10 04:00 快照称「待第二次发版」（当时 blocked）：竞态修复 `362f4c7` 后仅一次发版，结论待 T-09 拍板。
+- 收口依据：04:21 A2 重建为修复后第二次 Release 运行且 `--full` 七项全绿；其后 v1.1.0（run `48690730432`）、v1.1.1 连续两次发版三方一致，T-10 已转 done（见任务卡 T-10 与变更记录 2026-12-11 23:16）。
 
 ## 四、变更记录
 
 | 时间（UTC+8） | 谁 | 改了什么 |
 |---|---|---|
+| 2026-12-17 15:57 | L5（executor-docs） | A 组回写（基线 `da6e925`，分支 `docs/exec-docs-a-20261217`）：T-77 置 done（依据 `dynamic-island.test.cjs` T-77-1~7 + #12/#18 + #34；T-79 一行记录未逐项覆盖关闭开关/无事件，以测试为准；#34 证据仅存 `_worktrees/pg-t34-impl`，主仓未归档）；T-103~T-109 置 done（`32f67f5`/`4350a3e`/`7da29c5`/`5e663a4`/`d51908e`/`726beb7`/`58d8bef`，汇总卡 `96bf314`，均已核为 main 祖先）；§三删 v1.0.17 旧阻塞（只读复核本地/远端 tag 均 `642159c9871786ea44f4d123366dbfb801f726b8`、`git ls-remote --tags origin v1.0.17` exit 0、tag 树 csproj=`1.0.17`、T-18 PASS）、T-09 三段压为历史摘要、T-10 现状段改收口记录；统计行按实测 83 张（done 83 / in_progress 0）、main=`da6e925`（回写基线时点）；worktree 登记数订正为基线时点实测 28（执行树创建前）。H 组决定登记（2026-12-17，captain 按用户委托定夺）：H-2=A 追认 W-01/W-02（仅 O1/O5 eager/lazy 清单与闭包静态扫描口径），B-1 状态回写解锁（交付报告正文回写未在本卡执行）；H-3=B，W-03/W-06/W-07 保留待批不动，W-04 待 L5 核对（t6 verifier 附核对表）定性、未追认、状态回写仍 BLOCKED；H-4=A 仅静态门进 CI、运行时门维持独立命令，实施另开卡、本轮未改 workflow；H-5=A/C 方向 B 与 B4~B14 维持范围外仅登记，任何 B 项实施不派工；H-6=A OPEN-09 维持风险接受口径不变。执行者不自签验收，待独立复核 |
+| 2026-12-17 15:57 | L5（executor-docs） | 基线刷新（A-5a）：在新建干净工作树 `_worktrees/pg-exec-docs-a-20261217`（基线 `da6e925`，未用有未提交改动的 `pg-ux-closeout`）跑 `node scripts/gates.cjs --baseline` exit 0——C# 1940 通过/跳过 0、前端 791、CSS 222、closure PASS、v15 6/6；数字与 `a48ac5b` 基线一致，仅记 HEAD 由 `a48ac5b`→`da6e925`（差 `c5a5fa3` 测试单行修复 + `da6e925` docs，过期警告为已知口径差，本次刷新收口）；原始日志在执行树外 `D:/Projects/_worktrees/exec-docs-gates-baseline-20261217.log`。`docs/open-items.md` 同步订正：头注保留 1 项（OPEN-09）、总览补 OPEN-11 销项行、§三验证段基线引用改绑 `da6e925` 现行值 |
 | 2026-12-11 08:45 | L2 | T-27 补拍三项通过（本地注入数据，非真实账号）：① 坏 URL 降级 index0=400 / index1=502 / index2–7=200，虚线占位 + 名称保留 + 无 toast；② 8 披风横向滚动（list 853/1108，page 1280/1280），55 字超长名 title + 省略号；③ 皮肤工作室 3D（WebGL canvas 423×489）与 skin-image 64×64 回归，`/api/accounts` 字段与 T-27 前逐字段相同。运行构建 `b90441b`（exe 01:21:05），证据 `docs/evidence/2026-12-11-t27/T27-final-*`（本地，按 .gitignore 不入库）；记录 `a078ec7`；T-27 置 review |
 | 2026-12-10 10:55 | L3 | T-38 复核 `feat/l2-20261210@4fce22a` FAIL（真机证据不完整）：检查/替换/撤销和决策层修复有截图；缺“取消”后状态与 `.mcmini.json` 侧车前后证据。`BatchUpdateTests` 19/19、`mod-manager.test.cjs` 4/4 通过，但不替代真机。证据 `docs/evidence/T-38-20261210-*`；T-03 退回 L2 in_progress |
 | 2026-12-10 12:56 | L3 | T-40 复核 T-03 补证 PASS（有边界）：`T03c-cancel-visible/clicked/cancelled` 三态成立；初始/更新侧车 140 B `8B821C...`、180 B `A364CC...` 可复算；`T03-cancel-files.json` 24 条与截图一致。边界：原始 12 夹具已清理，批量侧车只能核清单；`T03-hashes.md` 第 69 行有笔误。测试 `BatchUpdateTests` 19/19、`mod-manager` 4/4；T-03 done |
@@ -279,7 +228,7 @@ worktree 路径：`l1/l2/l4/l6` 在仓库内 `.cindy-worktrees/`（host 管理�
 | 2026-12-13 13:13 | L0 | v1.2.0 发布完成（attempt 2）：tag 2a8d649、exe 53,691,873 B sha c95a15bf…；CDN 200 ETag 673f8a04…；Gitee 1.2.0 同 sha；consistency/mirror --full exit 0 |
 | T-69 | 下一阶段（UI 质量与交互）：按 phase-ui-quality-v1.3 方案排期 T-67→T-59→T-64→T-65→T-66→视觉收敛→交互打磨批 | ui/build | done | 六项全部完成并合入 main（最新 `cd0b203`）；余收尾：L5 全量四门+刷基线、qa 终验；发版另行授权 | docs/design/phase-ui-quality-v1.3.md |
 | T-76 | 玻璃与简约基底（批A）：玻璃三档 token+不透明回退、阴影两级、间距阶梯、去线条首轮 | ui | done | css-tokens绿（新增token登记）、backdrop≤6、真机前后对比无掉帧 | docs/design/ui-premium-glass-v1.4.md |
-| T-77 | 灵动岛（批B）：顶部悬浮胶囊，下载/启动运行/更新/备份/提示五场景+优先级与关闭开关 | ui | in_progress | 五场景截图、关闭开关生效、无事件不打扰、前端全量不降 | 同上 §4 |
+| T-77 | 灵动岛（批B）：顶部悬浮胶囊，下载/启动运行/更新/备份/提示五场景+优先级与关闭开关 | ui | done | 五场景截图、关闭开关生效、无事件不打扰、前端全量不降；依据：`dynamic-island.test.cjs` T-77-1~7（五场景 T-77-3、无事件直接隐藏淡出 T-77-4、关闭开关移除 DOM T-77-6）随前端门复跑；#12+#18 落地与 L-02 修复（`78e8d78`/`209fcc6`）；#34 真机下载收起 36px/展开 384px/通知态不重叠 23/23（证据仅存 `_worktrees/pg-t34-impl`，主仓未归档；`T-12/交付说明.md`、`batch-e/after` 截图同为 gitignored 未入库证据，仅存主工作区磁盘，转引见交付报告 §2.4）；T-79 仅一行对账记录未逐项覆盖关闭/无事件两项，以前述测试为准（见变更记录 2026-12-17）；五场景真机仅下载+通知态，启动/更新/备份以测试覆盖（G10 边界） | 同上 §4 |
 | T-78 | 细节打磨（批C）：焦点/悬浮统一、按钮输入框质感、图标线宽1.6、深浅对比复核 | ui | done | 视觉抽查项逐项过 | 同上 §5 |
 | T-79 | 视觉终验（批D）：qa真机抽查玻璃档位/灵动岛/动效开关/对比度/掉帧 | qa | done | 对账记录，Lead裁定 | 同上 §6 |
 | T-72 | T-64 前端接线：启动检查 fix-graphics-api 动作按钮、诊断抽屉一键切 OpenGL（graphicsApi 字段）、i18n 新键与前端测试 | ui | done | 启动检查与诊断抽屉双入口接线（fixPath 白名单校验、POST无body）；`8e8b615` 合入 `119b7db`，inventory 632、css/closure 绿 | T-64 后端 `9ac4321` |
@@ -359,12 +308,12 @@ Worker 权限：`bypassPermissions`；每人独立 worktree，均从 `main` 切�
 
 | 卡 | 目标 | owner | 状态 | 验收 |
 |---|---|---|---|---|
-| T-103 | 对标研究：优秀启动器产品设计与交互逻辑 | product | in_progress | 对标报告 + 可落地 Keep/Borrow/Avoid + 优先级建议 |
-| T-104 | 现状视觉体检 + 新视觉语言方案 + 核心页 mockup | ui | in_progress | 体检清单 + token/组件规范 + ≥4 页高保真 mockup PNG |
-| T-105 | 交互逻辑/前端架构审计 + 轻量/性能改造方案 | build | in_progress | 缺陷清单（文件行号）+ P0/P1 重构方案 + 性能目标 |
-| T-106 | 性能/稳定性/可访问性基线 + 革新验收门设计 | qa | in_progress | 量化基线（体积/节点/耗时/错误）+ 自动验收门方案 |
-| T-107 | 门禁约束清单 + 风险 | gates | in_progress | token/backdrop/icon/selector/inventory 约束与放宽口 |
-| T-108 | 第二视觉方向：设计语言、动效与组件规范 + mockup | design | in_progress | 独立概念稿 + 组件/动效规范 |
-| T-109 | 性能与轻量专项预研（冷启/资源/渲染） | perf | in_progress | 热点定位 + 实验数据 + 优化清单 |
+| T-103 | 对标研究：优秀启动器产品设计与交互逻辑 | product | done | 对标报告 + 可落地 Keep/Borrow/Avoid + 优先级建议；交付 `32f67f5`（独立复核通过） |
+| T-104 | 现状视觉体检 + 新视觉语言方案 + 核心页 mockup | ui | done | 体检清单 + token/组件规范 + ≥4 页高保真 mockup PNG；交付 `4350a3e`（独立复核通过） |
+| T-105 | 交互逻辑/前端架构审计 + 轻量/性能改造方案 | build | done | 缺陷清单（文件行号）+ P0/P1 重构方案 + 性能目标；交付 `7da29c5`（独立复核通过） |
+| T-106 | 性能/稳定性/可访问性基线 + 革新验收门设计 | qa | done | 量化基线（体积/节点/耗时/错误）+ 自动验收门方案；交付 `5e663a4`（独立复核通过） |
+| T-107 | 门禁约束清单 + 风险 | gates | done | token/backdrop/icon/selector/inventory 约束与放宽口；交付 `d51908e`（独立复核通过） |
+| T-108 | 第二视觉方向：设计语言、动效与组件规范 + mockup | design | done | 独立概念稿 + 组件/动效规范；交付 `726beb7`（独立复核通过） |
+| T-109 | 性能与轻量专项预研（冷启/资源/渲染） | perf | done | 热点定位 + 实验数据 + 优化清单；交付 `58d8bef`（独立复核通过） |
 
-阶段 1 只做只读审计/设计稿，不改 ui/** 业务代码；Lead 汇总成总方案并先给用户看 mockup，批准后分批实施。
+阶段 1 只做只读审计/设计稿，不改 ui/** 业务代码；Lead 汇总成总方案并先给用户看 mockup，批准后分批实施。注记（2026-12-17 回写）：上列七卡 + 汇总卡总方案（`96bf314`）已收口，后续实施 #10~#36 见 `docs/handoff/v1.5-overhaul-delivery-2026-12-16.md` §2.1。
