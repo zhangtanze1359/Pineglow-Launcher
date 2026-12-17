@@ -41,7 +41,7 @@
 ### 系统
 | 端点 | 方法 | 用途 |
 |---|---|---|
-| `/api/config` | POST | 写 config.json（全量落盘）；`aiProviders` 整体替换并按 id 合并 SecretStore 密钥，缺失 id 视为删除，`selectedAiProviderId` 选定当前诊断提供商 |
+| `/api/config` | POST | 写 config.json（全量落盘）；`aiProviders` 整体替换并按 id 合并 SecretStore 密钥，缺失 id 视为删除，`selectedAiProviderId` 选定当前诊断提供商；`selectedInstanceId` 持久化选中实例（必须是当前 `instances` 中已存在的 id；空值/非字符串/不存在返回 400 且原值不变） |
 | `/api/game-status` | GET | 游戏运行状态 |
 | `/api/health/…` | GET | 存活检查 |
 | `/api/java` | GET | Java 检测（installations 列表） |

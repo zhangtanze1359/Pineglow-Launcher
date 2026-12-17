@@ -341,6 +341,25 @@ public static partial class LocalApiService
 
 	private static void PatchConfig(AppConfig config, JsonElement root)
 	{
+		// BUG-04（IA-05）：选中实例持久化。只接受当前实例列表里真实存在的 id；
+		// 空值 / 非字符串 / 不存在的 id 属调用方错误 → InvalidOperationException → HTTP 400
+		// （HandleApiAsync 的既有映射）。校验放在改动任何其它字段之前：失败时内存配置与
+		// 盘上配置都保持原样，不把同一请求里的其它字段半途落盘。
+		if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("selectedInstanceId", out JsonElement selectedInstance))
+		{
+			if (selectedInstance.ValueKind != JsonValueKind.String)
+			{
+				throw new InvalidOperationException("selectedInstanceId 必须是字符串。");
+			}
+			string selectedInstanceId = selectedInstance.GetString() ?? string.Empty;
+			if (string.IsNullOrWhiteSpace(selectedInstanceId)
+				|| !config.Instances.Any(x => string.Equals(x.Id, selectedInstanceId, StringComparison.Ordinal)))
+			{
+				throw new InvalidOperationException("实例不存在：" + selectedInstanceId);
+			}
+			config.SelectedInstanceId = selectedInstanceId;
+		}
+
 		string GameDirectory = JsonUtil.GetString(root, "gameDirectory");
 		if (GameDirectory != null) config.GameDirectory = GameDirectory;
 
