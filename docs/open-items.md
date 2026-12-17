@@ -1,6 +1,6 @@
 # 遗留开放项
 
-本页是项目唯一的遗留事项清单，当前保留 **1 项**（OPEN-09 旧 Key 风险、风险接受型，无立即动作）；**OPEN-11（Carlos 门禁缺已合并改动负对照支持）已于 2026-12-10 销项**（保留销项行备查，见总览）；**OPEN-10（CDN 发布链）与 OPEN-12（CDN 对象名固定桶根导致版本互相覆盖）均已于 2026-12-10 实发验收后销项并移出**；OPEN-02、OPEN-03、OPEN-04、OPEN-05、OPEN-07、OPEN-08 此前均已销项。文档整理日期：**2026-12-17（UTC+08）**。
+本页是项目唯一的遗留事项清单，当前保留 **2 项**：**OPEN-13**（Mod 批量更新轮询自身失败后「全部更新」保持禁用，已知低危遗留、**未修**，2026-12-17 独立复核发现并登记，待下一补丁处理）与 **OPEN-09**（旧 Key 风险、风险接受型，无立即动作）；**OPEN-11（Carlos 门禁缺已合并改动负对照支持）已于 2026-12-10 销项**（保留销项行备查，见总览）；**OPEN-10（CDN 发布链）与 OPEN-12（CDN 对象名固定桶根导致版本互相覆盖）均已于 2026-12-10 实发验收后销项并移出**；OPEN-02、OPEN-03、OPEN-04、OPEN-05、OPEN-07、OPEN-08 此前均已销项。文档整理日期：**2026-12-17（UTC+08）**。
 
 > **证据边界**：OPEN-05 已于 2026-11-23 完成技术复验、合入、目标分支参数行为确认与销项复核（技术 41/41），其「合入早于批准」的顺序偏差经编排方[正式决定追认](handoff/DECISION-2026-11-23-open05-approval-order.md)后销项，证据见 [OPEN-05 执行证据](evidence/2026-11-22-open05/README.md)。OPEN-02 已于 2026-11-22 经 Codex 第 4 轮独立复验通过后合入 `main@8827b71`，按规则移出，证据见 [OPEN-02 执行证据](evidence/2026-11-22-open02/README.md)。**OPEN-04 已于 2026-11-23 经编排方签定销项**：技术复跑未复现，7 轮独立复核均未推翻该结论，接受其覆盖与风险说明，证据见 [OPEN-04 销项决定](handoff/DECISION-2026-11-23-open04-closeout.md) 与 [OPEN-04 复跑证据](evidence/2026-11-23-open04/README.md)。**OPEN-03 已于 2026-11-23 销项并已实际发布**：v1.0.6 已打 tag 并创建 Release，独立复核经编排方授权豁免（非独立复核结论），见 [OPEN-03 销项签定](handoff/DECISION-2026-11-23-open03-closeout.md) 与 [发布后验证](evidence/2026-11-23-v106-release/README.md)。**OPEN-08 已于 2026-11-24 销项**：内嵌 Key 改为构建期注入，源码树零字面量；3 轮复核累计 7 条问题全部修复并实测，**三轮均未给 PASS，由编排方裁定接受**，见 [OPEN-08 销项决定](handoff/DECISION-2026-11-24-open08-closeout.md)。**OPEN-07 已于 2026-11-24 销项**：Gitee 主源从 404 修复为 200（旧 token 失效所致，非「未做」），产品经默认链成功取到清单且 `usedFallback=False`，见 [OPEN-07 修复记录](evidence/2026-11-24-open07/README.md)。**OPEN-09 已于 2026-11-24 登记**：旧 CurseForge Key 经评估**编排方决定接受其继续有效**（CurseForge 后台不提供删除入口），见 [决定记录](handoff/DECISION-2026-11-24-old-key-accepted.md)。
 >
@@ -8,10 +8,11 @@
 
 ## 一、优先级与执行总览
 
-建议顺序：当前仅 **OPEN-09**（风险接受型，无立即动作；四触发条件复评见正文 OPEN-09 段）。OPEN-11、OPEN-12 均已于 2026-12-10 销项。
+建议顺序：**OPEN-13**（已知低危遗留，非阻断，建议下一补丁处理，见正文 OPEN-13 段）→ **OPEN-09**（风险接受型，无立即动作；四触发条件复评见正文 OPEN-09 段）。OPEN-11、OPEN-12 均已于 2026-12-10 销项。
 
 | ID | 类型 | 状态 | 当前阶段 | 下一步与启动条件 |
 | --- | --- | --- | --- | --- |
+| [OPEN-13](#open-13--mod-批量更新轮询自身失败后全部更新保持禁用已知低危遗留) | 已知低危遗留 / 交互状态残留 | **未修（2026-12-17 登记，非阻断）** | v1.5.0 既有路径：Mod 批量更新轮询 `getBatchUpdate` 自身 reject（如网络抖动）时 catch 只写状态栏，`#modUpdateAll` 保持 `disabled=true`；再检查仍出候选但按钮点不动，需关抽屉重开。不在本轮 DoD（5 条确认缺陷）内，captain 裁决不纳入 v1.5.1 | 建议下一补丁：`poll()` catch 或 `upd.check.onclick` 显示候选前复位 `upd.all.disabled`，并补可判别回归；本轮不修、不写成已修（见正文 OPEN-13 段） |
 | [OPEN-09](#open-09--旧-curseforge-key-继续有效编排方已接受风险) | 安全 / 风险接受 | **已接受风险** | 旧 Key 仍在公开历史与已发布二进制中，且 CurseForge 侧仍有效（平台无删除入口）。**编排方 2026-11-24 决定接受**，不再尝试吊销 | 仅在以下情况重新评估：配额异常消耗 / Key 被平台封禁 / 平台新增删除入口 / 用户规模显著增长 |
 | [OPEN-10](#open-10--gitee-发布镜像附件上传超时issue-3) | 发布基础设施 / 更新链 | **已销项（2026-12-10）** | CDN 发布链已在真实发版跑通：v1.0.13（run `48358442248`）与 v1.0.14（run `48359025027`）均上传成功、ETag=MD5 校验通过、Gitee `update.json` 写入成功；本地 `check-gitee-mirror.mjs --cdn-base … --full` 七项全绿（exit 0） | 见下方销项记录；遗留的对象名覆盖问题转入 [OPEN-12](#open-12--cdn-对象名固定桶根导致版本互相覆盖2026-12-10) |
 | [OPEN-11](#open-11--carlos-门禁缺已合并改动负对照支持2026-12-09) | 门禁工具 / Carlos | **已销项（2026-12-10）** | 真实已合并改动 live PASS：`baseRef` 路线①落地、回归 4/4、local 与 root 市场版复跑均 `verdict=PASS`；证据链见正文 OPEN-11 段 | 见下方销项记录 |
@@ -67,6 +68,16 @@
 ### 记录边界
 
 **这是「风险已接受」，不是「风险已消除」。** 引用时说「已知泄露、经评估接受」，不要写成「已修复」。
+
+## OPEN-13 · Mod 批量更新轮询自身失败后「全部更新」保持禁用（已知低危遗留）
+
+- **状态**：**未修（已知低危遗留、非阻断；2026-12-17 登记，captain 裁决不纳入本轮 v1.5.1，留待下一补丁处理）**。发现于 v1.5.1 独立复核（t5），不是本轮 5 条确认缺陷之一，**不得写成已修复**。
+- **类型 / 严重度**：已知低危遗留（交互状态残留）；verifier 评为 low 观察项，不属本轮确认缺陷分级（P0–P3），未计入已修计数。
+- **现象**：Mod 批量更新进行中（进入 `startBatch` 时 `#modUpdateAll.disabled = true`）时，若轮询 `SG.api.getBatchUpdate(inst.id, jobId)` **自身 reject**（如网络抖动 `Error('network down')`），状态栏显示「检查更新失败：network down」，但 `#modUpdateAll` 仍可见且保持 `disabled=true`；随后点 `#modCheckUpdates` 仍能查出候选（文案「全部更新（1）」、按钮可见），但按钮点不动、无法再次发起批量更新，只能关闭 Mod 抽屉重开。正常终态（`ok`/`cancelled`/`partial`）与 `startBatchUpdate` 抛错分支均能复位；缺陷仅在**轮询阶段的 catch**（`getBatchUpdate` resolve 为 running/cancelling 时保持 disabled 是防重复的预期行为）。
+- **根因定位**：`ui/js/mods-packs.js:243`（v1.5.1 集成树行号）——`poll()` 的 `catch (err) { setStatus(t('mod.updateCheckFailed') + (err.message || '')); }` 只写状态栏，未复位 `upd.all.disabled`（在 `:211` 置 true）；`:206` 的检查更新 catch 也不复位该按钮，因此重新检查出候选后按钮仍为 disabled。该路径在 v1.5.0 `main@5f987ca` 已存在（修前既有），不属 BUG-05 验收 1–5 的覆盖范围。
+- **证据**：`docs/handoff/v1.5.1-verification-2026-12-17.md` §6.1 OBS-01；复核者探针 `D:/Projects/_worktrees/pg-verify-v151-20261217-evidence/reviewer-probes.cjs` → 同目录 `reviewer-probes.log` 的 `OBS_poll_error_disabled`：`afterPollError={startCount:1,pollCount:1,hidden:false,disabled:true,status:"检查更新失败：network down"}`；`afterRecheck={hidden:false,disabled:true,text:"全部更新（1）",startCount:1}`。证据目录位于仓库外、按约定不入库。
+- **本轮不修原因**：独立复核判 low、非阻断（BUG-05 验收 1–5 已 PASS、5/5 确认缺陷通过）；本轮 DoD 与 D-2 范围仅 5 条确认缺陷（BUG-01/04/05/02/03），不夹带范围外修复；该路径为修前既有，不由本轮改动引入；captain 2026-12-17 裁决不纳入本轮，登记为下一补丁候选。
+- **建议处置（下一补丁）**：在 `poll()` 的 catch 中按终态/存活守卫复位 `upd.all.disabled = false`（或至少在 `upd.check.onclick` 显示候选前复位），并补可判别回归（`getBatchUpdate` reject → 再检查候选 → `#modUpdateAll.disabled === false` 且点击可重新打开决策层/再次 `startBatchUpdate`），同时保持 `running`/`cancelling` 期间 disabled 防重复。是否升为确认缺陷与排期由后续补丁任务决定。
 
 ## OPEN-10 · Gitee 发布镜像附件上传超时（issue #3）
 
