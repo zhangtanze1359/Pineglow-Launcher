@@ -406,7 +406,7 @@ S1-04、S1-02、S1-01 三条任务卡已完成并合入 `main`；本条只记录
 
 每份运行证据至少记录：**目标提交、工作目录、UTC+08 时间、环境和前置条件、实际命令、预期与实际结果、退出码、通过 / 失败 / 跳过数、原始日志路径**。脚本检查同时记录输入路径和参数来源；重复运行记录次数和并发度。
 
-现存 [docs/baseline.md](baseline.md) 绑定 `da6e925`。2026-12-17 在干净工作树复跑 `node scripts/gates.cjs --baseline` exit 0：C# 1940 条通过、跳过 0 条、前端 791 条、CSS 222 个 token、closure PASS、v15 6/6，与此前 `a48ac5b` 基线数字一致（其后两提交仅测试单行定位修复与 docs，记 HEAD 位移不改数字）；该基线结果不能证明其他提交通过。需要复跑全量时使用仓库既有命令：
+现存 [docs/baseline.md](baseline.md) 绑定 `3abc010`（v1.5.1 集成点：两次合并修复与文档订正后的提交；此后 `e754712` 仅改 `docs/baseline.md`，本次回写仅改 docs 与看板，均不动门槛敏感路径）。2026-12-17 在干净工作树 `D:/Projects/_worktrees/pg-integrate-v151-20261217` 跑 `node scripts/gates.cjs --baseline` exit 0：C# **1951** 条通过、0 失败、跳过 0 条，前端 **805** 条通过、0 失败、0 跳过，CSS 222 个 token，closure PASS，v15 6/6 PASS 0 FAIL（较旧基线 `5c5a228`：C# +11 为 BUG-04 新增 `SelectedInstanceConfigTests`，前端 +14 为 v1.5.1 新回归）；原始日志在仓库外 `D:/Projects/_worktrees/pg-integrate-v151-20261217-evidence/gates-baseline.log`。该基线结果不能证明其他提交通过。需要复跑全量时使用仓库既有命令：
 
 ```text
 node scripts/gates.cjs
