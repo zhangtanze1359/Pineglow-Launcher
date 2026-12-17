@@ -28,6 +28,14 @@ let modalGeneration = 0;
 let modalReturnFocus = null;
 let modalKeyHandler = null;
 let modalDecisionCleanup = null;
+/* BUG-01: nested decision cleanup stays in this closure; consumers register/unregister via these only. */
+function setDecisionCleanup(fn) {
+	if (modalDecisionCleanup && modalDecisionCleanup !== fn) { try { modalDecisionCleanup(); } catch (e) { /* ignore */ } }
+	modalDecisionCleanup = typeof fn === 'function' ? fn : null;
+}
+function clearDecisionCleanup(fn) {
+	if (modalDecisionCleanup === fn) modalDecisionCleanup = null;
+}
 
 /** 弹窗内可聚焦元素（过滤掉禁用/不可见/显式排除项）。 */
 function modalFocusable(host) {
@@ -108,6 +116,7 @@ function openModal(html) {
 	delete host.dataset.logViewer;
 	delete host.dataset.themeStudio;
 	delete host.dataset.inspector;
+	delete host.dataset.inspectorId;
 	host.hidden = false;
 	host.dataset.modalGeneration = String(myGen);
 	host.setAttribute('role', 'dialog');
@@ -133,6 +142,7 @@ function closeModal() {
 	delete host.dataset.logViewer;
 	delete host.dataset.themeStudio;
 	delete host.dataset.inspector;
+	delete host.dataset.inspectorId;
 	if (modalKeyHandler) { document.removeEventListener('keydown', modalKeyHandler, true); modalKeyHandler = null; }
 	host.removeAttribute('role');
 	host.removeAttribute('aria-modal');
@@ -245,5 +255,5 @@ function appConfirm(opts) {
 	});
 }
 
-SG.modalHub = { wire, openModal, closeModal, appConfirm, focusModalInitial, registerModalAborter, unregisterModalAborter, isCustomSyncConfirm, _modalAborters };
+SG.modalHub = { wire, openModal, closeModal, appConfirm, focusModalInitial, registerModalAborter, unregisterModalAborter, isCustomSyncConfirm, _modalAborters, setDecisionCleanup, clearDecisionCleanup };
 })(typeof window !== 'undefined' ? window : globalThis);

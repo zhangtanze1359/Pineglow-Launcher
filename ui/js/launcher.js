@@ -2031,7 +2031,7 @@ SG.launchLifecycle.wire({ t, esc, toast, openModal, closeModal, registerModalAbo
 /* P1-6：三个模块单向注入（位于全部 launcher 依赖定义之后、运行期调用之前）。 */
 SG.modalHub.wire({ closeMenuPanel, closePalette, esc, t });
 SG.diagnostics.wire({ t, esc, uiIcon, uiText, toast, openModal, closeModal, appConfirm, registerModalAborter, unregisterModalAborter, bindSettings, renderSettings, invalidate, extractApiErrorMessage, getInstanceLastExitCode, isSafeGraphicsFixPath, getState: () => STATE, getSelectedInstanceId: () => selectedInstanceId });
-SG.modsPacks.wire({ t, esc, uiIcon, uiText, toast, openModal, closeModal, focusModalInitial, invalidate, loadState, openRecoveryPanel, refreshInstanceSurfaces, syncInstTabCounts, getState: () => STATE, registerModalAborter, unregisterModalAborter, appConfirm, closeMenuPanel });
+SG.modsPacks.wire({ t, esc, uiIcon, uiText, toast, openModal, closeModal, focusModalInitial, invalidate, loadState, openRecoveryPanel, refreshInstanceSurfaces, syncInstTabCounts, getState: () => STATE, registerModalAborter, unregisterModalAborter, appConfirm, closeMenuPanel, setDecisionCleanup: SG.modalHub.setDecisionCleanup, clearDecisionCleanup: SG.modalHub.clearDecisionCleanup });
 
 /* M1-3：新闻子系统已拆至 js/news.js（SG.news）。本文件加载在其后，news.js
  * 加载期无法引用 IIFE 内部函数，故在任何渲染发生前把基础设施单向注入给它。

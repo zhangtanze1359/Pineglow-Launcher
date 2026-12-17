@@ -2,7 +2,7 @@
 'use strict';
 const SG = root.SG;
 if (!SG) return;
-let t, esc, uiIcon, uiText, toast, openModal, closeModal, focusModalInitial, invalidate, loadState, openRecoveryPanel, refreshInstanceSurfaces, syncInstTabCounts, getState, registerModalAborter, unregisterModalAborter, appConfirm, closeMenuPanel;
+let t, esc, uiIcon, uiText, toast, openModal, closeModal, focusModalInitial, invalidate, loadState, openRecoveryPanel, refreshInstanceSurfaces, syncInstTabCounts, getState, registerModalAborter, unregisterModalAborter, appConfirm, closeMenuPanel, setDecisionCleanup, clearDecisionCleanup;
 function wire(deps) {
 	t = deps.t; esc = deps.esc; uiIcon = deps.uiIcon; uiText = deps.uiText; toast = deps.toast;
 	openModal = deps.openModal; closeModal = deps.closeModal; focusModalInitial = deps.focusModalInitial;
@@ -10,6 +10,7 @@ function wire(deps) {
 	refreshInstanceSurfaces = deps.refreshInstanceSurfaces; syncInstTabCounts = deps.syncInstTabCounts;
 	getState = deps.getState; registerModalAborter = deps.registerModalAborter; unregisterModalAborter = deps.unregisterModalAborter;
 	appConfirm = deps.appConfirm; closeMenuPanel = deps.closeMenuPanel;
+	setDecisionCleanup = deps.setDecisionCleanup; clearDecisionCleanup = deps.clearDecisionCleanup;
 }
 
 /* 安装/更换加载器：创建时失败、或旧配置想从 Vanilla 升到 Fabric/Forge 时用。 */
@@ -232,6 +233,7 @@ async function openModManager(inst, options) {
          }
          upd.all.hidden = true;
          upd.cancel.hidden = true;
+         upd.all.disabled = false;
          if (snap.state === 'ok') setStatus(t('mod.updateDone', { n: applied }));
          else if (snap.state === 'cancelled') setStatus(t('mod.updateCancelled', { n: applied }));
          else setStatus(t('mod.updatePartial', { file: snap.failedFile || '—' }));
@@ -282,12 +284,13 @@ async function openModManager(inst, options) {
      decisionClosed = true;
      if (typeof document.removeEventListener === 'function') document.removeEventListener('keydown', onDecisionKey, true);
      overlay.remove();
-     if (modalDecisionCleanup === closeDecision) modalDecisionCleanup = null;
+     clearDecisionCleanup(closeDecision);
      if (returnFocus && document.contains(returnFocus) && typeof returnFocus.focus === 'function') {
        try { returnFocus.focus(); } catch (e) { /* ignore */ }
      }
    };
-   modalDecisionCleanup = closeDecision;
+   setDecisionCleanup(closeDecision);
+   overlay.onclick = e => { if (e && e.target === overlay) closeDecision(); };
    if (typeof document.addEventListener === 'function') document.addEventListener('keydown', onDecisionKey, true);
    overlay.querySelector('#mudCancel').onclick = closeDecision;
    overlay.querySelector('#mudOk').onclick = () => {
