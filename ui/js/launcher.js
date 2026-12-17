@@ -121,7 +121,7 @@ function faceThumb(scale, skin) { return SG.skinVisuals.faceThumb(scale, skin); 
    已拆至 js/news.js（SG.news）；launcher 经 SG.news 调用，
    toast/modal/goTo/currentView 在启动时经 SG.news.__wire 单向注入（见文件尾）。 */
 
-/* P1-6 第二阶段：onboarding/home/installations 渲染与通用 UI 纯函数已拆至 js/views-render.js（SG.viewsRender）。 */
+/* P1-6 第二阶段：onboarding/home/installations 渲染与通用 UI 纯函数已拆至 js/views-launch.js（SG.viewsRender，三命名空间同文件）。 */
 const { refreshHomeStats, isUsablePlayerName, openAccountSwitcherSafe, loaderDisplayName, renderOnboarding, loadLatestRelease, openTakeoverDialog, startOnboardingInstall, renderHome, uiText, uiPlayTime, uiIcon, uiSearch, bindListSearch, instWorkspaceLoadingHtml, instWeekStats, instNewsHtml, instLibraryHtml, renderInstallations, navigationCounts, getOnboardingLatest } = SG.viewsRender;
 
 async function renderSkins() { return SG.skins.render(); }
@@ -512,7 +512,7 @@ function bindContentInstalls(el) { return SG.content.bindContentInstalls(el); }
 function bindContentIcons(el) { return SG.content.bindContentIcons(el); }
 function searchContentOptions() { return SG.content.searchContentOptions(); }
 
-/* P1-6 第二阶段：存档/服务器视图渲染与绑定已拆至 js/worlds-servers.js（SG.worldsServers）。 */
+/* P1-6 第二阶段：存档/服务器视图渲染与绑定已拆至 js/views-launch.js（SG.worldsServers，与 SG.viewsRender/SG.launchLifecycle 同文件）。 */
 const { collectionErrorHtml, bindCollectionRetry, renderWorlds, renderSaveRecoveryList, instanceIdForWorlds, bindWorlds, openWorldActions, renderBackupList, serverCardHtml, renderServers, bindServers } = SG.worldsServers;
 
 /* ================================================================
@@ -767,7 +767,7 @@ async function refreshInstanceSurfaces() {
 	}
 }
 
-/* P1-6 第二阶段：启动/Play/退出监视/自动备份生命周期已拆至 js/launch-lifecycle.js（SG.launchLifecycle）。 */
+/* P1-6 第二阶段：启动/Play/退出监视/自动备份生命周期已拆至 js/views-launch.js（SG.launchLifecycle，与 SG.viewsRender/SG.worldsServers 同文件）。 */
 const { normPrelaunchIssues, openInstanceSettings, openLogViewer, openThemeStudio, openScreenshots, isSafeGraphicsFixPath, extractApiErrorMessage, prelaunchFixButtonLabel, runPrelaunchAction, doLaunch, doStopGame, doLaunchInternal, armAutoBackupNotice, refreshPlayButton, planGameExitNotices, pumpExitNotices, getInstanceLastExitCode, handleGameExitStatus, cancelExitAutoBackup, gameExitNoticeText, stopGameExitWatch, gameExitTick, setLaunchExitHorizon, startGameExitWatch, getGameRunningPid, getLaunchInFlight, finishExitNotice, getExitNoticeQueue, getExitWatchActive, getExitWatchBaseline, setExitWatchBaseline } = SG.launchLifecycle;
 
 /* ---------------- Play 页 ---------------- */
