@@ -14,6 +14,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const { liveLauncher } = require('./helpers/live-launcher.cjs');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const JS_DIR = path.join(ROOT, 'ui', 'js');
@@ -94,4 +95,33 @@ test('P16-2-4: launcher.js 与 views-launch.js 纯 LF', () => {
 	for (const file of ['ui/js/launcher.js', 'ui/js/views-launch.js']) {
 		assert.ok(pureLf(file), `${file} 不得含 CR/CRLF（须纯 LF；未提交 CRLF 或 HEAD blob 含 CR 均判红）`);
 	}
+});
+
+test('P16-2-5: SG.__test__.getOnboardingLatest() 可调用，返回 onboardingLatest 的浅拷贝（BUG-02 回归）', async () => {
+	const app = liveLauncher();
+	const first = app.T.getOnboardingLatest();
+	assert.equal(typeof first, 'object', '测试钩子必须返回对象而不是抛 ReferenceError');
+	assert.deepEqual(
+		{ status: first.status, version: first.version, installed: first.installed, error: first.error },
+		{ status: 'idle', version: '', installed: false, error: '' },
+		'初始快照应包含 status/version/installed/error 四键',
+	);
+	// 修改返回值不得污染 views-launch.js 闭包内的源对象（原意是浅拷贝）
+	first.status = 'ready'; first.version = '9.9.9'; first.installed = true; first.error = 'boom';
+	const second = app.T.getOnboardingLatest();
+	assert.notEqual(first, second, '每次调用应返回新对象');
+	assert.deepEqual(
+		{ status: second.status, version: second.version, installed: second.installed, error: second.error },
+		{ status: 'idle', version: '', installed: false, error: '' },
+		'返回必须是浅拷贝，而不是源对象引用',
+	);
+	// 钩子读的应是 views-launch 的实时状态（与生产路径 getOnboardingLatest().status 同源）
+	app.ctx.SG.api.getRemoteVersions = async () => [{ id: '1.21.4', type: 'release', installed: false }];
+	await app.T.loadLatestRelease(true);
+	const third = app.T.getOnboardingLatest();
+	assert.equal(third.status, 'ready', '加载最新版后钩子应反映 ready');
+	assert.equal(third.version, '1.21.4');
+	assert.equal(third.installed, false);
+	third.version = 'mutated';
+	assert.equal(app.T.getOnboardingLatest().version, '1.21.4', '修改快照不得影响下一次读取');
 });

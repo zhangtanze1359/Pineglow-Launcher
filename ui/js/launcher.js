@@ -55,6 +55,8 @@ let selectedInstanceId = null;
 let stateLoadFailedLast = null;
 let stateLoadPromise = null;
 let stateLoadSeq = 0;
+let selectionPersistTarget = null;
+let selectionPersistBusy = false;
 
 async function loadState(force) {
 	if (STATE && !force) return STATE;
@@ -724,9 +726,35 @@ SG.openPalette = openPalette;
 SG.closePalette = closePalette;
 SG.openInspector = openInspector;
 SG.getSelectedInstanceId = () => selectedInstanceId;
+/* IA-05 (v1.5.1): persist selection in the background; the local switch never waits and failures only toast. */
+function persistSelectedInstance(id) {
+	if (!id || !(SG.api && typeof SG.api.updateConfig === 'function')) return;
+	selectionPersistTarget = id;
+	if (selectionPersistBusy) return;
+	selectionPersistBusy = true;
+	/* Serialized latest-wins: newer targets override older ones; a response never triggers another switch. */
+	void (async () => {
+		try {
+			while (selectionPersistTarget) {
+				const target = selectionPersistTarget;
+				selectionPersistTarget = null;
+				if (STATE && STATE.config && STATE.config.selectedInstanceId === target) continue;
+				try {
+					await SG.api.updateConfig({ selectedInstanceId: target });
+					if (STATE && STATE.config) STATE.config.selectedInstanceId = target;
+				} catch (err) {
+					if (!selectionPersistTarget) toast(t('inst.selectPersistFailed') + ((err && err.message) || ''));
+				}
+			}
+		} finally {
+			selectionPersistBusy = false;
+		}
+	})().catch(() => {});
+}
 SG.selectInstance = async function (id) {
 	if (!id) return;
 	selectedInstanceId = id;
+	persistSelectedInstance(id);
 	invalidate('installations');
 	await goTo('installations');
 	syncSidebarInstances();
@@ -792,7 +820,7 @@ function bindHome(el) {
 	const newsMore = el.querySelector('#newsMore');
 	if (newsMore) newsMore.addEventListener('click', () => goTo('news'));
 	const selEl = el.querySelector('#pfVersionSelect');
-	if (selEl) selEl.addEventListener('change', async () => { selectedInstanceId = selEl.value; invalidate('installations'); await goTo('installations'); syncSidebarInstances(); });
+	if (selEl) selEl.addEventListener('change', async () => { await SG.selectInstance(selEl.value); });
 	el.querySelector('#btnHomeInstances')?.addEventListener('click', e => {
 		if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
 		const inst = (STATE.instances || []).find(i => i.id === selectedInstanceId);
@@ -1095,6 +1123,7 @@ function openInspector(instanceOrId) {
 	host.querySelector('.modal')?.classList.add('pg-inspector');
 	host.dataset.drawer = 'true';
 	host.dataset.inspector = 'true';
+	host.dataset.inspectorId = inst.id;
 	host.setAttribute('aria-label', t('inspector.title'));
 	host.querySelector('#inspectorClose')?.addEventListener('click', closeModal);
 	host.querySelector('#inspectorDelete')?.addEventListener('click', () => { void runInstanceAction('delete', inst, null); });
@@ -1102,10 +1131,15 @@ function openInspector(instanceOrId) {
 	host.querySelector('#inspectorViewMods')?.addEventListener('click', () => { closeModal(); void runInstanceAction('mods', inst, null); });
 	host.querySelectorAll('[data-inspector-action]').forEach(btn => btn.addEventListener('click', () => { const actionId = btn.dataset.inspectorAction; closeModal(); void runInstanceAction(actionId, inst, null); }));
 	if (SG.api && typeof SG.api.getModUpdates === 'function') {
+		const generation = host.dataset.modalGeneration;
 		SG.api.getModUpdates(inst.id).then(data => {
-			const n = (data && data.candidates || []).length;
-			const alert = host.querySelector('#inspectorUpdateAlert');
-			if (alert && n > 0) { const txt = host.querySelector('#inspectorUpdateText'); if (txt) txt.textContent = `${t('inspector.updates')} (${n})`; alert.hidden = false; }
+			/* BUG-03: only the same modal generation + same inspector instance may write the alert. */
+			if (host.hidden || host.dataset.inspector !== 'true' || host.dataset.modalGeneration !== generation || host.dataset.inspectorId !== inst.id) return;
+			const n = (data && Array.isArray(data.candidates)) ? data.candidates.length : 0;
+			const alert = host.querySelector('#inspectorUpdateAlert'), txt = host.querySelector('#inspectorUpdateText');
+			if (!alert) return;
+			if (txt) txt.textContent = n > 0 ? `${t('inspector.updates')} (${n})` : '';
+			alert.hidden = n === 0;
 		}).catch(() => {});
 	}
 	return host;
@@ -1548,6 +1582,7 @@ await loadState(true);
 			const id = card.dataset.inst;
 			if (!id || id === selectedInstanceId) return;
 			selectedInstanceId = id;
+			persistSelectedInstance(id);
 			await refreshInstanceSurfaces();
 		});
 	});
@@ -2031,7 +2066,7 @@ SG.launchLifecycle.wire({ t, esc, toast, openModal, closeModal, registerModalAbo
 /* P1-6：三个模块单向注入（位于全部 launcher 依赖定义之后、运行期调用之前）。 */
 SG.modalHub.wire({ closeMenuPanel, closePalette, esc, t });
 SG.diagnostics.wire({ t, esc, uiIcon, uiText, toast, openModal, closeModal, appConfirm, registerModalAborter, unregisterModalAborter, bindSettings, renderSettings, invalidate, extractApiErrorMessage, getInstanceLastExitCode, isSafeGraphicsFixPath, getState: () => STATE, getSelectedInstanceId: () => selectedInstanceId });
-SG.modsPacks.wire({ t, esc, uiIcon, uiText, toast, openModal, closeModal, focusModalInitial, invalidate, loadState, openRecoveryPanel, refreshInstanceSurfaces, syncInstTabCounts, getState: () => STATE, registerModalAborter, unregisterModalAborter, appConfirm, closeMenuPanel });
+SG.modsPacks.wire({ t, esc, uiIcon, uiText, toast, openModal, closeModal, focusModalInitial, invalidate, loadState, openRecoveryPanel, refreshInstanceSurfaces, syncInstTabCounts, getState: () => STATE, registerModalAborter, unregisterModalAborter, appConfirm, closeMenuPanel, setDecisionCleanup: SG.modalHub.setDecisionCleanup, clearDecisionCleanup: SG.modalHub.clearDecisionCleanup });
 
 /* M1-3：新闻子系统已拆至 js/news.js（SG.news）。本文件加载在其后，news.js
  * 加载期无法引用 IIFE 内部函数，故在任何渲染发生前把基础设施单向注入给它。
@@ -2056,20 +2091,14 @@ SG.downloads.__wire({
 	refreshState: () => loadState(true),
 	getSelectedInstanceId: () => selectedInstanceId,
 	getState: () => STATE,
-	selectInstance: id => { if (id) { selectedInstanceId = id; invalidate('home'); invalidate('installations'); syncSidebarInstances(); } },
+	selectInstance: id => { if (id) { selectedInstanceId = id; persistSelectedInstance(id); invalidate('home'); invalidate('installations'); syncSidebarInstances(); } },
 	confirm: (msg) => (typeof confirm === 'function' ? confirm(msg) : true),
 	confirmAction: (opts) => appConfirm(opts),
 });
 
 if (SG.playtime && typeof SG.playtime.__wire === 'function') SG.playtime.__wire({
 	goTo,
-	selectInstance: async id => {
-		if (!id) return;
-		selectedInstanceId = id;
-		invalidate('installations');
-		await goTo('installations');
-		syncSidebarInstances();
-	},
+	selectInstance: async id => { if (id) await SG.selectInstance(id); },
 });
 
 /* M1-3 第三步后段：皮肤视图已拆至 js/skins.js（SG.skins）。同样的单向注入。
@@ -2287,7 +2316,7 @@ SG.__test__ = {
 	startOnboardingInstall,
 	isUsablePlayerName,
 	loaderDisplayName,
-	getOnboardingLatest() { return { ...onboardingLatest }; },
+	getOnboardingLatest() { return { ...SG.viewsRender.getOnboardingLatest() }; },
 	bindNews: (...a) => SG.news.bind(...a),
 	resetNews() { SG.news.resetNews(); },
 	getNewsMeta() { return SG.news.getNewsMeta(); },

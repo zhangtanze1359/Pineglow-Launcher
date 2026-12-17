@@ -204,3 +204,83 @@ test('T12-6: 菜单/面板专注现有动作；Esc 只关最上层（面板）�
 	assert.equal(app.T.isPaletteOpen(), false);
 	assert.equal(app.T.getSelectedInstanceId(), 'a', '最近实例 Enter 必须切换选中实例');
 });
+
+test('T12-7: 实例速览的 Mod 更新提示按 modal generation + 实例校验（BUG-03：迟到响应不污染新速览，0 条清除）', async () => {
+	const app = liveLauncher();
+	await app.go('home');
+	// 等工作台实例卡的后台 Mod 角标刷新先跑完（它复用同一个 getModUpdates），避免它的延迟调用混进本用例的受控队列。
+	await app.flush(); await new Promise(r => setTimeout(r, 20)); await app.flush();
+	const t = app.ctx.SG.t;
+	const pending = [];
+	app.ctx.SG.api.getModUpdates = (id) => new Promise((resolve, reject) => { pending.push({ id, resolve, reject }); });
+
+	// 实例 A 的两次慢请求：打开 A → 关闭 → 再打开 A → 关闭
+	app.T.openInspector('a');
+	assert.equal(pending.length, 1); assert.equal(pending[0].id, 'a');
+	app.T.closeModal();
+	app.T.openInspector('a');
+	assert.equal(pending.length, 2); assert.equal(pending[1].id, 'a');
+	app.T.closeModal();
+
+	// 打开 B 的速览（此刻唯一可见的速览）
+	const hostB = app.T.openInspector('b');
+	assert.equal(pending.length, 3); assert.equal(pending[2].id, 'b');
+	const alertB = hostB.querySelector('#inspectorUpdateAlert');
+	const textB = hostB.querySelector('#inspectorUpdateText');
+	assert.ok(alertB && textB, 'B 速览应渲染更新提示节点');
+	// VM 夹具的 innerHTML 解析不把 hidden 属性写回 .hidden；这里显式还原真实浏览器初始态（hidden=true、空文本）。
+	alertB.hidden = true; textB.textContent = '';
+
+	// A 的第一次迟到响应（3 条）不得写入 B
+	pending[0].resolve({ candidates: [{}, {}, {}] });
+	await app.flush();
+	assert.equal(alertB.hidden, true, 'A 的迟到响应不得把 B 的更新提示显示出来');
+	assert.equal(textB.textContent, '', 'A 的迟到响应不得写入 B 的提示文本');
+
+	// A 的第二次迟到响应（5 条）同样不得覆盖 B
+	pending[1].resolve({ candidates: [{}, {}, {}, {}, {}] });
+	await app.flush();
+	assert.equal(alertB.hidden, true, 'A 的第二次迟到响应仍不得显示在 B 上');
+	assert.equal(textB.textContent, '', 'B 的提示文本仍为空');
+
+	// B 自己的响应（2 条）到达：正常显示 B 的更新数
+	pending[2].resolve({ candidates: [{}, {}] });
+	await app.flush();
+	assert.equal(alertB.hidden, false, 'B 自己的响应应显示更新提示');
+	assert.equal(textB.textContent, `${t('inspector.updates')} (2)`, 'B 应显示自己的更新数 2');
+
+	// 关闭 B 之后再打开的速览立刻关闭：关闭后的迟到响应不抛异常、不写任何节点
+	app.T.closeModal();
+	const hostClosed = app.T.openInspector('a');
+	assert.equal(pending.length, 4);
+	const alertClosed = hostClosed.querySelector('#inspectorUpdateAlert');
+	const textClosed = hostClosed.querySelector('#inspectorUpdateText');
+	alertClosed.hidden = true; textClosed.textContent = '';
+	app.T.closeModal();
+	pending[3].resolve({ candidates: [{}, {}, {}, {}] });
+	await app.flush();
+	assert.equal(textClosed.textContent, '', '关闭后的迟到响应不得写入任何节点');
+	assert.equal(alertClosed.hidden, true, '关闭后的迟到响应不得把提示显示出来');
+
+	// 0 条候选：必须 hidden=true 且清空文本（即使此前残留了旧提示）
+	const hostZero = app.T.openInspector('b');
+	assert.equal(pending.length, 5); assert.equal(pending[4].id, 'b');
+	const alertZero = hostZero.querySelector('#inspectorUpdateAlert');
+	const textZero = hostZero.querySelector('#inspectorUpdateText');
+	alertZero.hidden = false; textZero.textContent = 'stale alert';
+	pending[4].resolve({ candidates: [] });
+	await app.flush();
+	assert.equal(alertZero.hidden, true, '0 条候选必须隐藏更新提示');
+	assert.equal(textZero.textContent, '', '0 条候选必须清空提示文本');
+
+	// 正常路径（无竞态、即时返回）：A 显示 A 的数量；B 0 条不显示
+	app.ctx.SG.api.getModUpdates = async (id) => ({ candidates: id === 'a' ? [{}, {}, {}] : [] });
+	const hostFast = app.T.openInspector('a');
+	await app.flush();
+	assert.equal(hostFast.querySelector('#inspectorUpdateAlert').hidden, false, '正常路径应显示 A 的更新提示');
+	assert.equal(hostFast.querySelector('#inspectorUpdateText').textContent, `${t('inspector.updates')} (3)`, '正常路径应显示 A 的更新数 3');
+	const hostFastB = app.T.openInspector('b');
+	await app.flush();
+	assert.equal(hostFastB.querySelector('#inspectorUpdateAlert').hidden, true, '无更新时不得显示提示');
+	assert.equal(hostFastB.querySelector('#inspectorUpdateText').textContent, '', '无更新时提示文本为空');
+});
