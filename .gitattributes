@@ -11,3 +11,8 @@ dev/PineglowLauncher.Tests/TestAssets/Diagnostics/diagnostic-cases.json text eol
 # shell 脚本必须保持 LF，否则 hook 在 Windows 上会 "bad interpreter"
 .githooks/** text eol=lf
 scripts/*.sh text eol=lf
+
+# v1.5.2 motion: keep ui/** byte-stable as LF so v15 entry budgets do not drift with core.autocrlf.
+ui/** text eol=lf
+# ...but binary images under ui/ must stay untouched: ui/** text would otherwise rewrite 0x0D0A inside PNGs.
+ui/**/*.png binary
