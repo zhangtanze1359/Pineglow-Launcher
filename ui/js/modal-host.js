@@ -138,7 +138,7 @@ function closeModal() {
 		modalDecisionCleanup = null;
 	}
 	host.classList.remove('show');
-	delete host.dataset.drawer;
+	/* v1.5.2 motion: keep data-drawer during the 120ms exit animation; cleared in the cleanup timer (or by openModal). */
 	delete host.dataset.logViewer;
 	delete host.dataset.themeStudio;
 	delete host.dataset.inspector;
@@ -162,6 +162,7 @@ function closeModal() {
 	modalCleanupTimer = setTimeout(() => {
 		const curGen = parseInt(host.dataset.modalGeneration || '0', 10);
 		if (curGen === myGen) {
+			delete host.dataset.drawer;
 			host.hidden = true;
 			host.innerHTML = '';
 			host.onclick = null;

@@ -1076,7 +1076,8 @@ function closePalette(restore = true) {
 		layer.removeEventListener('keydown', onPaletteKeydown);
 		layer.removeEventListener('click', onPaletteLayerClick);
 	}
-	if (root) root.classList.remove('pg-palette');
+	/* v1.5.2 motion: keep .pg-palette on the root while closing so the panel keeps its styled box and
+	   runs its own opacity/translateY exit (removing the class here collapsed it to unstyled content). */
 	const finish = () => { if (paletteOpen) return; if (layer) layer.hidden = true; if (root) root.innerHTML = ''; };
 	if (typeof setTimeout === 'function') {
 		if (paletteHideTimer) clearTimeout(paletteHideTimer);
