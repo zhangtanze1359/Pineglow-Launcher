@@ -5177,6 +5177,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
   border-left: 3px solid var(--accent);
   border-radius: var(--radius);
   box-shadow: var(--shadow-lg);
+  transition: opacity var(--dur-base) var(--ease-out-soft), transform var(--dur-base) var(--ease-out-soft);
 }
 
 .log,
@@ -5265,6 +5266,8 @@ input[type="range"]::-webkit-slider-thumb:hover {
     animation: none !important;
     transition: none !important;
   }
+  /* v1.5.2: reduced motion also drops the instantaneous press-scale (07 A4); colour/hover states stay. */
+  button:active:not(:disabled) { transform: none !important; }
 }
 
 .pg-island::before,
@@ -6263,3 +6266,45 @@ html[lang="en"] .title-bar .nav-pills .nav-ico,html[lang="en"] .title-bar .nav-p
 .new-home>*{contain:layout style;}
 .sidebar-boot-pending .sidebar{content-visibility:hidden;}
 .pg-top-menu{position:fixed;z-index:var(--z-menu);min-width:216px;padding:6px;display:flex;flex-direction:column;gap:2px;background:var(--overlay);border:1px solid var(--hair-2);border-radius:var(--radius);box-shadow:var(--shadow-2);}.pg-top-menu-item{display:flex;align-items:center;gap:9px;width:100%;height:34px;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--fg-2);font-size:12px;font-weight:600;text-align:left;white-space:nowrap;}.pg-top-menu-item:hover,.pg-top-menu-item:focus-visible{background:var(--surface-hover);color:var(--fg);}.pg-top-menu-item svg{width:14px;height:14px;flex:none;}.pg-top-menu-item .kbd{margin-left:auto;}.mem-bar{height:4px;border-radius:var(--r-pill);background:var(--input);overflow:hidden;}.mem-bar i{display:block;width:42%;height:100%;border-radius:var(--r-pill);background:linear-gradient(90deg,var(--accent-deep),var(--accent));}
+
+/* ===== v1.5.2 motion layer (tokens reused: --dur-fast/base/slow, --ease-out-soft; compositor-friendly props only) ===== */
+@keyframes pg-scrim-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes pg-pop-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+/* M-03 nested confirmation / decision layers (appConfirm inside a modal or drawer; Mod bulk-update decisions) */
+.mod-decision-overlay {
+  animation: pg-scrim-in var(--dur-fast) var(--ease-out-soft) both;
+}
+.mod-decision-overlay .modal.mod-decision-card {
+  animation: pg-pop-in var(--dur-base) var(--ease-out-soft) both;
+}
+/* M-02 right-side drawers: shared 200ms enter / 120ms exit; centered modals keep the legacy translateY fade */
+@keyframes pg-drawer-in {
+  from { transform: translateX(24px); }
+  to { transform: translateX(0); }
+}
+@keyframes pg-drawer-out {
+  from { transform: translateX(0); }
+  to { transform: translateX(24px); }
+}
+#modalHost[data-drawer="true"] {
+  transition: opacity var(--dur-fast) var(--ease-out-soft);
+}
+#modalHost[data-drawer="true"].show {
+  transition-duration: var(--dur-base);
+}
+#modalHost[data-drawer="true"] > .modal {
+  animation: pg-drawer-out var(--dur-fast) var(--ease-out-soft) both;
+}
+#modalHost[data-drawer="true"].show > .modal {
+  animation: pg-drawer-in var(--dur-base) var(--ease-out-soft) both;
+}
+/* M-01 command palette exit: root keeps .pg-palette; fade the panel on the same 120ms beat as its scrim */
+.pg-palette-layer:not(.show) .pg-palette {
+  transition-duration: var(--dur-fast);
+}
