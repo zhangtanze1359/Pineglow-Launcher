@@ -6298,7 +6298,7 @@ html[lang="en"] .title-bar .nav-pills .nav-ico,html[lang="en"] .title-bar .nav-p
 
 /* N-02 cold-start boot skeleton: pseudo-element only (zero DOM / zero skeletonNodes); removed as soon as the view renders */
 @keyframes pg-boot-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-#view-installations:empty::before {
+.view:empty::before {
   content: "";
   display: block;
   height: 420px;

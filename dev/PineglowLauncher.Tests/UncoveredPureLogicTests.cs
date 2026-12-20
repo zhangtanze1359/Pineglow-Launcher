@@ -25,6 +25,7 @@ namespace Pineglow.Launcher.Tests;
 ///
 /// 这些类都是纯函数、零 IO、零网络，可以完全确定性地断言——所以"没测"没有正当理由。
 /// </summary>
+[Collection("LocalApiService")]
 public class UncoveredPureLogicTests
 {
 	/* ===================== VersionFilter ===================== */
