@@ -27,7 +27,8 @@
     <!-- 2026-12-15：v1.4.0 功能补齐版。Cleanroom/Legacy Fabric、.mrpack 导出、截图管理器、强制结束与退出转储、备份轮换、亮暗成对主题与 .pgtheme、下载页革新、自动内存优化；详见 release-notes/v1.4.0.md。 -->
     <!-- 2026-12-17：v1.5.0 UI/UX 革新版。以「林间夜光」设计系统重做应用外壳与七个一级视图，新增命令面板、实例速览、统一确认弹窗，主题 token 扩至 222 个；详见 release-notes/v1.5.0.md。 -->
     <!-- 2026-12-17：v1.5.1 缺陷修复版。修复 Mod 批量更新决策层卡死、批量更新完成后「全部更新」按钮不可再点、选中实例不持久化、速览更新提示跨实例污染与 onboarding 测试钩子引用错误；详见 release-notes/v1.5.1.md。 -->
-    <Version>1.5.1</Version>
+    <!-- 2026-12-20：v1.5.2 动效补全版。补齐 v1.5.0 界面革新遗留的动效：命令面板关闭、右侧抽屉方向性、嵌套确认层进出场、灵动岛展开/收起过渡、冷启骨架、导航滑块/视图退场/萤火/列表 stagger/卡片倾斜/指针光晕/轻提示音等；详见 release-notes/v1.5.2.md。 -->
+    <Version>1.5.2</Version>
     <!-- 保留现有可空注解并消除 CS8632；逐模块启用流分析。 -->
     <Nullable>annotations</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
