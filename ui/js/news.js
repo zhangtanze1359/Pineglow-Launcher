@@ -402,7 +402,7 @@ function refreshNewsSectionInView(viewName) {
 
 function newsFullCardHtml(n, idx) {
 	return `
-	<article class="news-full-card" data-idx="${idx}" data-link-ok="${n.linkOk ? '1' : '0'}" data-news-title="${esc(n.title)}"${(n.linkOk && n.linkId) ? ` data-link-id="${esc(n.linkId)}"` : ''}>
+	<article class="news-full-card" data-idx="${idx}" data-link-ok="${n.linkOk ? '1' : '0'}" data-news-title="${esc(n.title)}"${(n.linkOk && n.linkId) ? ` data-link-id="${esc(n.linkId)}"` : ''} style="--i:${Number(idx) || 0}">
 		${newsArtInner(n, 'news-full-art', idx)}
 		<div class="news-full-body">
 			<div class="news-meta-row"><span class="news-cat">${esc(n.category || '')}</span><span class="news-date">${esc(fmtDate(n.date))}</span></div>

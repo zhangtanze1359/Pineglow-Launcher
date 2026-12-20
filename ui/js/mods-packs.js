@@ -283,6 +283,7 @@ async function openModManager(inst, options) {
      if (decisionClosed) return;
      decisionClosed = true;
      if (typeof document.removeEventListener === 'function') document.removeEventListener('keydown', onDecisionKey, true);
+     if (SG.modalHub && typeof SG.modalHub.exitGhost === 'function') SG.modalHub.exitGhost(overlay);
      overlay.remove();
      clearDecisionCleanup(closeDecision);
      if (returnFocus && document.contains(returnFocus) && typeof returnFocus.focus === 'function') {
