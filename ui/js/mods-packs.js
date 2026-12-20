@@ -202,6 +202,7 @@ async function openModManager(inst, options) {
        setStatus(t('mod.updatesFound', { n: upd.candidates.length }));
      }
      upd.all.textContent = t('mod.updateAll', { n: upd.candidates.length });
+     upd.all.disabled = false;
      upd.all.hidden = false;
    } catch (err) { setStatus(t('mod.updateCheckFailed') + (err.message || '')); }
    finally { upd.check.disabled = false; }
@@ -240,7 +241,7 @@ async function openModManager(inst, options) {
          if (applied > 0) upd.undo.hidden = false;
          await load();
          setTimeout(() => { if (alive()) load(); }, 600);
-       } catch (err) { setStatus(t('mod.updateCheckFailed') + (err.message || '')); }
+       } catch (err) { setStatus(t('mod.updateCheckFailed') + (err.message || '')); upd.all.disabled = false; }
      };
      upd.pollFn = poll;
      await poll();

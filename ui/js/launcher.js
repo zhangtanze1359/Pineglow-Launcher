@@ -673,25 +673,24 @@ function appendViewGhost(src) {
 }
 
 function wirePointerEffects() {
-	if (typeof window === 'undefined' || typeof window.addEventListener !== 'function' || prefersReducedMotion()) return;
+	if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+	let reduced = prefersReducedMotion();
+	try { const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null; if (mq && typeof mq.addEventListener === 'function') mq.addEventListener('change', ev => { reduced = !!(ev && ev.matches); if (reduced && document.body && document.body.classList) document.body.classList.remove('pg-glow-on'); }); } catch (e) { /* optional */ }
 	let pending = 0, lastX = 0, lastY = 0;
 	window.addEventListener('pointermove', e => {
-		if (!e || typeof e.clientX !== 'number') return;
+		if (reduced || !e || typeof e.clientX !== 'number') return;
 		lastX = e.clientX; lastY = e.clientY;
 		const target = e.target;
 		const card = target && typeof target.closest === 'function' ? target.closest('.inst-card') : null;
 		if (card && typeof card.getBoundingClientRect === 'function') {
 			const r = card.getBoundingClientRect();
-			if (r && r.width && r.height) {
-				card.style.setProperty('--tilt-y', (((e.clientX - r.left) / r.width - 0.5) * 6).toFixed(2) + 'deg');
-				card.style.setProperty('--tilt-x', (-((e.clientY - r.top) / r.height - 0.5) * 6).toFixed(2) + 'deg');
-			}
+			if (r && r.width && r.height) { card.style.setProperty('--tilt-y', (((e.clientX - r.left) / r.width - 0.5) * 6).toFixed(2) + 'deg'); card.style.setProperty('--tilt-x', (-((e.clientY - r.top) / r.height - 0.5) * 6).toFixed(2) + 'deg'); }
 		}
 		if (!pending) pending = setTimeout(() => {
 			pending = 0;
 			const de = document.documentElement;
 			if (de && de.style) { de.style.setProperty('--pg-glow-x', lastX + 'px'); de.style.setProperty('--pg-glow-y', lastY + 'px'); }
-			if (document.body && document.body.classList) document.body.classList.add('pg-glow-on');
+			if (!reduced && document.body && document.body.classList) document.body.classList.add('pg-glow-on');
 		}, 40);
 	}, { passive: true });
 	window.addEventListener('pointerout', e => {
@@ -705,14 +704,12 @@ function wireUiSound() {
 	if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
 	let ctx = null;
 	const play = () => {
-		try {
+		try { if (prefersReducedMotion()) return;
 			if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ctx = new AC(); }
 			if (ctx.state === 'suspended' && typeof ctx.resume === 'function') ctx.resume();
 			const o = ctx.createOscillator(), g = ctx.createGain();
 			o.type = 'sine'; o.frequency.value = 660;
-			g.gain.setValueAtTime(0.0001, ctx.currentTime);
-			g.gain.exponentialRampToValueAtTime(0.02, ctx.currentTime + 0.008);
-			g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.06);
+			g.gain.setValueAtTime(0.0001, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.02, ctx.currentTime + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.06);
 			o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.07);
 		} catch (e) { /* sound is optional */ }
 	};
@@ -1985,10 +1982,7 @@ async function init() {
 	/* W-05：无 hash / #home / 未知 hash 一律落默认工作台 installations。 */
 	const targetNav = resolveView(startNav) || DEFAULT_VIEW;
 	/* N-02：冷启在主题恢复/状态读取 await 前先露出空视图，由 CSS :empty 骨架占位，state 返回后即被真实内容替换 */
-	if (targetNav === 'installations') {
-		const bootView = document.getElementById('view-installations');
-		if (bootView && !bootView.dataset.rendered) bootView.hidden = false;
-	}
+	{ const bootView = document.getElementById('view-' + targetNav); if (bootView && !bootView.dataset.rendered) bootView.hidden = false; }
 	if (startNav === 'content') {
 		try { await loadState(); } catch (e) { /* loadState 内部已降级 */ }
 	}

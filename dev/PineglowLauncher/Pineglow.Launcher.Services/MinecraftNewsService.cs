@@ -372,7 +372,7 @@ public sealed class MinecraftNewsService
         try
         {
             using CancellationTokenSource timeout = new CancellationTokenSource(_fetchTimeout);
-            upstream = await _provider.FetchAsync(etag, lastModified, timeout.Token).ConfigureAwait(false);
+            upstream = await _provider.FetchAsync(etag, lastModified, timeout.Token).WaitAsync(timeout.Token).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is OperationCanceledException or HttpRequestException or JsonException or IOException)
         {

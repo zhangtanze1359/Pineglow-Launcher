@@ -36,10 +36,10 @@ test('N-01 灵动岛：尺寸过渡 + 收起延迟 hidden + 内容切换淡入',
 });
 
 test('N-02 冷启骨架：:empty::before 占位 + init 提前露出安装视图', () => {
-	assert.match(CSS, /#view-installations:empty::before\s*\{/, ':empty::before 骨架');
+	assert.match(CSS, /\.view:empty::before\s*\{/, ':empty::before 骨架（任意目标视图）');
 	assert.match(CSS, /@keyframes\s+pg-boot-shimmer\b/, '骨架 shimmer keyframes');
-	assert.match(CSS, /#view-installations:empty::before\s*\{[^}]*animation:\s*pg-boot-shimmer\s+var\(--dur-shimmer\)/s, '骨架用 --dur-shimmer');
-	assert.match(LAUNCHER, /if \(targetNav === 'installations'\)\s*\{[\s\S]{0,220}bootView\.hidden = false;/, 'init 在 await 前露出空 view');
+	assert.match(CSS, /\.view:empty::before\s*\{[^}]*animation:\s*pg-boot-shimmer\s+var\(--dur-shimmer\)/s, '骨架用 --dur-shimmer');
+	assert.match(LAUNCHER, /document\.getElementById\('view-' \+ targetNav\); if \(bootView && !bootView\.dataset\.rendered\) bootView\.hidden = false;/, 'init 在 await 前露出任意目标空 view');
 });
 
 test('N-05 嵌套确认/决策层退场：body 残影 + 真实 overlay 仍同步移除', () => {
@@ -69,6 +69,8 @@ test('N-06 装饰：萤火 / stagger / 导航滑块 / 主题过渡 / 视图退�
 	assert.match(LAUNCHER, /wirePointerEffects\(\);/, 'init 调用指针效果');
 	assert.match(LAUNCHER, /function wireUiSound\(\)\s*\{/, 'UI 轻点击音（WebAudio，懒创建）');
 	assert.match(LAUNCHER, /wireUiSound\(\);/, 'init 调用 UI 声音');
+	assert.match(LAUNCHER, /mq\.addEventListener\('change', ev => \{ reduced = !!\(ev && ev\.matches\)/, 'v1.5.3：reduce 动态切换监听');
+	assert.match(LAUNCHER, /try \{ if \(prefersReducedMotion\(\)\) return;/, 'v1.5.3：reduce 下不播放提示音');
 	assert.match(CSS, /\.inst-card:hover\s*\{[^}]*perspective\(720px\)\s*rotateX\(var\(--tilt-x, 0deg\)\)\s*rotateY\(var\(--tilt-y, 0deg\)\)/s, '卡片 3D 倾斜');
 	assert.match(VIEWS, /style="--i:\$\{Number\(idx\) \|\| 0\}"/, 'inst-card 传 --i');
 	assert.match(NEWS, /style="--i:\$\{Number\(idx\) \|\| 0\}"/, 'news-full-card 传 --i');

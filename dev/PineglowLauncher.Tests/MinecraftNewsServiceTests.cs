@@ -370,9 +370,11 @@ public class MinecraftNewsServiceTests
 		private readonly byte[] _payload;
 		public SlowContent(TimeSpan delay, string body) { _delay = delay; _payload = Encoding.UTF8.GetBytes(body); }
 		protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+			=> await SerializeToStreamAsync(stream, context, CancellationToken.None);
+		protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context, CancellationToken cancellationToken)
 		{
-			await Task.Delay(_delay);
-			await stream.WriteAsync(_payload);
+			await Task.Delay(_delay, cancellationToken);
+			await stream.WriteAsync(_payload, cancellationToken);
 		}
 		protected override bool TryComputeLength(out long length) { length = _payload.Length; return true; }
 	}
