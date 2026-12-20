@@ -24,7 +24,7 @@
 
 body { line-height: 1.5; }
 button, input, select { -webkit-tap-highlight-color: transparent; }
-button { transition: background .16s, border-color .16s, color .16s, transform .16s; }
+button { transition: background var(--dur-fast), border-color var(--dur-fast), color var(--dur-fast), transform var(--dur-fast); }
 button:disabled { cursor: not-allowed; }
 button:disabled:hover { filter: none; transform: none; }
 ::selection { background: var(--green-dark); color: var(--text); }

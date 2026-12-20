@@ -230,6 +230,7 @@ function appConfirm(opts) {
 				if (closed) return;
 				closed = true;
 				if (typeof document.removeEventListener === 'function') document.removeEventListener('keydown', onKey, true);
+				exitGhost(overlay);
 				if (typeof overlay.remove === 'function') overlay.remove(); else if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
 				const baseStillOpen = !!(host && !host.hidden && host.querySelector && host.querySelector('.modal'));
 				if (baseStillOpen && returnFocus && document.contains(returnFocus) && typeof returnFocus.focus === 'function') { try { returnFocus.focus(); } catch (e) { /* ignore */ } }
@@ -256,5 +257,28 @@ function appConfirm(opts) {
 	});
 }
 
-SG.modalHub = { wire, openModal, closeModal, appConfirm, focusModalInitial, registerModalAborter, unregisterModalAborter, isCustomSyncConfirm, _modalAborters, setDecisionCleanup, clearDecisionCleanup };
+function exitGhost(overlay) {
+	try {
+		if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		if (!overlay || typeof overlay.cloneNode !== 'function' || typeof overlay.getBoundingClientRect !== 'function' || !document.body || typeof document.body.appendChild !== 'function') return;
+		const r = overlay.getBoundingClientRect();
+		if (!r || !r.width || !r.height) return;
+		const g = overlay.cloneNode(true);
+		if (typeof g.querySelectorAll === 'function') g.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+		g.classList.add('pg-exit-ghost');
+		g.setAttribute('aria-hidden', 'true');
+		g.style.position = 'fixed';
+		g.style.left = r.left + 'px';
+		g.style.top = r.top + 'px';
+		g.style.width = r.width + 'px';
+		g.style.height = r.height + 'px';
+		g.style.margin = '0';
+		g.style.pointerEvents = 'none';
+		g.style.zIndex = '9500';
+		document.body.appendChild(g);
+		setTimeout(() => { if (typeof g.remove === 'function') g.remove(); else if (g.parentNode) g.parentNode.removeChild(g); }, 160);
+	} catch (e) { /* ghost is decoration only */ }
+}
+
+SG.modalHub = { wire, openModal, closeModal, appConfirm, focusModalInitial, registerModalAborter, unregisterModalAborter, isCustomSyncConfirm, _modalAborters, setDecisionCleanup, clearDecisionCleanup, exitGhost };
 })(typeof window !== 'undefined' ? window : globalThis);

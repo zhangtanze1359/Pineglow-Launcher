@@ -457,13 +457,13 @@ function instNewsHtml() {
 	}
 	return SG.ui.skeleton({ lines: 3, label: t('common.loading') });
 }
-function instCardHtml(i, isSel) {
+function instCardHtml(i, isSel, idx) {
 	const loaderKey = String(i.loader || 'Vanilla').toLowerCase();
 	const kind = /(?:w\d+[a-z]$|snapshot|pre\d|rc\d)/i.test(i.version || '') ? 'snap' : (loaderKey !== 'vanilla') ? 'mod' : 'all';
 	const playInfo = (i.totalPlaySeconds > 0 || i.playCount > 0) ? ` · ${esc(t('inst.played', { n: i.playCount || 0, t: fmtPlayTime(i.totalPlaySeconds) }))}` : '';
 	const sub = `Minecraft ${esc(i.version || '—')} · ${esc(i.lastPlayed || t('inst.neverPlayed'))}${playInfo}`;
 	const initial = ({ fabric: 'F', forge: 'Fo', neoforge: 'N', quilt: 'Q', vanilla: 'V' })[loaderKey] || 'V';
-	return `<div class="inst-card${isSel ? ' selected' : ''}" data-inst="${esc(i.id)}" data-kind="${kind}" data-loader="${esc(loaderKey)}">
+	return `<div class="inst-card${isSel ? ' selected' : ''}" data-inst="${esc(i.id)}" data-kind="${kind}" data-loader="${esc(loaderKey)}" style="--i:${Number(idx) || 0}">
 		<div class="inst-left"><div class="inst-icon inst-cover" style="background:${esc(i.iconBg || 'var(--accent-tint)')}">${esc(initial)}</div>
 			<div class="inst-meta"><div class="inst-name-row"><span class="inst-name">${esc(i.name)}</span><span class="inst-tag">${esc(loaderDisplayName(i.loader))}</span>${isSel ? `<span class="ui-chip chip-ok">${esc(uiText('默认', 'Default'))}</span>` : ''}${i.modsCount ? `<span class="ui-chip" data-instance-mod-count="${esc(i.id)}">${i.modsCount} Mod</span>` : ''}<span class="inst-updates" data-instance-updates="${esc(i.id)}" hidden></span></div>
 			<span class="inst-sub">${sub}</span></div>
@@ -472,7 +472,7 @@ function instCardHtml(i, isSel) {
 	</div>`;
 }
 function instLibraryHtml(insts) {
-	const cards = insts.map(i => instCardHtml(i, i.id === getSelectedInstanceId())).join('');
+	const cards = insts.map((i, idx) => instCardHtml(i, i.id === getSelectedInstanceId(), idx)).join('');
 	return `<section class="panel inst-library" aria-labelledby="instLibraryTitle">
 			<div class="panel-head"><h3 id="instLibraryTitle">${esc(t('instWorkspace.allInstances'))}</h3><div class="inst-add-actions"><button class="btn btn-sec" id="btnAddExisting" type="button">${SG.icons.svg('folder', { size: 14 })}<span>${esc(t('inst.addExisting'))}</span></button><button class="btn btn-sec" id="btnNewInstall" type="button">${SG.icons.svg('plus', { size: 14 })}<span>${esc(t('inst.new'))}</span></button><input type="file" id="importFileInput" accept=".jar,.zip,.mrpack,.mcm" hidden><button class="btn btn-ghost btn-sm" id="importPickBtn" type="button">${esc(t('import.chooseFile'))}</button><span class="inst-import-status" id="importFileStatus" role="status">${esc(t('import.noFile'))}</span></div></div>
 			<div class="inst-cards" id="instList">${cards}</div>
@@ -486,7 +486,7 @@ function instWorkspaceHtml(inst, insts) {
 	const mem = (((Number(inst.maxMemoryMb) || Number(getState() && getState().config && getState().config.maxMemoryMb) || 4096) / 1024)).toFixed(1).replace(/\.0$/, '');
 	const lastPlayed = instHeroLastPlayed(inst);
 	const dir = inst.gameDir || inst.gameDirectory || '—';
-	const cards = insts.map(i => instCardHtml(i, i.id === inst.id)).join('');
+	const cards = insts.map((i, idx) => instCardHtml(i, i.id === inst.id, idx)).join('');
 	return `<div class="inst-workbench">
 		<section class="inst-hero pg-hero" aria-labelledby="instHeroTitle">
 			<div class="pg-hero-scene" aria-hidden="true"><span class="pg-scene-stars"></span><span class="pg-scene-mountains"></span><span class="pg-scene-forest"></span></div>

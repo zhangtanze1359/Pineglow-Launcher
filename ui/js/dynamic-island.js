@@ -226,6 +226,9 @@
 	let noticeSeq = 0;
 	let actionBusy = false;
 	let lastRenderKey = '';
+	let panelExitTimer = null;
+	let wasExpanded = false;
+	let lastPanelHtml = '';
 
 	const sources = {
 		downloads: [],
@@ -572,14 +575,44 @@
 		}
 		trigger.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
 		trigger.setAttribute('aria-label', t('island.ariaLabel'));
-		panel.hidden = !isExpanded;
+		// N-01: keep the panel mounted for a short exit beat when collapsing, then hide it.
+		if (isExpanded) {
+			if (panelExitTimer) { clock.clearTimeout(panelExitTimer); panelExitTimer = null; }
+			if (island.classList) island.classList.remove('is-collapsing');
+			panel.hidden = false;
+		} else if (wasExpanded && !panel.hidden) {
+			if (island.classList) island.classList.add('is-collapsing');
+			if (!panelExitTimer) {
+				panelExitTimer = clock.setTimeout(() => {
+					panelExitTimer = null;
+					const h = hostEl();
+					const cur = h && h.querySelector('.pg-island');
+					const curPanel = h && h.querySelector('.pg-island-panel');
+					if (!cur || !curPanel) return;
+					if (cur.classList && cur.classList.contains('is-expanded')) return;
+					curPanel.hidden = true;
+					if (cur.classList) cur.classList.remove('is-collapsing');
+				}, 120);
+				if (panelExitTimer && typeof panelExitTimer.unref === 'function') panelExitTimer.unref();
+			}
+		} else if (!panelExitTimer) {
+			panel.hidden = true;
+		}
+		wasExpanded = isExpanded;
 
 		// 避免仅运行时间变化时重建按钮 DOM 导致点击丢失
 		const renderKey = `${view.kind}|${isExpanded}|${view.pillHtml}|${view.panelHtml}`;
 		if (renderKey !== lastRenderKey) {
+			const contentChanged = lastRenderKey !== '' && isExpanded && lastPanelHtml !== view.panelHtml;
 			trigger.innerHTML = view.pillHtml;
 			panel.innerHTML = view.panelHtml;
 			lastRenderKey = renderKey;
+			lastPanelHtml = view.panelHtml;
+			if (contentChanged && panel.classList) {
+				panel.classList.remove('is-swapping');
+				void panel.offsetWidth;
+				panel.classList.add('is-swapping');
+			}
 		}
 	}
 
@@ -828,6 +861,7 @@
 		stopTick();
 		clearCollapseTimer();
 		if (animTimer) { clock.clearTimeout(animTimer); animTimer = null; }
+		if (panelExitTimer) { clock.clearTimeout(panelExitTimer); panelExitTimer = null; }
 		if (mounted && root.document) {
 			root.document.removeEventListener('visibilitychange', onVisibilityChange);
 			root.document.removeEventListener('click', onDocumentClick);
@@ -842,6 +876,8 @@
 		hovered = false;
 		tickPaused = false;
 		lastRenderKey = '';
+		wasExpanded = false;
+		lastPanelHtml = '';
 		syncDocFlag();
 	}
 
