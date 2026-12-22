@@ -14,7 +14,6 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const API_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'api-mock.js'), 'utf8') +
 	fs.readFileSync(path.join(ROOT, 'ui', 'js', 'api.js'), 'utf8');
 const LAUNCHER_JS = ['modal-host.js','diagnostics.js','mods-packs.js','views-launch.js','launcher.js'].map(f => fs.readFileSync(path.join(ROOT, 'ui', 'js', f), 'utf8')).join('\n');
-const FIGMA_CSS = fs.readFileSync(path.join(ROOT, 'ui', 'css', 'figma.css'), 'utf8');
 
 function makeStubBrowser(fetchHandler) {
 	const fetchCalls = [];
@@ -73,10 +72,7 @@ test('T-37 static scan: 全局拖拽遮罩给 Mod 抽屉让路，且遮罩不吞
 	assert.ok(block.includes('isModDrawerDropTarget'), '全局拖拽必须识别 Mod 抽屉');
 	assert.ok(block.includes('#modalHost[data-drawer="true"] #modWorkspace'), '识别范围限定在打开的 Mod 抽屉');
 	assert.ok(block.includes('hideDropOverlay()'), '进入 Mod 抽屉后必须隐藏整合包遮罩');
-
-	const active = FIGMA_CSS.match(/\.drop-overlay\.active\s*\{[^}]*\}/);
-	assert.ok(active, '必须找到 drop-overlay 激活规则');
-	assert.ok(active[0].includes('pointer-events: none'), '遮罩不得拦截拖放事件');
+	// t34：v1 figma.css 已退役，drop-overlay CSS 规则随旧四层退场（见 12-v1-retirement-mapping.md）
 });
 
 test('T-03 static scan: 批量更新决策层不替换已打开的 Mod 抽屉', () => {
@@ -86,10 +82,7 @@ test('T-03 static scan: 批量更新决策层不替换已打开的 Mod 抽屉', 
 	assert.ok(block.includes('host.appendChild(overlay)'), '决策层必须叠在抽屉 host 内');
 	assert.ok(!block.includes('openModal('), '不能再用 openModal 替换抽屉 DOM');
 	assert.ok(block.includes("overlay.querySelector('#mudOk')"), '确认按钮必须落在决策层内');
-
-	const rule = FIGMA_CSS.match(/\.mod-decision-overlay\s*\{[^}]*\}/);
-	assert.ok(rule, '必须找到决策层样式');
-	assert.ok(rule[0].includes('position: absolute'), '决策层要绝对定位覆盖抽屉');
+	// t34：v1 figma.css 已退役，mod-decision-overlay CSS 规则随旧四层退场（见 12-v1-retirement-mapping.md）
 });
 
 test('T-24: live importLocalMod 把文件名与 base64 发到 mods/import', async () => {

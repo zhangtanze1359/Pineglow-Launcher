@@ -2,11 +2,11 @@
 /*
  * v15-acceptance-gates.cjs —— v1.5 自动验收门（静态部分，已接入 scripts/gates.cjs 的 `v15` 门）
  *
- * 覆盖（阈值来源：scripts/v15-gate-thresholds.json，引用 09-baseline-and-gates.md §4.2）：
+ * 覆盖（阈值来源：scripts/v15-gate-thresholds.json，引用 09-baseline-and-gates.md §4.2；t34 同步至 v2 静态口径，详见 v2ContractSync）：
  *   V1  入口静态脚本预算：Phase 1 ≤1,000,000 B、three 三件套不进入入口（懒加载）且文件仍存在、脚本数 ≤23
- *   V2  入口静态总资源/CSS/图片预算与缺失资源（总 ≤2,124,749 / CSS ≤407,159 / image ≤46,544 / missing 0）
- *   TOK     CSS token 审计（复用 scripts/check-css-tokens.cjs，token ≥ tokensMin）
- *   BACKDROP backdrop-filter 声明数 ≤6 且 @supports not / data-glass="off" 回退标记存在（T-107 BD）
+ *   V2  入口静态总资源/CSS/图片预算与缺失资源（总 ≤2,124,749 / CSS ≤76,800 [t34 v2 收紧] / image ≤46,544 / missing 0）
+ *   TOK     CSS token 审计（复用 scripts/check-css-tokens.cjs，token ≥ tokensMin [t34 v2: 60]）
+ *   BACKDROP backdrop-filter 声明数 ≤ backdropDeclsMax（t34 v2 收紧至 0；若 >0 则仍要求 @supports not / data-glass="off" 回退）
  *   ICON    复用既有 ui-icons-guard.test.cjs（不复制/不弱化断言）
  *   INV     复用 scripts/run-inventory-tests.cjs --check（测试清单双向一致）
  *
@@ -140,19 +140,23 @@ function runConstraintChecks(root) {
       detail: `exit=${r.status}, tokens=${count === null ? 'unknown' : count} (≥${TH.tokensMin})`,
     };
   }
-  // BACKDROP
+  // BACKDROP（t34 契约变更：cssDir 切至 ui/v2 四表；backdropDeclsMax=0 时要求零声明且免查 v1 玻璃回退）
   {
+    const cssBase = path.join(root, SG.constraintPaths.cssDir || path.join('ui', 'css'));
     let css = '', missing = [];
     for (const rel of SG.constraintPaths.cssFiles) {
-      const f = path.join(root, 'ui', 'css', rel);
+      const f = path.join(cssBase, rel);
       if (fs.existsSync(f)) css += fs.readFileSync(f, 'utf8'); else missing.push(rel);
     }
-    const decls = (css.match(/backdrop-filter\s*:/g) || []).length;
-    const supports = /@supports\s+not\s*\(backdrop-filter/.test(css);
-    const dataGlassOff = /\[data-glass=["']?off["']?\]/.test(css);
+    const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    const decls = (stripped.match(/backdrop-filter\s*:/g) || []).length;
+    const supports = /@supports\s+not\s*\(backdrop-filter/.test(stripped);
+    const dataGlassOff = /\[data-glass=["']?off["']?\]/.test(stripped);
+    const requireFallback = TH.backdropDeclsMax > 0;
+    const pass = missing.length === 0 && decls <= TH.backdropDeclsMax && (!requireFallback || (supports && dataGlassOff));
     out.BACKDROP = {
-      pass: missing.length === 0 && decls <= TH.backdropDeclsMax && supports && dataGlassOff,
-      detail: `decls=${decls} (≤${TH.backdropDeclsMax}), supportsFallback=${supports}, dataGlassOff=${dataGlassOff}${missing.length ? ', missing=' + missing.join(',') : ''}`,
+      pass,
+      detail: `decls=${decls} (≤${TH.backdropDeclsMax})${requireFallback ? `, supportsFallback=${supports}, dataGlassOff=${dataGlassOff}` : ', v2ZeroBackdrop=true'}${missing.length ? ', missing=' + missing.join(',') : ''}`,
     };
   }
   // ICON（既有守卫测试原样执行）
@@ -206,7 +210,10 @@ function evaluateStatic(snapshot, config = CONFIG) {
   const c = snapshot.constraints;
   if (c) {
     gate('TOK', `CSS token 审计（复用 check-css-tokens.cjs，token ≥${config.thresholds.tokensMin}）`, c.TOK && c.TOK.pass, c.TOK ? c.TOK.detail : 'not run');
-    gate('BACKDROP', `backdrop-filter 声明 ≤${config.thresholds.backdropDeclsMax} 且保留 @supports not / data-glass="off" 回退`, c.BACKDROP && c.BACKDROP.pass, c.BACKDROP ? c.BACKDROP.detail : 'not run');
+    const bdLabel = config.thresholds.backdropDeclsMax === 0
+      ? 'v2 零 backdrop-filter（声明 =0）'
+      : `backdrop-filter 声明 ≤${config.thresholds.backdropDeclsMax} 且保留 @supports not / data-glass="off" 回退`;
+    gate('BACKDROP', bdLabel, c.BACKDROP && c.BACKDROP.pass, c.BACKDROP ? c.BACKDROP.detail : 'not run');
     gate('ICON', '既有图标守卫 ui-icons-guard.test.cjs 通过（唯一图标源/裸 svg 上限/无外部图标库）', c.ICON && c.ICON.pass, c.ICON ? c.ICON.detail : 'not run');
     gate('INV', '测试清单双向一致（复用 run-inventory-tests.cjs --check）', c.INV && c.INV.pass, c.INV ? c.INV.detail : 'not run');
   }
@@ -245,9 +252,10 @@ function selftest(root = ROOT, config = CONFIG, log = console.log) {
     check('positive baseline V1+V2 PASS', r.pass && r.results.every(x => x.pass), r.results.map(x => `${x.id}=${x.pass ? 'PASS' : 'FAIL'}`).join(', '));
 
     // 反例 A：脚本超预算（V1 必须 FAIL，恢复后 PASS）
-    const jsPath = path.join(tmp, 'ui', 'js', 'i18n.js');
-    const jsOrig = fs.readFileSync(jsPath);
     const audit0 = audit();
+    const firstJs = audit0.files.entries.find(f => f.kind === 'js' && f.exists);
+    const jsPath = path.join(tmp, 'ui', firstJs ? firstJs.rel : path.join('v2', 'v2-shell.js'));
+    const jsOrig = fs.readFileSync(jsPath);
     const need = Math.max(1, config.thresholds.tScriptBytes - audit0.totals.scriptBytes + 1024);
     fs.appendFileSync(jsPath, `\n/* gate-selftest overflow ${'x'.repeat(need)} */\n`);
     r = ev();
@@ -257,7 +265,8 @@ function selftest(root = ROOT, config = CONFIG, log = console.log) {
     check('restore after script overflow → V1 PASS', r.results.find(x => x.id === 'V1').pass === true, `scriptBytes=${audit().totals.scriptBytes} ≤ ${config.thresholds.tScriptBytes}`);
 
     // 反例 B：CSS 超预算（V2 必须 FAIL，恢复后 PASS）
-    const cssPath = path.join(tmp, 'ui', 'css', 'visual-overlay.css');
+    const firstCss = audit0.files.entries.find(f => f.kind === 'css' && f.exists);
+    const cssPath = path.join(tmp, 'ui', firstCss ? firstCss.rel : path.join('v2', 'v2-views.css'));
     const cssOrig = fs.readFileSync(cssPath);
     const needCss = Math.max(1, config.thresholds.staticCssBytes - audit0.totals.byKind.css.rawBytes + 64);
     fs.appendFileSync(cssPath, `\n/* gate-selftest overflow ${'x'.repeat(needCss)} */\n`);
@@ -267,29 +276,30 @@ function selftest(root = ROOT, config = CONFIG, log = console.log) {
     r = ev();
     check('restore after CSS overflow → V2 PASS', r.results.find(x => x.id === 'V2').pass === true, `cssRaw=${audit().totals.byKind.css.rawBytes} ≤ ${config.thresholds.staticCssBytes}`);
 
-    // 反例 C：入口图片缺失（V2 必须 FAIL，恢复后 PASS）
-    const imgPath = path.join(tmp, 'ui', 'assets', 'app-icon.png');
-    const imgOrig = fs.readFileSync(imgPath);
-    fs.rmSync(imgPath);
+    // 反例 C：入口资源缺失（V2 必须 FAIL，恢复后 PASS）
+    const missingTarget = audit0.files.entries.find(f => f.exists);
+    const assetPath = path.join(tmp, 'ui', missingTarget ? missingTarget.rel : path.join('v2', 'v2-tokens.css'));
+    const assetOrig = fs.readFileSync(assetPath);
+    fs.rmSync(assetPath);
     r = ev();
     check('negative missing entry asset → V2 FAIL', r.results.find(x => x.id === 'V2').pass === false, `missing=${audit().totals.missingEntryFiles.join(',')}`);
-    fs.writeFileSync(imgPath, imgOrig);
+    fs.writeFileSync(assetPath, assetOrig);
     r = ev();
     check('restore after missing asset → V2 PASS', r.results.find(x => x.id === 'V2').pass === true, `missing=${audit().totals.missingEntryFiles.length}`);
 
     // 约束反例（合成输入，不触碰仓库）：TOK 不足 / BACKDROP 超限 / ICON 失败 / INV 失败
     const baseEntry = audit();
     const badConstraints = {
-      TOK: { pass: false, detail: 'tokens=166 (<167)' },
-      BACKDROP: { pass: false, detail: 'decls=7 (>6), supportsFallback=true, dataGlassOff=true' },
+      TOK: { pass: false, detail: `tokens=${config.thresholds.tokensMin - 1} (<${config.thresholds.tokensMin})` },
+      BACKDROP: { pass: false, detail: `decls=${config.thresholds.backdropDeclsMax + 1} (>${config.thresholds.backdropDeclsMax})` },
       ICON: { pass: false, detail: 'simulated icon guard fail' },
       INV: { pass: false, detail: 'simulated inventory mismatch' },
     };
     const bad = evaluateStatic({ entry: baseEntry, constraints: badConstraints }, config);
     check('negative constraint fixtures → TOK/BACKDROP/ICON/INV FAIL', bad.results.filter(x => ['TOK', 'BACKDROP', 'ICON', 'INV'].includes(x.id)).every(x => x.pass === false), bad.results.filter(x => !x.pass).map(x => x.id).join(','));
     const goodConstraints = {
-      TOK: { pass: true, detail: 'tokens=222 (≥167)' },
-      BACKDROP: { pass: true, detail: 'decls=6 (≤6)' },
+      TOK: { pass: true, detail: `tokens=66 (≥${config.thresholds.tokensMin})` },
+      BACKDROP: { pass: true, detail: `decls=0 (≤${config.thresholds.backdropDeclsMax})` },
       ICON: { pass: true, detail: 'exit=0' },
       INV: { pass: true, detail: 'exit=0' },
     };

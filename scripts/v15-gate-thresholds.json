@@ -12,7 +12,7 @@
     "staticScriptCount": 23,
     "threeBytes": 682834,
     "staticTotalBytes": 2124749,
-    "staticCssBytes": 407159,
+    "staticCssBytes": 76800,
     "staticImageBytes": 46544,
     "coldDom": 320,
     "styleRules": 2900,
@@ -46,9 +46,9 @@
     "tDuplicateApi": 1,
     "tInstances": 0,
     "e2InventoryMin": 684,
-    "e2TokensMin": 167,
-    "tokensMin": 167,
-    "backdropDeclsMax": 6
+    "e2TokensMin": 60,
+    "tokensMin": 60,
+    "backdropDeclsMax": 0
   },
   "staticGate": {
     "id": "v15",
@@ -58,11 +58,12 @@
       "tokensScript": "scripts/check-css-tokens.cjs",
       "inventoryScript": "scripts/run-inventory-tests.cjs",
       "iconGuardTest": "ui/tests/ui-icons-guard.test.cjs",
+      "cssDir": "ui/v2",
       "cssFiles": [
-        "figma.css",
-        "pineglow.css",
-        "redesign.css",
-        "visual-overlay.css"
+        "v2-tokens.css",
+        "v2-shell.css",
+        "v2-components.css",
+        "v2-views.css"
       ]
     },
     "lazyScripts": [
@@ -101,6 +102,37 @@
     "unchanged": [
       "T1 TaskDuration ≤0.15s / 长任务 0",
       "V1/V2/V4/T2/E1/A1/E2"
+    ]
+  },
+  "v2ContractSync": {
+    "task": "t34（Phase 3 阶段一：v2 切默认入口 + 退役四层旧 CSS + 门禁契约同步）",
+    "date": "2026-12-23",
+    "mappingDoc": "docs/design/v2-2026-12/12-v1-retirement-mapping.md",
+    "changes": [
+      {
+        "field": "staticGate.constraintPaths.cssDir / cssFiles",
+        "before": "ui/css/{figma,pineglow,redesign,visual-overlay}.css (401,706 B)",
+        "after": "ui/v2/{v2-tokens,v2-shell,v2-components,v2-views}.css (72,692 B)",
+        "reason": "v1 四层旧 CSS 已退役，v2 四表成为唯一入口样式表"
+      },
+      {
+        "field": "thresholds.staticCssBytes",
+        "before": 407159,
+        "after": 76800,
+        "reason": "收紧 81.1%，对齐 docs/design/v2-2026-12/07-texture-refinement.md §7 TR-8 75 KB 上限"
+      },
+      {
+        "field": "thresholds.backdropDeclsMax",
+        "before": 6,
+        "after": 0,
+        "reason": "收紧至零：v2 规范禁止使用 backdrop-filter，无需 v1 @supports/data-glass 回退"
+      },
+      {
+        "field": "thresholds.tokensMin / e2TokensMin",
+        "before": 167,
+        "after": 60,
+        "reason": "v2 语义化 token 体系实有 66 个（v1 旧四层为 235 个），60 为紧下界防误删（e2InventoryMin 保持 684 不变，实测 685 通过）"
+      }
     ]
   }
 }

@@ -2,9 +2,31 @@
 
 > 用途：任何 agent 改 UI 前先来这里找「用户怎么到达、用哪个稳定选择器、期望看到什么、哪条命令验证」，不要翻代码猜。
 > 维护：新增视图/入口时同步补一行；选择器不稳就不要写进来，标 `待补` 并注明原因。
-> 验证命令见 `.agents/skills/verify-ui/SKILL.md`；真实 WebView2 十视图脚本 `scripts/verify-ui-pages-live.cjs`。
+> 验证命令见 `.agents/skills/verify-ui/SKILL.md`；真实 WebView2 验收脚本 `scripts/verify-ui-pages-live.cjs`（已按 `#v2Stage` 自动分流至 v2 七视图）。
+>
+> **【重要 · t34 入口切换】** 自 Phase 3 阶段一（t34）起，**v2 已成为唯一默认界面**（`ui/index.html` 直接加载 v2 外壳，未设置 `PINEGLOW_UI` 时默认进入 v2；`ui/v2.html` 保留同构别名）。四层旧 CSS（`ui/css/{figma,pineglow,redesign,visual-overlay}.css`，401,706 B）已退役。
+> - **现行有效映射**：**§0（v2 默认入口与外壳总表）**、**§18（v2 实例工作台 7 页签）**、**§19（v2 其余 6 视图）**。
+> - **历史归档**：下文 **§1–§17 全部已退役**（仅作历史参考与测试迁移溯源，退役/替代映射见 `docs/design/v2-2026-12/12-v1-retirement-mapping.md`）。
 
-## 1. 一级导航（`.nav-item[data-nav="<id>"]`）
+## 0. v2 默认入口与外壳总表（`ui/index.html` / `ui/v2.html`，t34 起现行有效）
+
+> 样式表顺序（唯一 4 表，合计 ≤ 76,800 B，零 `backdrop-filter` / 零渐变 / 零 `infinite`）：`v2/v2-tokens.css → v2/v2-shell.css → v2/v2-components.css → v2/v2-views.css`。
+> 脚本顺序：`js/icons.js → js/api.js → v2/v2-system-theme.js → v2/v2-workspace-core.js → v2/v2-tabs-common.js → v2/v2-shell.js`（`vendor/three.min.js` 仅在进入 `skins` 视图时懒加载）。
+> 回滚方式：`git checkout 1e24795 -- ui/index.html ui/css/ ui/preview-motion.html`（及对应门禁/测试文件）。
+
+| 区域 | 稳定选择器 / 钩子 | 期望 |
+|---|---|---|
+| 默认入口与外壳 | `#v2Stage`、`.v2-canvas`、`.v2-sidebar`、`.v2-winbar` | 无需 `PINEGLOW_UI`，直接打开 `ui/index.html` 即渲染 v2 精密外壳；`window.__pgV2.nav(id)` / `window.__pgV2.getState()` 可供自动化访问 |
+| 一级导航（侧栏 6 项 + 实例列表工作台） | `[data-v2-nav="content"\|"downloads"\|"skins"\|"playtime"\|"news"\|"settings"]`、`.v2-inst-item[data-inst-id]` | `instance`（对应旧 v1 `installations`）由点击侧栏实例项或 `__pgV2.nav('instance')` 切回；激活态 `.is-active`；首屏仅挂载当前视图，其余按访问懒建并切回复用 |
+| 面包屑与窗口控制 | `#v2CrumbCurrent`、`#v2ThemeToggle`、`#v2WinMin` / `#v2WinMax` / `#v2WinClose` | `#v2CrumbCurrent` 显示当前视图/实例中文名；外观默认跟随系统（`system`） |
+| 懒建浮层（首屏 DOM 不预置） | `#v2PaletteLayer`（`Ctrl+K`）、`#v2Menu`、`#v2StatusDock` / `#v2DockPopover`（运行态创建）、`#v2Toast` | 首次触发时创建并缓存复用同一 DOM 节点；`Esc` 逐层关闭 |
+| 真机验收命令 | `node scripts/verify-ui-pages-live.cjs --app <EXE> --out <dir> --json <report.json>` | 不设 `PINEGLOW_UI` 自动检测 `#v2Stage` 进入 `uiMode=v2`，逐一验证 7 视图（`instance/content/downloads/skins/playtime/news/settings`） |
+
+---
+
+> **⚠️ 以下 §1–§17 均为 v1 / v1.5 历史映射，已随 t34 切换默认入口与退役四层旧 CSS 全部【已退役】，不再作为现行 UI 选择器依据。新开发与验收请只看 §0、§18、§19。**
+
+## 1. 一级导航（`.nav-item[data-nav="<id>"]`）【已退役 · t34】
 
 | id | 视图 | 期望激活态 / 容器 | 备注 |
 |---|---|---|---|
@@ -16,7 +38,7 @@
 | `downloads` | 下载 | `.nav-item.active[data-nav="downloads"]`，sticky 筛选栏 `.dl-filter-bar`（`#dlSearchInput`、`[data-vfilter]`、`[data-lfilter]`、`#dlOnlyInstalled`）、版本卡片 `#versionList .version-item`（最新标识 `[data-latest-badge]`、展开一键安装 `[data-oneclick-install]`）与任务队列 `#dlTasks` | 含加载器一览（T-66）与革新筛选/一键安装（T-97） |
 | `settings` | 设置 | `.nav-item.active[data-nav="settings"]`，`.settings-subnav` 出现 | 子分区见 §3 |
 
-## 2. 灵动岛（`ui/js/dynamic-island.js`）
+## 2. 灵动岛（`ui/js/dynamic-island.js`）【已退役 · t34】
 
 | 场景 | 如何触发 | 稳定选择器 | 期望 |
 |---|---|---|---|
@@ -31,7 +53,7 @@
 
 测试对应：`ui/tests/dynamic-island.test.cjs`；截图目录 `docs/evidence/T-77-灵动岛-*`。
 
-## 3. 设置子分区（`ui/js/settings.js` 动态渲染）
+## 3. 设置子分区（`ui/js/settings.js` 动态渲染）【已退役 · t34】
 
 | 分区 | 子导航选择器 | 内容区选择器 | 期望 |
 |---|---|---|---|
@@ -46,7 +68,7 @@
 | 高级设置 | `.settings-subnav [data-sub="advanced"]` | `#set-advanced` | 下载源切换 `#btnSourceChange` 等高级项 |
 | 快捷操作 | （页内独立卡） | `#set-quick` | 启动后最小化 / 退出关闭 / 自动备份开关弹窗 `#btnQuick` |
 
-## 4. 主题工作室（抽屉）
+## 4. 主题工作室（抽屉）【已退役 · t34】
 
 | 元素 | 选择器 | 期望 |
 |---|---|---|
@@ -58,7 +80,7 @@
 | 背景图 | 导入按钮 | png/jpg/webp ≤10 MiB，失败有原因 |
 | 恢复默认 | 抽屉内按钮 | 覆盖层移除、selectedId 置空、profile 保留 |
 
-## 5. 实例截图管理器（`ui/js/screenshots.js`，T-86）
+## 5. 实例截图管理器（`ui/js/screenshots.js`，T-86）【已退役 · t34】
 
 | 元素 | 选择器 | 期望 |
 |---|---|---|
@@ -67,7 +89,7 @@
 | 网格与卡片 | `#ssGrid .ss-card`、`[data-ss-select]`、`[data-ss-open]`、`[data-ss-delete]` | 缩略图（仅本地 API 或 mock 安全 URL）、时间/分辨率/体积、单张打开与删除确认 |
 | 空态 / 失败态 | `[data-ss-empty="true"]`、`[data-ss-error="true"]` / `#ssRetry` | 空态附打开目录 CTA；失败态展示错误原因与重试按钮 |
 
-## 6. 实例操作菜单与启动菜单（T-93 稳定选择器与测试钩子）
+## 6. 实例操作菜单与启动菜单（T-93 稳定选择器与测试钩子）【已退役 · t34】
 
 | 元素 | 稳定选择器 / 钩子 | 期望 |
 |---|---|---|
@@ -77,7 +99,7 @@
 | 实例菜单动作项 | `[data-menu-action="settings"\|"duplicate"\|"export"\|"export-script"\|"loader"\|"repair"\|"mods"\|"packs"\|"screenshots"\|"diagnose"\|"logs"\|"bisect"\|"recovery"\|"close"\|"delete"]` | 所有项均带稳定 `data-menu-action` 与 `id`（`#mSettings` 等） |
 | 程序化测试钩子 | `SG.__test__.openInstanceMenuById(id?)`、`SG.__test__.openInstanceMenu(inst, anchor?)`、`SG.__test__.closeMenuPanel()` | 不传 `id` 时默认取当前选中实例；无锚点时居中打开，供 CDP / 自动化稳定直达 |
 
-## 7. 外部依赖与 Mock 测试口径（T-93）
+## 7. 外部依赖与 Mock 测试口径（T-93）【已退役 · t34，v2 口径见 §18.4 / §19.4】
 
 - **新闻（`news`）**：
   - 真实网络：依赖 Mojang/官方资讯源；离线或网络抖动时按骨架（`.loading-state`）或错误态（`.news-error` / `#newsRetry`）断言，不把公网超时判为前端回归。
@@ -86,7 +108,7 @@
   - 真实网络：依赖版本清单与各加载器元数据接口；离线时按错误态与重试入口（`.download-retry-btn`）断言，不按远端最新版本号硬编码。
   - Mock / 烟雾口径：单元测试与本地烟雾测试通过 `ui/js/api-mock.js` 或拦截 `/api/versions`、`/api/loaders/*` 注入可控版本与加载器三态（可用/预览/暂无构建），覆盖确定性断言（见 `ui/tests/loader-availability.test.cjs`）。
 
-## 8. 游玩时长分析页（`ui/js/playtime.js`，T-102）
+## 8. 游玩时长分析页（`ui/js/playtime.js`，T-102）【已退役 · t34】
 
 | 区域 | 稳定选择器 | 期望 |
 |---|---|---|
@@ -97,7 +119,7 @@
 | 时长占比树图 | `#ptChartCard`、`#ptTreemap`、`.pt-tm-tile[data-pt-pick-instance]`、`#ptTreemapLegend`、`#ptReadout` | 复用 `squarify()` 等面积切分 + 图例；点击色块或图例筛选实例 |
 | 最近游玩会话 | `#ptSessionsCard`、`#ptSessions`、`.pt-session-row`、`[data-pt-open-instance]`、`[data-pt-more-sessions]` | 展示实例/起止时间/时长并支持跳转实例；空态 `[data-pt-empty="true"]` 附 CTA，加载失败 `[data-pt-error="true"]` 附 `[data-pt-retry]` |
 
-## 9. v1.5 共享组件与通用状态（T-11 / #11）
+## 9. v1.5 共享组件与通用状态（T-11 / #11）【已退役 · t34】
 
 > 权威实现：`ui/css/visual-overlay.css` §5 共享按钮/输入/卡片/标签/键帽；`ui/css/redesign.css`、`ui/css/pineglow.css`、`ui/css/figma.css` 的状态/骨架规则；状态构建器 `SG.ui.state` / `SG.ui.skeleton`（定义于 `ui/js/icons.js` 末尾，不新增脚本文件、不改 SCRIPT_ORDER）。**既有 §1–§8 的稳定选择器与 data-* 钩子全部保留，不删除、不改名。**
 
@@ -111,7 +133,7 @@
 | 骨架屏 | `.pg-skeleton`、`.pg-skeleton-card`（旧 `.news-skeleton`、`.news-skeleton-card` 保留） | 复用 news-shimmer 动画；`prefers-reduced-motion` 下由全站规则关闭动画 |
 | 状态构建 JS | `SG.ui.state({ kind, title, desc, icon, actions, className, attrs, noIcon })`、`SG.ui.skeleton({ lines, label, attrs })`、`SG.ui.esc(text)` | `kind` 取 loading / empty / error（其它回退 empty）；输出 `.pg-state` + `data-state`；标题/描述自动转义；loading 带 `role="status" aria-busy="true"`，error 带 `role="alert"` |
 
-## 10. v1.5 外壳、导航与命令面板/实例速览（T-12 / #12）
+## 10. v1.5 外壳、导航与命令面板/实例速览（T-12 / #12）【已退役 · t34】
 
 > 默认路由说明（W-05 已实施）：默认入口为单一「实例工作台」`installations`；旧 `#home` hash 与未知 hash 均落到 `installations` 并把 hash 归位为 `#installations`。`home` 仅保留为兼容别名（`VIEWS` 仍 10 键 = 7 个 `data-nav` + `home` 别名 + `worlds`/`servers` 子页；`#view-home` 保留隐藏兼容容器，不再渲染独立首页）。原 home 的首次设置/新闻/快捷动作/下载队列并入工作台；`active` 与 `aria-current` 继续按 `navParentOf` 同源。权威实现：`ui/index.html`、`ui/js/launcher.js`、`ui/js/sidebar-instances.js`、`ui/js/dynamic-island.js`、`ui/css/visual-overlay.css`。
 
@@ -127,7 +149,7 @@
 | 灵动岛 | `#pgIslandHost pg-island` 全既有选择器不变；`.pg-island-host.is-expanded/.is-pinned` | 顶栏下方 `top:9px` 对齐 54px 顶栏；展开/钉住态切到 `--z-island-pinned`；`button.pg-island-pill` 具备可访问名称 `island.ariaLabel`（中英）；5 场景与隐藏暂停行为不变 |
 | 测试钩子 | `SG.openPalette()` / `SG.closePalette()` / `SG.openInspector(instOrId)`；`SG.__test__.openPalette`、`closePalette`、`openInspector`、`isPaletteOpen()`、`getPaletteEntries()`、`INSTANCE_ACTIONS` | 供 node 行为测试与 CDP/烟雾脚本稳定驱动；新增测试 `ui/tests/v15-shell-palette-inspector.test.cjs`（已登记 `scripts/test-inventory.txt`）；#30 收口新增 `SG.topbarMenu` 测试钩子与 `ui/tests/v15-t13-closure.test.cjs` |
 
-## 11. 实例工作台（installations，批次 A / #14）
+## 11. 实例工作台（installations，批次 A / #14）【已退役 · t34】
 
 > W-05 已实施：默认路由为 `installations`；原 home 承载的首次设置、新闻、快捷动作、下载队列已并入本工作台，旧 `#home` 深链可用并自动归位到 `installations`。`view-home` 仅保留隐藏兼容容器（不再作为独立入口/页面注册）。7 个 `data-nav`、`VIEWS` 10 键（7 一级 + `home` 别名 + `worlds`/`servers`）与既有 §1–§10 稳定选择器（除随旧首页退休的 home 专用触发器）保持。
 
@@ -146,7 +168,7 @@
 | 三态 | loading：`.inst-workbench .pg-state[data-state="loading"]` + `.pg-skeleton`；empty（无实例）：`renderOnboarding()`（`.new-home.onboarding-home` + onboarding 步骤/CTA + `#btnNewInstall`/`#btnAddExisting`/`#importPickBtn`，不渲染 Hero）；error：`.pg-state[data-state="error"]` + `[data-inst-retry]`/`[data-inst-go-settings]` | W-05 后空默认工作台复用原 home 首次设置，同时保留安装/接管/导入 CTA；错误态不变 |
 | 侧栏搜索 | 仅 `#sidebarInstSearch`（保留 §10） | 新工作台不再渲染主区第二搜索框 `#instanceSearch`；列表实例卡在「全部实例」区 |
 | 测试 | `ui/tests/v15-batch-a-installations.test.cjs`（已登记 inventory） | 覆盖静态契约/i18n/渲染/单次启动/菜单快捷键标记/三态/数据刷新/卡片切换；现有 `goal-core-flow`、`instance-removal` 等回归保持 |
-## 12. 下载与发现批次 B（downloads / content，T-15 / #15）
+## 12. 下载与发现批次 B（downloads / content，T-15 / #15）【已退役 · t34】
 
 > 批次 B 改造：downloads 左侧 236px 队列栏 + 右侧主列（筛选/版本行/推荐 Mod）；content 页头/筛选条/3 列内容卡/三态。**§1–§11 既有稳定选择器与 data-* 钩子全部保留，不删除、不改名。** 导航显示名统一：`nav.downloads` 中英改为「下载 / Downloads」（H1 与导航同名）；`nav.content` 仍为「发现 Mod / Content」，H1 同名。筛选组 UI 颜色/分隔变化不改变 data-* 语义。
 
@@ -164,7 +186,7 @@
 | 文案 i18n | `nav.downloads`、`dl.versionType`、`dl.loaderLabel`、`dl.preview`、`dl.railAria`、`dl.sourceRailTitle`、`dl.sourceRailNote`、`dl.cachedRailTitle`、`dl.cachedRailCount`、`dl.cachedRailEmpty`、`dl.queueCount`、`dl.recommendTitle`、`dl.recommendMore`、`content.sourceLabel`、`content.categoryLabel`、`content.loaderLabel`、`content.loaderAuto`、`content.loaderAll`、`content.filterAria`、`content.emptyTitle`、`content.emptyPopularTitle`、`content.emptyFilteredTitle`、`content.ctaDownloads`、`content.ctaClearSearch`、`content.ctaModrinth`、`content.refresh`、`content.goSettings`、`content.resultCount` | 中英同步在 `ui/js/i18n.js`；旧 key 全部保留（`dl.rc` 文案调整为「候选版/RC」，`dl.preview` 新增） |
 | 测试 | `ui/tests/v15-batch-b-downloads-content.test.cjs`（已登记 inventory） | 覆盖下载页结构/分组/预览筛选/动作层级/一键安装、推荐 Mod、content 页头/筛选/卡片占位/加载器筛选/焦点与节点保留、空态 CTA 行为、三态与错误重试、CSS/i18n/feature-map 契约；既有 T-97、T-66、content-icon、launcher-v4/v5、CV-06 等回归保持 |
 
-## 13. 游玩统计与皮肤（批次 C / #16）
+## 13. 游玩统计与皮肤（批次 C / #16）【已退役 · t34】
 
 > **W-01/W-02 状态机读**：3D 三件套懒加载因 #16/#19 已实际采用；脚本顺序守卫按「只强化」更新为 eager+lazy 双清单，资源闭包门继续 PASS；W-01/W-02 仍**待 Human 追认/批准**，不写成已获批。§8 全部 playtime 稳定选择器与 `.skins-*` 既有 ID 保留。
 
@@ -183,7 +205,7 @@
 | 测试 | `ui/tests/v15-batch-c-playtime-skins.test.cjs`（已登记 inventory）；`ui/tests/ui-script-order.test.cjs` 更新为 eager+lazy 双清单（保留/强化依赖顺序断言） | playtime 布局/首屏/格式化/三态/焦点，skins 空态/回退/懒加载成功与失败重试、模型单一入口；闭包门由 `data-src` 覆盖懒加载资源 |
 
 
-## 14. 全局设置与新闻（批次 D / #17）
+## 14. 全局设置与新闻（批次 D / #17）【已退役 · t34】
 
 > 批次 D：settings 左 236px 子导航 + 右 780px 单列聚焦面板；news 唯一 H1「新闻」+ 3 列卡片 + 派生封面 + 三态。§3 设置子分区/控件 ID 与 §7 新闻钩子全部保留。本小节同时把 #16 误插到 §12 前的 §13 移回 §12 之后（内容未改）。
 
@@ -199,7 +221,7 @@
 | 文案 i18n | `set.subtitle`、`set.appearanceSection`、`set.javaSection`、`set.downloadSection`、`set.accountSection`、`news.viewDetails`、`news.emptyDesc` | 中英同步；settings 分区 key 的值改为无斜杠正体名称（key 未改）；其余沿用既有 key |
 | 测试 | `ui/tests/v15-batch-d-settings-news.test.cjs`（已登记 inventory） | settings 双栏/搜索/分区/焦点滚动保持/控件 ID；news H1/3 列/派生封面/空错态 CTA/旧钩子；CSS/i18n/feature-map 契约 |
 
-## 15. 交互与前端架构重构（#18 / T-105 P0/P1 收口）
+## 15. 交互与前端架构重构（#18 / T-105 P0/P1 收口）【已退役 · t34】
 
 > **W-05 状态**：已实施（#28）——默认 `installations`，`home` 作为旧 hash 别名归位；`VIEWS` 仍 10 键（7 一级 + home 别名 + worlds/servers）；`view-home` 仅保留隐藏兼容容器；路由/导航/命令面板/守卫已按新 IA 同步（详见 §16）。**W-01/W-02**：O1 懒加载已于 #16 实际采用，待 Human 追认/批准。**P1-5** 归 #19；**选中实例持久化**（IA-05）已于 **v1.5.1（BUG-04）** 实施：后端 `POST /api/config` 接受并校验 `selectedInstanceId`（仅接受现有实例的精确 id，非法/不存在返回 400 且不改其它字段、不落盘），UI 切换实例时经 `persistSelectedInstance` 后台串行持久化（失败只 toast、不回滚本地当前会话选择），并保留服务端回读且不因回读丢失当前会话选择；回归见 `SelectedInstanceConfigTests`（11 条）与 `ui/tests/v151-select-instance-persist.test.cjs`（6 条）。
 
@@ -214,7 +236,7 @@
 | 测试 | `ui/tests/v15-batch-e-interaction-architecture.test.cjs`（已登记 inventory）；`launcher-v5` V5-9 按 loadState 合并语义更新；`playtime-revamp-t102` 异步等待微任务从 10 增至 30（断言不变） | T18-1 静态契约；T18-2 并发 loadState 合并+保留选择；T18-3 侧栏共享状态+删除后当前页/缓存/侧栏同步；T18-4 PF-11 hidden 停表/恢复；T18-5 PF-12 嵌套决策层 Esc；T18-6 本地化静态属性与双语键；T18-7 index 静态中文机械扫描+sidebar.vanilla；L-02 遮挡、EN 导航不溢出/7 项 nav-text 可见、侧栏 Vanilla 由 ui-smoke 真实 DOM 断言 |
 
 
-## 16. 可访问性与稳定性加固（T-20 / #20）
+## 16. 可访问性与稳定性加固（T-20 / #20）【已退役 · t34】
 
 > 批次：可访问性与稳定性（焦点/键盘/对比度/减少动效/错误兜底 + ST-07 应用内确认 + C# 静态缝隔离）。§1–§15 既有稳定选择器与功能全部保留；下列为新增钩子与行为契约。
 
@@ -228,7 +250,7 @@
 | 文案 i18n | `common.confirmTitle`、`common.delete`、`view.loadFailedTitle`、`view.loadFailedDesc`、`view.retry`、`view.backHome` | 中英同步；ST-07 沿用既有 delete/confirm/clean/account 文案与危险按钮样式。 |
 | 测试 | `ui/tests/v15-a11y-stability.test.cjs`（A20-1～A20-5，已登记 inventory）、`dev/PineglowLauncher.Tests/LoaderInstallHelperStaticSeamGuardTests.cs`（C#） | A20-1 静态/热区/减动效/对比度/i18n；A20-2 渲染异常兜底与重试；A20-3～A20-5 五类确认弹窗的取消/确认行为与单次弹窗；C# 守卫 + collection 隔离。 |
 
-## 16. W-05 默认路由与 home 并入 installations（#28）
+## 16. W-05 默认路由与 home 并入 installations（#28）【已退役 · t34】
 
 > 权威实现：`ui/js/launcher.js`（`DEFAULT_VIEW`/`resolveView`/`goTo`/`init`/`hashchange`）、`scripts/verify-ui-pages-live.cjs`、`ui/tests/w05-home-merge.test.cjs`。
 
@@ -242,7 +264,7 @@
 | 内容合并 | 首次设置/新闻/快捷动作/下载队列 → 工作台 onboarding、`#instNewsList`、`#instBtnPlay`、`#homeDownloadQueue` 等 | 旧 home 专用 `#btnHomeInstances`/`#launchMore` 退休，由 `#instMore`/`#instLaunchMore` 承接口径 |
 | 守卫 | `ui/tests/w05-home-merge.test.cjs`、`v15-boot-nav-race`、`v15-batch-a-installations`、`scripts/tests/ui-live-cdp.test.cjs`、`onboarding-wave`、`a13-doubles-and-taborder` | 意图变更处改为新 IA 断言，不删测试/不降断言 |
 
-## 17. P1-6 launcher.js 拆分（第一阶段，2026-12-16）
+## 17. P1-6 launcher.js 拆分（第一阶段，2026-12-16）【已退役 · t34】
 
 > 第一阶段只做真实职责搬移，不改行为。基线 5,651 行 → 第一阶段 4,000 行 → 第二阶段 **2,368 行**（v1.5.1 修复后 2,397 行）；三模块均已加入 `ui/index.html`（在 launcher.js 之前）与 `ui/tests/helpers/ui-script-order.cjs` SCRIPT_ORDER，闭包门自动覆盖。
 
@@ -267,10 +289,10 @@
 - 生命周期收口：启动模块以 `stopGameExitWatch`/`dispose` 清理退出轮询、提示与 Play 定时器；视图模块 load/render/refresh 仍由 `goTo`/`invalidate` 代际与 `SG.*` 现有生命周期收口；无新增全局状态、无空壳或重复代码。
 - `ui/index.html` 与 SCRIPT_ORDER：`modal-host → diagnostics → mods-packs → views-launch → launcher`；入口脚本 **23 个（≤23）**；新增 `ui/tests/p16-phase2-split.test.cjs`（launcher≤2,500、真实函数/最小行、脚本数/顺序、命名空间/包装、dispose 清理、纯 LF）；inventory 同步。
 
-## 18. v2 实例工作台（`ui/v2.html` + `ui/v2/v2-shell.js`，Phase 1 / 2026-12-22）
+## 18. v2 实例工作台（`ui/index.html` / `ui/v2.html` + `ui/v2/v2-shell.js`，现行默认入口）
 
-> 入口 `ui/v2.html`（脚本顺序 `v2-system-theme.js → v2-workspace-core.js → v2-shell.js`，纯函数层必须先于 shell）。
-> **不改 `ui/index.html` 默认路由**；旧 v1 十视图仍走 `ui/index.html`。v2 页面只在 `?theme=dark|light&accent=<hex>` 与 WebView2 宿主里使用。
+> 默认入口已于 t34 切换至 **`ui/index.html`**（`ui/v2.html` 保持同构兼容；脚本顺序 `icons.js → api.js → v2-system-theme.js → v2-workspace-core.js → v2-tabs-common.js → v2-shell.js`）。
+> 未设置 `PINEGLOW_UI` 时默认直接启动 v2；旧 v1 四层 CSS 已退役，见 §0 与 `docs/design/v2-2026-12/12-v1-retirement-mapping.md`。
 > 规则/纯函数在 `ui/v2/v2-workspace-core.js`（`window.PGV2WorkspaceCore`，Node 可直接 `require`），
 > 断言在 `ui/tests/v2-workspace-tabs.test.cjs`，真实渲染证据由 `docs/design/v2-2026-12/scenarios/phase1.json` + `scripts/ui-smoke.mjs` 产出。
 
@@ -315,9 +337,9 @@ node scripts/ui-smoke.mjs --scenario docs/design/v2-2026-12/scenarios/phase1.jso
 > mock 口径：`ui/tests/v2-workspace-tabs.test.cjs` 只用纯函数 + 静态结构断言，不冒充视觉验收；
 > 视觉证据是 `docs/evidence/v2-phase1/*.png`（1440×900 深色 + 1180×820 浅色）。
 
-## 19. v2 其余六视图（`ui/v2/v2-shell.js` + `ui/v2/v2-views.css`，Phase 2 / 2026-12-22）
+## 19. v2 其余六视图（`ui/v2/v2-shell.js` + `ui/v2/v2-views.css`，现行默认入口）
 
-> 入口仍是 `ui/v2.html`；六个视图与实例工作台共用同一个 `.v2-stage` 画布与同一套 token。
+> 入口已统一为 `ui/index.html`（`ui/v2.html` 同构）；六个视图与实例工作台共用同一个 `.v2-stage` 画布与同一套 token。
 > 侧栏 `[data-v2-nav]` 与 Ctrl+K 命令面板（分组「视图跳转」）都走 `goToView(viewId)`，
 > 面包屑 `#v2CrumbCurrent` 显示中文名；`window.__pgV2.nav(id)` 是自动化入口。
 > 纯函数在 `ui/v2/v2-workspace-core.js`（Phase 2 段），断言在 `ui/tests/v2-views-migration.test.cjs`，

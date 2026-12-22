@@ -14,8 +14,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const API_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'api-mock.js'), 'utf8') +
 	fs.readFileSync(path.join(ROOT, 'ui', 'js', 'api.js'), 'utf8');
 const LAUNCHER_JS = ['modal-host.js','diagnostics.js','mods-packs.js','views-launch.js','launcher.js'].map(f => fs.readFileSync(path.join(ROOT, 'ui', 'js', f), 'utf8')).join('\n');
-const FIGMA_CSS = fs.readFileSync(path.join(ROOT, 'ui', 'css', 'figma.css'), 'utf8');
-const REDESIGN_CSS = fs.readFileSync(path.join(ROOT, 'ui', 'css', 'redesign.css'), 'utf8');
+const V2_VIEWS_CSS = fs.readFileSync(path.join(ROOT, 'ui', 'v2', 'v2-views.css'), 'utf8');
 
 function makeStubBrowser(fetchHandler) {
 	const fetchCalls = [];
@@ -75,12 +74,9 @@ test('T-25 static scan: 实例菜单有资源包/光影入口，抽屉分两个�
 	assert.ok(block.includes('relatedTarget'), 'dragleave 不能因进入子元素就清掉描边');
 });
 
-test('T-25 static scan: 资源包与光影行使用独立样式，不复用 Mod 行', () => {
-	assert.ok(FIGMA_CSS.includes('.pack-row'), '必须有资源包行样式');
-	assert.ok(FIGMA_CSS.includes('.pack-inline-confirm'), '删除确认必须在行内展示');
-	assert.ok(REDESIGN_CSS.includes('.pack-workspace'), '抽屉必须有 pack-workspace 布局');
-	assert.ok(REDESIGN_CSS.includes('.pack-workspace.pack-drop-active'), '拖拽反馈必须挂在 pack-workspace 上');
-	assert.ok(REDESIGN_CSS.includes('.pack-manage-list'), '列表必须可滚动');
+test('T-25 static scan: v2 资源包与光影分组样式存在（t34 迁移自旧 figma/redesign.css）', () => {
+	assert.ok(V2_VIEWS_CSS.includes('.v2-pack-group'), 'v2 必须有资源包/光影分组样式');
+	assert.ok(V2_VIEWS_CSS.includes('.v2-pack-row'), 'v2 必须有资源包/光影行样式');
 });
 
 test('T-25: 列表接口分别请求 resourcepacks 与 shaderpacks', async () => {

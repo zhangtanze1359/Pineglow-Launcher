@@ -45,10 +45,8 @@ test('ST07-1 静态盘点：ui/js 生产路径无裸 confirm(t(...)) 调用，�
   assert.ok(bare.length <= 6, `launcher.js 裸 confirm( 仅应剩兼容分支/接线，实际 ${bare.length} 处`);
   assert.ok(/if \(isCustomSyncConfirm\(\)\) \{\s*\n\s*if \(!confirm\(msg\)\) return;/.test(launcher), '实例移除必须保留自定义同步 confirm 兼容分支');
   assert.equal((launcher.match(/confirmAction: \(opts\) => appConfirm\(opts\)/g) || []).length >= 4, true, 'settings/downloads/themeStudio/screenshots 均需接线 confirmAction');
-  // drawer 嵌套确认必须使用既有 .mod-decision-card 卡体 + 抽屉作用域覆盖（防止被 #modalHost[data-drawer] .modal 拉伸整高）
+  // drawer 嵌套确认必须使用既有 .mod-decision-card 卡体（t34：v1 figma.css 已退役，旧 CSS 规则映射见 12-v1-retirement-mapping.md）
   assert.match(launcher, /overlay\.innerHTML = `<div class="modal mod-decision-card" role="dialog" aria-modal="true"/);
-  const figma = fs.readFileSync(path.join(ROOT, 'ui', 'css', 'figma.css'), 'utf8');
-  assert.match(figma, /#modalHost\[data-drawer="true"\] \.mod-decision-overlay \.modal\.mod-decision-card\{[^}]*height:auto;max-height:80vh;[^}]*border-radius:var\(--r-card\)/);
   const theme = fs.readFileSync(path.join(JS_DIR, 'theme-studio.js'), 'utf8');
   const shots = fs.readFileSync(path.join(JS_DIR, 'screenshots.js'), 'utf8');
   assert.match(theme, /confirmDanger\(\{ message: t\('theme\.deleteConfirm'/);

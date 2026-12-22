@@ -748,7 +748,7 @@ test('R20: 同一视图多次切回不重复创建，页签面板计数不翻倍
 test('R21: v2 不再同步加载 i18n.js，雪碧图只保留被引用的 symbol', () => {
 	const v2 = read('ui/v2.html');
 	assert.equal(v2.includes('js/i18n.js'), false, 'v2 不得再同步加载 153,681 B 的 i18n.js');
-	assert.ok(read('ui/index.html').includes('js/i18n.js'), 'v1 index.html 仍保留 i18n.js（未动共享文件）');
+	assert.equal(read('ui/index.html').includes('js/i18n.js'), false, 't34 切换 v2 为默认入口后，ui/index.html 同样不得同步加载 i18n.js');
 	assert.ok(read('ui/js/i18n.js').length > 100000, 'i18n.js 文件本身不得删除');
 
 	const symbols = [...v2.matchAll(/<symbol[^>]*id="(i-[^"]+)"/g)].map(m => m[1]);

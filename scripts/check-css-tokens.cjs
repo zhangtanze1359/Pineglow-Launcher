@@ -1,11 +1,22 @@
+/*
+ * check-css-tokens.cjs —— CSS token 审计门槛（scripts/gates.cjs 的 css-tokens 门）
+ *
+ * 契约变更记录（t34 / Phase 3 阶段一）：
+ *   - 原 v1 四层样式表（ui/css/{figma,pineglow,redesign,visual-overlay}.css，401,706 B）已随默认入口切换 v2 退役。
+ *   - 审计目标切换为 v2 四表：ui/v2/{v2-tokens,v2-shell,v2-components,v2-views}.css（合计 ≤ 76,800 B）。
+ *   - `:root` 块识别由 `/:root\s*\{/` 升级为 `/:root\b[^{]*\{/`，覆盖 v2-tokens.css 的 `:root[data-theme="light"]`。
+ *   - 原 v1 灵动岛运行态豁免 `--island-progress` 随灵动岛 CSS 退役清零（RUNTIME_ONLY_TOKENS = 空集）。
+ *   - 详见 docs/design/v2-2026-12/12-v1-retirement-mapping.md。
+ */
 const fs = require('fs');
 const path = require('path');
 
-const CSS = ['ui/css/figma.css', 'ui/css/pineglow.css', 'ui/css/redesign.css', 'ui/css/visual-overlay.css'];
+const CSS = ['ui/v2/v2-tokens.css', 'ui/v2/v2-shell.css', 'ui/v2/v2-components.css', 'ui/v2/v2-views.css'];
 // 允许清单：由 JS 在行内 style 注入、不属于全局 :root 的运行时自定义属性（仅豁免「未定义引用」检查）。
-const RUNTIME_ONLY_TOKENS = new Set(['--island-progress']);
+// t34 契约变更：原 v1 灵动岛 `--island-progress` 随旧 CSS 退役移除，当前无运行态豁免。
+const RUNTIME_ONLY_TOKENS = new Set();
 
-// 解析 :root 块，收集 token 定义（后加载者覆盖前者）
+// 解析 :root（含 :root[data-theme="..."]）块，收集 token 定义（后加载者覆盖前者）
 function readTokens() {
   const defs = new Map(); // token -> {value, file, line}
   for (const f of CSS) {
@@ -13,7 +24,7 @@ function readTokens() {
     let depth = 0;
     let inRoot = false;
     lines.forEach((line, i) => {
-      if (!inRoot && /:root\s*\{/.test(line)) {
+      if (!inRoot && /:root\b[^{]*\{/.test(line)) {
         inRoot = true;
         depth = 0;
       }
@@ -40,7 +51,7 @@ for (const f of CSS) {
   let depth = 0;
   let inRoot = false;
   lines.forEach((line, i) => {
-    if (!inRoot && /:root\s*\{/.test(line)) { inRoot = true; depth = 0; }
+    if (!inRoot && /:root\b[^{]*\{/.test(line)) { inRoot = true; depth = 0; }
     if (inRoot) {
       depth += (line.match(/\{/g) || []).length - (line.match(/\}/g) || []).length;
       if (depth <= 0 && /\}/.test(line)) inRoot = false;
@@ -93,4 +104,4 @@ if (problems.length) {
   process.exit(1);
 }
 
-console.log(`[token-audit] OK：${tokens.size} 个 token，四层 CSS 无字面色值，无未定义引用，无死回退（运行态豁免 ${RUNTIME_ONLY_TOKENS.size} 个）`);
+console.log(`[token-audit] OK：${tokens.size} 个 token，v2 四表 CSS 无字面色值，无未定义引用，无死回退（运行态豁免 ${RUNTIME_ONLY_TOKENS.size} 个）`);

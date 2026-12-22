@@ -37,8 +37,11 @@ function runChecker(uiRoot, jsonOut) {
 
 function copyUi(destRoot) {
   fs.mkdirSync(destRoot, { recursive: true });
-  for (const rel of ['index.html']) fs.copyFileSync(path.join(REAL_UI, rel), path.join(destRoot, rel));
-  for (const dir of ['css', 'js', 'assets', 'vendor']) {
+  for (const rel of ['index.html', 'v2.html']) {
+    const src = path.join(REAL_UI, rel);
+    if (fs.existsSync(src)) fs.copyFileSync(src, path.join(destRoot, rel));
+  }
+  for (const dir of ['v2', 'css', 'js', 'assets', 'vendor']) {
     const src = path.join(REAL_UI, dir);
     if (!fs.existsSync(src)) continue;
     const target = path.join(destRoot, dir);
@@ -83,23 +86,27 @@ test('CL-01 真实 ui/ 资源闭包完整', () => {
   return resolved;
 });
 
-test('CL-02 删除 assets/pine-forest.svg（CSS 间接引用）必须 RED 且精确定位', () => {
+test('CL-02 CSS 间接引用资源缺失必须 RED 且精确定位', () => {
   const dir = copyUi(tmpDir('red-svg'));
-  const target = path.join(dir, 'assets', 'pine-forest.svg');
-  assert.ok(fs.existsSync(target), '夹具先决条件：pine-forest.svg 必须存在于 ui/');
-  fs.rmSync(target);
+  // t34 退役旧 pineglow.css 后，在临时夹具的 v2/v2-views.css 注入指向缺失资源的 url(...)，
+  // 继续验证闭包检查器能递归追踪 CSS 间接引用并精确定位来源文件与缺失目标。
+  fs.appendFileSync(
+    path.join(dir, 'v2', 'v2-views.css'),
+    '\n.closure-fixture { background-image: url("../assets/missing-fixture.svg"); }\n',
+    'utf8'
+  );
   const jsonPath = path.join(tmpDir('red-svg-out'), 'closure.json');
   const r = runChecker(dir, jsonPath);
   assert.equal(r.code, 1, '缺 CSS 间接资源必须非零失败');
   const report = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
   assert.equal(report.missingCount, 1);
-  assert.equal(report.missing[0].resolved, 'assets/pine-forest.svg');
-  assert.equal(report.missing[0].from, 'css/pineglow.css');
+  assert.equal(report.missing[0].resolved, 'assets/missing-fixture.svg');
+  assert.equal(report.missing[0].from, 'v2/v2-views.css');
 });
 
-test('CL-03 删除 css/pineglow.css（HTML 直接引用）必须 RED', () => {
+test('CL-03 删除 v2/v2-tokens.css（HTML 直接引用）必须 RED', () => {
   const dir = copyUi(tmpDir('red-css'));
-  fs.rmSync(path.join(dir, 'css', 'pineglow.css'));
+  fs.rmSync(path.join(dir, 'v2', 'v2-tokens.css'));
   const r = runChecker(dir);
   assert.equal(r.code, 1);
 });
@@ -128,12 +135,12 @@ test('CL-06 未被引用的多余文件不影响判定', () => {
 
 test('CL-07 JSON 报告含入口、扫描数与缺失列表', () => {
   const dir = copyUi(tmpDir('json'));
-  fs.rmSync(path.join(dir, 'assets', 'pine-forest.svg'));
+  fs.rmSync(path.join(dir, 'v2', 'v2-tokens.css'));
   const jsonPath = path.join(tmpDir('json-out'), 'closure.json');
   const r = runChecker(dir, jsonPath);
   assert.equal(r.code, 1);
   const report = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
-  assert.deepEqual(report.entryPoints, ['index.html']);
-  assert.ok(Array.isArray(report.missing) && report.missing.length === 1);
+  assert.ok(report.entryPoints.includes('index.html'), '入口列表必须包含 index.html');
+  assert.ok(Array.isArray(report.missing) && report.missing.length >= 1);
   assert.equal(typeof report.generatedAt, 'string');
 });

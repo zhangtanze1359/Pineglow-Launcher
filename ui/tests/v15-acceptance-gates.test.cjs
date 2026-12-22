@@ -20,8 +20,8 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
 const goodConstraints = {
-  TOK: { pass: true, detail: 'tokens=222 (≥167)' },
-  BACKDROP: { pass: true, detail: 'decls=6 (≤6)' },
+  TOK: { pass: true, detail: 'tokens=66 (≥60)' },
+  BACKDROP: { pass: true, detail: 'decls=0 (≤0)' },
   ICON: { pass: true, detail: 'exit=0' },
   INV: { pass: true, detail: 'exit=0' },
 };
@@ -34,14 +34,16 @@ test('G21-1 静态门已接入 gates.cjs（v15 必跑）且阈值来自单一配
   assert.ok(gate.args.includes('--static'), 'v15 门运行静态验收门');
   assert.ok(gate.summary instanceof RegExp && gate.summary.test('[v15] summary'));
 
-  // 阈值与实际 T-106 §4 / 总方案一致，且 gate-eval 读取同一文件
+  // 阈值与实际 v2 契约同步（t34：staticCssBytes 407159→76800、backdropDeclsMax 6→0、tokensMin 167→60），且 gate-eval 读取同一文件
   assert.equal(TH.thresholds.tScriptBytes, 1000000);
   assert.equal(TH.thresholds.staticTotalBytes, 2124749);
-  assert.equal(TH.thresholds.staticCssBytes, 407159);
+  assert.equal(TH.thresholds.staticCssBytes, 76800);
   assert.equal(TH.thresholds.staticImageBytes, 46544);
   assert.equal(TH.thresholds.threeBytes, 682834);
-  assert.equal(TH.thresholds.backdropDeclsMax, 6);
-  assert.equal(TH.thresholds.tokensMin, 167);
+  assert.equal(TH.thresholds.backdropDeclsMax, 0);
+  assert.equal(TH.thresholds.tokensMin, 60);
+  assert.deepEqual(TH.staticGate.constraintPaths.cssFiles, ['v2-tokens.css', 'v2-shell.css', 'v2-components.css', 'v2-views.css']);
+  assert.ok(TH.v2ContractSync && Array.isArray(TH.v2ContractSync.changes) && TH.v2ContractSync.changes.length >= 4, 'v2 契约变更必须显式记录');
   const evalSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'v15-gate-eval.mjs'), 'utf8');
   assert.match(evalSrc, /v15-gate-thresholds\.json/, 'gate-eval 必须从阈值配置读取');
   assert.doesNotMatch(evalSrc, /const B = \{\s*\n\s*staticScriptBytes:\s*1671046/, '阈值不得继续硬编码在 gate-eval');
@@ -81,8 +83,8 @@ test('G21-2 静态门判别力：V1/V2/约束违规必须 FAIL，恢复后 PASS'
 
   // 反例 4：约束违反（TOK 不足 / BACKDROP 超限 / ICON 失败 / INV 不一致）→ 各自 FAIL
   const badConstraints = {
-    TOK: { pass: false, detail: 'tokens=166 (<167)' },
-    BACKDROP: { pass: false, detail: 'decls=7 (>6)' },
+    TOK: { pass: false, detail: 'tokens=59 (<60)' },
+    BACKDROP: { pass: false, detail: 'decls=1 (>0)' },
     ICON: { pass: false, detail: 'simulated fail' },
     INV: { pass: false, detail: 'simulated mismatch' },
   };
@@ -135,7 +137,7 @@ function runtimeFixture() {
     runs,
   };
   const stat = {
-    totals: { scriptBytes: 900000, rawBytes: 1200000, byKind: { css: { rawBytes: 400000 }, image: { rawBytes: 46544 } }, missingEntryFiles: [] },
+    totals: { scriptBytes: 900000, rawBytes: 1000000, byKind: { css: { rawBytes: 72692 }, image: { rawBytes: 0 } }, missingEntryFiles: [] },
     threePieces: { allInEntry: false, totalRawBytes: 682834 },
   };
   const existing = {

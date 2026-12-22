@@ -53,7 +53,8 @@ const SKINS_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'skins.js'), 'utf8'
 const CONTENT_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'content.js'), 'utf8');
 const SETTINGS_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'settings.js'), 'utf8');
 const I18N_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'i18n.js'), 'utf8');
-const PINEGLOW_CSS = fs.readFileSync(path.join(ROOT, 'ui', 'css', 'pineglow.css'), 'utf8');
+const V2_VIEWS_CSS = fs.readFileSync(path.join(ROOT, 'ui', 'v2', 'v2-views.css'), 'utf8');
+const V2_COMPONENTS_CSS = fs.readFileSync(path.join(ROOT, 'ui', 'v2', 'v2-components.css'), 'utf8');
 const API_JS = fs.readFileSync(path.join(ROOT, 'ui', 'js', 'api-mock.js'), 'utf8') +
 	fs.readFileSync(path.join(ROOT, 'ui', 'js', 'api.js'), 'utf8');
 /* ⑦：mock 数据/实现在 api-mock.js 里，必须先于 api.js 求值；该文件以换行结尾，直接拼接即安全。 */
@@ -944,19 +945,13 @@ test('CV-06: 新增状态文案中英文齐全（真实词典，无 raw key）',
 	for (const k of keys) assert.notEqual(h.ctx.SG.t(k), k, 'en 缺少 key: ' + k);
 });
 
-test('CV-06: 状态组件样式存在（长文本换行、焦点可见、窄窗口不横向溢出）', () => {
-	const start = PINEGLOW_CSS.indexOf('CV-04 / CV-05 / CV-06 状态组件');
-	assert.ok(start > 0, 'pineglow.css 应包含本轮状态组件样式块');
-	const block = PINEGLOW_CSS.slice(start);
-	for (const sel of ['.content-error', '.content-retry-btn', '.download-source-error', '.download-retry-btn', '.download-tasks', '.tech-details', '.tech-body']) {
-		assert.ok(block.includes(sel), '状态组件样式缺少选择器: ' + sel);
+test('CV-06: 状态组件样式存在（t34 迁移至 v2 统一三态 .v2-state、焦点可见与窄窗规则）', () => {
+	const v2Css = V2_COMPONENTS_CSS + '\n' + V2_VIEWS_CSS;
+	for (const sel of ['.v2-state', '.v2-state.is-error', '.v2-state-title', '.v2-state-desc', '.v2-state-actions']) {
+		assert.ok(v2Css.includes(sel), 'v2 状态组件样式缺少选择器: ' + sel);
 	}
-	const techBody = block.slice(block.indexOf('.tech-body {'));
-	assert.match(techBody, /white-space:\s*pre-wrap/, '技术详情必须换行而非溢出');
-	assert.match(techBody, /overflow-wrap:\s*anywhere/, '技术详情长文本必须允许任意位置换行');
-	assert.match(techBody, /max-width:\s*100%/, '技术详情宽度不得超过容器');
-	assert.match(block, /focus-visible/, '重试按钮与 summary 必须有可见焦点环');
-	assert.match(block, /@media \(max-width: 1000px\)/, '960px 窗口需要窄宽度规则兜住横向溢出');
+	assert.match(v2Css, /focus-visible/, '交互控件必须有可见焦点环');
+	assert.match(v2Css, /@media \(max-width: 1120px\)/, '窄窗口需要响应规则兜住横向溢出');
 });
 
 /* ============================================================================

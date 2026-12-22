@@ -90,9 +90,12 @@ test('T-71-3: 禁止在 ui/js/ 新增裸 <svg>（领域插画白名单与历史�
 test('T-71-4: 禁止在 ui/ 中混入第二套图标库或外联图标/字体 CDN', () => {
 	const FORBIDDEN_RE = /\b(heroicons|phosphor-icons|fontawesome|font-awesome|remixicon|tabler-icons|feather-icons|material-icons|material-symbols|iconify)\b|cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com|fonts\.googleapis\.com|lucide(?:\.min)?\.js/i;
 
+	const V2_DIR = path.join(UI_DIR, 'v2');
 	const targets = [
 		path.join(UI_DIR, 'index.html'),
-		...fs.readdirSync(CSS_DIR).filter(f => f.endsWith('.css')).map(f => path.join(CSS_DIR, f)),
+		...(fs.existsSync(path.join(UI_DIR, 'v2.html')) ? [path.join(UI_DIR, 'v2.html')] : []),
+		...(fs.existsSync(CSS_DIR) ? fs.readdirSync(CSS_DIR).filter(f => f.endsWith('.css')).map(f => path.join(CSS_DIR, f)) : []),
+		...(fs.existsSync(V2_DIR) ? fs.readdirSync(V2_DIR).filter(f => /\.(css|js)$/.test(f)).map(f => path.join(V2_DIR, f)) : []),
 		...fs.readdirSync(JS_DIR).filter(f => f.endsWith('.js')).map(f => path.join(JS_DIR, f)),
 	];
 
