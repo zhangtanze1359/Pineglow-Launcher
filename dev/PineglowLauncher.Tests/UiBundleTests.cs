@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using Pineglow.Launcher.Services;
 using Xunit;
 using Xunit.Abstractions;
@@ -63,6 +65,36 @@ public class UiBundleTests
 		return match;
 	}
 
+	private static readonly string[] V2Css =
+	{
+		"v2/v2-tokens.css",
+		"v2/v2-shell.css",
+		"v2/v2-components.css",
+		"v2/v2-views.css"
+	};
+
+	/// <summary>
+	/// t37：入口 HTML 的本地 href/src 必须都能在嵌入清单里解析（跳过 #/data:/http(s)）。
+	/// 失败信息直接点名「哪个入口的哪个引用缺失」，比只断言一个旧文件路径更能抓住回归。
+	/// </summary>
+	private static void AssertLocalReferencesResolvable(string entry, string html, IReadOnlyCollection<string> relatives)
+	{
+		foreach (Match match in Regex.Matches(html, "(?:href|src)=\"([^\"]+)\""))
+		{
+			string raw = match.Groups[1].Value;
+			if (raw.StartsWith("#", StringComparison.Ordinal)
+				|| raw.StartsWith("data:", StringComparison.Ordinal)
+				|| raw.StartsWith("http:", StringComparison.Ordinal)
+				|| raw.StartsWith("https:", StringComparison.Ordinal))
+			{
+				continue;
+			}
+
+			string local = raw.Split('?')[0].Split('#')[0];
+			Assert.True(relatives.Contains(local), $"{entry} 引用的本地资源 {local} 未在嵌入清单中（单文件发行会缺文件）");
+		}
+	}
+
 	/* ===================== ① 嵌入清单与入口闭包 ===================== */
 
 	[Fact]
@@ -76,10 +108,18 @@ public class UiBundleTests
 		foreach (string required in new[]
 		{
 			"index.html",
-			"css/figma.css",
-			"css/pineglow.css",
+			"v2.html",
+			"v2/v2-tokens.css",
+			"v2/v2-shell.css",
+			"v2/v2-components.css",
+			"v2/v2-views.css",
+			"v2/v2-system-theme.js",
+			"v2/v2-workspace-core.js",
+			"v2/v2-tabs-common.js",
+			"v2/v2-shell.js",
 			"assets/pine-forest.svg",
 			"js/api.js",
+			"js/icons.js",
 			"js/i18n.js",
 			"js/launcher.js",
 			"js/skin3d.js",
@@ -91,6 +131,8 @@ public class UiBundleTests
 			Assert.Contains(required, relatives);
 		}
 
+		// t37：v1 四层 CSS 已随 t34 退役；若旧 css/ 目录再次进入嵌入清单必须失败。
+		Assert.DoesNotContain(relatives, r => r.StartsWith("css/", StringComparison.Ordinal));
 		Assert.DoesNotContain(relatives, r => r.StartsWith("tests/", StringComparison.Ordinal));
 	}
 
@@ -99,14 +141,24 @@ public class UiBundleTests
 	{
 		string[] relatives = UiBundle.ResourceNames.Select(UiBundle.RelativePathOf).ToArray();
 		var index = Encoding.UTF8.GetString(UiBundle.ReadResource(ResourceNameOf("index.html")));
-		Assert.Contains("css/pineglow.css", index);
+		var v2 = Encoding.UTF8.GetString(UiBundle.ReadResource(ResourceNameOf("v2.html")));
 
-		var css = Encoding.UTF8.GetString(UiBundle.ReadResource(ResourceNameOf("css/pineglow.css")));
-		Assert.Contains("../assets/pine-forest.svg", css);
+		// t34 已把默认入口切到 v2：index.html 与 v2.html 都必须引用 v2 四表。
+		foreach (string css in V2Css)
+		{
+			string href = "href=\"" + css + "\"";
+			Assert.True(index.Contains(href), $"index.html 缺少 v2 样式引用 {href}（默认入口已切 v2）");
+			Assert.True(v2.Contains(href), $"v2.html 缺少 v2 样式引用 {href}");
+			Assert.True(relatives.Contains(css), $"嵌入清单缺少 {css}（单文件发行会缺样式）");
+		}
 
-		// 解析 index.html → css/pineglow.css → ../assets/pine-forest.svg 这条链
-		Assert.Contains("css/pineglow.css", relatives);
-		Assert.Contains("assets/pine-forest.svg", relatives);
+		// 旧 ui/css/* 已退役：入口再引用 css/... 必须失败（抓住「把 v1 入口引回来」的回归）。
+		Assert.False(index.Contains("href=\"css/"), "index.html 不得再引用已退役的 ui/css/*.css（v1 四层）");
+		Assert.False(v2.Contains("href=\"css/"), "v2.html 不得再引用已退役的 ui/css/*.css（v1 四层）");
+
+		// index.html / v2.html 的本地 href/src 闭包必须全部可在嵌入清单解析。
+		AssertLocalReferencesResolvable("index.html", index, relatives);
+		AssertLocalReferencesResolvable("v2.html", v2, relatives);
 	}
 
 	/* ===================== ② 解包内容与指纹 ===================== */

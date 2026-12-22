@@ -45,7 +45,9 @@ public sealed class App : Application
 
 		if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime classicDesktopStyleApplicationLifetime)
 		{
-			classicDesktopStyleApplicationLifetime.MainWindow = new WebShellWindow();
+			var shell = new WebShellWindow();
+			classicDesktopStyleApplicationLifetime.MainWindow = shell;
+			WireLaunchFocus(shell);
 			RegisterNativeJavaPicker(classicDesktopStyleApplicationLifetime);
 			classicDesktopStyleApplicationLifetime.ShutdownRequested += (_, _) =>
 			{
@@ -54,6 +56,43 @@ public sealed class App : Application
 			};
 		}
 		base.OnFrameworkInitializationCompleted();
+	}
+
+	/// <summary>
+	/// Issue #7 P0-#1：把「启动成功 → 最小化启动器 + 前置游戏窗口」接到宿主窗口。
+	/// <para>
+	/// 服务层（LocalApiService）在 launch 成功并写完 200 响应后回调；窗口操作必须在 UI 线程，
+	/// 所以这里统一经 Dispatcher marshal。窗口定位只用 launch 返回的 pid，不看窗口标题。
+	/// </para>
+	/// </summary>
+	private static void WireLaunchFocus(WebShellWindow shell)
+	{
+		var focus = new LaunchFocusCoordinator(new Win32WindowActivator(), shell, message => LauncherLog.Info(message));
+		LocalApiService.LaunchSucceeded = (pid, minimizeOnLaunch) =>
+			Dispatcher.UIThread.Post(() => focus.HandleLaunchSucceeded(pid, minimizeOnLaunch));
+		LocalApiService.LaunchFailed = reason =>
+			Dispatcher.UIThread.Post(() => focus.HandleLaunchFailed(reason));
+
+#if DEBUG
+		// 真机验证用钩子（Issue #7 P0-#1）——**只在 Debug 构建里编译**，Release 交付二进制不含这段代码。
+		// 设置 PINEGLOW_VERIFY_FOCUS_PID 时，等窗口真正打开后再走一次「最小化 + 前置该 pid」流程，
+		// 用于在没有可启动游戏实例的机器上用 notepad 之类真实窗口复现 t41 的真机验收记录。
+		// 复现方法见 docs/engineering.md「真机验收钩子（仅 Debug）」。
+		string? verifyPid = Environment.GetEnvironmentVariable("PINEGLOW_VERIFY_FOCUS_PID");
+		if (!string.IsNullOrWhiteSpace(verifyPid) && int.TryParse(verifyPid, out int pid) && pid > 0)
+		{
+			shell.Opened += async (_, _) =>
+			{
+				// 先等窗口稳定，再 Activate 自己 —— 真实场景里是「用户点启动按钮时启动器就是前台窗口」，
+				// 只有这样 SetForegroundWindow 才有资格成功（这是 Windows 前台规则的现实前提）。
+				await Task.Delay(1200);
+				shell.Activate();
+				await Task.Delay(400);
+				LauncherLog.Info("[focus] 验证钩子触发（PINEGLOW_VERIFY_FOCUS_PID=" + pid + "）");
+				Dispatcher.UIThread.Post(() => focus.HandleLaunchSucceeded(pid, minimizeOnLaunch: true));
+			};
+		}
+#endif
 	}
 
 	/// <summary>
