@@ -1401,9 +1401,6 @@
 	function renderScreenshotsTab(container, inst) {
 		const items = STATE.screenshots;
 		const preview = STATE.shotPreview ? items.find(i => core.screenshotKey(i) === STATE.shotPreview) : null;
-		/* t38 把预览层移到 body 后，Esc/关闭时 renderStage 重建本页签不会带走旧层；
-		 * 每次渲染先回收 body 上的旧 #v2ShotLayer，避免无预览时残留全屏遮罩。 */
-		for (const stale of document.body.querySelectorAll(':scope > #v2ShotLayer')) stale.remove();
 		const grid = items.length
 			? `<div class="v2-shot-grid" role="list">
 				${items.map((item, idx) => {
@@ -1458,15 +1455,6 @@
 				<div class="v2-shot-wrap">${grid}</div>
 			</div>
 			${previewLayer}`;
-
-		/* t38（F-O1）：视图容器现在带 contain: paint，固定定位的大图层必须挂到 body
-		 * 才不会被 containment 的裁剪/包含块影响（视觉仍是全屏遮罩，位置不变）。
-		 * 每次渲染先清掉上一次挂在 body 上的旧层，避免 Esc 关闭后残留。 */
-		const shotLayer = container.querySelector('#v2ShotLayer');
-		if (shotLayer) {
-			for (const stale of document.body.querySelectorAll(':scope > #v2ShotLayer')) stale.remove();
-			document.body.appendChild(shotLayer);
-		}
 	}
 
 	/* ---------------- 实例设置页签：表单 + 行内校验 + 真实落盘 ---------------- */

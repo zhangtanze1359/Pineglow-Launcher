@@ -811,3 +811,22 @@ test('R23: .v2-tabpanel 必须在 .v2-split 的 flex 行布局中（F-B1 回归�
 	assert.ok(geometry.length >= 2, 'phase1 深/浅两套都要有 Inspector 并排的真实几何断言');
 	assert.ok(geometry.every(st => st.eval.includes('insp.left >= pane.right - 2') && st.eval.includes('panel.width - (split.width - insp.width)')), '几何断言必须同时校验并排与宽度等式');
 });
+test('R25: 截图预览层必须留在 #v2Stage 内，禁止 O1 body 搬移', () => {
+	const start = shell.indexOf('function renderScreenshotsTab');
+	const end = shell.indexOf('function renderInstanceSettingsTab', start);
+	assert.ok(start >= 0 && end > start, 'renderScreenshotsTab 代码块必须存在');
+	const block = shell.slice(start, end);
+
+	assert.equal(block.includes('document.body.appendChild'), false, '禁止把截图层 append 到 document.body（O1 残留）');
+	assert.equal(block.includes('document.body.querySelectorAll'), false, '禁止 body 级旧层清理 hack');
+	assert.equal(/:scope > #v2ShotLayer/.test(shell), false, '不得依赖 body 顶层 #v2ShotLayer 选择器');
+	assert.equal((block.match(/appendChild\(/g) || []).length, 0, '预览层必须随页签面板留在 #v2Stage，不得二次搬移');
+	assert.ok(block.includes("id=\"v2ShotLayer\""), '预览层仍必须由 renderScreenshotsTab 生成');
+
+	// 运行时断言：打开预览后层必须是 #v2Stage 后代且父节点不是 body
+	const scenario = JSON.parse(read('docs/design/v2-2026-12/scenarios/phase1.json'));
+	const steps = scenario.scenarios.flatMap(s => s.steps || []);
+	const guard = steps.filter(st => typeof st.eval === 'string' && st.eval.includes('#v2ShotLayer') && st.eval.includes('#v2Stage'));
+	assert.ok(guard.length >= 1, 'phase1 必须有运行时断言：预览层在 #v2Stage 内');
+	assert.equal(steps.some(st => st.assertHidden === '#v2ShotLayer'), true, 'phase1 必须保留 assertHidden #v2ShotLayer');
+});
