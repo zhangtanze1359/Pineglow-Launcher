@@ -98,6 +98,7 @@ node ui/tests/v152-motion-complete.test.cjs
 node ui/tests/v153-open13-poll-recovery.test.cjs
 node ui/tests/v2-system-theme.test.cjs
 node ui/tests/v2-workspace-tabs.test.cjs
+node ui/tests/v2-views-migration.test.cjs
 project dev/PineglowLauncher.Tests/Pineglow.Launcher.Tests.csproj
 
 # ---- R5-05：发布线独有的 C# 测试随该 project 行一起执行（2026-11-07 合流）----

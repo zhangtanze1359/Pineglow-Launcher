@@ -1,0 +1,338 @@
+'use strict';
+/*
+ * v2-views-migration.test.cjs —— Phase 2 其余六视图迁移（资源 / 下载 / 皮肤 3D / 统计 / 资讯 / 设置）
+ * ---------------------------------------------------------------------------
+ * 口径：不启动浏览器、不碰网络。四部分断言：
+ *   1. 纯函数层（ui/v2/v2-workspace-core.js 的 Phase 2 段）：筛选、三态、队列轮询判定、
+ *      统计聚合、设置分组补丁——可直接 require 逐条验证；
+ *   2. 静态结构（ui/v2/v2-shell.js / ui/v2.html / ui/v2/*.css）：六视图渲染入口、稳定选择器、
+ *      真实 SG.api 调用、three 按需加载与 2D 回退、下载轮询只在运行中开启；
+ *   3. 禁止项：旧版 hero 插画、复读 KPI 卡片、页面内二层侧栏套娃、资讯假渐变占位块；
+ *   4. 07 质感规范在新增 CSS 上的延续：零渐变 / 零 backdrop-filter / 零无限动画 / CSS ≤ 75KB。
+ * 真机渲染证据由 scripts/ui-smoke.mjs 场景 docs/design/v2-2026-12/scenarios/phase2.json 产出，
+ * 本文件不冒充视觉验收。
+ */
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.resolve(__dirname, '..', '..');
+const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const core = require(path.join(ROOT, 'ui', 'v2', 'v2-workspace-core.js'));
+
+const shell = read('ui/v2/v2-shell.js');
+const html = read('ui/v2.html');
+const CSS_FILES = ['v2-tokens.css', 'v2-shell.css', 'v2-components.css', 'v2-views.css'];
+const cssText = CSS_FILES.map(f => read('ui/v2/' + f)).join('\n');
+const allCssBytes = CSS_FILES.reduce((n, f) => n + Buffer.byteLength(read('ui/v2/' + f), 'utf8'), 0);
+
+/** 取某个函数体的源码切片（到下一个顶层 function 为止），用于逐视图静态断言。 */
+function fnBlock(name) {
+	const start = shell.indexOf('function ' + name + '(');
+	assert.ok(start > 0, `缺少函数 ${name}`);
+	const next = shell.indexOf('\n\tfunction ', start + 10);
+	const alt = shell.indexOf('\n\tasync function ', start + 10);
+	const candidates = [next, alt].filter(n => n > 0);
+	const end = candidates.length ? Math.min.apply(null, candidates) : shell.length;
+	return shell.slice(start, end);
+}
+
+/* ============================ 1. 视图路由与入口 ============================ */
+
+test('V2-1: 六个视图都有独立渲染入口与稳定选择器', () => {
+	const routes = [
+		['content', 'renderContentView', 'v2ContentView'],
+		['downloads', 'renderDownloadsView', 'v2DownloadsView'],
+		['skins', 'renderSkinsView', 'v2SkinsView'],
+		['playtime', 'renderPlaytimeView', 'v2PlaytimeView'],
+		['news', 'renderNewsView', 'v2NewsView'],
+	];
+	for (const [view, fn, rootId] of routes) {
+		assert.ok(shell.includes(`if (view === '${view}') { ${fn}(stage); return; }`), `renderView 缺少 ${view} 分发`);
+		assert.ok(fnBlock(fn).includes(`id="${rootId}"`), `${fn} 缺少稳定根选择器 #${rootId}`);
+	}
+	// 设置在 renderStage 里单独分发（外观是第一项，历史入口保留）
+	assert.match(shell, /if \(STATE\.activeView === 'settings'\) \{\s*renderSettingsView\(stage\);/);
+	assert.ok(fnBlock('renderSettingsView').includes('id="v2SettingsView"'), '设置视图缺少稳定根选择器');
+	// 旧的「Phase 2 接入」占位必须消失
+	assert.equal(/renderPhase2Notice/.test(shell), false, '占位渲染必须已删除');
+	assert.equal(/将在 Phase 2/.test(shell), false, '不得残留「将在 Phase 2 …」占位文案');
+});
+
+test('V2-2: 侧栏 data-v2-nav 与 Ctrl+K 命令面板都能进六视图，面包屑显示中文名', () => {
+	for (const view of ['content', 'downloads', 'skins', 'playtime', 'news', 'settings']) {
+		assert.ok(html.includes(`data-v2-nav="${view}"`), `侧栏缺少 data-v2-nav="${view}"`);
+	}
+	const crumb = shell.slice(shell.indexOf('function renderBreadcrumb'), shell.indexOf('function renderStage'));
+	for (const label of ['发现资源', '版本下载', '皮肤 3D', '游玩统计', '资讯', '全局设置']) {
+		assert.ok(crumb.includes(label), `面包屑缺少中文名「${label}」`);
+	}
+	assert.ok(shell.includes("core.viewList().forEach(v =>"), '命令面板必须遍历同一份视图清单');
+	assert.ok(shell.includes("group: '视图跳转'"), '命令面板必须有视图跳转分组');
+	assert.match(shell, /goToView\(v\.id\)/, '命令面板项必须走同一路由入口 goToView');
+	assert.match(shell, /function goToView\(viewId, opts\)/, '缺少统一视图路由入口');
+	assert.match(shell, /goToView\(navBtn\.getAttribute\('data-v2-nav'\)\)/, '侧栏导航必须走 goToView');
+	assert.match(shell, /nav: async viewId => \{/, '自动化入口 __pgV2.nav 缺失');
+});
+
+test('V2-3: 每个视图都能 Tab 到主操作（rd 前有可聚焦控件）', () => {
+	const focusable = /<(?:button|input|select|textarea)\b/;
+	const names = ['renderContentView', 'renderDownloadsView', 'renderSkinsView', 'renderPlaytimeView', 'renderNewsView', 'renderSettingsView'];
+	for (const name of names) {
+		assert.match(fnBlock(name), focusable, `${name} 必须有可聚焦控件（Tab 不落空）`);
+	}
+	// 主操作各自点名：安装 / 安装版本 / 加载 3D / 刷新统计 / 打开原文 / 保存设置
+	assert.ok(fnBlock('renderContentDetail').includes('id="v2ContentInstall"'), '发现资源主操作缺失');
+	assert.ok(fnBlock('renderDownloadsView').includes('data-version-install='), '版本下载行内安装缺失');
+	assert.ok(fnBlock('renderSkinsView').includes('id="v2SkinLoad3d"'), '皮肤 3D 加载按钮缺失');
+	assert.ok(fnBlock('renderSkinsView').includes('id="v2SkinRetry"'), '皮肤 3D 重试按钮缺失');
+	assert.ok(fnBlock('renderNewsDetail').includes('data-news-open-link='), '资讯详情外链按钮缺失');
+	assert.ok(fnBlock('renderSettingsView').includes('id="v2BtnSaveGlobal"'), '设置保存按钮缺失');
+});
+
+/* ============================ 2. 每个视图的真实行为 ============================ */
+
+test('V2-4: 发现资源走 searchContent + installContent，含来源/类型/加载器/关键词筛选', () => {
+	const block = fnBlock('renderContentView');
+	for (const needle of ['data-content-source="modrinth"', 'data-content-source="curseforge"', 'id="v2ContentCategory"', 'id="v2ContentLoader"', 'id="v2ContentSearch"', 'data-content-id=', 'id="v2ContentDetail"']) {
+		assert.ok(block.includes(needle), `发现资源结构缺少 ${needle}`);
+	}
+	assert.ok(shell.includes('window.SG.api.searchContent(f.q, f.category'), '搜索必须调用真实 searchContent');
+	assert.ok(shell.includes('source: f.source'), '来源必须作为接口参数传下去');
+	assert.ok(shell.includes('loader: f.loader === \'all\' ? \'\' : f.loader'), '加载器必须作为接口参数传下去');
+	assert.ok(shell.includes('window.SG.api.installContent(body)'), '安装必须调用真实 installContent');
+	assert.match(shell, /core\.contentInstallBody\(item, inst\.id\)/, '安装请求体必须带 projectId/instanceId/source');
+	// 三态
+	const content = shell.slice(shell.indexOf('async function loadContent'), shell.indexOf('async function loadVersions'));
+	assert.ok(content.includes('STATE.content.error = errText('), '搜索失败必须落 error 态');
+	assert.ok(content.includes('STATE.content.loading = true'), '搜索必须置 loading 态');
+	assert.ok(fnBlock('renderContentView').includes('emptyTitle: \'没有匹配的资源\''), '空结果必须走统一空态');
+	assert.ok(fnBlock('renderContentView').includes("retryAction: 'retry-content'"), '错误态必须可重试');
+	// 详情四要素
+	const detail = fnBlock('renderContentDetail');
+	for (const needle of ['v2-insp-desc', 'data-content-versions', 'data-content-loaders', 'data-content-deps', '下载量']) {
+		assert.ok(detail.includes(needle), `详情面板缺少 ${needle}`);
+	}
+	assert.ok(detail.includes('id="v2ContentInstall"'), '详情必须有「安装到当前实例」');
+});
+
+test('V2-5: 版本下载读 getVersions/getDownloads/getContentTasks，行内安装 + 可折叠队列', () => {
+	assert.ok(shell.includes('window.SG.api.getVersions()'), '必须读真实版本清单');
+	assert.ok(shell.includes('window.SG.api.getDownloads()'), '必须读真实下载任务');
+	assert.ok(shell.includes('window.SG.api.getContentTasks()'), '必须读内容安装任务');
+	assert.ok(shell.includes('window.SG.api.downloadVersion(versionId, inst.id)'), '行内安装必须真实提交下载');
+	const block = fnBlock('renderDownloadsView');
+	for (const needle of ['data-version-type="release"', 'data-version-type="snapshot"', 'id="v2VersionInstalledOnly"', 'data-version-install=', 'data-version-progress=', 'id="v2DlAsideToggle"', 'id="v2DlQueue"', 'id="v2DlCache"', 'v2-dl-aside']) {
+		assert.ok(block.includes(needle), `版本下载结构缺少 ${needle}`);
+	}
+	assert.ok(block.includes('aria-expanded='), '折叠边栏必须带 aria-expanded');
+	assert.match(shell, /STATE\.dlAsideOpen = !STATE\.dlAsideOpen/, '折叠边栏必须真的可折叠');
+	assert.ok(shell.includes('window.SG.api.cleanStorage(['), '磁盘缓存必须能真实清理');
+});
+
+test('V2-6: 下载轮询只在运行中开启（1s），空闲零请求', () => {
+	assert.match(shell, /setInterval\(pollDownloadTasks, 1000\)/, '运行中任务必须每 1s 轮询');
+	assert.match(shell, /core\.downloadNeedsPolling\(STATE\.downloads\.concat\(STATE\.contentTasks \|\| \[\]\)\)/, '轮询判定必须走纯函数');
+	assert.match(shell, /if \(!active\) \{\s*stopDownloadPolling\(\);/s, '没有运行中任务必须停表');
+	assert.match(shell, /if \(id !== 'downloads'\) stopDownloadPolling\(\)/, '离开下载视图必须停表');
+	assert.equal(core.downloadNeedsPolling([]), false);
+	assert.equal(core.downloadNeedsPolling([{ status: 'completed' }]), false);
+	assert.equal(core.downloadNeedsPolling([{ status: 'failed' }]), false);
+	assert.equal(core.downloadNeedsPolling([{ status: 'paused' }]), false);
+	assert.equal(core.downloadNeedsPolling([{ status: 'downloading' }]), true);
+	assert.equal(core.downloadNeedsPolling([{ status: 'queued' }]), true);
+	// 增量刷新只重建队列，不整页重绘（否则输入框每秒丢焦点）
+	const refresh = fnBlock('refreshDownloadDom');
+	assert.ok(refresh.includes("$('#v2DlQueue')"), '进度刷新必须定点更新队列');
+	assert.equal(refresh.includes('renderStage()'), false, '轮询刷新不得整页重绘');
+});
+
+test('V2-7: 皮肤 3D 懒加载 three、2D 回退可点重试、未加载时不白屏', () => {
+	assert.match(shell, /import\('\.\.\/vendor\/three\.min\.js'\)/, 'three 必须按需 import（相对 vendor 路径）');
+	assert.match(shell, /script\.src = '\.\.\/vendor\/three\.min\.js';/, '必须保留 <script> 注入回退');
+	// 只有打开皮肤视图才触发加载
+	const queue = fnBlock('queueSkin3d');
+	assert.ok(queue.includes("window.setTimeout"), 'three 加载必须排到首帧之后');
+	assert.match(shell, /if \(STATE\.activeView === 'skins'\) ensureSkin3d\(\);/, '只在皮肤视图内加载 three');
+	assert.equal(/<script src="v2\/vendor|three\.min\.js"><\/script>/.test(html), false, 'v2.html 不得预加载 three');
+	assert.ok(html.includes('data-v2-nav="skins"'), '皮肤视图入口必须存在');
+	const block = fnBlock('renderSkinsView');
+	for (const needle of ['id="v2Skin2d"', 'id="v2SkinPoster"', 'id="v2SkinHost"', 'id="v2SkinStatus"', 'id="v2SkinLoad3d"', 'id="v2SkinRetry"', 'data-skin-id=', 'data-skin-model="classic"', 'data-skin-model="slim"', 'data-cape-id=', 'data-cape-none']) {
+		assert.ok(block.includes(needle), `皮肤 3D 结构缺少 ${needle}`);
+	}
+	// 2D 先画、3D 后挂：任何情况下都有可见像素
+	assert.ok(block.indexOf('paintSkin2d()') > 0 && block.indexOf('mountSkin3dIfReady()') > block.indexOf('paintSkin2d()'), '必须先画 2D 再挂 3D');
+	assert.match(shell, /if \(!webglAvailable\(\)\) \{/, '缺少 WebGL 可用性预检（无 WebGL 直接走 2D）');
+	assert.match(shell, /STATE\.skins\.three = 'failed';/, '加载失败必须落到 failed 态并保留 2D');
+	assert.match(shell, /s\.three === 'failed' \? '' : 'hidden'/, '失败时重试按钮必须可见可点');
+	// 只在交互/尺寸变化时渲染一次，没有常驻 rAF 循环
+	assert.equal(/requestAnimationFrame\(/.test(shell), false, '皮肤观察器不得跑常驻 rAF 循环（空闲零动画）');
+	assert.equal(core.skinModelNormalize('SLIM'), 'slim');
+	assert.equal(core.skinModelNormalize('weird'), 'classic');
+	assert.deepEqual(core.skinPaletteColors({}).body, core.skinPaletteColors({}).arm, '缺 arm 时回落 body 配色');
+});
+
+test('V2-8: 游玩统计 = 等宽指标带 + CSS 柱图 + 实例排行 + 最近会话', () => {
+	assert.ok(shell.includes('window.SG.api.getStats()'), '必须读真实统计接口');
+	const block = fnBlock('renderPlaytimeBody');
+	for (const needle of ['v2-metric-band', 'data-metric="total"', 'data-metric="count"', 'data-metric="daily"', 'data-metric="recent"', 'v2-bar-chart', 'v2-bar-fill', 'data-rank-instance=', 'data-session-idx=']) {
+		assert.ok(block.includes(needle), `游玩统计结构缺少 ${needle}`);
+	}
+	// 柱图只用 CSS 高度，不引图表库
+	assert.match(block, /style="height:\$\{b\.height\}%"/, '柱图必须用 CSS 高度表达');
+	assert.equal(/\bchart\.js\b|\becharts\b|\bd3\.js\b|\bhighcharts\b|\brecharts\b/i.test(shell), false, '不得引入第三方图表库');
+	// 三态
+	assert.ok(fnBlock('renderPlaytimeView').includes("emptyTitle: '还没有游玩记录'"), '空数据必须走统一空态');
+	assert.ok(fnBlock('renderPlaytimeView').includes("actionAction: 'goto-instances'"), '空态必须给出可执行主操作');
+	// 纯函数：聚合
+	const stats = {
+		totalPlaySeconds: 6 * 3600,
+		totalPlayCount: 5,
+		perInstance: [{ id: 'a', name: 'A', playCount: 3, totalPlaySeconds: 5 * 3600 }, { id: 'b', name: 'B', playCount: 2, totalPlaySeconds: 3600 }],
+		sessions: [
+			{ instanceName: 'A', startedAt: '2026-12-22T10:00:00+08:00', endedAt: '2026-12-22T12:00:00+08:00' },
+			{ instanceName: 'B', startedAt: '2026-12-20T10:00:00+08:00', endedAt: '2026-12-20T11:00:00+08:00' },
+		],
+	};
+	const agg = core.aggregatePlaytime(stats);
+	assert.equal(agg.totalSeconds, 21600);
+	assert.equal(agg.playCount, 5);
+	assert.equal(agg.spanDays, 2, '跨度按首末会话天数向上取整（12-22 与 12-20）');
+	assert.equal(agg.dailySeconds, 10800);
+	assert.equal(agg.bars.length, 7, '近 7 日柱图固定 7 根');
+	assert.equal(agg.perInstance[0].name, 'A', '排行按时长降序');
+	assert.equal(agg.sessions[0].instanceName, 'A', '会话按开始时间倒序');
+	assert.equal(agg.sessions[0].seconds, 7200, '会话时长按起止时间计算');
+	assert.deepEqual(core.barHeights([0, 0, 30, 60]), [4, 4, 50, 100]);
+	assert.deepEqual(core.barHeights([]), []);
+	assert.equal(core.formatPlaytime(0), '0 秒');
+	assert.equal(core.formatPlaytime(7830), '2 小时 10 分');
+});
+
+test('V2-9: 资讯 = 干净阅读流 + 详情 + 白名单外链，无假渐变占位块', () => {
+	assert.ok(shell.includes('window.SG.api.getNews({ refresh: !!refresh })'), '必须读真实资讯接口');
+	assert.ok(shell.includes('window.SG.api.openNewsLink(linkId)'), '外链必须走本机 opener（只传 linkId）');
+	const block = fnBlock('renderNewsItem') + fnBlock('renderNewsDetail') + fnBlock('renderNewsView');
+	for (const needle of ['data-news-id=', 'v2-news-title', 'v2-news-date', 'v2-news-summary', 'data-news-open-link=']) {
+		assert.ok(block.includes(needle), `资讯结构缺少 ${needle}`);
+	}
+	// 不得造假图 / 渐变占位块
+	assert.equal(/iconBg/.test(block), false, '资讯流不得渲染 iconBg 渐变假图');
+	assert.equal(/linear-gradient|radial-gradient/.test(block), false, '资讯流不得出现渐变占位块');
+	assert.equal(/<img[^>]+src="data:image/i.test(block), false, '资讯流不得用内联 data: 假图');
+	assert.ok(fnBlock('renderNewsView').includes("emptyTitle: '还没有资讯'"), '空资讯必须走统一空态');
+	assert.ok(fnBlock('renderNewsDetail').includes('无可用外链'), '无外链时必须明说而不是放假按钮');
+	assert.equal(core.newsMetaText({ state: 'cached', isStale: true }).includes('本地缓存'), true);
+	assert.equal(core.newsSummary({ title: 'x', date: '2026-12-20T00:00:00Z' }).date, '2026-12-20');
+});
+
+test('V2-10: 全局设置 = 176px 目录 + 680px 单列，外观第一且默认跟随系统', () => {
+	const groups = core.settingsGroups().map(g => g.key);
+	assert.deepEqual(groups, ['appearance', 'account', 'download', 'performance', 'network', 'update', 'about'], '分组顺序固定且外观第一');
+	assert.equal(core.settingsGroupLabel('appearance'), '外观');
+	const block = fnBlock('renderSettingsView');
+	assert.ok(block.includes('data-set-group-key='), '目录项必须带稳定选择器');
+	assert.ok(block.includes('id="v2BackToWorkspace"'), '设置视图必须能返回实例');
+	assert.match(cssText, /\.v2-set-dir \{[\s\S]*?width: 176px;/, '设置目录必须 176px 宽');
+	assert.match(cssText, /\.v2-settings-col \{[\s\S]*?max-width: 680px;/, '设置单列必须 680px 上限');
+	// 外观：默认 system + 手动锁定 + 强调色 + 恢复跟随系统
+	const appearance = fnBlock('renderAppearanceGroup');
+	for (const needle of ['data-set-mode="system"', 'data-set-mode="dark"', 'data-set-mode="light"', 'data-set-accent=', 'id="v2BtnResetSystemTheme"']) {
+		assert.ok(appearance.includes(needle), `外观分组缺少 ${needle}`);
+	}
+	assert.equal(core.themeModeState({ mode: 'system' }).system, true);
+	assert.equal(core.themeModeState({ mode: 'system' }).variant, null, '跟随系统时不得锁死深浅');
+	assert.equal(core.themeModeState({ mode: 'custom', variant: 'light' }).variant, 'light');
+	assert.match(shell, /const isSystem = STATE\.themeOverride\.mode === 'system';|const isSystem = STATE\.themeOverride\.mode === 'system';/, '外观必须识别 system 模式');
+	assert.match(shell, /STATE\.themeOverride = \{ mode: 'system', variant: null, accent: null \};/, '恢复跟随系统必须清掉覆盖');
+	// 其余分组：真实配置项 + updateConfig
+	assert.ok(shell.includes('window.SG.api.updateConfig(patch)'), '设置保存必须调用 updateConfig');
+	assert.match(shell, /core\.settingsPatchFor\(key, draft, STATE\.config \|\| \{\}\)/, '补丁必须由纯函数按分组构造');
+	const patchAccount = core.settingsPatchFor('account', { playerName: '  Alex  ' });
+	assert.deepEqual(patchAccount, { playerName: 'Alex' });
+	const patchPerf = core.settingsPatchFor('performance', { useAutoMemory: true, windowWidth: 1600, windowHeight: 900 });
+	assert.equal(patchPerf.maxMemoryMb, undefined, '自动内存时不得写死 maxMemoryMb');
+	assert.equal(patchPerf.windowWidth, 1600);
+	const patchManual = core.settingsPatchFor('performance', { useAutoMemory: false, maxMemoryMb: 100 });
+	assert.equal(patchManual.maxMemoryMb, 512, '越界内存必须夹到下限');
+	const patchNet = core.settingsPatchFor('network', { proxyPort: 99999, proxyHost: ' 10.0.0.1 ' });
+	assert.equal(patchNet.proxyPort, 65535);
+	assert.equal(patchNet.proxyHost, '10.0.0.1');
+	assert.deepEqual(core.settingsPatchFor('appearance', {}), {}, '外观分组不写配置（只改本地主题覆盖）');
+	assert.ok(fnBlock('renderDownloadGroup').includes("retryAction: 'retry-sources'"), '下载源失败必须可重试');
+	assert.ok(shell.includes('window.SG.api.getSources()'), '下载源必须来自真实测速接口');
+	assert.ok(shell.includes('window.SG.api.selectSource(key)'), '切换下载源必须落盘');
+	assert.ok(shell.includes('window.SG.api.getUpdateStatus()'), '更新分组必须读真实更新状态');
+});
+
+/* ============================ 3. 禁止项 ============================ */
+
+test('V2-11: 六视图内没有 hero 插画、复读 KPI 卡片与二层侧栏套娃', () => {
+	const viewFns = ['renderContentView', 'renderDownloadsView', 'renderSkinsView', 'renderPlaytimeView', 'renderNewsView', 'renderSettingsView', 'renderPlaytimeBody', 'renderContentDetail', 'renderNewsItem', 'renderNewsDetail'];
+	for (const name of viewFns) {
+		const block = fnBlock(name);
+		assert.equal(/hero-mascot|mascot-sticker|pine-forest|assets\//.test(block), false, `${name} 不得引用 hero 插画资源`);
+		assert.equal(/<section class="v2-sidebar"|class="v2-sidebar"/.test(block), false, `${name} 不得再造一层侧栏（页面内套娃）`);
+	}
+	// KPI 复读：指标只出现 4 次（每个指标一次），没有重排的重复卡片
+	assert.equal((fnBlock('renderPlaytimeBody').match(/class="v2-metric"/g) || []).length, 4, '指标带必须恰好 4 项，不重复卡片');
+	assert.equal((fnBlock('renderPlaytimeBody').match(/data-metric=/g) || []).length, 4, '指标带必须恰好 4 项');
+	// 皮肤视图的「控制列」是 292px 单列，不是第二层侧栏
+	assert.match(fnBlock('renderSkinsView'), /class="v2-skin-controls"/);
+	assert.equal(/v2-inspector/.test(fnBlock('renderSkinsView')), false, '皮肤控制列不得复用 Inspector 套娃');
+});
+
+test('V2-12: 新增 CSS 仍然零渐变/零毛玻璃/零无限动画，总量 ≤ 75KB', () => {
+	const stripped = cssText.replace(/\/\*[\s\S]*?\*\//g, '');
+	assert.equal((stripped.match(/(?:linear|radial|conic)-gradient\s*\(/gi) || []).length, 0, '不得引入渐变');
+	assert.equal((cssText.match(/backdrop-filter\s*:/gi) || []).length, 0, '不得引入毛玻璃');
+	assert.equal((cssText.match(/\binfinite\b/gi) || []).length, 0, '不得引入无限动画');
+	assert.ok(allCssBytes <= 75 * 1024, `Phase 2 CSS 总量必须 ≤ 75 KB，实际 ${allCssBytes} B`);
+	// 新视图样式必须复用 token，不写字面色值
+	const phase2 = cssText.slice(cssText.indexOf('Pineglow v2 Phase 2 Views'));
+	assert.ok(phase2.length > 0, '缺少 Phase 2 样式段');
+	assert.equal((phase2.replace(/\/\*[\s\S]*?\*\//g, '').match(/#[0-9a-fA-F]{3,8}\b/g) || []).length, 0, 'Phase 2 样式不得写裸 hex');
+	assert.match(phase2, /font-size: var\(--v2-text-/);
+	assert.equal((phase2.match(/box-shadow\s*:/g) || []).length, 0, 'Phase 2 样式不得新增 box-shadow（三档白名单之外）');
+	assert.equal((phase2.match(/\burl\(/g) || []).length, 0, 'Phase 2 样式不得引用外部图片');
+});
+
+/* ============================ 4. 三态、键盘与状态复位 ============================ */
+
+test('V2-13: 每个视图都有 loading / empty / error 三态骨架', () => {
+	const statefulViews = [
+		['renderContentView', 'retry-content'],
+		['renderDownloadsView', 'retry-versions'],
+		['renderPlaytimeView', 'retry-stats'],
+		['renderNewsView', 'retry-news'],
+	];
+	for (const [name, retry] of statefulViews) {
+		const block = fnBlock(name);
+		assert.ok(block.includes('stateBlock({'), `${name} 必须走统一三态骨架`);
+		assert.ok(block.includes(retry), `${name} 错误态必须可重试（${retry}）`);
+		assert.ok(/loading:\s*/.test(block) || block.includes('loading:'), `${name} 必须传 loading`);
+		assert.ok(block.includes('error:'), `${name} 必须传 error`);
+	}
+	// 设置与皮肤：分组/环境级三态
+	assert.ok(fnBlock('renderDownloadGroup').includes('stateBlock({'), '设置-下载分组必须有三态');
+	assert.ok(fnBlock('renderUpdateGroup').includes('stateBlock({'), '设置-更新分组必须有三态');
+	assert.ok(shell.includes("s.three === 'loading'"), '皮肤必须表达加载态');
+	assert.ok(shell.includes("s.three === 'failed'"), '皮肤必须表达失败态+2D 回退');
+	// 三态动作统一分发
+	for (const action of ['retry-content', 'retry-versions', 'retry-downloads', 'retry-storage', 'retry-stats', 'retry-news', 'retry-sources', 'retry-update', 'goto-instances']) {
+		assert.ok(shell.includes(`if (action === '${action}')`), `runStateAction 缺少 ${action}`);
+	}
+});
+
+test('V2-14: 视图状态复位与实例切换不串数据', () => {
+	// 视图数据是全局的：切实例不清内容/统计；但安装目标始终取当前实例
+	assert.match(shell, /const inst = currentInstance\(\);\s*\n\s*const item = STATE\.content\.items\.find/, '安装必须按当前实例');
+	assert.equal(/STATE\.content\.items = \[\];\s*\n\s*STATE\.servers/.test(shell), false, '不得在切实例时清空内容列表');
+	// 未选择实例时主操作禁用
+	assert.match(shell, /\$\{\(!inst \|\| installing\) \? 'disabled' : ''\}/, '无实例时安装必须禁用');
+	assert.equal(shell.includes('const f = core.contentFilters(STATE.contentFilters);'), true, '筛选必须经纯函数归一');
+	assert.deepEqual(core.contentFilters({ source: 'CURSEFORGE', category: 'SHADER', loader: 'weird' }), { source: 'curseforge', category: 'shader', loader: 'all', q: '' });
+	assert.equal(core.contentFilters({ q: 'x' }).q, 'x');
+});
