@@ -267,10 +267,13 @@ const server = http.createServer(async (req, res) => {
 		return json(res, 200, {
 			version: '2.0.0',
 			config: {
-				gameDirectory: 'D:/games/.minecraft', javaPath: '', playerName: 'Alex', selectedVersion: '1.21.1',
-				maxMemoryMb: 4096, useAutoMemory: true, windowWidth: 1280, windowHeight: 720,
+				gameDirectory: 'D:/games/.minecraft', javaPath: '', playerName: configState.playerName, selectedVersion: '1.21.1',
+				maxMemoryMb: configState.maxMemoryMb, useAutoMemory: configState.useAutoMemory,
+				windowWidth: configState.windowWidth, windowHeight: configState.windowHeight,
+				useMirror: configState.useMirror, downloadSource: configState.downloadSource,
+				proxyEnabled: configState.proxyEnabled, proxyHost: configState.proxyHost, proxyPort: configState.proxyPort,
+				newsFakeIpCompat: configState.newsFakeIpCompat, minimizeOnLaunch: configState.minimizeOnLaunch, autoCloseOnExit: configState.autoCloseOnExit,
 				selectedInstanceId: 'a1', selectedAccountId: 'acc-1', accountMode: 'offline',
-				downloadSource: 'official',
 			},
 			instances: instances.map(i => instanceSummary(i, 'a1')),
 			accounts: [
