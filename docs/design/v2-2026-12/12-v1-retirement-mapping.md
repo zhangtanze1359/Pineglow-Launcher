@@ -34,7 +34,7 @@
 
 ### 1.3 明确留待下一阶段（不在 t34 范围内）
 - **`ui/js/` 下 v1 业务脚本**：t34 不改动 `ui/js/`，所有 45 个仍绿的纯 JS / API 行为测试原样保留。
-- **`dev/` C# 代码与测试**：t34 不改动 `dev/`。已知 `dev/PineglowLauncher.Tests/UiBundleTests.cs` 与 `UiStaticResponseTests.cs` 仍有对旧 `ui/css/*.css` 的引用，留待后续 C# + `ui/js/` 清理阶段统一同步。
+- **`dev/` C# 代码与测试**：t34 不改动 `dev/`；其中 `UiBundleTests.cs` / `UiStaticResponseTests.cs` 的旧 `ui/css/*.css` 断言已由 **t37** 原地迁移到 v2 契约（见 §3.6），全量 C# 1973/0 恢复绿。
 
 ---
 
@@ -121,6 +121,16 @@
 | §15 / §16(可访问性) / §17(launcher 拆分) | **已退役** | §18.3 / §19.2 / §19.3 + `09-shell-split-plan.md` |
 
 ---
+
+### 3.6 `dev/PineglowLauncher.Tests` C# 契约迁移（t37，原地迁移保留 3 条）
+
+| # | 测试（文件:方法） | 改前断言（v1 四层口径） | 改后断言（v2 四表/回归口径） | 理由 |
+|---|---|---|---|---|
+| 1 | `UiBundleTests.cs:EmbeddedBundle_ContainsReleaseCriticalResources` | 嵌入清单必须含 `index.html`、`css/figma.css`、`css/pineglow.css`、`assets/pine-forest.svg`、v1 `js/*`、vendor 等 | 必须含 `index.html`、`v2.html`、`v2/v2-{tokens,shell,components,views}.css`、`v2/v2-{system-theme,workspace-core,tabs-common,shell}.js`、`assets/pine-forest.svg`、`js/api.js`、`js/icons.js`、v1 保留 JS、vendor；并 `Assert.DoesNotContain(relatives, r => r.StartsWith("css/"))` | v1 四层 CSS 已退役；新断言既证明 v2 单文件自足，又会在旧 `css/` 资源回流时失败 |
+| 2 | `UiBundleTests.cs:EmbeddedBundle_LocalReferenceClosureIsSatisfiable` | `index.html` 必须含 `css/pineglow.css`；再从该 CSS 检 `../assets/pine-forest.svg`；清单含二者 | `index.html` 与 `v2.html` 各自必须引用 v2 四表（缺哪个在断言消息里点名）；`href="css/` 出现即失败；再对两个入口的全部本地 `href/src` 逐个解析嵌入清单，缺失时报「入口+路径」 | 默认入口已切 v2；单文件闭包必须覆盖 v2 CSS/JS，且旧 CSS 回流可被抓住 |
+| 3 | `UiStaticResponseTests.cs:StaticJs_ConditionalRequests_Return304_ForEtagAndLastModified` | 探针 `/css/visual-overlay.css`，断言 ETag / Last-Modified 条件请求 304 | 探针改为 `/v2/v2-shell.js`，同样断言首次 200 + ETag/Last-Modified、If-None-Match 304 空体、If-Modified-Since 304 | 原探针随 t34 删除 `ui/css/visual-overlay.css` 后 NotFound；改用 v2 实际静态 JS，304 语义不变 |
+
+验证：`dotnet test dev/PineglowLauncher.Tests -c Release` → **1973 通过 / 0 失败 / 0 跳过**（exit 0）；含 csharp 的全量 `node scripts/gates.cjs` 五道全 PASS。
 
 ## 4. 其余迁移保留的门槛与混合测试文件（6 文件）
 

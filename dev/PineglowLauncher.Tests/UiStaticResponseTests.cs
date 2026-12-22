@@ -94,7 +94,10 @@ public class UiStaticResponseTests
 		try
 		{
 			using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-			using var firstRequest = new HttpRequestMessage(HttpMethod.Get, $"http://127.0.0.1:{port}/css/visual-overlay.css");
+			// t37：原探针 /css/visual-overlay.css 随 t34 退役 v1 四层 CSS 后已不存在（404），
+			// 改用 v2 实际加载的静态 JS，继续验证 ETag/Last-Modified 条件请求 304 行为。
+			const string probe = "v2/v2-shell.js";
+			using var firstRequest = new HttpRequestMessage(HttpMethod.Get, $"http://127.0.0.1:{port}/{probe}");
 			firstRequest.Headers.AcceptEncoding.Add(new StringWithQualityHeaderValue("gzip"));
 			using HttpResponseMessage first = await http.SendAsync(firstRequest);
 			Assert.Equal(HttpStatusCode.OK, first.StatusCode);
@@ -103,14 +106,14 @@ public class UiStaticResponseTests
 			Assert.NotNull(etag);
 			Assert.NotNull(lastModified);
 
-			using var byEtag = new HttpRequestMessage(HttpMethod.Get, $"http://127.0.0.1:{port}/css/visual-overlay.css");
+			using var byEtag = new HttpRequestMessage(HttpMethod.Get, $"http://127.0.0.1:{port}/{probe}");
 			byEtag.Headers.AcceptEncoding.Add(new StringWithQualityHeaderValue("gzip"));
 			byEtag.Headers.TryAddWithoutValidation("If-None-Match", etag);
 			using HttpResponseMessage notModified = await http.SendAsync(byEtag);
 			Assert.Equal(HttpStatusCode.NotModified, notModified.StatusCode);
 			Assert.Empty(await notModified.Content.ReadAsByteArrayAsync());
 
-			using var byDate = new HttpRequestMessage(HttpMethod.Get, $"http://127.0.0.1:{port}/css/visual-overlay.css");
+			using var byDate = new HttpRequestMessage(HttpMethod.Get, $"http://127.0.0.1:{port}/{probe}");
 			byDate.Headers.IfModifiedSince = lastModified;
 			using HttpResponseMessage dateNotModified = await http.SendAsync(byDate);
 			Assert.Equal(HttpStatusCode.NotModified, dateNotModified.StatusCode);
