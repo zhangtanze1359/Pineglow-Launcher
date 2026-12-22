@@ -314,3 +314,51 @@ node scripts/ui-smoke.mjs --scenario docs/design/v2-2026-12/scenarios/phase1.jso
 
 > mock 口径：`ui/tests/v2-workspace-tabs.test.cjs` 只用纯函数 + 静态结构断言，不冒充视觉验收；
 > 视觉证据是 `docs/evidence/v2-phase1/*.png`（1440×900 深色 + 1180×820 浅色）。
+
+## 19. v2 其余六视图（`ui/v2/v2-shell.js` + `ui/v2/v2-views.css`，Phase 2 / 2026-12-22）
+
+> 入口仍是 `ui/v2.html`；六个视图与实例工作台共用同一个 `.v2-stage` 画布与同一套 token。
+> 侧栏 `[data-v2-nav]` 与 Ctrl+K 命令面板（分组「视图跳转」）都走 `goToView(viewId)`，
+> 面包屑 `#v2CrumbCurrent` 显示中文名；`window.__pgV2.nav(id)` 是自动化入口。
+> 纯函数在 `ui/v2/v2-workspace-core.js`（Phase 2 段），断言在 `ui/tests/v2-views-migration.test.cjs`，
+> 真实渲染证据由 `docs/design/v2-2026-12/scenarios/phase2.json` + `scripts/ui-smoke.mjs` 产出（23 张截图）。
+
+### 19.1 六个视图（`.v2-view` 根 + 稳定根选择器）
+
+| `data-v2-nav` | 视图 | 根选择器 | 真实数据来源 | 关键选择器 / 按钮 id | 期望 |
+|---|---|---|---|---|---|
+| `content` | 发现资源 | `#v2ContentView` | `SG.api.searchContent(q, category, {source, loader, gameVersion})` / `installContent` | `[data-content-source="modrinth\|curseforge"]`、`#v2ContentCategory`、`#v2ContentLoader`、`#v2ContentSearch`、`.v2-content-row[data-content-id]`、`#v2ContentDetail`、`[data-content-versions]`、`[data-content-deps]`、`#v2ContentInstall`、`#v2ContentCopyId` | 左列表 + 右详情；安装提交后 `#v2ContentInstall` 变「再次安装」，页面顶部 `.v2-inline-alert.is-info` 给出任务号；依赖口径写明「搜索阶段不返回依赖树」 |
+| `downloads` | 版本下载 | `#v2DownloadsView` | `SG.api.getVersions` / `getDownloads` / `getContentTasks` / `downloadVersion` | `[data-version-type="release\|snapshot\|all"]`、`#v2VersionSearch`、`#v2VersionInstalledOnly`、`.v2-version-row[data-version-row-id]`、`[data-version-install]`、`[data-version-progress]`、`#v2DlAsideToggle`、`#v2DlQueue`、`#v2DlCache`、`#v2BtnCleanCache` | 行内一键安装 + 行内进度；右侧可折叠「任务队列 + 磁盘缓存」；暂停/继续/重试走 `getDownloads` 任务接口 |
+| `skins` | 皮肤 3D | `#v2SkinsView` | `SG.accounts`（`getState` 的 skins/capes）+ 按需 `three` | `#v2SkinStage`、`#v2Skin2d`（2D canvas）、`#v2SkinHost`（3D canvas）、`#v2SkinStatus`、`#v2SkinLoad3d`、`#v2SkinRetry`、`#v2SkinAccount`、`.v2-skin-item[data-skin-id]`、`[data-skin-model="classic\|slim"]`、`[data-cape-id]`、`[data-cape-none]`、`#v2SkinNote` | 先 2D 后 3D（未加载 three 不白屏）；加载失败保留 2D 且「重试加载 3D」可点；3D 只在拖拽/缩放/换肤/尺寸变化时渲染一次（无 rAF 循环） |
+| `playtime` | 游玩统计 | `#v2PlaytimeView` | `SG.api.getStats()` | `.v2-metric-band` + `[data-metric="total\|count\|daily\|recent"]`、`.v2-bar[data-bar-day]`（`.v2-bar-fill` 用 CSS 高度）、`.v2-rank-row[data-rank-instance]`、`.v2-session-row[data-session-idx]`、`#v2PlaytimeRefresh` | 单行等宽指标带 + 7 日柱图 + 实例排行 + 最近会话；零数据走统一空态并给「去实例工作台」 |
+| `news` | 资讯 | `#v2NewsView` | `SG.api.getNews({refresh})` / `openNewsLink(linkId)` | `.v2-news-item[data-news-id]`、`#v2NewsMeta`、`#v2NewsRefresh`、`#v2NewsDetail`、`#v2NewsBack`、`[data-news-open-link]` | 干净阅读流（标题/时间/摘要），无渐变假图；详情 + 外链只传 linkId，无白名单链接时明说 |
+| `settings` | 全局设置 | `#v2SettingsView` | `SG.api.getSources` / `getUpdateStatus` / `updateConfig` / `selectSource` / `checkUpdate` | `.v2-set-dir-item[data-set-group-key="appearance\|account\|download\|performance\|network\|update\|about"]`、`[data-set-mode="system\|dark\|light"]`、`[data-set-accent]`、`#v2BtnResetSystemTheme`、`[data-global-field]`、`[data-source-select]`、`#v2BtnSaveGlobal`、`#v2BtnCheckUpdateNow` | 176px 轻目录 + 680px 单列；外观为第一项、默认「跟随系统」；其余分组读真实配置并经 `POST /api/config` 落盘 |
+
+### 19.2 视图级三态与键盘
+
+| 选择器 | 期望 |
+|---|---|
+| `.v2-state.is-loading[aria-busy="true"]` / `.v2-state.is-empty[role="status"]` / `.v2-state.is-error[role="alert"]` | 五个数据视图（资源/下载/统计/资讯）以及设置的「下载」「更新」分组都走统一骨架 |
+| `[data-state-action]` | `retry-content` / `retry-versions` / `retry-downloads` / `retry-storage` / `retry-stats` / `retry-news` / `retry-sources` / `retry-update` / `goto-instances` |
+| Tab 主操作 | `#v2ContentInstall`、`[data-version-install]`、`#v2SkinLoad3d`/`#v2SkinRetry`、`#v2PlaytimeRefresh`、`[data-news-open-link]`、`#v2BtnSaveGlobal` |
+| `Esc` | 资讯详情 → 回列表（详情是单列覆盖，不是浮层） |
+
+### 19.3 轮询与懒加载口径
+
+- **下载轮询**：`core.downloadNeedsPolling(tasks)` 只在 `queued / pending / running / retrying / downloading` 时返回 true；`syncDownloadPolling()` 在「进入下载视图且有运行中任务」时起 1s 表，任务完成/失败/暂停或离开视图立刻 `stopDownloadPolling()`；轮询只增量刷新 `#v2DlQueue` 与行内进度（`refreshDownloadDom()`），不整页重绘。
+- **three 懒加载**：`loadThreeLazy()` 先 `import('../vendor/three.min.js')`，失败回退 `<script src="../vendor/three.min.js">`；只有进入 `skins` 视图才在下一宏任务里触发，`v2.html` 不预加载 three；无 WebGL 直接走 2D 并给出说明。
+
+### 19.4 验证
+
+```bash
+node --test ui/tests/v2-views-migration.test.cjs
+# 需要本地 mock /api 静态服（端口 4199，含 /api/_mock/flags 与 /api/_mock/reset 两个场景开关）：
+node docs/design/v2-2026-12/scenarios/mock-server.cjs 4199
+node scripts/ui-smoke.mjs --scenario docs/design/v2-2026-12/scenarios/phase2.json \
+  --base-url http://127.0.0.1:4199 --out-dir docs/evidence/v2-phase2 --json docs/evidence/v2-phase2/smoke.json
+```
+
+> 场景 3 个：`dark-6-views-1440x900`（六视图 + 交互 + 三态）、`light-narrow-6-views-1180x820`（浅色窄窗 + 空/错态）、
+> `defaults-no-url-override-1440x900`（无 URL 覆盖时「外观 · 跟随系统」默认值）。
+> 视觉证据是 `docs/evidence/v2-phase2/*.png`（23 张）；CSS 总量按 07 §7 TR-8 的 Phase 2 档 ≤ 75 KB。
+> 未验证：真机单文件 EXE / WebView2 渲染；真实上游 Modrinth / CurseForge 搜索（场景用同构 mock 服）；真实皮肤纹理与披风纹理（mock 账户不含纹理地址）。

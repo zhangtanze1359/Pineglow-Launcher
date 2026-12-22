@@ -436,7 +436,8 @@ test('TR-8: 三态骨架完整、零裸 hex、CSS 体积 ≤ 60KB', () => {
 		});
 	}
 	const totalBytes = cssList.reduce((n, x) => n + Buffer.byteLength(x.text, 'utf8'), 0);
-	assert.ok(totalBytes <= 60 * 1024, `Phase 1 v2 CSS 总量必须 ≤ 60 KB，实际 ${totalBytes} B`);
+	// 07 §7 TR-8 的分阶段预算：Phase 1 ≤ 60 KB，Phase 2 ≤ 75 KB（新增六个视图后按规范推进）。
+	assert.ok(totalBytes <= 75 * 1024, `Phase 2 v2 CSS 总量必须 ≤ 75 KB，实际 ${totalBytes} B`);
 });
 
 /* ============================ 4. 深色/浅色、溢出、键盘 ============================ */

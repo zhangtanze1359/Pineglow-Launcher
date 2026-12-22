@@ -125,6 +125,138 @@ function serveStatic(req, res, urlPath) {
 	});
 }
 
+/* ================= Phase 2 六视图 mock 状态（进程内存，冷启动可复现） =================
+ * 数据形状与 ui/js/api.js 的 DTO→视图模型映射同构：字段全部真实可解析，
+ * 搜索只给项目摘要（不含上游 URL），资讯不含图片，都不伪造游戏截图。
+ * `/api/_mock/flags` 与 `/api/_mock/reset` 只服务场景文件：让三态（错误/空）能被
+ * 真实渲染一遍后再断言，并在每个场景开始时把状态复位回冷启动。
+ * ============================================================== */
+const contentProjects = [
+	{ id: 'AANobbMI', title: 'Sodium', desc: '现代渲染引擎优化模组：降低帧时间抖动，显著提升区块构建速度。', author: 'jellysquid3', downloads: 12400000, category: 'mod', source: 'modrinth', versions: ['1.21.1', '1.21.4', '1.20.1'], loaders: ['Fabric'] },
+	{ id: 'YL57xq9U', title: 'Iris Shaders', desc: '面向 Sodium 的现代光影加载器，完整兼容主流光影包。', author: 'coderbot', downloads: 8100000, category: 'mod', source: 'modrinth', versions: ['1.21.1', '1.20.1'], loaders: ['Fabric'] },
+	{ id: 'LNytG2Hf', title: 'Create', desc: '以机械为主题的模组：齿轮、传送带与自动化生产线。', author: 'simibubi', downloads: 15200000, category: 'mod', source: 'modrinth', versions: ['1.20.1', '1.18.2'], loaders: ['Forge', 'Fabric'] },
+	{ id: 'CFCreate01', title: 'Create（CurseForge）', desc: 'CurseForge 上的 Create 项目摘要。', author: 'simibubi', downloads: 9800000, category: 'mod', source: 'curseforge', versions: ['1.20.1'], loaders: ['Forge'] },
+	{ id: 'CFJEI0001', title: 'Just Enough Items', desc: '查看物品合成表与用途的经典前置模组。', author: 'mezz', downloads: 21800000, category: 'mod', source: 'curseforge', versions: ['1.20.1', '1.19.2'], loaders: ['Forge'] },
+	{ id: 'RPComplementary', title: 'Complementary Shaders', desc: '色彩鲜明、开箱即用的光影包，性能与画质平衡。', author: 'EminGT', downloads: 3600000, category: 'shader', source: 'modrinth', versions: ['1.21.1'], loaders: [] },
+	{ id: 'RPFaithful', title: 'Faithful 64x', desc: '保留原版风格的高清纹理资源包。', author: 'FaithfulTeam', downloads: 2100000, category: 'resourcepack', source: 'modrinth', versions: ['1.21.1', '1.20.1'], loaders: [] },
+	{ id: 'MPFabulously', title: 'Fabulously Optimized', desc: '开箱即用的客户端优化整合包。', author: 'robotkoer', downloads: 5400000, category: 'modpack', source: 'modrinth', versions: ['1.21.1'], loaders: [] },
+	{ id: 'CF0FExplorer', title: 'CurseForge 探索整合包', desc: 'CurseForge 上的探索向整合包摘要。', author: 'cfpacker', downloads: 1200000, category: 'modpack', source: 'curseforge', versions: ['1.20.1'], loaders: ['Forge'] },
+	{ id: 'RPBSL00001', title: 'BSL Shaders', desc: '柔和光照与体积云为主的光影包。', author: 'capttatsu', downloads: 2900000, category: 'shader', source: 'modrinth', versions: ['1.21.1', '1.20.1'], loaders: [] },
+];
+
+let contentTasks = [];
+let downloadTasks = [];
+let mockFlags = {
+	failContent: false, failVersions: false, failDownloads: false,
+	failStats: false, failNews: false, failSources: false, failStorage: false, failUpdate: false,
+	emptyStats: false,
+};
+let configState = {
+	playerName: 'Alex', maxMemoryMb: 4096, useAutoMemory: true,
+	windowWidth: 1280, windowHeight: 720,
+	useMirror: false, downloadSource: 'official',
+	proxyEnabled: false, proxyHost: '', proxyPort: 0,
+	newsFakeIpCompat: false, minimizeOnLaunch: false, autoCloseOnExit: false,
+};
+
+const statsFixture = {
+	totalPlaySeconds: 6 * 3600 + 25 * 60,
+	totalPlayCount: 9,
+	totalInstances: 4,
+	perInstance: [
+		{ id: 'a1', name: 'Fabric 优化包', playCount: 5, totalPlaySeconds: 4 * 3600 + 15 * 60, lastLaunch: 1766400000 },
+		{ id: 'a2', name: 'Forge 生存整合', playCount: 2, totalPlaySeconds: 1 * 3600 + 40 * 60, lastLaunch: 1766200000 },
+		{ id: 'a4', name: '原版 1.21.1', playCount: 1, totalPlaySeconds: 25 * 60, lastLaunch: 1766000000 },
+		{ id: 'a3', name: 'NeoForge 试验田', playCount: 1, totalPlaySeconds: 5 * 60, lastLaunch: 1765900000 },
+	],
+	sessions: [],
+};
+
+function rebuildSessions() {
+	const now = new Date();
+	const rows = [
+		{ days: 0, hour: 20, minutes: 95, instanceId: 'a1', instanceName: 'Fabric 优化包' },
+		{ days: 1, hour: 19, minutes: 60, instanceId: 'a2', instanceName: 'Forge 生存整合' },
+		{ days: 2, hour: 21, minutes: 40, instanceId: 'a1', instanceName: 'Fabric 优化包' },
+		{ days: 3, hour: 18, minutes: 25, instanceId: 'a4', instanceName: '原版 1.21.1' },
+		{ days: 4, hour: 22, minutes: 5, instanceId: 'a3', instanceName: 'NeoForge 试验田' },
+		{ days: 5, hour: 20, minutes: 120, instanceId: 'a1', instanceName: 'Fabric 优化包' },
+	];
+	statsFixture.sessions = rows.map(row => {
+		const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - row.days, row.hour, 0, 0);
+		const end = new Date(start.getTime() + row.minutes * 60000);
+		return { instanceId: row.instanceId, instanceName: row.instanceName, startedAt: start.toISOString(), endedAt: end.toISOString() };
+	});
+}
+
+const newsFixture = [
+	{ id: 'n1', title: '松光启动器 v2 进入质感强化阶段', category: '发布', date: '2026-12-22', text: '本次更新把实例工作台的七个页签全部接上真实接口，并把其余六个视图迁入同一套中性灰阶与系统主题色 token。\n界面不再使用渐变假图与毛玻璃，所有层深由三档阴影与 1px 发丝边框表达。', imageId: null, link: 'https://example.com/pineglow-v2', linkOk: true, linkId: 'lk-v2' },
+	{ id: 'n2', title: '实例页签：光影与资源包改为真实启停', category: '功能', date: '2026-12-20', text: '停用即把 .zip 改名为 .zip.disabled，文件仍留在目录里可随时启用；游戏只会加载 .zip。\n页签内两分组各自请求，一组失败不拖垮另一组。', imageId: null, link: '', linkOk: false, linkId: null },
+	{ id: 'n3', title: '下载任务队列改为运行中才轮询', category: '性能', date: '2026-12-18', text: '队列每秒刷新只在存在运行中任务时开启；任务完成后立即停表，空闲时一次请求都不发。\n进度条是确定性的宽度过渡，不使用无限旋转动画。', imageId: null, link: 'https://example.com/queue-polling', linkOk: true, linkId: 'lk-queue' },
+	{ id: 'n4', title: '皮肤预览：three 按需加载 + 2D 回退', category: '说明', date: '2026-12-16', text: '打开皮肤视图时先给 2D 预览，再把 three 的加载排到下一帧；加载失败保留 2D 并给出可点击的重试。\n三维预览只在拖拽、缩放、换肤和尺寸变化时渲染一次，没有常驻动画循环。', imageId: null, link: '', linkOk: false, linkId: null },
+];
+
+const sourcesFixture = [
+	{ key: 'official', name: '官方源', baseUrl: 'https://piston-meta.mojang.com', latencyMs: 38, available: true },
+	{ key: 'bmclapi', name: 'BMCLAPI', baseUrl: 'https://bmclapi2.bangbang93.com', latencyMs: 46, available: true },
+];
+
+function remoteVersionList() {
+	const releases = ['1.21.6', '1.21.5', '1.21.4', '1.21.3', '1.21.1', '1.20.6', '1.20.4', '1.20.1', '1.19.4', '1.18.2', '1.17.1', '1.16.5'];
+	const snaps = ['25w10a', '24w41a', '24w33b', '23w45a'];
+	const installed = ['1.21.4', '1.20.1'];
+	const list = [];
+	releases.forEach((id, i) => {
+		const d = new Date(Date.UTC(2026, 6, 8 - i * 24));
+		list.push({
+			id, type: 'release', releaseTime: d.toISOString().slice(0, 10),
+			sizeText: String(180 + (i % 7) * 37) + ' MB', installed: installed.includes(id),
+		});
+	});
+	snaps.forEach((id, i) => {
+		const d = new Date(Date.UTC(2026, 5, 20 - i * 30));
+		list.push({ id, type: 'snapshot', releaseTime: d.toISOString().slice(0, 10), sizeText: String(90 + i * 11) + ' MB', installed: false });
+	});
+	return list;
+}
+
+// 下载任务：每次轮询推进 25%，第 4 次轮询完成——用真实轮询证明「运行中才轮询」。
+function advanceDownloads() {
+	downloadTasks.forEach(task => {
+		if (task.status !== 'downloading' && task.status !== 'queued') return;
+		task.status = 'downloading';
+		task.progress = Math.min(1, Number(task.progress || 0) + 0.25);
+		task.downloadedBytes = Math.round(task.totalBytes * task.progress);
+		task.canPause = true;
+		task.canResume = false;
+		if (task.progress >= 1) {
+			task.progress = 1;
+			task.status = 'completed';
+			task.canPause = false;
+		}
+	});
+}
+
+function resetMockState() {
+	contentTasks = [];
+	downloadTasks = [];
+	mockFlags = {
+		failContent: false, failVersions: false, failDownloads: false,
+		failStats: false, failNews: false, failSources: false, failStorage: false, failUpdate: false,
+		emptyStats: false,
+	};
+	configState = {
+		playerName: 'Alex', maxMemoryMb: 4096, useAutoMemory: true,
+		windowWidth: 1280, windowHeight: 720,
+		useMirror: false, downloadSource: 'official',
+		proxyEnabled: false, proxyHost: '', proxyPort: 0,
+		newsFakeIpCompat: false, minimizeOnLaunch: false, autoCloseOnExit: false,
+	};
+	rebuildSessions();
+}
+
+rebuildSessions();
+
 const server = http.createServer(async (req, res) => {
 	const u = new URL(req.url, 'http://127.0.0.1');
 	const p = u.pathname;
@@ -141,7 +273,26 @@ const server = http.createServer(async (req, res) => {
 				downloadSource: 'official',
 			},
 			instances: instances.map(i => instanceSummary(i, 'a1')),
-			accounts: [{ id: 'acc-1', type: 'offline', userName: 'Alex', uuid: '' }],
+			accounts: [
+				{
+					id: 'acc-1', type: 'offline', userName: 'Alex', uuid: 'a94f5b10-2f8d-4b6e-9c1a-3d7e2f8b5c1d',
+					skinCount: 2, capeCount: 0, capes: [],
+					skins: [
+						{ id: 'sk1', name: '经典 Alex', model: 'classic', url: '', colors: { head: '#f0b98a', body: '#e8714f', arm: '#e8714f', leg: '#3d5a80' } },
+						{ id: 'sk2', name: '丛林行者', model: 'slim', url: '', colors: { head: '#d9a066', body: '#4d7c2f', arm: '#3d6b28', leg: '#2f4f1f' } },
+					],
+				},
+				{
+					id: 'acc-2', type: 'microsoft', userName: 'Pineglow_Dev', uuid: 'f3c2e9d1-6a7b-4c5d-8e9f-0a1b2c3d4e5f',
+					skinCount: 3, capeCount: 1,
+					capes: [{ id: 'cp1', alias: '周年纪念披风', url: '', isActive: true }],
+					skins: [
+						{ id: 'sk3', name: '未来战士', model: 'classic', url: '', colors: { head: '#c9d4e8', body: '#3b5b8c', arm: '#2c4a77', leg: '#1f3560' } },
+						{ id: 'sk4', name: '烈焰法师', model: 'classic', url: '', colors: { head: '#e8c39a', body: '#b53a2f', arm: '#8c2a22', leg: '#5c1a14' } },
+						{ id: 'sk5', name: '潜行者', model: 'slim', url: '', colors: { head: '#b8b0a8', body: '#4a4642', arm: '#383430', leg: '#262320' } },
+					],
+				},
+			],
 			java: [
 				{ javaPath: 'C:/Program Files/Java/jdk-21/bin/java.exe', versionMajor: 21, versionText: '21.0.5+11', vendor: 'Eclipse Adoptium', isValid: true },
 				{ javaPath: 'C:/Program Files/Java/jdk-17/bin/java.exe', versionMajor: 17, versionText: '17.0.13+11', vendor: 'Eclipse Adoptium', isValid: true },
@@ -274,6 +425,171 @@ const server = http.createServer(async (req, res) => {
 
 	if (p === '/api/instances' && req.method === 'GET') return json(res, 200, { instances: instances.map(i => instanceSummary(i, 'a1')), selectedInstanceId: 'a1' });
 	if (p === '/api/game-status' && req.method === 'GET') return json(res, 200, { lastGameExit: null, lastAutoBackup: null, exits: [], autoBackupPending: false, lastEventId: 0, runningCount: null });
+
+	/* ================= Phase 2 六视图 mock 路由（发现资源 / 版本下载 / 统计 / 资讯 / 设置） ================= */
+	if (p === '/api/_mock/flags' && req.method === 'POST') {
+		const body = await readBody(req);
+		mockFlags = Object.assign({}, mockFlags, body && typeof body === 'object' ? body : {});
+		return json(res, 200, { ok: true, flags: mockFlags });
+	}
+	if (p === '/api/_mock/reset' && req.method === 'POST') {
+		resetMockState();
+		return json(res, 200, { ok: true });
+	}
+
+	// ---- 发现资源 ----
+	if (p === '/api/content/search' && req.method === 'GET') {
+		if (mockFlags.failContent) return json(res, 502, { results: [], error: 'Modrinth 上游不可达（mock 故障注入）' });
+		const q = (u.searchParams.get('q') || '').trim();
+		const category = u.searchParams.get('category') || 'mod';
+		const source = (u.searchParams.get('source') || 'modrinth').toLowerCase();
+		const loader = (u.searchParams.get('loader') || '').toLowerCase();
+		if (!q && source === 'curseforge') {
+			return json(res, 400, { ok: false, code: 'content.query-required', results: [], error: 'CurseForge 浏览热门需要关键词，请切到 Modrinth 查看当前版本热门。' });
+		}
+		let list = contentProjects.filter(item => item.category === category && item.source === source);
+		if (q) {
+			const needle = q.toLowerCase();
+			list = list.filter(item => (item.title + ' ' + item.desc + ' ' + item.author).toLowerCase().includes(needle));
+		}
+		if (loader) list = list.filter(item => item.loaders.some(l => l.toLowerCase() === loader));
+		return json(res, 200, { results: list });
+	}
+	if (p === '/api/content/install' && req.method === 'POST') {
+		const body = await readBody(req);
+		const id = 'ct-' + (contentTasks.length + 1);
+		contentTasks.unshift({
+			id, category: body.category || 'mod', title: body.projectId || '内容项目',
+			status: 'queued', progress: 0, message: '排队中', resultInstanceId: '',
+		});
+		return json(res, 200, { ok: true, id, status: 'queued' });
+	}
+	if (p === '/api/content/tasks' && req.method === 'GET') return json(res, 200, { tasks: contentTasks });
+
+	// ---- 版本下载 ----
+	if (p === '/api/versions' && req.method === 'GET') {
+		return json(res, 200, { local: ['1.21.4', '1.20.1'] });
+	}
+	if (p === '/api/versions/remote' && req.method === 'GET') {
+		if (mockFlags.failVersions) return json(res, 502, { ok: false, error: '版本清单上游不可达（mock 故障注入）', versions: [] });
+		return json(res, 200, { ok: true, versions: remoteVersionList() });
+	}
+	if (p === '/api/versions/download' && req.method === 'POST') {
+		const body = await readBody(req);
+		const versionId = String(body.versionId || '');
+		const id = 'dlv-' + (downloadTasks.length + 1);
+		downloadTasks.unshift({
+			id, name: 'Minecraft ' + versionId + ' 客户端', versionId,
+			instanceId: body.instanceId || '', resultInstanceId: '',
+			progress: 0, downloadedBytes: 0, totalBytes: 300 * 1024 * 1024, bytesPerSecond: 0,
+			canPause: true, canResume: false, canRetry: true, status: 'queued',
+		});
+		return json(res, 200, { ok: true, id, versionId, instanceId: body.instanceId || '' });
+	}
+	if (p === '/api/downloads' && req.method === 'GET') {
+		if (mockFlags.failDownloads) return json(res, 502, { ok: false, error: '下载队列不可读（mock 故障注入）', tasks: [] });
+		advanceDownloads();
+		contentTasks.forEach(task => {
+			if (task.status !== 'queued' && task.status !== 'downloading') return;
+			task.status = 'downloading';
+			task.progress = Math.min(1, Number(task.progress || 0) + 0.5);
+			if (task.progress >= 1) { task.progress = 1; task.status = 'completed'; task.message = '安装完成'; }
+		});
+		return json(res, 200, { tasks: downloadTasks });
+	}
+	m = /^\/api\/downloads\/([^/]+)\/(pause|resume|retry)$/.exec(p);
+	if (m && req.method === 'POST') {
+		const task = downloadTasks.find(t => t.id === m[1]);
+		if (!task) return json(res, 404, { ok: false, error: 'task_missing' });
+		if (m[2] === 'pause') { task.status = 'paused'; task.canResume = true; task.canPause = false; }
+		if (m[2] === 'resume') { task.status = 'downloading'; task.canResume = false; task.canPause = true; }
+		if (m[2] === 'retry') { task.status = 'queued'; task.progress = 0; task.downloadedBytes = 0; }
+		return json(res, 200, { ok: true, status: task.status });
+	}
+
+	// ---- 游玩统计 ----
+	if (p === '/api/stats' && req.method === 'GET') {
+		if (mockFlags.failStats) return json(res, 502, { ok: false, error: '统计不可读（mock 故障注入）' });
+		if (mockFlags.emptyStats) return json(res, 200, { totalPlaySeconds: 0, totalPlayCount: 0, totalInstances: instances.length, perInstance: [], sessions: [] });
+		return json(res, 200, statsFixture);
+	}
+
+	// ---- 资讯 ----
+	if (p === '/api/news' && req.method === 'GET') {
+		if (mockFlags.failNews) {
+			return json(res, 200, {
+				items: [], fetchedAt: null, isStale: false,
+				meta: { source: '官方发布源', state: 'error', errorKind: 'upstream', error: '发布源不可达（mock 故障注入）', canRetry: true },
+			});
+		}
+		return json(res, 200, {
+			items: newsFixture,
+			fetchedAt: '2026-12-22T06:40:00Z',
+			isStale: false,
+			meta: { source: '官方发布源', state: 'live', validatedAt: '2026-12-22T06:40:00Z', fetchedAt: '2026-12-22T06:40:00Z', isStale: false, canRetry: true, errorKind: null, error: null },
+		});
+	}
+	if (p === '/api/news-open' && req.method === 'POST') {
+		const body = await readBody(req);
+		const linkId = String(body.linkId || '');
+		const item = newsFixture.find(n => n.linkId === linkId);
+		if (!item) return json(res, 400, { ok: false, error: 'link_not_allowed' });
+		return json(res, 200, { ok: true, linkId });
+	}
+
+	// ---- 存储 / 下载源 / 配置 / 更新 ----
+	if (p === '/api/storage' && req.method === 'GET') {
+		if (mockFlags.failStorage) return json(res, 502, { ok: false, error: '容量不可读（mock 故障注入）' });
+		return json(res, 200, {
+			instances: 3 * 1024 * 1024 * 1024, cache: 512 * 1024 * 1024, logs: 41 * 1024 * 1024,
+			cacheDirectory: 'D:/games/.minecraft/cache', logDirectory: 'D:/games/.minecraft/logs',
+		});
+	}
+	if (p === '/api/storage/clean' && req.method === 'POST') {
+		const body = await readBody(req);
+		return json(res, 200, { ok: true, freed: 512 * 1024 * 1024, cleaned: body.targets || [] });
+	}
+	if (p === '/api/sources' && req.method === 'GET') {
+		if (mockFlags.failSources) return json(res, 502, { ok: false, error: '测速失败（mock 故障注入）' });
+		return json(res, 200, { selected: configState.downloadSource, sources: sourcesFixture });
+	}
+	if (p === '/api/sources/select' && req.method === 'POST') {
+		const body = await readBody(req);
+		const key = String(body.key || 'official');
+		if (!sourcesFixture.some(s => s.key === key)) return json(res, 400, { ok: false, error: 'unknown_source' });
+		configState.downloadSource = key;
+		configState.useMirror = key !== 'official';
+		return json(res, 200, { ok: true, selected: key, useMirror: configState.useMirror });
+	}
+	if (p === '/api/config' && req.method === 'POST') {
+		const body = await readBody(req);
+		const errors = [];
+		if (typeof body.playerName === 'string') {
+			const name = body.playerName.trim();
+			if (!name) errors.push('玩家名不能为空。');
+			else configState.playerName = name;
+		}
+		if (typeof body.maxMemoryMb === 'number') {
+			if (body.maxMemoryMb < 512 || body.maxMemoryMb > 65536) errors.push('内存必须在 512–65536 MB 之间。');
+			else configState.maxMemoryMb = body.maxMemoryMb;
+		}
+		['useAutoMemory', 'useMirror', 'proxyEnabled', 'newsFakeIpCompat', 'minimizeOnLaunch', 'autoCloseOnExit'].forEach(key => {
+			if (typeof body[key] === 'boolean') configState[key] = body[key];
+		});
+		['windowWidth', 'windowHeight', 'proxyPort'].forEach(key => {
+			if (typeof body[key] === 'number') configState[key] = body[key];
+		});
+		if (typeof body.proxyHost === 'string') configState.proxyHost = body.proxyHost.trim();
+		if (errors.length) return json(res, 400, { ok: false, message: errors.join(' ') });
+		return json(res, 200, { ok: true });
+	}
+	if (p === '/api/update' && req.method === 'GET') {
+		if (mockFlags.failUpdate) return json(res, 502, { ok: false, error: '更新状态不可读（mock 故障注入）' });
+		return json(res, 200, { version: '2.0.0', latestVersion: '2.0.0', trustNote: '更新包需通过签名校验后才会替换本地文件。', lastApplyResult: null });
+	}
+	if (p === '/api/update/check' && req.method === 'POST') {
+		return json(res, 200, { ok: true, hasUpdate: false, latestVersion: '2.0.0' });
+	}
 
 	json(res, 404, { ok: false, error: 'not_found', message: 'mock 未实现：' + req.method + ' ' + p });
 });

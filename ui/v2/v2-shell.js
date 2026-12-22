@@ -193,9 +193,29 @@
 		isettingsErrors: {},
 		isettingsSaving: false,
 		isettingsAlert: '',
-		listIndex: { servers: 0, packs: 0, screenshots: 0, saves: 0 },
+		listIndex: { servers: 0, packs: 0, screenshots: 0, saves: 0, content: 0, versions: 0, news: 0 },
 		running: null, // { instanceId, name, startedAt, memMb }
 		dockPopOpen: false,
+		// ---- Phase 2 六视图（发现资源 / 版本下载 / 皮肤 3D / 游玩统计 / 资讯 / 全局设置）----
+		viewReady: {},              // view -> 是否已经拉过一次真实数据
+		content: {
+			items: [], loading: false, error: null, selectedId: null,
+			installPending: false, installed: {}, notice: '', installError: '',
+		},
+		contentFilters: { source: 'modrinth', category: 'mod', loader: 'all', q: '' },
+		versions: [], versionsLoading: false, versionsError: null,
+		versionFilters: { type: 'release', installedOnly: false, q: '' },
+		downloads: [], contentTasks: [], downloadsLoading: false, downloadsError: null,
+		dlAsideOpen: true,
+		storage: null, storageLoading: false, storageError: null,
+		stats: null, statsLoading: false, statsError: null,
+		news: { items: [], meta: null, loading: false, error: null, selectedId: null, notice: '' },
+		sources: null, sourcesLoading: false, sourcesError: null,
+		updateStatus: null, updateStatusLoading: false, updateStatusError: null,
+		settingsGroup: 'appearance',
+		settingsSaving: false, settingsAlert: '', settingsSaved: '',
+		skins: { accountId: null, skinId: null, model: 'classic', modelTouched: false, capeId: null, three: 'idle', error: null, note: '' },
+		skinViewer: null,
 		// 主题：默认严格跟随系统，并允许用户在外观页覆盖用于测试
 		osSystemTheme: null,
 		themeOverride: { mode: 'system', variant: null, accent: null }, // mode: 'system' | 'custom'
@@ -563,6 +583,312 @@
 		}
 	}
 
+	/* ================= Phase 2 六视图：真实数据加载 ================= */
+
+	function markViewReady(view) {
+		STATE.viewReady[view] = true;
+	}
+
+	/** 进视图前先立起 loading 态，避免「空态闪一下再变加载」的假渲染。 */
+	function primeViewLoading(view) {
+		if (STATE.viewReady[view]) return;
+		if (view === 'content' && !STATE.content.items.length) STATE.content.loading = true;
+		if (view === 'downloads') {
+			STATE.versionsLoading = true;
+			STATE.downloadsLoading = true;
+			STATE.storageLoading = true;
+		}
+		if (view === 'playtime') STATE.statsLoading = true;
+		if (view === 'news') STATE.news.loading = true;
+		if (view === 'settings') STATE.sourcesLoading = true;
+	}
+
+	/** 发现资源：searchContent 走真实接口；来源/类型/加载器/关键词全部作为接口参数传下去。 */
+	async function loadContent() {
+		const f = core.contentFilters(STATE.contentFilters);
+		STATE.contentFilters = f;
+		STATE.content.loading = true;
+		STATE.content.error = null;
+		renderStage();
+		try {
+			if (!window.SG.api || typeof window.SG.api.searchContent !== 'function') {
+				throw new Error('当前构建未提供内容搜索接口');
+			}
+			const inst = currentInstance();
+			const items = await window.SG.api.searchContent(f.q, f.category, {
+				source: f.source,
+				loader: f.loader === 'all' ? '' : f.loader,
+				gameVersion: (inst && inst.version) || '',
+			});
+			STATE.content.items = Array.isArray(items) ? items.map(core.contentDetail) : [];
+			if (!STATE.content.items.some(it => it.id === STATE.content.selectedId)) {
+				STATE.content.selectedId = STATE.content.items.length ? STATE.content.items[0].id : null;
+			}
+			STATE.content.notice = '';
+		} catch (err) {
+			STATE.content.items = [];
+			STATE.content.selectedId = null;
+			STATE.content.error = errText(err, '内容搜索失败');
+		} finally {
+			STATE.content.loading = false;
+			markViewReady('content');
+			renderStage();
+		}
+	}
+
+	/** 版本下载：远程版本列表；远程拿不到时只留本地已安装版本，并明说来源。 */
+	async function loadVersions() {
+		STATE.versionsLoading = true;
+		STATE.versionsError = null;
+		renderStage();
+		try {
+			if (!window.SG.api || typeof window.SG.api.getVersions !== 'function') {
+				throw new Error('当前构建未提供版本列表接口');
+			}
+			const res = await window.SG.api.getVersions();
+			const remote = (res && Array.isArray(res.remote)) ? res.remote.filter(v => v && v.id) : [];
+			const local = (res && Array.isArray(res.local)) ? res.local.map(String) : [];
+			STATE.versions = remote.length
+				? remote
+				: local.map(id => ({ id, type: 'release', releaseTime: '', sizeText: '—', installed: true }));
+		} catch (err) {
+			STATE.versions = [];
+			STATE.versionsError = errText(err, '无法读取版本列表');
+		} finally {
+			STATE.versionsLoading = false;
+			renderStage();
+		}
+	}
+
+	/** 下载任务：版本下载队列 + 内容安装任务同栏呈现（两套接口都读）。 */
+	async function loadDownloads() {
+		STATE.downloadsLoading = true;
+		STATE.downloadsError = null;
+		renderStage();
+		try {
+			if (!window.SG.api || typeof window.SG.api.getDownloads !== 'function') {
+				throw new Error('当前构建未提供下载任务接口');
+			}
+			const tasks = await window.SG.api.getDownloads();
+			STATE.downloads = Array.isArray(tasks) ? tasks : [];
+			STATE.contentTasks = await readContentTasks();
+		} catch (err) {
+			STATE.downloads = [];
+			STATE.downloadsError = errText(err, '无法读取下载任务');
+		} finally {
+			STATE.downloadsLoading = false;
+			markViewReady('downloads');
+			syncDownloadPolling();
+			renderStage();
+		}
+	}
+
+	/** 内容安装任务单独容错：它失败不属于版本下载失败。 */
+	async function readContentTasks() {
+		if (!window.SG.api || typeof window.SG.api.getContentTasks !== 'function') return STATE.contentTasks || [];
+		try {
+			const tasks = await window.SG.api.getContentTasks();
+			return Array.isArray(tasks) ? tasks : [];
+		} catch (_) {
+			return STATE.contentTasks || [];
+		}
+	}
+
+	/**
+	 * 1s 轮询只在「有运行中任务」时开：完成/失败/暂停后立即停表，
+	 * 空闲时一次请求都不发（避免后台空转）。
+	 */
+	let dlPollTimer = null;
+	let contentSearchTimer = null;
+
+	function stopDownloadPolling() {
+		if (dlPollTimer) {
+			clearInterval(dlPollTimer);
+			dlPollTimer = null;
+		}
+	}
+
+	function syncDownloadPolling() {
+		const active = STATE.activeView === 'downloads'
+			&& core.downloadNeedsPolling(STATE.downloads.concat(STATE.contentTasks || []));
+		if (!active) {
+			stopDownloadPolling();
+			return;
+		}
+		if (!dlPollTimer) dlPollTimer = setInterval(pollDownloadTasks, 1000);
+	}
+
+	async function pollDownloadTasks() {
+		if (STATE.activeView !== 'downloads') {
+			stopDownloadPolling();
+			return;
+		}
+		try {
+			const tasks = await window.SG.api.getDownloads();
+			STATE.downloads = Array.isArray(tasks) ? tasks : [];
+			STATE.contentTasks = await readContentTasks();
+			STATE.downloadsError = null;
+		} catch (err) {
+			STATE.downloadsError = errText(err, '下载任务轮询失败');
+		}
+		syncDownloadPolling();
+		refreshDownloadDom();
+	}
+
+	/** 增量刷新下载视图：只重建队列与行内进度，不整页重绘（否则输入框每秒丢焦点）。 */
+	function refreshDownloadDom() {
+		if (STATE.activeView !== 'downloads') return;
+		const queue = $('#v2DlQueue');
+		if (queue) queue.innerHTML = renderQueueRows();
+		const summary = $('#v2DlQueueSummary');
+		if (summary) summary.innerHTML = renderQueueSummary();
+		const map = versionTaskMap();
+		$$('[data-version-progress]').forEach(cell => {
+			const id = cell.getAttribute('data-version-progress');
+			cell.innerHTML = map[id] ? renderInlineProgress(map[id]) : '';
+		});
+	}
+
+	async function loadStorage() {
+		STATE.storageLoading = true;
+		STATE.storageError = null;
+		renderStage();
+		try {
+			if (!window.SG.api || typeof window.SG.api.getStorage !== 'function') {
+				throw new Error('当前构建未提供磁盘容量接口');
+			}
+			STATE.storage = await window.SG.api.getStorage();
+		} catch (err) {
+			STATE.storage = null;
+			STATE.storageError = errText(err, '无法读取磁盘缓存');
+		} finally {
+			STATE.storageLoading = false;
+			renderStage();
+		}
+	}
+
+	async function loadStats() {
+		STATE.statsLoading = true;
+		STATE.statsError = null;
+		renderStage();
+		try {
+			if (!window.SG.api || typeof window.SG.api.getStats !== 'function') {
+				throw new Error('当前构建未提供游玩统计接口');
+			}
+			STATE.stats = await window.SG.api.getStats();
+		} catch (err) {
+			STATE.stats = null;
+			STATE.statsError = errText(err, '无法读取游玩统计');
+		} finally {
+			STATE.statsLoading = false;
+			markViewReady('playtime');
+			renderStage();
+		}
+	}
+
+	async function loadNews(refresh) {
+		STATE.news.loading = true;
+		STATE.news.error = null;
+		renderStage();
+		try {
+			if (!window.SG.api || typeof window.SG.api.getNews !== 'function') {
+				throw new Error('当前构建未提供资讯接口');
+			}
+			const res = await window.SG.api.getNews({ refresh: !!refresh });
+			const items = (res && Array.isArray(res.items)) ? res.items.map(core.newsSummary) : [];
+			const meta = (res && res.meta) || null;
+			STATE.news.items = items;
+			STATE.news.meta = meta;
+			STATE.news.error = (meta && meta.error && !items.length) ? String(meta.error) : null;
+			if (!STATE.news.items.some(it => it.id === STATE.news.selectedId)) STATE.news.selectedId = null;
+			STATE.news.notice = '';
+		} catch (err) {
+			STATE.news.items = [];
+			STATE.news.meta = null;
+			STATE.news.selectedId = null;
+			STATE.news.error = errText(err, '无法读取资讯');
+		} finally {
+			STATE.news.loading = false;
+			markViewReady('news');
+			renderStage();
+		}
+	}
+
+	async function loadSources() {
+		STATE.sourcesLoading = true;
+		STATE.sourcesError = null;
+		renderStage();
+		try {
+			if (!window.SG.api || typeof window.SG.api.getSources !== 'function') {
+				throw new Error('当前构建未提供下载源接口');
+			}
+			STATE.sources = await window.SG.api.getSources();
+		} catch (err) {
+			STATE.sources = null;
+			STATE.sourcesError = errText(err, '无法测速下载源');
+		} finally {
+			STATE.sourcesLoading = false;
+			markViewReady('settings');
+			renderStage();
+		}
+	}
+
+	async function loadUpdateStatus() {
+		STATE.updateStatusLoading = true;
+		STATE.updateStatusError = null;
+		renderStage();
+		try {
+			if (!window.SG.api || typeof window.SG.api.getUpdateStatus !== 'function') {
+				throw new Error('当前构建未提供更新状态接口');
+			}
+			STATE.updateStatus = await window.SG.api.getUpdateStatus();
+		} catch (err) {
+			STATE.updateStatus = null;
+			STATE.updateStatusError = errText(err, '无法读取更新状态');
+		} finally {
+			STATE.updateStatusLoading = false;
+			renderStage();
+		}
+	}
+
+	/** 视图入口：按视图拉数据；已拉过且非强制刷新就直接复用。 */
+	async function ensureViewData(view, force) {
+		const v = String(view || '');
+		if (!force && STATE.viewReady[v]) {
+			if (v === 'downloads') syncDownloadPolling();
+			return;
+		}
+		if (v === 'content') { await loadContent(); return; }
+		if (v === 'downloads') {
+			await Promise.all([loadVersions(), loadDownloads(), loadStorage()]);
+			syncDownloadPolling();
+			return;
+		}
+		if (v === 'settings') {
+			await loadSources();
+			await loadUpdateStatus();
+			return;
+		}
+		if (v === 'playtime') { await loadStats(); return; }
+		if (v === 'news') { await loadNews(false); return; }
+		if (v === 'skins') { ensureSkinState(); queueSkin3d(); }
+	}
+
+	/** 视图切换唯一入口：侧栏、命令面板、面包屑与自动化都走这里。 */
+	function goToView(viewId, opts) {
+		const id = String(viewId || 'instance');
+		const options = opts || {};
+		if (id !== 'downloads') stopDownloadPolling();
+		STATE.activeView = id;
+		primeViewLoading(id);
+		renderSidebarNav();
+		renderSidebarInstances();
+		renderBreadcrumb();
+		renderStage();
+		if (options.inspect) STATE.paletteReturnFocus = document.activeElement;
+		ensureViewData(id, !!options.force);
+	}
+
 	async function selectInstance(id, opts) {
 		const options = opts || {};
 		const changed = id !== STATE.selectedInstanceId;
@@ -671,7 +997,7 @@
 			return;
 		}
 		const names = {
-			settings: '全局设置 · 外观与系统主题',
+			settings: '全局设置',
 			content: '发现资源',
 			downloads: '版本下载',
 			skins: '皮肤 3D',
@@ -690,10 +1016,25 @@
 			return;
 		}
 		if (STATE.activeView === 'settings') {
-			renderThemeSettingsView(stage);
+			renderSettingsView(stage);
 			return;
 		}
-		renderPhase2Notice(stage);
+		renderView(STATE.activeView, stage);
+	}
+
+	/** 六个 Phase 2 视图的分发：每个视图都有独立渲染函数与稳定选择器。 */
+	function renderView(view, stage) {
+		if (view === 'content') { renderContentView(stage); return; }
+		if (view === 'downloads') { renderDownloadsView(stage); return; }
+		if (view === 'skins') { renderSkinsView(stage); return; }
+		if (view === 'playtime') { renderPlaytimeView(stage); return; }
+		if (view === 'news') { renderNewsView(stage); return; }
+		stage.innerHTML = `
+			<div class="v2-state is-empty" role="status">
+				<span class="v2-state-icon" aria-hidden="true">${icoLg('box')}</span>
+				<h2 class="v2-state-title">这个视图还没有实现</h2>
+				<p class="v2-state-desc">当前地址指向了未知视图（${esc(String(view))}），请从左侧导航或命令面板重新选择。</p>
+			</div>`;
 	}
 
 	function renderInstanceWorkspace(stage) {
@@ -1391,81 +1732,1440 @@
 			</div>`;
 	}
 
-	function renderThemeSettingsView(stage) {
-		const effective = getEffectiveThemeInput();
-		const derived = window.PGSystemTheme.deriveAccentTokens(effective.accent, effective.variant);
-		const os = STATE.osSystemTheme || window.PGSystemTheme.detectBrowserFallback();
-		const isSystem = STATE.themeOverride.mode === 'system';
+	/* ================= Phase 2 六视图公用片段 ================= */
 
-		stage.innerHTML = `
-			<div class="v2-settings-wrap">
-				<div class="v2-settings-col">
-					<h1 class="v2-settings-h1">外观与系统主题</h1>
-					<p class="v2-settings-sub">默认实时读取 Windows 深浅色与系统主题色，并按 WCAG AA 自动校正按钮与强调文字对比度。</p>
+	/** 视图标题条：标题 + 一句事实描述 + 右侧动作。 */
+	function viewHead(title, desc, actions) {
+		return `
+			<div class="v2-view-head">
+				<div class="v2-view-head-main">
+					<h1 class="v2-view-title">${esc(title)}</h1>
+					<p class="v2-view-sub">${esc(desc)}</p>
+				</div>
+				<div class="v2-view-head-actions">${actions || ''}</div>
+			</div>`;
+	}
 
-					<div class="v2-set-group">
-						<div class="v2-set-row">
-							<div>
-								<div class="v2-set-row-title">当前检测到的操作系统外观</div>
-								<div class="v2-set-row-desc v2-mono">模式：${os.variant === 'light' ? '浅色' : '深色'} · 主题色：${esc(os.accent)} · 来源：${esc(os.source)}</div>
-							</div>
-							<button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2BtnResetSystemTheme" type="button" ${isSystem ? 'disabled' : ''}>恢复跟随系统</button>
-						</div>
+	function progressTrack(pct) {
+		const v = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+		return `<span class="v2-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${v}"><span class="v2-progress-fill" style="width:${v}%"></span></span>`;
+	}
 
-						<div class="v2-set-row">
-							<div>
-								<div class="v2-set-row-title">明暗模式</div>
-								<div class="v2-set-row-desc">深色与浅色均为纯粹中性灰一等主题</div>
-							</div>
-							<div class="v2-seg" role="group" aria-label="明暗模式">
-								<button type="button" data-set-mode="system" aria-pressed="${isSystem}">跟随系统</button>
-								<button type="button" data-set-mode="dark" aria-pressed="${!isSystem && effective.variant === 'dark'}">深色</button>
-								<button type="button" data-set-mode="light" aria-pressed="${!isSystem && effective.variant === 'light'}">浅色</button>
-							</div>
-						</div>
+	function renderInlineProgress(task) {
+		const t = task || {};
+		return `${progressTrack(t.progress)}<span class="v2-progress-text v2-mono v2-num">${esc(core.taskProgressText(t))}</span>`;
+	}
 
-						<div class="v2-set-row" style="align-items:flex-start;flex-direction:column;gap:10px">
-							<div>
-								<div class="v2-set-row-title">强调色预览（模拟切换不同 Windows 系统主题色）</div>
-								<div class="v2-set-row-desc">对比度实测：主按钮 ${derived.metrics.buttonContrast}:1 · 强调文字 ${derived.metrics.textOnCanvasContrast}:1（均 ≥ 4.5:1）</div>
-							</div>
-							<div class="v2-swatch-row">
-								${PRESET_SYSTEM_ACCENTS.map(p => {
-									const active = effective.accent.toUpperCase() === p.hex.toUpperCase();
-									return `
-										<button class="v2-swatch-btn" type="button" data-set-accent="${p.hex}" aria-pressed="${active}">
-											<span class="v2-swatch-dot" style="background:${p.hex}"></span>
-											<span>${p.name}</span>
-										</button>
-									`;
-								}).join('')}
-							</div>
+	/** 版本 → 该版本最近的一条下载任务（运行中的优先，用于行内进度与按钮态）。 */
+	function versionTaskMap() {
+		const map = {};
+		STATE.downloads.forEach(t => {
+			if (!t || !t.versionId) return;
+			const active = core.ACTIVE_TASK_STATUS.includes(String(t.status || '').toLowerCase());
+			const prev = map[t.versionId];
+			if (!prev || (active && !core.ACTIVE_TASK_STATUS.includes(String(prev.status || '').toLowerCase()))) {
+				map[t.versionId] = t;
+			}
+		});
+		return map;
+	}
+
+	function renderQueueSummary() {
+		const q = core.queueSummary(STATE.downloads);
+		return `
+			<span class="v2-chip${q.active ? ' is-accent' : ''}">进行中 <span class="v2-num">${q.active}</span></span>
+			<span class="v2-chip">已完成 <span class="v2-num">${q.completed}</span></span>
+			<span class="v2-chip${q.failed ? ' is-warn' : ''}">失败 <span class="v2-num">${q.failed}</span></span>`;
+	}
+
+	function contentTaskPct(task) {
+		const raw = Number((task && task.progress) || 0);
+		return raw <= 1 ? Math.round(raw * 100) : Math.round(raw);
+	}
+
+	function taskRow(task, kind) {
+		if (kind === 'content') {
+			return `
+				<div class="v2-task-row" data-task-kind="content" data-task-id="${esc(task.id)}">
+					<span class="v2-task-main">
+						<span class="v2-row-name">${esc(STATE.content.installed[String(task.title || '')] || task.title || core.contentCategoryLabel(task.category))}</span>
+						<span class="v2-row-sub">${esc(core.contentCategoryLabel(task.category))} · ${esc(core.taskStatusLabel(task.status))}</span>
+					</span>
+					${progressTrack(contentTaskPct(task))}
+				</div>`;
+		}
+		const s = String(task.status || '').toLowerCase();
+		return `
+			<div class="v2-task-row" data-task-kind="download" data-task-id="${esc(task.id)}" data-task-status="${esc(s)}">
+				<span class="v2-task-main">
+					<span class="v2-row-name">${esc(task.name || '版本任务')}</span>
+					<span class="v2-row-sub v2-mono">${esc(core.taskStatusLabel(task.status))} · ${esc(core.taskProgressText(task))}</span>
+				</span>
+				${progressTrack(task.progress)}
+				<span class="v2-task-actions">
+					${(s === 'downloading' || s === 'queued') ? `<button class="v2-btn v2-btn-ghost v2-btn-sm" type="button" data-task-pause="${esc(task.id)}">暂停</button>` : ''}
+					${s === 'paused' ? `<button class="v2-btn v2-btn-ghost v2-btn-sm" type="button" data-task-resume="${esc(task.id)}">继续</button>` : ''}
+					${s === 'failed' ? `<button class="v2-btn v2-btn-ghost v2-btn-sm" type="button" data-task-retry="${esc(task.id)}">重试</button>` : ''}
+				</span>
+			</div>`;
+	}
+
+	function renderQueueRows() {
+		const rows = STATE.downloads.map(t => taskRow(t, 'download'))
+			.concat((STATE.contentTasks || []).map(t => taskRow(t, 'content')));
+		if (!rows.length) {
+			return stateBlock({
+				compact: true,
+				loading: STATE.downloadsLoading,
+				error: STATE.downloadsError,
+				count: 0,
+				loadingTitle: '正在读取下载任务…',
+				emptyIcon: 'download',
+				emptyTitle: '队列是空的',
+				emptyDesc: '在左侧给某个版本点「安装」，任务会出现在这里并每秒刷新进度。',
+				retryAction: 'retry-downloads',
+				retryLabel: '刷新队列',
+				actionAction: 'retry-downloads',
+				actionLabel: '刷新队列',
+			});
+		}
+		return rows.join('');
+	}
+
+	/* ---------------- 发现资源：左筛条 + 左列表 + 右详情，一键安装到当前实例 ---------------- */
+
+	function renderContentDetail(item, inst) {
+		const deps = core.contentDependencyLines(item);
+		const installed = !!STATE.content.installed[item.id];
+		const installing = STATE.content.installPending;
+		return `
+			<aside class="v2-content-detail" id="v2ContentDetail" aria-label="资源详情">
+				<div class="v2-content-detail-head">
+					<h2 class="v2-content-detail-title">${esc(item.title)}</h2>
+					<div class="v2-content-chips">
+						<span class="v2-chip is-accent">${esc(core.contentSourceLabel(item.source))}</span>
+						<span class="v2-chip">${esc(core.contentCategoryLabel(item.category))}</span>
+						${installed ? '<span class="v2-chip is-ok">已提交安装</span>' : ''}
+					</div>
+				</div>
+				<div class="v2-content-detail-body">
+					<p class="v2-insp-desc">${esc(item.desc)}</p>
+					<dl class="v2-kv-list">
+						<div class="v2-kv-row"><dt>作者</dt><dd>${esc(item.author)}</dd></div>
+						<div class="v2-kv-row"><dt>下载量</dt><dd class="v2-mono v2-num">${esc(item.downloads)}</dd></div>
+						<div class="v2-kv-row"><dt>来源</dt><dd>${esc(core.contentSourceLabel(item.source))}</dd></div>
+						<div class="v2-kv-row"><dt>项目 ID</dt><dd class="v2-mono" title="${esc(item.id)}">${esc(item.id || '—')}</dd></div>
+					</dl>
+					<div>
+						<h3 class="v2-insp-sec-title">适用版本</h3>
+						<div class="v2-dep-list" data-content-versions>
+							${item.versions.length
+								? item.versions.slice(0, 12).map(v => `<span class="v2-chip v2-mono">${esc(v)}</span>`).join('')
+								: '<span class="v2-chip">接口未返回版本范围</span>'}
 						</div>
 					</div>
+					<div>
+						<h3 class="v2-insp-sec-title">加载器</h3>
+						<div class="v2-dep-list" data-content-loaders>
+							${item.loaders.length
+								? item.loaders.map(v => `<span class="v2-chip">${esc(v)}</span>`).join('')
+								: '<span class="v2-chip">未声明加载器（对原版生效）</span>'}
+						</div>
+					</div>
+					<div>
+						<h3 class="v2-insp-sec-title">依赖</h3>
+						<div class="v2-dep-list" data-content-deps>
+							${deps.items.length
+								? deps.items.map(d => `<span class="v2-chip v2-mono">${esc(d.label)} ${esc(d.range)}${d.required ? '' : '（可选）'}</span>`).join('')
+								: `<span class="v2-deps-note" data-deps-note>${esc(deps.note)}</span>`}
+						</div>
+					</div>
+				</div>
+				<div class="v2-content-detail-foot">
+					<span class="v2-cell-muted">安装目标：${esc(inst ? inst.name : '未选择实例')}</span>
+					<div class="v2-view-head-actions">
+						<button class="v2-btn v2-btn-ghost v2-btn-sm" type="button" id="v2ContentCopyId" ${item.id ? '' : 'disabled'}>复制项目 ID</button>
+						<button class="v2-btn v2-btn-primary v2-btn-sm" type="button" id="v2ContentInstall" ${(!inst || installing) ? 'disabled' : ''}>
+							${ico('download', true)}${installing ? '正在提交安装…' : (installed ? '再次安装到当前实例' : '安装到当前实例')}
+						</button>
+					</div>
+				</div>
+			</aside>`;
+	}
 
-					<button class="v2-btn v2-btn-secondary" type="button" id="v2BackToWorkspace">返回实例工作台</button>
+	function renderContentView(stage) {
+		const c = STATE.content;
+		const f = STATE.contentFilters;
+		// 关键词由后端搜索执行；这里只做加载器的本地交叉校验，避免把后端按标签命中的结果滤掉。
+		const list = core.filterContentItems(c.items, Object.assign({}, f, { q: '' }));
+		const selected = list.find(it => it.id === c.selectedId) || list[0] || null;
+		const inst = currentInstance();
+
+		const rows = list.map(it => {
+			const on = selected && selected.id === it.id;
+			return `
+				<button class="v2-content-row${on ? ' is-selected' : ''}" type="button" role="option"
+					aria-selected="${on ? 'true' : 'false'}" data-content-id="${esc(it.id)}">
+					<span class="v2-content-row-main">
+						<span class="v2-content-row-title">${esc(it.title)}</span>
+						<span class="v2-content-row-sub">${esc(it.author)} · <span class="v2-num">${esc(it.downloads)}</span> 次下载</span>
+					</span>
+					<span class="v2-chip">${esc(core.contentCategoryLabel(it.category))}</span>
+					${c.installed[it.id] ? '<span class="v2-chip is-ok">已提交</span>' : ''}
+				</button>`;
+		}).join('');
+
+		const listBody = (c.loading || c.error || !list.length)
+			? stateBlock({
+				loading: c.loading,
+				error: c.error,
+				count: list.length,
+				loadingTitle: '正在从 Modrinth / CurseForge 拉取资源…',
+				loadingDesc: '按当前来源、类型与加载器筛选后返回项目摘要。',
+				emptyIcon: 'compass',
+				emptyTitle: '没有匹配的资源',
+				emptyDesc: '换关键词、切来源（Modrinth / CurseForge），或把类型切回「模组」再搜一次。',
+				retryAction: 'retry-content',
+				retryLabel: '重新搜索',
+				actionAction: 'retry-content',
+				actionLabel: '重新搜索',
+			})
+			: rows;
+
+		const detail = selected
+			? renderContentDetail(selected, inst)
+			: `<div class="v2-content-detail" id="v2ContentDetail">
+				${stateBlock({ compact: true, count: 0, emptyIcon: 'compass', emptyTitle: '选一个项目查看详情', emptyDesc: '左侧点任意一行，这里会显示简介、可用版本、下载量与依赖口径。' })}
+			</div>`;
+
+		stage.innerHTML = `
+			<section class="v2-view" id="v2ContentView" aria-label="发现资源">
+				${viewHead('发现资源', '左列表 + 右详情：按来源、类型、加载器筛选后可直接安装到当前实例。', `
+					<button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2ContentRefresh" type="button">重新搜索</button>`)}
+				<div class="v2-filter-bar" role="group" aria-label="资源筛选">
+					<div class="v2-seg" role="group" aria-label="内容来源">
+						<button type="button" data-content-source="modrinth" aria-pressed="${f.source === 'modrinth'}">Modrinth</button>
+						<button type="button" data-content-source="curseforge" aria-pressed="${f.source === 'curseforge'}">CurseForge</button>
+					</div>
+					<label class="v2-filter-field">
+						<span class="v2-filter-label">类型</span>
+						<select class="v2-select v2-select-sm" id="v2ContentCategory" aria-label="资源类型">
+							${core.CONTENT_CATEGORIES.map(k => `<option value="${k}"${f.category === k ? ' selected' : ''}>${esc(core.contentCategoryLabel(k))}</option>`).join('')}
+						</select>
+					</label>
+					<label class="v2-filter-field">
+						<span class="v2-filter-label">加载器</span>
+						<select class="v2-select v2-select-sm" id="v2ContentLoader" aria-label="加载器">
+							<option value="all"${f.loader === 'all' ? ' selected' : ''}>全部加载器</option>
+							${core.CONTENT_LOADERS.filter(k => k !== 'all').map(k => `<option value="${k}"${f.loader === k ? ' selected' : ''}>${k === 'neoforge' ? 'NeoForge' : k.charAt(0).toUpperCase() + k.slice(1)}</option>`).join('')}
+						</select>
+					</label>
+					<label class="v2-search v2-filter-search">
+						${ico('search', true)}
+						<input id="v2ContentSearch" type="search" value="${esc(f.q)}" placeholder="搜索项目名、作者或关键词…" aria-label="搜索资源">
+					</label>
+				</div>
+				${c.installError ? `<div class="v2-inline-alert" role="alert">${esc(c.installError)}</div>` : ''}
+				${c.notice ? `<div class="v2-inline-alert is-info" role="status">${esc(c.notice)}</div>` : ''}
+				<div class="v2-content-split">
+					<div class="v2-content-list" id="v2ContentList" role="listbox" aria-label="资源列表" tabindex="0">
+						<div class="v2-content-list-head" role="presentation">
+							<span>项目</span>
+							<span class="v2-cell-right">类型</span>
+						</div>
+						${listBody}
+					</div>
+					${detail}
+				</div>
+			</section>`;
+	}
+
+	async function installContentProject(projectId) {
+		const inst = currentInstance();
+		const item = STATE.content.items.find(i => i.id === projectId);
+		if (!inst || !item) {
+			toast('先在左侧选择一个实例');
+			return;
+		}
+		STATE.content.installPending = true;
+		STATE.content.installError = '';
+		STATE.content.notice = '';
+		renderStage();
+		try {
+			const body = core.contentInstallBody(item, inst.id);
+			const res = await window.SG.api.installContent(body);
+			if (res && res.ok === false) throw new Error(res.message || '安装请求被拒绝');
+			STATE.content.installed[item.id] = item.title;
+			STATE.content.installPending = false;
+			STATE.content.notice = `已提交安装：${item.title} → ${inst.name}（任务 ${res && res.id ? res.id : '—'}），进度见「版本下载」的任务队列。`;
+			STATE.contentTasks = await readContentTasks();
+			renderStage();
+			toast('已提交安装 ' + item.title);
+		} catch (err) {
+			STATE.content.installPending = false;
+			STATE.content.installError = '安装失败：' + errText(err, '请检查实例配置与网络');
+			renderStage();
+			toast('安装失败：' + errText(err));
+		}
+	}
+
+	/* ---------------- 版本下载：干净版本列表 + 行内安装进度 + 可折叠队列/缓存边栏 ---------------- */
+
+	function renderStorageBlock() {
+		const s = STATE.storage;
+		if (STATE.storageLoading || STATE.storageError || !s) {
+			return stateBlock({
+				compact: true,
+				loading: STATE.storageLoading,
+				error: STATE.storageError,
+				count: s ? 1 : 0,
+				loadingTitle: '正在统计磁盘缓存…',
+				emptyIcon: 'archive',
+				emptyTitle: '没有缓存数据',
+				emptyDesc: '容量接口没有返回缓存与日志体积，可先打开缓存目录核对。',
+				retryAction: 'retry-storage',
+				retryLabel: '重新统计',
+				actionAction: 'retry-storage',
+				actionLabel: '重新统计',
+			});
+		}
+		return `
+			<dl class="v2-kv-list">
+				<div class="v2-kv-row"><dt>实例占用</dt><dd class="v2-mono v2-num">${esc(core.formatBytes(s.instances))}</dd></div>
+				<div class="v2-kv-row"><dt>下载缓存</dt><dd class="v2-mono v2-num">${esc(core.formatBytes(s.cache))}</dd></div>
+				<div class="v2-kv-row"><dt>日志</dt><dd class="v2-mono v2-num">${esc(core.formatBytes(s.logs))}</dd></div>
+				<div class="v2-kv-row"><dt>缓存目录</dt><dd class="v2-mono" title="${esc(s.cacheDirectory)}">${esc(s.cacheDirectory || '未返回')}</dd></div>
+			</dl>
+			<div class="v2-dl-cache-actions">
+				<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" id="v2BtnCleanCache">清理下载缓存</button>
+			</div>`;
+	}
+
+	function renderDownloadsView(stage) {
+		const f = STATE.versionFilters;
+		const list = core.filterVersions(STATE.versions, f);
+		const map = versionTaskMap();
+		const rows = list.map(v => {
+			const task = map[v.id] || null;
+			return `
+				<div class="v2-version-row${v.installed ? ' is-installed' : ''}" role="row" data-version-row-id="${esc(v.id)}">
+					<div class="v2-row-primary">
+						<span class="v2-row-name v2-mono">${esc(v.id)}</span>
+						<span class="v2-row-sub">${esc(core.versionTypeLabel(v.type))}${v.releaseTime ? ' · ' + esc(v.releaseTime) : ''}</span>
+					</div>
+					<span class="v2-cell-muted v2-mono v2-num" role="gridcell">${esc(v.sizeText || '—')}</span>
+					<span class="v2-version-progress" role="gridcell" data-version-progress="${esc(v.id)}">${task ? renderInlineProgress(task) : ''}</span>
+					<span class="v2-cell-right" role="gridcell">
+						${v.installed
+							? '<span class="v2-chip is-ok">已安装</span>'
+							: `<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" data-version-install="${esc(v.id)}">安装</button>`}
+					</span>
+				</div>`;
+		}).join('');
+
+		const listBody = (STATE.versionsLoading || STATE.versionsError || !list.length)
+			? stateBlock({
+				loading: STATE.versionsLoading,
+				error: STATE.versionsError,
+				count: list.length,
+				loadingTitle: '正在读取版本清单…',
+				loadingDesc: '本地已安装版本与远程版本清单会一起返回。',
+				emptyIcon: 'download',
+				emptyTitle: '没有匹配的版本',
+				emptyDesc: '把类型切回「正式版」，或关掉「隐藏已安装」再筛一次。',
+				retryAction: 'retry-versions',
+				retryLabel: '重新读取',
+				actionAction: 'retry-versions',
+				actionLabel: '重新读取',
+			})
+			: rows;
+
+		stage.innerHTML = `
+			<section class="v2-view" id="v2DownloadsView" aria-label="版本下载">
+				${viewHead('版本下载', '正式版 / 快照筛选、行内一键安装；任务队列与磁盘缓存在右侧可折叠边栏。', `
+					<button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2DownloadsRefresh" type="button">刷新</button>`)}
+				<div class="v2-dl-split">
+					<div class="v2-workpane">
+						<div class="v2-filter-bar" role="group" aria-label="版本筛选">
+							<div class="v2-seg" role="group" aria-label="版本类型">
+								<button type="button" data-version-type="release" aria-pressed="${f.type === 'release'}">正式版</button>
+								<button type="button" data-version-type="snapshot" aria-pressed="${f.type === 'snapshot'}">快照</button>
+								<button type="button" data-version-type="all" aria-pressed="${f.type === 'all'}">全部</button>
+							</div>
+							<label class="v2-search v2-filter-search">
+								${ico('search', true)}
+								<input id="v2VersionSearch" type="search" value="${esc(f.q)}" placeholder="按版本号筛选…" aria-label="筛选版本号">
+							</label>
+							<div class="v2-version-toggle">
+								<button class="v2-switch" id="v2VersionInstalledOnly" type="button" role="switch" aria-checked="${f.installedOnly ? 'true' : 'false'}" data-version-switch="installedOnly" aria-label="隐藏已安装版本"></button>
+								<span class="v2-cell-muted">隐藏已安装</span>
+							</div>
+							<span class="v2-chip"><span class="v2-num">${list.length}</span> 个版本</span>
+						</div>
+						<div class="v2-table-wrap" role="grid" aria-label="版本列表" tabindex="0">
+							<div class="v2-version-head" role="row">
+								<span role="columnheader">版本</span>
+								<span role="columnheader">体积</span>
+								<span role="columnheader">安装进度</span>
+								<span class="v2-cell-right" role="columnheader">操作</span>
+							</div>
+							${listBody}
+						</div>
+					</div>
+					<aside class="v2-dl-aside${STATE.dlAsideOpen ? '' : ' is-collapsed'}" id="v2DlAside" aria-label="任务队列与磁盘缓存">
+						<div class="v2-dl-aside-head">
+							<button class="v2-dl-aside-toggle" id="v2DlAsideToggle" type="button" aria-expanded="${STATE.dlAsideOpen ? 'true' : 'false'}" aria-controls="v2DlAsideBody">
+								${ico('chevron-right', true)}
+								<span>任务队列</span>
+							</button>
+						</div>
+						<div class="v2-dl-aside-body" id="v2DlAsideBody">
+							<div class="v2-dl-queue-summary" id="v2DlQueueSummary">${renderQueueSummary()}</div>
+							<div class="v2-dl-queue" id="v2DlQueue">${renderQueueRows()}</div>
+							<section class="v2-dl-cache" id="v2DlCache" aria-label="磁盘缓存">
+								<h2 class="v2-block-title">磁盘缓存</h2>
+								${renderStorageBlock()}
+							</section>
+						</div>
+					</aside>
+				</div>
+			</section>`;
+	}
+
+	async function installVersionById(versionId) {
+		const inst = currentInstance();
+		if (!inst) {
+			toast('先在左侧选择一个实例');
+			return;
+		}
+		try {
+			if (!window.SG.api || typeof window.SG.api.downloadVersion !== 'function') {
+				throw new Error('当前构建未提供版本下载接口');
+			}
+			await window.SG.api.downloadVersion(versionId, inst.id);
+			toast('已提交安装：Minecraft ' + versionId + ' → ' + inst.name);
+			await Promise.all([loadDownloads(), loadVersions()]);
+			syncDownloadPolling();
+			renderStage();
+		} catch (err) {
+			toast('提交安装失败：' + errText(err));
+		}
+	}
+
+	/* ---------------- 皮肤 3D：2D 预览先行，three 打开本视图时按需加载，失败可点重试 ---------------- */
+
+	function skinAccount() {
+		const accounts = STATE.accounts || [];
+		return accounts.find(a => a.id === STATE.skins.accountId) || accounts[0] || null;
+	}
+
+	function skinOptions() {
+		const acc = skinAccount();
+		return (acc && Array.isArray(acc.skins)) ? acc.skins : [];
+	}
+
+	function currentSkin() {
+		const list = skinOptions();
+		return list.find(s => s.id === STATE.skins.skinId) || list[0] || null;
+	}
+
+	function capeOptions() {
+		const acc = skinAccount();
+		return (acc && Array.isArray(acc.capes)) ? acc.capes : [];
+	}
+
+	function currentCape() {
+		const list = capeOptions();
+		return list.find(c => c.id === STATE.skins.capeId) || null;
+	}
+
+	function ensureSkinState() {
+		const accounts = STATE.accounts || [];
+		const s = STATE.skins;
+		if (!s.accountId || !accounts.some(a => a.id === s.accountId)) {
+			s.accountId = (accounts.find(a => a.selected) || accounts[0] || {}).id || null;
+		}
+		const skins = skinOptions();
+		if (!s.skinId || !skins.some(x => x.id === s.skinId)) s.skinId = skins[0] ? skins[0].id : null;
+		const skin = currentSkin();
+		// 用户手动切换过模型就不再被皮肤自带 model 覆写（否则点「纤细」会被立刻改回经典）
+		if (skin && !s.modelTouched) s.model = core.skinModelNormalize(skin.model || s.model);
+	}
+
+	/** 2D 回退预览：按皮肤配色画固定比例的方块人，任何环境都能画出来（不依赖 WebGL）。 */
+	function paintSkin2d() {
+		const canvas = $('#v2Skin2d');
+		if (!canvas || typeof canvas.getContext !== 'function') return;
+		const ctx = canvas.getContext('2d');
+		if (!ctx) return;
+		const skin = currentSkin();
+		const colors = core.skinPaletteColors(skin && skin.colors);
+		const slim = core.skinModelNormalize(STATE.skins.model) === 'slim';
+		const armW = slim ? 3 : 4;
+		const W = canvas.width;
+		const H = canvas.height;
+		const unit = Math.min(W / 26, H / 34);
+		const cx = W / 2;
+		const top = (H - unit * 32) / 2;
+		const block = (x, y, w, h, color) => {
+			ctx.fillStyle = color;
+			ctx.fillRect(Math.round(cx + x * unit), Math.round(top + y * unit), Math.round(w * unit), Math.round(h * unit));
+		};
+		ctx.clearRect(0, 0, W, H);
+		block(-4, 0, 8, 8, colors.head);
+		block(-4, 8, 8, 12, colors.body);
+		block(-4 - armW, 8, armW, 12, colors.arm);
+		block(4, 8, armW, 12, colors.arm);
+		block(-4, 20, 4, 12, colors.leg);
+		block(0, 20, 4, 12, colors.leg);
+	}
+
+	let threePromise = null;
+
+	/** three 按需加载：先试动态 import（ESM 路径），失败回退 <script> 注入（UMD 全局构建）。 */
+	function loadThreeLazy() {
+		if (window.THREE && window.THREE.WebGLRenderer) return Promise.resolve(window.THREE);
+		if (threePromise) return threePromise;
+		threePromise = new Promise((resolve, reject) => {
+			const fail = message => {
+				threePromise = null;
+				reject(new Error(message));
+			};
+			const viaScript = () => {
+				const script = document.createElement('script');
+				script.src = '../vendor/three.min.js';
+				script.onload = () => {
+					if (window.THREE && window.THREE.WebGLRenderer) resolve(window.THREE);
+					else fail('three 已下载但未暴露 WebGLRenderer');
+				};
+				script.onerror = () => fail('three 脚本加载失败（离线或文件缺失）');
+				document.head.appendChild(script);
+			};
+			// import() 在传统脚本里同样可用；文件是 UMD 全局构建，求值后挂到 window.THREE。
+			import('../vendor/three.min.js').then(() => {
+				if (window.THREE && window.THREE.WebGLRenderer) resolve(window.THREE);
+				else viaScript();
+			}, viaScript);
+		});
+		return threePromise;
+	}
+
+	function webglAvailable() {
+		try {
+			const canvas = document.createElement('canvas');
+			return !!(canvas.getContext('webgl2') || canvas.getContext('webgl') || canvas.getContext('experimental-webgl'));
+		} catch (_) {
+			return false;
+		}
+	}
+
+	function queueSkin3d() {
+		const s = STATE.skins;
+		if (s.three === 'ready' || s.three === 'loading') return;
+		// 先让 2D 预览上屏，再把 three 的加载排到下一个宏任务：不预加载，也不白屏。
+		window.setTimeout(() => {
+			if (STATE.activeView === 'skins') ensureSkin3d();
+		}, 0);
+	}
+
+	async function ensureSkin3d() {
+		const s = STATE.skins;
+		if (s.three === 'ready' || s.three === 'loading') return;
+		if (!webglAvailable()) {
+			s.three = 'failed';
+			s.error = '当前环境不支持 WebGL，已保留 2D 预览。';
+			renderStage();
+			return;
+		}
+		s.three = 'loading';
+		s.error = null;
+		renderStage();
+		try {
+			const THREE = await loadThreeLazy();
+			if (!THREE || !THREE.WebGLRenderer) throw new Error('three 未暴露 WebGLRenderer');
+			STATE.skins.three = 'ready';
+			STATE.skins.error = null;
+			renderStage();
+		} catch (err) {
+			STATE.skins.three = 'failed';
+			STATE.skins.error = errText(err, 'three 加载失败，已回退到 2D 预览。');
+			renderStage();
+			toast('3D 预览不可用，已回退到 2D');
+		}
+	}
+
+	function disposeSkinViewer() {
+		if (STATE.skinViewer && typeof STATE.skinViewer.dispose === 'function') STATE.skinViewer.dispose();
+		STATE.skinViewer = null;
+	}
+
+	/**
+	 * 极简按需渲染的皮肤观察器：只在拖拽/缩放/换肤/换模型/尺寸变化时 render 一次，
+	 * 不跑常驻 rAF 循环（空闲零动画，也不抢 GPU）。
+	 */
+	function createSkinViewer(host, THREE, options) {
+		const opts = options || {};
+		const colors = core.skinPaletteColors(opts.skin && opts.skin.colors);
+		const slim = core.skinModelNormalize(opts.model) === 'slim';
+		const armW = slim ? 3 : 4;
+
+		const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+		renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+		renderer.setClearColor(0x000000, 0);
+		const canvas = renderer.domElement;
+		canvas.className = 'v2-skin-canvas';
+		canvas.tabIndex = 0;
+		canvas.setAttribute('role', 'img');
+		canvas.setAttribute('aria-label', '3D 皮肤预览：拖拽旋转、滚轮缩放、方向键旋转、Home 复位');
+		host.appendChild(canvas);
+
+		const scene = new THREE.Scene();
+		const root = new THREE.Group();
+		scene.add(root);
+		const camera = new THREE.PerspectiveCamera(32, 1, 1, 900);
+		camera.position.set(0, 17, 100);
+		camera.lookAt(0, 16, 0);
+		scene.add(camera);
+		scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+		const keyLight = new THREE.DirectionalLight(0xffffff, 0.85);
+		keyLight.position.set(70, 130, 180);
+		scene.add(keyLight);
+		const fillLight = new THREE.DirectionalLight(0xffffff, 0.4);
+		fillLight.position.set(-90, 50, 130);
+		scene.add(fillLight);
+
+		const model = new THREE.Group();
+		model.rotation.set(-0.06, 0.42, 0);
+		root.add(model);
+		const boxes = [];
+		const addBox = (w, h, d, color, x, y, z) => {
+			const mesh = new THREE.Mesh(
+				new THREE.BoxGeometry(w, h, d),
+				new THREE.MeshLambertMaterial({ color: new THREE.Color(color) })
+			);
+			mesh.position.set(x, y, z);
+			model.add(mesh);
+			boxes.push(mesh);
+			return mesh;
+		};
+		addBox(8, 8, 8, colors.head, 0, 28, 0);
+		addBox(8, 12, 4, colors.body, 0, 18, 0);
+		addBox(armW, 12, 4, colors.arm, -(4 + armW / 2), 18, 0);
+		addBox(armW, 12, 4, colors.arm, (4 + armW / 2), 18, 0);
+		addBox(4, 12, 4, colors.leg, -2, 6, 0);
+		addBox(4, 12, 4, colors.leg, 2, 6, 0);
+
+		function render() {
+			renderer.render(scene, camera);
+		}
+
+		function resize() {
+			const w = host.clientWidth || 360;
+			const h = host.clientHeight || 420;
+			renderer.setSize(w, h, false);
+			// setSize(updateStyle=false) 不改 CSS 尺寸：这里显式给宽高，避免按设备像素铺出画框。
+			canvas.style.width = w + 'px';
+			canvas.style.height = h + 'px';
+			camera.aspect = w / Math.max(h, 1);
+			camera.updateProjectionMatrix();
+			render();
+		}
+
+		const listeners = [];
+		const listen = (target, type, fn, extra) => {
+			target.addEventListener(type, fn, extra);
+			listeners.push([target, type, fn, extra]);
+		};
+
+		let dragging = false;
+		let lastX = 0;
+		let lastY = 0;
+		listen(canvas, 'pointerdown', e => {
+			dragging = true;
+			lastX = e.clientX;
+			lastY = e.clientY;
+			if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
+		});
+		listen(canvas, 'pointermove', e => {
+			if (!dragging) return;
+			root.rotation.y += (e.clientX - lastX) * 0.008;
+			root.rotation.x = Math.max(-0.5, Math.min(0.5, root.rotation.x + (e.clientY - lastY) * 0.005));
+			lastX = e.clientX;
+			lastY = e.clientY;
+			render();
+		});
+		const endDrag = () => { dragging = false; };
+		listen(canvas, 'pointerup', endDrag);
+		listen(canvas, 'pointercancel', endDrag);
+		listen(canvas, 'wheel', e => {
+			e.preventDefault();
+			camera.position.z = Math.max(56, Math.min(180, camera.position.z + e.deltaY * 0.06));
+			render();
+		}, { passive: false });
+		listen(canvas, 'keydown', e => {
+			let used = true;
+			if (e.key === 'ArrowLeft') root.rotation.y -= 0.12;
+			else if (e.key === 'ArrowRight') root.rotation.y += 0.12;
+			else if (e.key === 'ArrowUp') root.rotation.x = Math.max(-0.5, root.rotation.x - 0.08);
+			else if (e.key === 'ArrowDown') root.rotation.x = Math.min(0.5, root.rotation.x + 0.08);
+			else if (e.key === '+' || e.key === '=') camera.position.z = Math.max(56, camera.position.z - 6);
+			else if (e.key === '-' || e.key === '_') camera.position.z = Math.min(180, camera.position.z + 6);
+			else if (e.key === 'Home' || e.key === '0') { root.rotation.set(0, 0, 0); model.rotation.set(-0.06, 0.42, 0); camera.position.set(0, 17, 100); }
+			else used = false;
+			if (used) {
+				e.preventDefault();
+				camera.lookAt(0, 16, 0);
+				render();
+			}
+		});
+
+		let observer = null;
+		if (typeof ResizeObserver === 'function') {
+			observer = new ResizeObserver(resize);
+			observer.observe(host);
+		}
+		resize();
+
+		return {
+			canvas: canvas,
+			render: render,
+			resize: resize,
+			dispose: () => {
+				listeners.forEach(x => x[0].removeEventListener(x[1], x[2], x[3]));
+				if (observer) observer.disconnect();
+				boxes.forEach(mesh => {
+					if (mesh.geometry) mesh.geometry.dispose();
+					if (mesh.material) mesh.material.dispose();
+				});
+				try { renderer.dispose(); } catch (_) { /* 忽略 */ }
+				if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+			},
+		};
+	}
+
+	function mountSkin3dIfReady() {
+		const host = $('#v2SkinHost');
+		if (!host) return;
+		disposeSkinViewer();
+		if (STATE.skins.three !== 'ready' || !window.THREE || !window.THREE.WebGLRenderer) return;
+		try {
+			STATE.skinViewer = createSkinViewer(host, window.THREE, {
+				skin: currentSkin(),
+				model: STATE.skins.model,
+				cape: currentCape(),
+			});
+			host.hidden = false;
+			const poster = $('#v2SkinPoster');
+			if (poster) poster.hidden = true;
+			const badge = $('#v2SkinBadge');
+			if (badge) badge.textContent = '3D 预览';
+		} catch (err) {
+			STATE.skins.three = 'failed';
+			STATE.skins.error = errText(err, '3D 渲染初始化失败，已回退到 2D 预览。');
+			disposeSkinViewer();
+			host.hidden = true;
+		}
+	}
+
+	function renderSkinsView(stage) {
+		ensureSkinState();
+		const s = STATE.skins;
+		const accounts = STATE.accounts || [];
+		const skins = skinOptions();
+		const capes = capeOptions();
+		const statusText = s.three === 'ready'
+			? '3D 预览已就绪（three 在打开本视图时按需加载，不预加载）'
+			: s.three === 'loading'
+				? '正在按需加载 three…'
+				: s.three === 'failed'
+					? (s.error || '3D 不可用，已回退到 2D 预览')
+					: '未加载 three：先给 2D 预览，需要时再按需加载';
+
+		stage.innerHTML = `
+			<section class="v2-view v2-skins-view" id="v2SkinsView" aria-label="皮肤 3D">
+				<div class="v2-skin-stage" id="v2SkinStage">
+					<div class="v2-skin-poster" id="v2SkinPoster">
+						<canvas id="v2Skin2d" class="v2-skin-canvas" width="256" height="384" role="img" aria-label="皮肤 2D 预览"></canvas>
+						<span class="v2-skin-badge" id="v2SkinBadge">2D 预览</span>
+					</div>
+					<div class="v2-skin-host" id="v2SkinHost" hidden></div>
+					<div class="v2-skin-stage-foot">
+						<span class="v2-cell-muted" id="v2SkinStatus">${esc(statusText)}</span>
+						<div class="v2-view-head-actions">
+							<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" id="v2SkinLoad3d" ${s.three === 'loading' || s.three === 'ready' ? 'disabled' : ''}>加载 3D 预览</button>
+							<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" id="v2SkinRetry" ${s.three === 'failed' ? '' : 'hidden'}>重试加载 3D</button>
+						</div>
+					</div>
+				</div>
+				<aside class="v2-skin-controls" aria-label="皮肤控制列">
+					<label class="v2-filter-field is-stacked" for="v2SkinAccount">
+						<span class="v2-filter-label">账户</span>
+						<select class="v2-select v2-select-sm" id="v2SkinAccount" aria-label="选择账户">
+							${accounts.map(a => `<option value="${esc(a.id)}"${a.id === s.accountId ? ' selected' : ''}>${esc(a.userName || a.name || a.id)}</option>`).join('') || '<option value="">没有账户</option>'}
+						</select>
+					</label>
+					<div class="v2-skin-control-group">
+						<h2 class="v2-skin-control-title">皮肤</h2>
+						<div class="v2-skin-list" id="v2SkinList" role="listbox" aria-label="皮肤列表">
+							${skins.map(x => `
+								<button class="v2-skin-item${x.id === s.skinId ? ' is-selected' : ''}" type="button" role="option"
+									aria-selected="${x.id === s.skinId ? 'true' : 'false'}" data-skin-id="${esc(x.id)}">
+									<span class="v2-swatch-dot" style="background:${esc(core.skinPaletteColors(x.colors).body)}"></span>
+									<span class="v2-row-name">${esc(x.name || '未命名皮肤')}</span>
+								</button>`).join('') || '<div class="v2-empty-inline">该账户还没有皮肤缓存</div>'}
+						</div>
+					</div>
+					<div class="v2-skin-control-group">
+						<h2 class="v2-skin-control-title">模型</h2>
+						<div class="v2-seg" role="group" aria-label="皮肤模型">
+							<button type="button" data-skin-model="classic" aria-pressed="${s.model === 'classic'}">经典 4px</button>
+							<button type="button" data-skin-model="slim" aria-pressed="${s.model === 'slim'}">纤细 3px</button>
+						</div>
+					</div>
+					<div class="v2-skin-control-group">
+						<h2 class="v2-skin-control-title">披风</h2>
+						<div class="v2-skin-list" id="v2SkinCapes" role="listbox" aria-label="披风列表">
+							<button class="v2-skin-item${s.capeId ? '' : ' is-selected'}" type="button" role="option"
+								aria-selected="${s.capeId ? 'false' : 'true'}" data-cape-none="1">
+								<span class="v2-row-name">不显示披风</span>
+							</button>
+							${capes.map(c => `
+								<button class="v2-skin-item${c.id === s.capeId ? ' is-selected' : ''}" type="button" role="option"
+									aria-selected="${c.id === s.capeId ? 'true' : 'false'}" data-cape-id="${esc(c.id)}">
+									<span class="v2-row-name">${esc(c.alias || '披风 ' + c.id)}</span>
+									${c.active ? '<span class="v2-chip">已装备</span>' : ''}
+								</button>`).join('')}
+						</div>
+					</div>
+					<p class="v2-skin-note" id="v2SkinNote">${esc(s.note || '披风只有拿到真实纹理才会挂到模型上；纹理取不到时明确提示，不用纯色块冒充。')}</p>
+				</aside>
+			</section>`;
+
+		// 先画 2D（任何情况下都不白屏），再挂已经就绪的 3D。
+		paintSkin2d();
+		mountSkin3dIfReady();
+	}
+
+	/* ---------------- 游玩统计：等宽指标带 + CSS 柱图 + 实例排行 + 最近会话 ---------------- */
+
+	function renderPlaytimeBody(agg) {
+		const last = agg.lastSession;
+		return `
+			<div class="v2-metric-band" role="group" aria-label="游玩指标">
+				<div class="v2-metric" data-metric="total">
+					<span class="v2-metric-label">总时长</span>
+					<span class="v2-metric-val v2-mono v2-num">${esc(core.formatPlaytime(agg.totalSeconds))}</span>
+				</div>
+				<div class="v2-metric" data-metric="count">
+					<span class="v2-metric-label">启动次数</span>
+					<span class="v2-metric-val v2-mono v2-num">${agg.playCount}</span>
+				</div>
+				<div class="v2-metric" data-metric="daily">
+					<span class="v2-metric-label">日均（${agg.spanDays} 天）</span>
+					<span class="v2-metric-val v2-mono v2-num">${esc(core.formatPlaytime(agg.dailySeconds))}</span>
+				</div>
+				<div class="v2-metric" data-metric="recent">
+					<span class="v2-metric-label">最近一次</span>
+					<span class="v2-metric-val v2-mono v2-num">${esc(last ? String(last.startedAt).replace('T', ' ').slice(0, 16) : '—')}</span>
+				</div>
+			</div>
+			<div class="v2-play-body">
+				<section class="v2-chart" aria-label="近 7 日游玩时长">
+					<div class="v2-chart-head">
+						<h2 class="v2-block-title">近 7 日</h2>
+						<span class="v2-cell-muted">柱高按当日时长占比，不引图表库</span>
+					</div>
+					<div class="v2-bar-chart" role="img" aria-label="近 7 日游玩时长柱图">
+						${agg.bars.map(b => `
+							<div class="v2-bar" data-bar-day="${esc(b.day)}">
+								<span class="v2-bar-track"><span class="v2-bar-fill" style="height:${b.height}%"></span></span>
+								<span class="v2-bar-value v2-mono v2-num">${esc(b.seconds ? core.formatPlaytime(b.seconds) : '—')}</span>
+								<span class="v2-bar-label v2-num">${esc(b.label)}</span>
+							</div>`).join('')}
+					</div>
+				</section>
+				<section class="v2-play-rank" aria-label="实例排行">
+					<h2 class="v2-block-title">实例排行</h2>
+					<div class="v2-table-wrap is-inner" role="grid" aria-label="实例排行表">
+						<div class="v2-rank-head" role="row">
+							<span role="columnheader">实例</span>
+							<span role="columnheader">次数</span>
+							<span class="v2-cell-right" role="columnheader">时长</span>
+						</div>
+						${agg.perInstance.map((p, i) => `
+							<div class="v2-rank-row" role="row" data-rank-instance="${esc(p.id)}" data-rank-index="${i}">
+								<span class="v2-row-primary">
+									<span class="v2-row-name">${esc(p.name)}</span>
+									<span class="v2-row-sub">第 <span class="v2-num">${i + 1}</span> 名</span>
+								</span>
+								<span class="v2-cell-muted v2-num">${p.playCount}</span>
+								<span class="v2-cell-right v2-mono v2-num">${esc(core.formatPlaytime(p.seconds))}</span>
+							</div>`).join('') || '<div class="v2-empty-inline">还没有实例时长数据</div>'}
+					</div>
+				</section>
+				<section class="v2-play-sessions" aria-label="最近会话">
+					<h2 class="v2-block-title">最近会话</h2>
+					<div class="v2-table-wrap is-inner" role="grid" aria-label="最近会话表">
+						<div class="v2-session-head" role="row">
+							<span role="columnheader">实例</span>
+							<span role="columnheader">开始</span>
+							<span class="v2-cell-right" role="columnheader">时长</span>
+						</div>
+						${agg.sessions.map((x, i) => `
+							<div class="v2-session-row" role="row" data-session-idx="${i}">
+								<span class="v2-row-name">${esc(x.instanceName || '—')}</span>
+								<span class="v2-cell-muted v2-mono v2-num">${esc(String(x.startedAt || '').replace('T', ' ').slice(0, 16))}</span>
+								<span class="v2-cell-right v2-mono v2-num">${esc(x.seconds ? core.formatPlaytime(x.seconds) : '—')}</span>
+							</div>`).join('') || '<div class="v2-empty-inline">还没有结束的会话记录</div>'}
+					</div>
+				</section>
+			</div>`;
+	}
+
+	function renderPlaytimeView(stage) {
+		const stats = STATE.stats;
+		const agg = core.aggregatePlaytime(stats || {});
+		const hasData = !!(stats && (agg.totalSeconds > 0 || agg.sessions.length));
+		const body = (STATE.statsLoading || STATE.statsError || !hasData)
+			? stateBlock({
+				loading: STATE.statsLoading,
+				error: STATE.statsError,
+				count: hasData ? 1 : 0,
+				loadingTitle: '正在汇总游玩时长…',
+				loadingDesc: '统计来自本机启动记录与实例累计游戏时长。',
+				emptyIcon: 'clock',
+				emptyTitle: '还没有游玩记录',
+				emptyDesc: '启动并游玩一次实例后，这里会出现总时长、近 7 日柱图、实例排行与最近会话。',
+				retryAction: 'retry-stats',
+				retryLabel: '重新统计',
+				actionAction: 'goto-instances',
+				actionLabel: '去实例工作台',
+			})
+			: renderPlaytimeBody(agg);
+
+		stage.innerHTML = `
+			<section class="v2-view" id="v2PlaytimeView" aria-label="游玩统计">
+				${viewHead('游玩统计', '单行等宽指标带 + 近 7 日柱图 + 实例排行 + 最近会话，全部来自本机统计接口。', `
+					<button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2PlaytimeRefresh" type="button">刷新</button>`)}
+				<div class="v2-play-wrap">${body}</div>
+			</section>`;
+	}
+
+	/* ---------------- 资讯：干净阅读流 + 详情 + 白名单外链 ---------------- */
+
+	function renderNewsItem(item) {
+		const summary = item.text.length > 120 ? item.text.slice(0, 120) + '…' : item.text;
+		return `
+			<button class="v2-news-item" type="button" data-news-id="${esc(item.id)}" aria-label="打开资讯：${esc(item.title)}">
+				<span class="v2-news-item-head">
+					<span class="v2-news-title">${esc(item.title)}</span>
+					<span class="v2-news-date v2-mono v2-num">${esc(item.date || '—')}</span>
+				</span>
+				<span class="v2-news-summary">${esc(summary)}</span>
+				<span class="v2-news-foot">
+					${item.category ? `<span class="v2-chip">${esc(item.category)}</span>` : ''}
+					${item.linkOk && item.linkId ? '<span class="v2-chip is-accent">含站外链接</span>' : ''}
+				</span>
+			</button>`;
+	}
+
+	function renderNewsDetail(item) {
+		const paragraphs = String(item.text || '').split(/\n+/).filter(p => p.trim().length);
+		return `
+			<article class="v2-news-detail" id="v2NewsDetail" aria-label="资讯详情">
+				<div class="v2-news-detail-head">
+					<button class="v2-btn v2-btn-ghost v2-btn-sm" type="button" id="v2NewsBack">← 返回列表</button>
+					<span class="v2-news-date v2-mono v2-num">${esc(item.date || '—')}</span>
+				</div>
+				<h2 class="v2-news-detail-title">${esc(item.title)}</h2>
+				<div class="v2-news-chips">
+					${item.category ? `<span class="v2-chip">${esc(item.category)}</span>` : ''}
+					${item.linkOk && item.linkId ? '<span class="v2-chip is-accent">外链已通过白名单</span>' : '<span class="v2-chip">无可用外链</span>'}
+				</div>
+				<div class="v2-news-body">
+					${paragraphs.length ? paragraphs.map(p => `<p>${esc(p)}</p>`).join('') : '<p>这条资讯没有正文。</p>'}
+				</div>
+				<div class="v2-news-detail-foot">
+					${item.linkOk && item.linkId
+						? `<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" data-news-open-link="${esc(item.linkId)}">${ico('globe', true)}打开原文</button>`
+						: '<span class="v2-cell-muted">该条资讯没有通过白名单校验的外链，只有本地正文。</span>'}
+				</div>
+			</article>`;
+	}
+
+	function renderNewsView(stage) {
+		const n = STATE.news;
+		const selected = n.items.find(it => it.id === n.selectedId) || null;
+		const body = (n.loading || n.error || !n.items.length)
+			? stateBlock({
+				loading: n.loading,
+				error: n.error,
+				count: n.items.length,
+				loadingTitle: '正在读取资讯…',
+				loadingDesc: '优先读本地缓存，再按需向发布源校验。',
+				emptyIcon: 'newspaper',
+				emptyTitle: '还没有资讯',
+				emptyDesc: '发布源暂时没有返回条目，可稍后刷新；界面不会用假图占位。',
+				retryAction: 'retry-news',
+				retryLabel: '重新加载资讯',
+				actionAction: 'retry-news',
+				actionLabel: '刷新资讯',
+			})
+			: (selected ? renderNewsDetail(selected) : n.items.map(renderNewsItem).join(''));
+
+		stage.innerHTML = `
+			<section class="v2-view" id="v2NewsView" aria-label="资讯">
+				${viewHead('资讯', '干净阅读流：标题 / 时间 / 摘要；点开看详情，外链经白名单校验后打开。', `
+					<span class="v2-cell-muted" id="v2NewsMeta">${esc(core.newsMetaText(n.meta))}</span>
+					<button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2NewsRefresh" type="button">刷新</button>`)}
+				${n.notice ? `<div class="v2-inline-alert" role="status">${esc(n.notice)}</div>` : ''}
+				<div class="v2-news-stream" id="v2NewsStream">${body}</div>
+			</section>`;
+	}
+
+	async function openNewsLinkById(linkId) {
+		try {
+			if (!window.SG.api || typeof window.SG.api.openNewsLink !== 'function') {
+				throw new Error('当前构建未提供外链打开接口');
+			}
+			await window.SG.api.openNewsLink(linkId);
+			STATE.news.notice = '已请求系统打开原文（外链由本机 opener 校验后打开）。';
+		} catch (err) {
+			STATE.news.notice = '打开原文失败：' + errText(err, '链接可能已失效');
+		}
+		renderStage();
+	}
+
+	/* ---------------- 全局设置：176px 轻目录 + 680px 单列，外观为第一项 ---------------- */
+
+	function renderSettingsView(stage) {
+		const groups = core.settingsGroups();
+		const key = groups.some(g => g.key === STATE.settingsGroup) ? STATE.settingsGroup : 'appearance';
+		STATE.settingsGroup = key;
+		const group = groups.find(g => g.key === key) || groups[0];
+
+		stage.innerHTML = `
+			<div class="v2-set-shell" id="v2SettingsView">
+				<nav class="v2-set-dir" aria-label="设置目录">
+					${groups.map(g => `
+						<button class="v2-set-dir-item${key === g.key ? ' is-active' : ''}" type="button"
+							data-set-group-key="${g.key}"${key === g.key ? ' aria-current="true"' : ''}>
+							<span>${esc(g.label)}</span>
+						</button>`).join('')}
+					<div class="v2-set-dir-foot">
+						<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" id="v2BackToWorkspace">返回实例</button>
+					</div>
+				</nav>
+				<div class="v2-set-detail">
+					<div class="v2-settings-col">
+						<h1 class="v2-settings-h1">${esc(group.label)}</h1>
+						<p class="v2-settings-sub">${esc(group.desc)}</p>
+						${STATE.settingsAlert ? `<div class="v2-form-alert" role="alert">${esc(STATE.settingsAlert)}</div>` : ''}
+						${STATE.settingsSaved ? `<div class="v2-inline-alert is-info" role="status">${esc(STATE.settingsSaved)}</div>` : ''}
+						${renderSettingsGroupBody(key)}
+						${key === 'appearance' ? '' : `
+							<div class="v2-settings-actions">
+								<button class="v2-btn v2-btn-primary" type="button" id="v2BtnSaveGlobal" ${STATE.settingsSaving ? 'disabled' : ''}>
+									${STATE.settingsSaving ? '正在保存…' : '保存设置'}
+								</button>
+							</div>`}
+					</div>
 				</div>
 			</div>`;
 	}
 
-	function renderPhase2Notice(stage) {
-		const map = {
-			content: ['发现资源（Modrinth / CurseForge）', '将在 Phase 2 落地 Master-Detail 左列表右详情架构，支持直接安装到当前实例。'],
-			downloads: ['版本下载与任务队列', '将在 Phase 2 去除旧版双侧栏套娃，统一为紧凑筛选条 + 行内一键安装 + 折叠队列边栏。'],
-			skins: ['皮肤 3D', '将在 Phase 2 迁入中性预览台并保持 Three.js 按需懒加载。'],
-			playtime: ['游玩统计', '将在 Phase 2 改为单行等宽指标带 + 柱图/排行/最近会话表。'],
-			news: ['资讯', '将在 Phase 2 改为干净两列阅读流，移除伪造渐变占位块。'],
-		};
-		const [title, desc] = map[STATE.activeView] || ['工作区', '正在迁移。'];
-		stage.innerHTML = `
-			<div class="v2-empty" style="flex:1">
-				<h2 class="v2-empty-title">${esc(title)}</h2>
-				<p class="v2-empty-desc">${esc(desc)}</p>
-				<button class="v2-btn v2-btn-secondary" type="button" id="v2BackToWorkspace">返回实例工作台</button>
+	function renderSettingsGroupBody(key) {
+		if (key === 'appearance') return renderAppearanceGroup();
+		if (key === 'account') return renderAccountGroup();
+		if (key === 'download') return renderDownloadGroup();
+		if (key === 'performance') return renderPerformanceGroup();
+		if (key === 'network') return renderNetworkGroup();
+		if (key === 'update') return renderUpdateGroup();
+		return renderAboutGroup();
+	}
+
+	function renderAppearanceGroup() {
+		const effective = getEffectiveThemeInput();
+		const derived = window.PGSystemTheme.deriveAccentTokens(effective.accent, effective.variant);
+		const os = STATE.osSystemTheme || window.PGSystemTheme.detectBrowserFallback();
+		const isSystem = STATE.themeOverride.mode === 'system';
+		return `
+			<div class="v2-set-group" data-set-group-body="appearance">
+				<div class="v2-set-row">
+					<div>
+						<div class="v2-set-row-title">当前检测到的操作系统外观</div>
+						<div class="v2-set-row-desc v2-mono">模式：${os.variant === 'light' ? '浅色' : '深色'} · 主题色：${esc(os.accent)} · 来源：${esc(os.source)}</div>
+					</div>
+					<button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2BtnResetSystemTheme" type="button" ${isSystem ? 'disabled' : ''}>恢复跟随系统</button>
+				</div>
+				<div class="v2-set-row">
+					<div>
+						<div class="v2-set-row-title">明暗模式</div>
+						<div class="v2-set-row-desc">默认「跟随系统」；手动锁定只影响启动器界面，不改系统设置。</div>
+					</div>
+					<div class="v2-seg" role="group" aria-label="明暗模式">
+						<button type="button" data-set-mode="system" aria-pressed="${isSystem}">跟随系统</button>
+						<button type="button" data-set-mode="dark" aria-pressed="${!isSystem && effective.variant === 'dark'}">深色</button>
+						<button type="button" data-set-mode="light" aria-pressed="${!isSystem && effective.variant === 'light'}">浅色</button>
+					</div>
+				</div>
+				<div class="v2-set-row is-stacked">
+					<div>
+						<div class="v2-set-row-title">强调色预览（模拟切换不同 Windows 系统主题色）</div>
+						<div class="v2-set-row-desc">对比度实测：主按钮 ${derived.metrics.buttonContrast}:1 · 强调文字 ${derived.metrics.textOnCanvasContrast}:1（均 ≥ 4.5:1）</div>
+					</div>
+					<div class="v2-swatch-row">
+						${PRESET_SYSTEM_ACCENTS.map(p => {
+							const active = effective.accent.toUpperCase() === p.hex.toUpperCase();
+							return `
+								<button class="v2-swatch-btn" type="button" data-set-accent="${p.hex}" aria-pressed="${active}">
+									<span class="v2-swatch-dot" style="background:${p.hex}"></span>
+									<span>${p.name}</span>
+								</button>`;
+						}).join('')}
+					</div>
+				</div>
 			</div>`;
 	}
 
-	/* ================= 运行态与侧栏底部状态坞 ================= */
+	function renderAccountGroup() {
+		const cfg = STATE.config || {};
+		const accounts = STATE.accounts || [];
+		return `
+			<div class="v2-set-group" data-set-group-body="account">
+				<div class="v2-set-row">
+					<div>
+						<div class="v2-set-row-title">玩家名</div>
+						<div class="v2-set-row-desc">离线账户与部分整合包会读取该名称；保存即写入全局配置。</div>
+					</div>
+					<div class="v2-set-control">
+						<input class="v2-input" id="v2SetPlayerName" data-global-field="playerName" type="text" value="${esc(cfg.playerName || '')}" aria-label="玩家名">
+					</div>
+				</div>
+				<div class="v2-set-row">
+					<div>
+						<div class="v2-set-row-title">已登录账户</div>
+						<div class="v2-set-row-desc">来自本机账户列表；登录与切换仍在账号入口完成。</div>
+					</div>
+					<span class="v2-chip"><span class="v2-num">${accounts.length}</span> 个</span>
+				</div>
+				${accounts.map(a => `
+					<div class="v2-set-row is-nested">
+						<div>
+							<div class="v2-set-row-title">${esc(a.userName || a.name || '未命名账户')}</div>
+							<div class="v2-set-row-desc v2-mono">${esc(a.type || 'offline')}${a.uuid ? ' · ' + esc(String(a.uuid).slice(0, 12)) : ''}</div>
+						</div>
+						${a.selected ? '<span class="v2-chip is-accent">当前</span>' : ''}
+					</div>`).join('') || '<div class="v2-empty-inline">还没有账户</div>'}
+			</div>`;
+	}
+
+	function renderDownloadGroup() {
+		const cfg = STATE.config || {};
+		const s = STATE.sources;
+		const sources = (s && Array.isArray(s.sources)) ? s.sources : [];
+		const sourcesBody = (STATE.sourcesLoading || STATE.sourcesError || !sources.length)
+			? stateBlock({
+				compact: true,
+				loading: STATE.sourcesLoading,
+				error: STATE.sourcesError,
+				count: sources.length,
+				loadingTitle: '正在测速下载源…',
+				loadingDesc: '逐一请求官方源与镜像，返回真实延迟。',
+				emptyIcon: 'globe',
+				emptyTitle: '没有可用的下载源',
+				emptyDesc: '测速接口没有返回任何来源，请检查网络后重试。',
+				retryAction: 'retry-sources',
+				retryLabel: '重新测速',
+				actionAction: 'retry-sources',
+				actionLabel: '重新测速',
+			})
+			: `<div class="v2-source-list" role="radiogroup" aria-label="下载源">
+				${sources.map(src => {
+					const selected = s && src.key === s.selected;
+					const latency = Number(src.latencyMs);
+					return `
+						<button class="v2-source-row" type="button" role="radio" aria-checked="${selected ? 'true' : 'false'}"
+							data-source-select="${esc(src.key)}">
+							<span class="v2-row-primary">
+								<span class="v2-row-name">${esc(src.name)}</span>
+								<span class="v2-row-sub v2-mono">${esc(src.baseUrl)}</span>
+							</span>
+							<span class="v2-cell-muted v2-mono v2-num">${Number.isFinite(latency) && latency >= 0 ? esc(Math.round(latency) + ' ms') : '未测速'}</span>
+							${selected
+								? '<span class="v2-chip is-accent">在用</span>'
+								: `<span class="v2-chip${src.available ? '' : ' is-warn'}">${src.available ? '可用' : '不可用'}</span>`}
+						</button>`;
+				}).join('')}
+			</div>`;
+		return `
+			<div class="v2-set-group" data-set-group-body="download">
+				<div class="v2-set-row is-stacked">
+					<div>
+						<div class="v2-set-row-title">下载源</div>
+						<div class="v2-set-row-desc">点一行即立即切换并保存（POST /api/sources/select）。</div>
+					</div>
+					${sourcesBody}
+				</div>
+				<div class="v2-set-row">
+					<div>
+						<div class="v2-set-row-title">使用镜像</div>
+						<div class="v2-set-row-desc">镜像仅在官方源不可达时作为回退使用。</div>
+					</div>
+					<button class="v2-switch" type="button" role="switch" data-global-switch data-global-field="useMirror" aria-checked="${cfg.useMirror ? 'true' : 'false'}" aria-label="使用镜像"></button>
+				</div>
+			</div>`;
+	}
+
+	function renderPerformanceGroup() {
+		const cfg = STATE.config || {};
+		const auto = !!cfg.useAutoMemory;
+		const mem = core.memoryRange();
+		const memValue = Number(cfg.maxMemoryMb) || 4096;
+		return `
+			<div class="v2-set-group" data-set-group-body="performance">
+				<div class="v2-set-row is-stacked">
+					<div>
+						<div class="v2-set-row-title">内存分配</div>
+						<div class="v2-set-row-desc">默认 4 GB；自动内存由启动器按实例模组与系统内存推荐。</div>
+					</div>
+					<div class="v2-set-control">
+						<button class="v2-switch" type="button" role="switch" data-global-switch data-global-field="useAutoMemory" aria-checked="${auto ? 'true' : 'false'}" aria-label="自动内存"></button>
+						<span class="v2-cell-muted">自动内存</span>
+						<span class="v2-mono v2-num v2-field-value" id="v2SetGlobalMemoryVal">${esc(auto ? '自动' : core.memoryGbText(memValue))}</span>
+					</div>
+					<input class="v2-range" id="v2SetGlobalMemory" data-global-field="maxMemoryMb" type="range"
+						min="${mem.min}" max="${mem.max}" step="${mem.step}" value="${memValue}"
+						aria-label="全局内存分配（MB）"${auto ? ' disabled' : ''}>
+				</div>
+				<div class="v2-set-row">
+					<div>
+						<div class="v2-set-row-title">窗口尺寸</div>
+						<div class="v2-set-row-desc">新建实例与未单独设置窗口尺寸的实例使用该值。</div>
+					</div>
+					<div class="v2-set-control">
+						<input class="v2-input v2-input-num" data-global-field="windowWidth" type="number" min="${core.WINDOW_MIN_W}" max="${core.WINDOW_MAX_W}" value="${Number(cfg.windowWidth) || 1280}" aria-label="窗口宽度">
+						<span class="v2-cell-muted">×</span>
+						<input class="v2-input v2-input-num" data-global-field="windowHeight" type="number" min="${core.WINDOW_MIN_H}" max="${core.WINDOW_MAX_H}" value="${Number(cfg.windowHeight) || 720}" aria-label="窗口高度">
+					</div>
+				</div>
+				<div class="v2-set-row">
+					<div>
+						<div class="v2-set-row-title">启动时最小化</div>
+						<div class="v2-set-row-desc">游戏启动后把启动器窗口最小化到任务栏。</div>
+					</div>
+					<button class="v2-switch" type="button" role="switch" data-global-switch data-global-field="minimizeOnLaunch" aria-checked="${cfg.minimizeOnLaunch ? 'true' : 'false'}" aria-label="启动时最小化"></button>
+				</div>
+				<div class="v2-set-row">
+					<div>
+						<div class="v2-set-row-title">游戏退出后关闭启动器</div>
+						<div class="v2-set-row-desc">只在游戏进程正常退出时生效。</div>
+					</div>
+					<button class="v2-switch" type="button" role="switch" data-global-switch data-global-field="autoCloseOnExit" aria-checked="${cfg.autoCloseOnExit ? 'true' : 'false'}" aria-label="游戏退出后关闭启动器"></button>
+				</div>
+			</div>`;
+	}
+
+	function renderNetworkGroup() {
+		const cfg = STATE.config || {};
+		return `
+			<div class="v2-set-group" data-set-group-body="network">
+				<div class="v2-set-row">
+					<div>
+						<div class="v2-set-row-title">启用 HTTP 代理</div>
+						<div class="v2-set-row-desc">只影响启动器自身的下载与接口请求，不改系统代理。</div>
+					</div>
+					<button class="v2-switch" type="button" role="switch" data-global-switch data-global-field="proxyEnabled" aria-checked="${cfg.proxyEnabled ? 'true' : 'false'}" aria-label="启用 HTTP 代理"></button>
+				</div>
+				<div class="v2-set-row">
+					<div>
+						<div class="v2-set-row-title">代理地址</div>
+						<div class="v2-set-row-desc">主机名或 IP；端口留 0 表示使用协议默认端口。</div>
+					</div>
+					<div class="v2-set-control">
+						<input class="v2-input" data-global-field="proxyHost" type="text" value="${esc(cfg.proxyHost || '')}" placeholder="127.0.0.1" aria-label="代理主机">
+						<input class="v2-input v2-input-num" data-global-field="proxyPort" type="number" min="0" max="65535" value="${Number(cfg.proxyPort) || 0}" aria-label="代理端口">
+					</div>
+				</div>
+				<div class="v2-set-row">
+					<div>
+						<div class="v2-set-row-title">资讯图片 fake-ip 兼容</div>
+						<div class="v2-set-row-desc">仅在 DNS 返回 fake-ip 导致新闻图片取不到时开启。</div>
+					</div>
+					<button class="v2-switch" type="button" role="switch" data-global-switch data-global-field="newsFakeIpCompat" aria-checked="${cfg.newsFakeIpCompat ? 'true' : 'false'}" aria-label="资讯图片 fake-ip 兼容"></button>
+				</div>
+			</div>`;
+	}
+
+	function renderUpdateGroup() {
+		const u = STATE.updateStatus;
+		const body = (STATE.updateStatusLoading || STATE.updateStatusError || !u)
+			? stateBlock({
+				compact: true,
+				loading: STATE.updateStatusLoading,
+				error: STATE.updateStatusError,
+				count: u ? 1 : 0,
+				loadingTitle: '正在读取更新状态…',
+				emptyIcon: 'arrow-up-circle',
+				emptyTitle: '没有更新信息',
+				emptyDesc: '接口未返回更新状态；仍可点击「检查更新」重新查询。',
+				retryAction: 'retry-update',
+				retryLabel: '重新读取',
+				actionAction: 'retry-update',
+				actionLabel: '重新读取',
+			})
+			: `<dl class="v2-kv-list">
+				<div class="v2-kv-row"><dt>当前版本</dt><dd class="v2-mono">${esc(String(STATE.version || ''))}</dd></div>
+				<div class="v2-kv-row"><dt>可用版本</dt><dd class="v2-mono">${esc(String(u.version || u.latestVersion || '—'))}</dd></div>
+				<div class="v2-kv-row"><dt>上次替换</dt><dd>${esc(u.lastApplyResult && u.lastApplyResult.state ? String(u.lastApplyResult.state) : '—')}</dd></div>
+			</dl>
+			<p class="v2-field-hint">${esc(u.trustNote || '更新包需通过签名校验后才会替换本地文件。')}</p>`;
+		return `
+			<div class="v2-set-group" data-set-group-body="update">
+				<div class="v2-set-row is-stacked">
+					<div>
+						<div class="v2-set-row-title">更新状态</div>
+						<div class="v2-set-row-desc">来自本机 /api/update；不会在后台自动安装。</div>
+					</div>
+					${body}
+				</div>
+				<div class="v2-set-row">
+					<div>
+						<div class="v2-set-row-title">检查更新</div>
+						<div class="v2-set-row-desc">向发布源查询并保存结果，不在本次点击内替换文件。</div>
+					</div>
+					<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" id="v2BtnCheckUpdateNow">检查更新</button>
+				</div>
+			</div>`;
+	}
+
+	function renderAboutGroup() {
+		const cfg = STATE.config || {};
+		const inst = currentInstance();
+		const runtime = (window.chrome && window.chrome.webview) ? 'WebView2 宿主' : '浏览器预览';
+		return `
+			<div class="v2-set-group" data-set-group-body="about">
+				<dl class="v2-kv-list">
+					<div class="v2-kv-row"><dt>启动器版本</dt><dd class="v2-mono">${esc(String(STATE.version || ''))}</dd></div>
+					<div class="v2-kv-row"><dt>运行环境</dt><dd>${esc(runtime)}</dd></div>
+					<div class="v2-kv-row"><dt>游戏目录</dt><dd class="v2-mono" title="${esc(cfg.gameDirectory || '')}">${esc(cfg.gameDirectory || '未设置')}</dd></div>
+					<div class="v2-kv-row"><dt>当前实例目录</dt><dd class="v2-mono" title="${esc(inst && inst.gameDir ? inst.gameDir : '')}">${esc(inst && inst.gameDir ? inst.gameDir : '未返回')}</dd></div>
+				</dl>
+				<div class="v2-settings-actions is-start">
+					<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" id="v2BtnOpenLogsDir">打开日志目录</button>
+					<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" id="v2BtnOpenInstanceDir">打开实例目录</button>
+				</div>
+			</div>`;
+	}
+
+	/** 读回当前分组下的全局字段（开关读 aria-checked，数字读 Number）。 */
+	function readGlobalDraft() {
+		const draft = Object.assign({}, STATE.config || {});
+		$$('[data-global-field]').forEach(el => {
+			const field = el.getAttribute('data-global-field');
+			if (!field) return;
+			if (el.getAttribute('role') === 'switch') {
+				draft[field] = el.getAttribute('aria-checked') === 'true';
+				return;
+			}
+			if (el.hasAttribute('data-global-switch')) {
+				draft[field] = el.getAttribute('aria-checked') === 'true';
+				return;
+			}
+			const type = String(el.getAttribute('type') || '').toLowerCase();
+			draft[field] = type === 'number' || type === 'range' ? Number(el.value) || 0 : el.value;
+		});
+		return draft;
+	}
+
+	async function saveGlobalSettings() {
+		const key = STATE.settingsGroup;
+		const draft = readGlobalDraft();
+		const patch = core.settingsPatchFor(key, draft, STATE.config || {});
+		if (!Object.keys(patch).length) {
+			toast('这一组没有可保存的字段');
+			return;
+		}
+		STATE.settingsSaving = true;
+		STATE.settingsAlert = '';
+		STATE.settingsSaved = '';
+		renderStage();
+		try {
+			const res = await window.SG.api.updateConfig(patch);
+			STATE.config = (res && res.config) ? res.config : Object.assign({}, STATE.config || {}, patch);
+			STATE.settingsSaving = false;
+			STATE.settingsSaved = '已保存并生效：' + Object.keys(patch).join('、');
+			renderAccount();
+			renderStage();
+			toast('全局设置已保存');
+		} catch (err) {
+			STATE.settingsSaving = false;
+			STATE.settingsAlert = '保存失败：' + errText(err, '配置接口拒绝了本次写入');
+			renderStage();
+			toast('保存失败：' + errText(err));
+		}
+	}
+
+	async function selectDownloadSource(key) {
+		try {
+			if (!window.SG.api || typeof window.SG.api.selectSource !== 'function') {
+				throw new Error('当前构建未提供下载源切换接口');
+			}
+			const res = await window.SG.api.selectSource(key);
+			if (res && res.ok === false) throw new Error(res.message || '切换被拒绝');
+			STATE.settingsSaved = '下载源已切换为 ' + key + '（已写入配置）';
+			await loadSources();
+			toast('已切换下载源：' + key);
+		} catch (err) {
+			STATE.settingsAlert = '切换下载源失败：' + errText(err);
+			renderStage();
+			toast('切换下载源失败：' + errText(err));
+		}
+	}
+
+	async function runTaskAction(action, taskId) {
+		const fn = { pause: 'pauseDownload', resume: 'resumeDownload', retry: 'retryDownload' }[action];
+		if (!fn || !window.SG.api || typeof window.SG.api[fn] !== 'function') {
+			toast('当前构建未提供任务操作接口');
+			return;
+		}
+		try {
+			await window.SG.api[fn](taskId);
+			await loadDownloads();
+			syncDownloadPolling();
+			renderStage();
+		} catch (err) {
+			toast('任务操作失败：' + errText(err));
+		}
+	}
+
+	async function cleanDownloadCache() {
+		try {
+			if (!window.SG.api || typeof window.SG.api.cleanStorage !== 'function') {
+				throw new Error('当前构建未提供缓存清理接口');
+			}
+			const res = await window.SG.api.cleanStorage(['cache']);
+			toast(res && res.ok === false ? '清理失败' : '已清理下载缓存' + (res && res.freed ? '：' + core.formatBytes(res.freed) : ''));
+			await loadStorage();
+			renderStage();
+		} catch (err) {
+			toast('清理缓存失败：' + errText(err));
+		}
+	}
+
+	async function checkUpdateNow() {
+		try {
+			if (!window.SG.api || typeof window.SG.api.checkUpdate !== 'function') {
+				throw new Error('当前构建未提供更新检查接口');
+			}
+			const res = await window.SG.api.checkUpdate();
+			toast(res && res.hasUpdate ? '发现新版本：' + (res.latestVersion || '') : '当前已是最新版本（检查结果来自发布源）');
+			await loadUpdateStatus();
+			renderStage();
+		} catch (err) {
+			toast('检查更新失败：' + errText(err));
+		}
+	}
 
 	function syncStatusDock() {
 		const dockBtn = $('#v2StatusDock');
@@ -1554,6 +3254,16 @@
 	/** 三态骨架里的统一动作分发；任何失败都回到 toast + 错误态，不静默。 */
 	async function runStateAction(action) {
 		const inst = currentInstance();
+		// 视图级三态动作不依赖实例（统计/资讯/下载源都是全局数据）。
+		if (action === 'retry-content') { await loadContent(); return; }
+		if (action === 'retry-versions') { await loadVersions(); return; }
+		if (action === 'retry-downloads') { await loadDownloads(); syncDownloadPolling(); return; }
+		if (action === 'retry-storage') { await loadStorage(); return; }
+		if (action === 'retry-stats') { await loadStats(); return; }
+		if (action === 'retry-news') { await loadNews(true); return; }
+		if (action === 'retry-sources') { await loadSources(); return; }
+		if (action === 'retry-update') { await loadUpdateStatus(); return; }
+		if (action === 'goto-instances') { goToView('instance'); return; }
 		if (!inst) return;
 		try {
 			if (action === 'retry-servers') {
@@ -1820,7 +3530,19 @@
 			{ group: '外观', title: '切换到深色模式', sub: 'Neutral Dark', icon: 'settings', run: () => { STATE.themeOverride.mode = 'custom'; STATE.themeOverride.variant = 'dark'; applyThemeNow(); } },
 			{ group: '外观', title: '切换到浅色模式', sub: 'Neutral Light', icon: 'settings', run: () => { STATE.themeOverride.mode = 'custom'; STATE.themeOverride.variant = 'light'; applyThemeNow(); } },
 			{ group: '外观', title: '恢复跟随 Windows 系统主题', sub: 'System', icon: 'settings', run: () => { STATE.themeOverride = { mode: 'system', variant: null, accent: null }; applyThemeNow(); } },
+			{ group: '视图跳转', title: '返回实例工作台', sub: 'instance', icon: 'box', run: () => goToView('instance') },
 		);
+
+		// 六个 Phase 2 视图都能从 Ctrl+K 直达（与侧栏 data-v2-nav 同一入口）。
+		core.viewList().forEach(v => {
+			entries.push({
+				group: '视图跳转',
+				title: '打开' + v.label,
+				sub: v.id,
+				icon: v.icon,
+				run: () => goToView(v.id),
+			});
+		});
 		return entries;
 	}
 
@@ -1973,11 +3695,7 @@
 
 		// 顶栏外观快捷胶囊 + 侧栏导航
 		$('#v2ThemePill').addEventListener('click', () => {
-			STATE.activeView = STATE.activeView === 'settings' ? 'instance' : 'settings';
-			renderSidebarNav();
-			renderSidebarInstances();
-			renderBreadcrumb();
-			renderStage();
+			goToView(STATE.activeView === 'settings' ? 'instance' : 'settings');
 		});
 
 		document.addEventListener('click', async e => {
@@ -1999,21 +3717,196 @@
 			// 侧栏导航
 			const navBtn = e.target.closest('[data-v2-nav]');
 			if (navBtn) {
-				STATE.activeView = navBtn.getAttribute('data-v2-nav');
-				renderSidebarNav();
-				renderSidebarInstances();
-				renderBreadcrumb();
-				renderStage();
+				goToView(navBtn.getAttribute('data-v2-nav'));
 				return;
 			}
 
 			// 返回实例工作台
 			if (e.target.closest('#v2BackToWorkspace')) {
-				STATE.activeView = 'instance';
-				renderSidebarNav();
-				renderSidebarInstances();
-				renderBreadcrumb();
+				goToView('instance');
+				return;
+			}
+
+			// ---- 全局设置：目录分组 / 保存 / 下载源 / 开关 / 检查更新 ----
+			const groupBtn = e.target.closest('[data-set-group-key]');
+			if (groupBtn) {
+				STATE.settingsGroup = groupBtn.getAttribute('data-set-group-key');
+				STATE.settingsAlert = '';
+				STATE.settingsSaved = '';
 				renderStage();
+				if (STATE.settingsGroup === 'update' && !STATE.updateStatus && !STATE.updateStatusLoading && !STATE.updateStatusError) loadUpdateStatus();
+				if (STATE.settingsGroup === 'download' && !STATE.sources && !STATE.sourcesLoading && !STATE.sourcesError) loadSources();
+				return;
+			}
+			const gSwitch = e.target.closest('[data-global-switch]');
+			if (gSwitch) {
+				const on = gSwitch.getAttribute('aria-checked') === 'true';
+				gSwitch.setAttribute('aria-checked', on ? 'false' : 'true');
+				// 自动内存开关联动滑杆可用性（不整页重绘，避免丢焦点）
+				if (gSwitch.getAttribute('data-global-field') === 'useAutoMemory') {
+					const range = $('#v2SetGlobalMemory');
+					const label = $('#v2SetGlobalMemoryVal');
+					if (range) range.disabled = !on;
+					if (label) label.textContent = !on ? core.memoryGbText(Number(range && range.value) || 4096) : '自动';
+				}
+				return;
+			}
+			if (e.target.closest('#v2BtnSaveGlobal')) {
+				await saveGlobalSettings();
+				return;
+			}
+			const sourceBtn = e.target.closest('[data-source-select]');
+			if (sourceBtn) {
+				await selectDownloadSource(sourceBtn.getAttribute('data-source-select'));
+				return;
+			}
+			if (e.target.closest('#v2BtnCheckUpdateNow')) {
+				await checkUpdateNow();
+				return;
+			}
+			if (e.target.closest('#v2BtnOpenInstanceDir')) {
+				await runStateAction('open-instance-dir');
+				return;
+			}
+
+			// ---- 发现资源 ----
+			if (e.target.closest('#v2ContentRefresh')) {
+				await loadContent();
+				return;
+			}
+			const contentSource = e.target.closest('[data-content-source]');
+			if (contentSource) {
+				STATE.contentFilters = core.contentFilters(Object.assign({}, STATE.contentFilters, {
+					source: contentSource.getAttribute('data-content-source'),
+				}));
+				await loadContent();
+				return;
+			}
+			const contentRow = e.target.closest('[data-content-id]');
+			if (contentRow) {
+				STATE.content.selectedId = contentRow.getAttribute('data-content-id');
+				const rows = $$('[data-content-id]');
+				STATE.listIndex.content = Math.max(0, rows.indexOf(contentRow));
+				renderStage();
+				return;
+			}
+			if (e.target.closest('#v2ContentInstall')) {
+				await installContentProject(STATE.content.selectedId);
+				return;
+			}
+			if (e.target.closest('#v2ContentCopyId')) {
+				const id = STATE.content.selectedId;
+				toast(id && copyText(id) ? '已复制项目 ID：' + id : '复制失败：剪贴板不可用');
+				return;
+			}
+
+			// ---- 版本下载 ----
+			if (e.target.closest('#v2DownloadsRefresh')) {
+				await Promise.all([loadVersions(), loadDownloads(), loadStorage()]);
+				syncDownloadPolling();
+				renderStage();
+				return;
+			}
+			const versionType = e.target.closest('[data-version-type]');
+			if (versionType) {
+				STATE.versionFilters.type = versionType.getAttribute('data-version-type');
+				renderStage();
+				return;
+			}
+			if (e.target.closest('[data-version-switch]')) {
+				STATE.versionFilters.installedOnly = !STATE.versionFilters.installedOnly;
+				renderStage();
+				return;
+			}
+			const versionInstall = e.target.closest('[data-version-install]');
+			if (versionInstall) {
+				versionInstall.disabled = true;
+				await installVersionById(versionInstall.getAttribute('data-version-install'));
+				return;
+			}
+			if (e.target.closest('#v2DlAsideToggle')) {
+				STATE.dlAsideOpen = !STATE.dlAsideOpen;
+				renderStage();
+				return;
+			}
+			const taskBtn = e.target.closest('[data-task-pause], [data-task-resume], [data-task-retry]');
+			if (taskBtn) {
+				const action = taskBtn.hasAttribute('data-task-pause') ? 'pause'
+					: taskBtn.hasAttribute('data-task-resume') ? 'resume' : 'retry';
+				const id = taskBtn.getAttribute('data-task-' + action);
+				taskBtn.disabled = true;
+				await runTaskAction(action, id);
+				return;
+			}
+			if (e.target.closest('#v2BtnCleanCache')) {
+				await cleanDownloadCache();
+				return;
+			}
+
+			// ---- 皮肤 3D ----
+			if (e.target.closest('#v2SkinLoad3d') || e.target.closest('#v2SkinRetry')) {
+				await ensureSkin3d();
+				return;
+			}
+			const skinItem = e.target.closest('[data-skin-id]');
+			if (skinItem) {
+				STATE.skins.skinId = skinItem.getAttribute('data-skin-id');
+				STATE.skins.modelTouched = false;
+				const skin = currentSkin();
+				if (skin) STATE.skins.model = core.skinModelNormalize(skin.model || STATE.skins.model);
+				renderStage();
+				return;
+			}
+			const skinModel = e.target.closest('[data-skin-model]');
+			if (skinModel) {
+				STATE.skins.modelTouched = true;
+				STATE.skins.model = core.skinModelNormalize(skinModel.getAttribute('data-skin-model'));
+				renderStage();
+				return;
+			}
+			const capeItem = e.target.closest('[data-cape-id]');
+			if (capeItem) {
+				STATE.skins.capeId = capeItem.getAttribute('data-cape-id');
+				const cape = currentCape();
+				STATE.skins.note = (cape && cape.url)
+					? '披风纹理需由本机账户代理取图；取不到时会明确提示。'
+					: '该披风没有可用纹理地址，预览保持无披风（不伪造形状）。';
+				renderStage();
+				return;
+			}
+			if (e.target.closest('[data-cape-none]')) {
+				STATE.skins.capeId = null;
+				STATE.skins.note = '';
+				renderStage();
+				return;
+			}
+
+			// ---- 游玩统计 ----
+			if (e.target.closest('#v2PlaytimeRefresh')) {
+				await loadStats();
+				return;
+			}
+
+			// ---- 资讯 ----
+			if (e.target.closest('#v2NewsRefresh')) {
+				await loadNews(true);
+				return;
+			}
+			const newsItem = e.target.closest('[data-news-id]');
+			if (newsItem) {
+				STATE.news.selectedId = newsItem.getAttribute('data-news-id');
+				STATE.news.notice = '';
+				renderStage();
+				return;
+			}
+			if (e.target.closest('#v2NewsBack')) {
+				STATE.news.selectedId = null;
+				renderStage();
+				return;
+			}
+			const newsLink = e.target.closest('[data-news-open-link]');
+			if (newsLink) {
+				await openNewsLinkById(newsLink.getAttribute('data-news-open-link'));
 				return;
 			}
 
@@ -2390,6 +4283,58 @@
 				STATE.paletteIdx = 0;
 				renderPalette();
 			}
+			// 发现资源关键词：防抖后走真实搜索；只在输入框仍持有焦点时回填焦点。
+			if (e.target && e.target.id === 'v2ContentSearch') {
+				STATE.contentFilters.q = e.target.value;
+				const input = e.target;
+				clearTimeout(contentSearchTimer);
+				contentSearchTimer = setTimeout(async () => {
+					await loadContent();
+					const next = $('#v2ContentSearch');
+					if (next && document.activeElement === document.body) {
+						next.focus();
+						next.setSelectionRange(next.value.length, next.value.length);
+					}
+					if (input && !input.isConnected) input.blur();
+				}, 420);
+			}
+			// 版本号筛选：本地过滤，不重发接口请求。
+			if (e.target && e.target.id === 'v2VersionSearch') {
+				STATE.versionFilters.q = e.target.value;
+				const pos = e.target.selectionStart;
+				renderStage();
+				const next = $('#v2VersionSearch');
+				if (next) { next.focus(); next.setSelectionRange(pos, pos); }
+			}
+			// 全局内存滑杆只更新标签，保存时再读值。
+			if (e.target && e.target.id === 'v2SetGlobalMemory') {
+				const label = $('#v2SetGlobalMemoryVal');
+				if (label) label.textContent = core.memoryGbText(Number(e.target.value) || 4096);
+				if (STATE.settingsDraft == null) STATE.settingsDraft = {};
+				STATE.settingsDraft.maxMemoryMb = Number(e.target.value) || 0;
+			}
+		});
+
+		// select 变更：资源的类型 / 加载器、皮肤账户——变更即重算并重绘。
+		document.addEventListener('change', e => {
+			if (e.target && e.target.id === 'v2ContentCategory') {
+				STATE.contentFilters = core.contentFilters(Object.assign({}, STATE.contentFilters, { category: e.target.value }));
+				loadContent();
+				return;
+			}
+			if (e.target && e.target.id === 'v2ContentLoader') {
+				STATE.contentFilters = core.contentFilters(Object.assign({}, STATE.contentFilters, { loader: e.target.value }));
+				loadContent();
+				return;
+			}
+			if (e.target && e.target.id === 'v2SkinAccount') {
+				STATE.skins.accountId = e.target.value || null;
+				STATE.skins.skinId = null;
+				STATE.skins.modelTouched = false;
+				STATE.skins.capeId = null;
+				ensureSkinState();
+				renderStage();
+			}
 		});
 
 		// 全局键盘流（Ctrl+K、/、表格 ↑↓/Space、Esc）
@@ -2428,6 +4373,12 @@
 			if (e.key === 'Escape') {
 				if (STATE.shotPreview) {
 					STATE.shotPreview = null;
+					renderStage();
+					return;
+				}
+				// 资讯详情：Esc 先回列表（详情是单列覆盖，不是浮层）。
+				if (STATE.activeView === 'news' && STATE.news.selectedId) {
+					STATE.news.selectedId = null;
 					renderStage();
 					return;
 				}
@@ -2492,7 +4443,7 @@
 	bindSettingsInputs();
 	loadInitialState();
 
-	// 供自动化烟雾与验收脚本读取当前派生对比度
+	// 供自动化烟雾与验收脚本读取当前派生对比度 / 驱动视图路由
 	window.__pgV2 = {
 		getState: () => STATE,
 		openPalette,
@@ -2514,5 +4465,11 @@
 			STATE.themeOverride = { mode: 'system', variant: null, accent: null };
 			return applyThemeNow();
 		},
+		/** 视图路由：与侧栏 / Ctrl+K 走同一入口，返回当前 activeView。 */
+		nav: async viewId => {
+			goToView(String(viewId || 'instance'));
+			return STATE.activeView;
+		},
+		views: () => core.viewList(),
 	};
 })();

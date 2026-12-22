@@ -269,6 +269,400 @@
 		};
 	}
 
+	/* ======================================================================
+	   Phase 2 六视图纯函数层（发现资源 / 版本下载 / 皮肤 3D / 游玩统计 / 资讯 / 全局设置）
+	   同样不碰 DOM 与网络：视图里「能判定的规则」全部落在这里，
+	   ui/tests/v2-views-migration.test.cjs 直接 require 逐条断言。
+	   ====================================================================== */
+
+	const VIEWS = Object.freeze([
+		{ id: 'content', label: '发现资源', icon: 'compass' },
+		{ id: 'downloads', label: '版本下载', icon: 'download' },
+		{ id: 'skins', label: '皮肤 3D', icon: 'user' },
+		{ id: 'playtime', label: '游玩统计', icon: 'clock' },
+		{ id: 'news', label: '资讯', icon: 'newspaper' },
+		{ id: 'settings', label: '全局设置', icon: 'settings' },
+	]);
+
+	/** 六个视图的稳定清单（路由、面包屑、命令面板共用同一份）。 */
+	function viewList() {
+		return VIEWS.map(v => ({ id: v.id, label: v.label, icon: v.icon }));
+	}
+
+	function viewLabel(viewId) {
+		const hit = VIEWS.find(v => v.id === String(viewId == null ? '' : viewId));
+		return hit ? hit.label : '工作区';
+	}
+
+	const CONTENT_SOURCES = Object.freeze(['modrinth', 'curseforge']);
+	const CONTENT_CATEGORIES = Object.freeze(['mod', 'modpack', 'resourcepack', 'shader']);
+	const CONTENT_LOADERS = Object.freeze(['all', 'fabric', 'forge', 'neoforge', 'quilt']);
+	const CONTENT_FILTER_DEFAULTS = Object.freeze({ source: 'modrinth', category: 'mod', loader: 'all', q: '' });
+
+	function contentSourceLabel(source) {
+		const s = String(source == null ? '' : source).toLowerCase();
+		return s === 'curseforge' ? 'CurseForge' : 'Modrinth';
+	}
+
+	function contentCategoryLabel(category) {
+		const c = String(category == null ? '' : category).toLowerCase();
+		if (c === 'modpack') return '整合包';
+		if (c === 'resourcepack') return '资源包';
+		if (c === 'shader') return '光影';
+		return '模组';
+	}
+
+	/** 筛选状态归一：只接受白名单值，非法输入回落到默认，避免把任意字符串拼进查询。 */
+	function contentFilters(patch) {
+		const base = Object.assign({}, CONTENT_FILTER_DEFAULTS);
+		const p = patch || {};
+		if (CONTENT_SOURCES.includes(String(p.source || '').toLowerCase())) base.source = String(p.source).toLowerCase();
+		if (CONTENT_CATEGORIES.includes(String(p.category || '').toLowerCase())) base.category = String(p.category).toLowerCase();
+		if (CONTENT_LOADERS.includes(String(p.loader || '').toLowerCase())) base.loader = String(p.loader).toLowerCase();
+		if (typeof p.q === 'string') base.q = p.q;
+		return base;
+	}
+
+	/** 加载器匹配：项目 loaders 数组与所选加载器按同一口径（大小写无关）比对。 */
+	function contentLoaderMatches(item, loader) {
+		const want = String(loader == null ? 'all' : loader).toLowerCase();
+		if (want === 'all' || want === '') return true;
+		const list = Array.isArray(item && item.loaders) ? item.loaders : [];
+		const single = String((item && item.loader) || '').toLowerCase();
+		const hay = list.map(x => String(x || '').toLowerCase());
+		if (single) hay.push(single);
+		return hay.some(x => x === want || (want === 'neoforge' && x === 'neo-forge'));
+	}
+
+	/** 客户端二次筛选：来源 / 类型 / 加载器 / 关键词；空结果由三态骨架报「没有匹配」。 */
+	function filterContentItems(items, filters) {
+		const f = contentFilters(filters);
+		const q = f.q.trim().toLowerCase();
+		return (Array.isArray(items) ? items : []).filter(item => {
+			if (!item) return false;
+			if (String(item.source || '').toLowerCase() !== f.source) return false;
+			if (String(item.category || f.category).toLowerCase() !== f.category) return false;
+			if (!contentLoaderMatches(item, f.loader)) return false;
+			if (!q) return true;
+			const hay = `${item.title || ''} ${item.desc || ''} ${item.author || ''}`.toLowerCase();
+			return hay.includes(q);
+		});
+	}
+
+	/** 详情面板模型：字段缺失一律用「—」，不编造版本/下载量。 */
+	function contentDetail(item) {
+		const c = item || {};
+		return {
+			id: String(c.id || ''),
+			title: String(c.title || '未命名项目'),
+			desc: String(c.desc || '该项目没有返回简介。'),
+			author: String(c.author || '—'),
+			downloads: String(c.downloads || '—'),
+			category: String(c.category || 'mod'),
+			source: String(c.source || 'modrinth'),
+			versions: Array.isArray(c.versions) ? c.versions.map(x => String(x)) : [],
+			loaders: Array.isArray(c.loaders) ? c.loaders.map(x => String(x)) : [],
+			websiteUrl: String(c.websiteUrl || ''),
+		};
+	}
+
+	/**
+	 * 依赖行的真实口径：`/api/content/search` 只返回项目摘要（versions / loaders），
+	 * 不返回依赖树；依赖在安装时由后端按版本元数据解析并自动补齐。
+	 * 因此有依赖数据就逐条列出，没有就明确写「搜索阶段不返回依赖树」，不造虚假前置。
+	 */
+	function contentDependencyLines(item) {
+		const deps = Array.isArray(item && item.dependencies) ? item.dependencies : [];
+		if (deps.length) {
+			return {
+				items: deps.map(d => ({
+					label: String((d && (d.modId || d.id || d.name)) || '未命名依赖'),
+					range: String((d && (d.versionRange || d.version)) || ''),
+					required: d && d.isRequired !== false,
+				})),
+				note: '',
+			};
+		}
+		return {
+			items: [],
+			note: '搜索阶段不返回依赖树；安装时后端会按版本元数据解析并自动带上必需前置。',
+		};
+	}
+
+	/** 安装请求体：与 `/api/content/install` 的字段同构（projectId 从项目 id 取）。 */
+	function contentInstallBody(item, instanceId) {
+		const c = item || {};
+		return {
+			category: String(c.category || 'mod'),
+			projectId: String(c.id || c.projectId || ''),
+			instanceId: String(instanceId || ''),
+			source: String(c.source || 'modrinth'),
+		};
+	}
+
+	const VERSION_TYPES = Object.freeze(['release', 'snapshot', 'all']);
+
+	/** 版本列表筛选：正式/快照 + 隐藏已安装 + 关键词。 */
+	function filterVersions(list, filters) {
+		const f = filters || {};
+		const type = VERSION_TYPES.includes(String(f.type || '')) ? String(f.type) : 'release';
+		const q = String(f.q == null ? '' : f.q).trim().toLowerCase();
+		return (Array.isArray(list) ? list : []).filter(v => {
+			if (!v || !v.id) return false;
+			if (type !== 'all' && String(v.type || 'release') !== type) return false;
+			if (f.installedOnly && v.installed) return false;
+			if (!q) return true;
+			return String(v.id).toLowerCase().includes(q);
+		});
+	}
+
+	function versionTypeLabel(type) {
+		return String(type || '') === 'snapshot' ? '快照' : '正式版';
+	}
+
+	/** 仍在推进的任务状态：只有这些状态才需要 1s 轮询，空闲时一律不请求。 */
+	const ACTIVE_TASK_STATUS = Object.freeze(['queued', 'pending', 'running', 'retrying', 'downloading']);
+
+	function downloadNeedsPolling(tasks) {
+		return (Array.isArray(tasks) ? tasks : []).some(t => ACTIVE_TASK_STATUS.includes(String((t && t.status) || '').toLowerCase()));
+	}
+
+	function taskStatusLabel(status) {
+		const s = String(status || '').toLowerCase();
+		if (s === 'completed') return '已完成';
+		if (s === 'failed') return '失败';
+		if (s === 'paused') return '已暂停';
+		if (s === 'downloading') return '下载中';
+		if (s === 'retrying') return '重试中';
+		return '排队中';
+	}
+
+	/** 队列摘要：只统计真实状态，不把「排队中」算进完成数。 */
+	function queueSummary(tasks) {
+		const list = Array.isArray(tasks) ? tasks : [];
+		const out = { total: list.length, active: 0, completed: 0, failed: 0, paused: 0 };
+		list.forEach(t => {
+			const s = String((t && t.status) || '').toLowerCase();
+			if (ACTIVE_TASK_STATUS.includes(s)) out.active++;
+			else if (s === 'completed') out.completed++;
+			else if (s === 'failed') out.failed++;
+			else if (s === 'paused') out.paused++;
+		});
+		return out;
+	}
+
+	/** 任务进度文本：百分比 + 已下载/总量（接口缺字节时只给百分比）。 */
+	function taskProgressText(task) {
+		const t = task || {};
+		const pct = Math.max(0, Math.min(100, Math.round(Number(t.progress) || 0)));
+		const total = Number(t.totalBytes) || 0;
+		const done = Number(t.downloadedBytes) || 0;
+		if (total > 0) return pct + '% · ' + formatBytes(done) + ' / ' + formatBytes(total);
+		return pct + '%';
+	}
+
+	function formatPlaytime(seconds) {
+		const s = Math.max(0, Math.floor(Number(seconds) || 0));
+		if (s < 60) return s + ' 秒';
+		const m = Math.floor(s / 60);
+		if (m < 60) return m + ' 分';
+		const h = Math.floor(m / 60);
+		const rest = m % 60;
+		return rest ? h + ' 小时 ' + rest + ' 分' : h + ' 小时';
+	}
+
+	/** 会话时长（秒）：startedAt/endAt 都是 ISO 字符串；缺 end 视为 0（未结束不猜）。 */
+	function sessionSeconds(session) {
+		const start = Date.parse(String((session && session.startedAt) || ''));
+		const end = Date.parse(String((session && session.endedAt) || ''));
+		if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return 0;
+		return Math.round((end - start) / 1000);
+	}
+
+	function dayKey(iso) {
+		const t = Date.parse(String(iso || ''));
+		if (!Number.isFinite(t)) return '';
+		const d = new Date(t);
+		const mm = String(d.getMonth() + 1).padStart(2, '0');
+		const dd = String(d.getDate()).padStart(2, '0');
+		return `${d.getFullYear()}-${mm}-${dd}`;
+	}
+
+	/** 柱高：把数值序列映射成 4%–100% 的 CSS 高度（全 0 时全给 4%，不画假峰）。 */
+	function barHeights(values) {
+		const list = Array.isArray(values) ? values.map(v => Math.max(0, Number(v) || 0)) : [];
+		const max = Math.max.apply(null, list.concat([0]));
+		if (!list.length || max <= 0) return list.map(() => 4);
+		return list.map(v => Math.max(4, Math.round((v / max) * 100)));
+	}
+
+	/**
+	 * 统计聚合：总时长 / 次数 / 日均 / 最近一次 / 近 7 日柱图 / 实例排行 / 最近会话。
+	 * 日均按「首次到最近一次会话的跨度天数」算（无会话时为 1 天），不夸大成 30 天平均。
+	 */
+	function aggregatePlaytime(stats) {
+		const s = stats || {};
+		const totalSeconds = Math.max(0, Math.floor(Number(s.totalPlaySeconds) || 0));
+		const playCount = Math.max(0, Math.floor(Number(s.totalPlayCount) || 0));
+		const sessions = (Array.isArray(s.sessions) ? s.sessions : [])
+			.map(x => Object.assign({}, x, { seconds: sessionSeconds(x), day: dayKey(x && x.startedAt) }))
+			.sort((a, b) => Date.parse(String(b.startedAt || '')) - Date.parse(String(a.startedAt || '')))
+			.filter(x => Number.isFinite(Date.parse(String(x.startedAt || ''))));
+
+		const times = sessions.map(x => Date.parse(String(x.startedAt || '')));
+		const spanDays = times.length > 1
+			? Math.max(1, Math.ceil((times[0] - times[times.length - 1]) / 86400000))
+			: 1;
+		const dailySeconds = Math.round(totalSeconds / spanDays);
+
+		const series = [];
+		const today = new Date();
+		for (let i = 6; i >= 0; i--) {
+			const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+			const mm = String(d.getMonth() + 1).padStart(2, '0');
+			const dd = String(d.getDate()).padStart(2, '0');
+			series.push({ day: `${d.getFullYear()}-${mm}-${dd}`, label: mm + '-' + dd, seconds: 0 });
+		}
+		sessions.forEach(x => {
+			const hit = series.find(b => b.day === x.day);
+			if (hit) hit.seconds += x.seconds;
+		});
+		const heights = barHeights(series.map(b => b.seconds));
+
+		const perInstance = (Array.isArray(s.perInstance) ? s.perInstance : [])
+			.map(x => ({
+				id: String((x && x.id) || ''),
+				name: String((x && x.name) || '未命名实例'),
+				playCount: Math.max(0, Math.floor(Number(x && x.playCount) || 0)),
+				seconds: Math.max(0, Math.floor(Number(x && x.totalPlaySeconds) || 0)),
+			}))
+			.sort((a, b) => b.seconds - a.seconds);
+
+		return {
+			totalSeconds,
+			playCount,
+			spanDays,
+			dailySeconds,
+			lastSession: sessions[0] ? {
+				instanceName: String(sessions[0].instanceName || ''),
+				startedAt: String(sessions[0].startedAt || ''),
+				seconds: sessions[0].seconds,
+			} : null,
+			bars: series.map((b, i) => ({ day: b.day, label: b.label, seconds: b.seconds, height: heights[i] })),
+			perInstance,
+			sessions: sessions.slice(0, 12),
+		};
+	}
+
+	const SETTINGS_GROUPS = Object.freeze([
+		{ key: 'appearance', label: '外观', desc: '明暗模式、强调色与跟随系统' },
+		{ key: 'account', label: '账号', desc: '玩家名与登录账户' },
+		{ key: 'download', label: '下载', desc: '下载源与镜像' },
+		{ key: 'performance', label: '性能', desc: '内存、窗口与启动行为' },
+		{ key: 'network', label: '网络', desc: '代理与新闻连接兼容' },
+		{ key: 'update', label: '更新', desc: '启动器更新检查' },
+		{ key: 'about', label: '关于', desc: '版本、目录与运行环境' },
+	]);
+
+	function settingsGroups() {
+		// 「外观」必须是第一项（需求：默认「跟随系统」是设置页的入口）。
+		return SETTINGS_GROUPS.map(g => ({ key: g.key, label: g.label, desc: g.desc }));
+	}
+
+	function settingsGroupLabel(key) {
+		const hit = SETTINGS_GROUPS.find(g => g.key === String(key || ''));
+		return hit ? hit.label : '外观';
+	}
+
+	/**
+	 * 分组 → `POST /api/config` 补丁：只带该分组真实拥有的字段，
+	 * 不把其它分组的键混进来（避免一次保存悄悄改掉未展示的设置）。
+	 */
+	function settingsPatchFor(group, draft, config) {
+		const d = draft || {};
+		const c = config || {};
+		if (group === 'account') {
+			const name = String(d.playerName == null ? (c.playerName || '') : d.playerName).trim();
+			return name ? { playerName: name } : {};
+		}
+		if (group === 'download') {
+			return { useMirror: d.useMirror == null ? !!c.useMirror : !!d.useMirror };
+		}
+		if (group === 'performance') {
+			const auto = d.useAutoMemory == null ? !!c.useAutoMemory : !!d.useAutoMemory;
+			const patch = {
+				useAutoMemory: auto,
+				windowWidth: Number(d.windowWidth == null ? c.windowWidth : d.windowWidth) || 1280,
+				windowHeight: Number(d.windowHeight == null ? c.windowHeight : d.windowHeight) || 720,
+				minimizeOnLaunch: d.minimizeOnLaunch == null ? !!c.minimizeOnLaunch : !!d.minimizeOnLaunch,
+				autoCloseOnExit: d.autoCloseOnExit == null ? !!c.autoCloseOnExit : !!d.autoCloseOnExit,
+			};
+			if (!auto) {
+				const mb = Number(d.maxMemoryMb == null ? c.maxMemoryMb : d.maxMemoryMb);
+				patch.maxMemoryMb = Math.min(MEMORY_MAX_MB, Math.max(MEMORY_MIN_MB, Math.round(mb || 4096)));
+			}
+			return patch;
+		}
+		if (group === 'network') {
+			return {
+				proxyEnabled: d.proxyEnabled == null ? !!c.proxyEnabled : !!d.proxyEnabled,
+				proxyHost: String(d.proxyHost == null ? (c.proxyHost || '') : d.proxyHost).trim(),
+				proxyPort: Math.max(0, Math.min(65535, Math.round(Number(d.proxyPort == null ? c.proxyPort : d.proxyPort) || 0))),
+				newsFakeIpCompat: d.newsFakeIpCompat == null ? !!c.newsFakeIpCompat : !!d.newsFakeIpCompat,
+			};
+		}
+		if (group === 'update') {
+			return { minimizeOnLaunch: d.minimizeOnLaunch == null ? !!c.minimizeOnLaunch : !!d.minimizeOnLaunch };
+		}
+		return {};
+	}
+
+	/** 外观分组的主题模式归一：跟随系统是默认值，锁定深浅才进 custom。 */
+	function themeModeState(override) {
+		const o = override || {};
+		const isSystem = String(o.mode || 'system') !== 'custom';
+		const variant = isSystem ? null : (o.variant === 'light' ? 'light' : 'dark');
+		return { system: isSystem, variant, accent: (o.accent && String(o.accent)) || null };
+	}
+
+	/** 皮肤颜色板归一（接口/账户缺字段时给中性兜底色，不编造具体皮肤配色）。 */
+	function skinPaletteColors(colors) {
+		const c = colors || {};
+		return {
+			head: String(c.head || '#9EA4B0'),
+			body: String(c.body || '#6D7482'),
+			arm: String(c.arm || c.body || '#6D7482'),
+			leg: String(c.leg || '#525866'),
+		};
+	}
+
+	function skinModelNormalize(model) {
+		return String(model || '').toLowerCase() === 'slim' ? 'slim' : 'classic';
+	}
+
+	/** 资讯元信息行：来源 / 缓存状态 / 校验时间，全部来自接口 meta。 */
+	function newsMetaText(meta) {
+		const m = meta || {};
+		const source = String(m.source || '').trim();
+		const stateLabel = m.isStale || String(m.state || '') === 'cached' ? '本地缓存' : '在线';
+		const at = String(m.validatedAt || m.fetchedAt || '');
+		const atText = at ? at.replace('T', ' ').slice(0, 16) : '';
+		return [source || '未知来源', stateLabel, atText].filter(Boolean).join(' · ');
+	}
+
+	function newsSummary(item) {
+		const it = item || {};
+		return {
+			id: String(it.id || ''),
+			title: String(it.title || '无标题'),
+			date: String(it.date || '').slice(0, 10),
+			category: String(it.category || ''),
+			text: String(it.text || ''),
+			linkOk: !!it.linkOk,
+			linkId: it.linkId == null ? null : String(it.linkId),
+		};
+	}
+
 	return {
 		DISABLED_SUFFIX,
 		DEFAULT_PORT,
@@ -304,5 +698,40 @@
 		isSafeScreenshotUrl,
 		modUpdateLines,
 		modUpdateSummary,
+		/* Phase 2 六视图 */
+		VIEWS,
+		CONTENT_SOURCES,
+		CONTENT_CATEGORIES,
+		CONTENT_LOADERS,
+		VERSION_TYPES,
+		ACTIVE_TASK_STATUS,
+		viewList,
+		viewLabel,
+		contentSourceLabel,
+		contentCategoryLabel,
+		contentFilters,
+		contentLoaderMatches,
+		filterContentItems,
+		contentDetail,
+		contentDependencyLines,
+		contentInstallBody,
+		filterVersions,
+		versionTypeLabel,
+		downloadNeedsPolling,
+		taskStatusLabel,
+		queueSummary,
+		taskProgressText,
+		formatPlaytime,
+		sessionSeconds,
+		barHeights,
+		aggregatePlaytime,
+		settingsGroups,
+		settingsGroupLabel,
+		settingsPatchFor,
+		themeModeState,
+		skinPaletteColors,
+		skinModelNormalize,
+		newsMetaText,
+		newsSummary,
 	};
 });
