@@ -27,6 +27,9 @@
 	if (tabsUi) tabsUi.configure({ esc, icoLg, core });
 	const stateBlock = input => tabsUi.stateBlock(input);
 	const renderListRow = opts => tabsUi.renderListRow(opts);
+	/* t23：视图/页签懒建 registry —— 只物化当前视图；其余按访问创建，切回复用同一节点。 */
+	const viewRegistry = core.createViewRegistry();
+	const tabRegistry = core.createViewRegistry();
 
 	function errText(err, fallback) {
 		const msg = err && (err.message || err.error) ? String(err.message || err.error) : '';
@@ -1034,8 +1037,40 @@
 
 	/* ================= 主画布渲染 ================= */
 
-	function renderStage() {
+	/* t23 懒建：视图容器只在首次访问时创建，之后切回复用（不重复插入、不重建外壳）。
+	 * 任意时刻 #v2Stage 里最多只有当前视图的一个 [data-v2-view] 容器；
+	 * 未访问视图在 registry 里没有记录，DOM 中也不存在（不是「建好再隐藏」）。 */
+	function ensureViewElement(id) {
+		const entry = viewRegistry.ensure(id, () => {
+			const el = document.createElement('div');
+			el.className = 'v2-view-host';
+			el.setAttribute('data-v2-view', id);
+			// 与 .v2-stage 的 flex 布局衔接；用内联样式避免给 CSS 预算加字节。
+			el.style.cssText = 'flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden';
+			return el;
+		});
+		return entry.el;
+	}
+
+	function showViewElement(id) {
 		const stage = $('#v2Stage');
+		const entry = viewRegistry.markMounted(id, ensureViewElement(id));
+		const el = entry.el;
+		// 移除所有其它已缓存的视图容器（不只 firstElementChild）：
+		// 同一时刻 #v2Stage 只允许一个 [data-v2-view]，避免切视图后旧容器残留。
+		for (const child of Array.from(stage.children)) {
+			if (child !== el && child.hasAttribute('data-v2-view')) {
+				viewRegistry.markHidden(child.getAttribute('data-v2-view'));
+				child.remove();
+			}
+		}
+		if (!el.parentNode) stage.appendChild(el);
+		el.hidden = false;
+		return el;
+	}
+
+	function renderStage() {
+		const stage = showViewElement(STATE.activeView);
 		if (STATE.activeView === 'instance') {
 			renderInstanceWorkspace(stage);
 			return;
@@ -1091,8 +1126,7 @@
 			{ id: 'isettings', label: '实例设置', count: null },
 		];
 
-		stage.innerHTML = `
-			<section class="v2-inst-header" aria-label="实例操作栏">
+		const headerHtml = `
 				<div class="v2-inst-head-left">
 					<div class="v2-inst-emblem v2-mono" data-loader="${lk}" aria-hidden="true">${esc(loaderMonogram(inst.loader))}</div>
 					<div class="v2-inst-title-block">
@@ -1130,32 +1164,60 @@
 							${ico('chevron-right', true)}
 						</button>
 					</div>
-				</div>
-			</section>
+				</div>`;
 
-			<div class="v2-tabs" role="tablist" aria-label="实例工作区页签">
-				${tabs.map(t => `
+		const tabsHtml = tabs.map(t => `
 					<button class="v2-tab" type="button" role="tab" data-v2-tab="${t.id}"
 						aria-selected="${STATE.activeTab === t.id ? 'true' : 'false'}">
 						<span>${t.label}</span>
 						${t.count != null ? `<span class="v2-tab-count v2-mono v2-num">${t.count}</span>` : ''}
 					</button>
-				`).join('')}
-			</div>
+				`).join('');
 
-			<div class="v2-split" id="v2SplitArea"></div>
-
-			<footer class="v2-actionbar">
+		const actionbarHtml = `
 				<div class="v2-actionbar-hints">
 					<span><kbd class="v2-kbd">Ctrl K</kbd> 命令面板</span>
 					<span><kbd class="v2-kbd">↑↓</kbd> 选择行</span>
 					<span><kbd class="v2-kbd">Space</kbd> 启停模组</span>
 				</div>
-				<span><span class="v2-mono v2-num">${enabledMods}/${STATE.mods.length}</span> 模组已启用</span>
-			</footer>
-		`;
+				<span><span class="v2-mono v2-num">${enabledMods}/${STATE.mods.length}</span> 模组已启用</span>`;
 
-		renderTabBody($('#v2SplitArea'), inst);
+		/* 外壳只建一次；切回工作台时只刷新动态头部/页签条/底栏，页签面板按需懒建并复用。 */
+		if (!stage.querySelector('#v2SplitArea')) {
+			stage.innerHTML = `
+			<section class="v2-inst-header" id="v2InstHeader" aria-label="实例操作栏"></section>
+			<div class="v2-tabs" id="v2TabsBar" role="tablist" aria-label="实例工作区页签"></div>
+			<div class="v2-split" id="v2SplitArea"></div>
+			<footer class="v2-actionbar" id="v2Actionbar"></footer>`;
+		}
+		$('#v2InstHeader').innerHTML = headerHtml;
+		$('#v2TabsBar').innerHTML = tabsHtml;
+		$('#v2Actionbar').innerHTML = actionbarHtml;
+		renderTabPanel($('#v2SplitArea'), inst);
+	}
+
+	/* 页签面板懒建：首次访问某页签才创建 [data-v2-tab-panel]，切回复用同一节点并只重绘其内容。
+	 * 非当前页签从 DOM 脱离（缓存节点）而不是 hidden 留在文档里 —— 否则全局选择器
+	 * （.v2-toolbar-left/.v2-search 等）会先命中隐藏面板，回归真实交互。 */
+	function renderTabPanel(split, inst) {
+		if (!split) return;
+		const tab = STATE.activeTab;
+		const entry = tabRegistry.ensure(tab, () => {
+			const el = document.createElement('div');
+			el.className = 'v2-tabpanel';
+			el.setAttribute('data-v2-tab-panel', tab);
+			return el;
+		});
+		const panel = entry.el;
+		for (const other of split.querySelectorAll('[data-v2-tab-panel]')) {
+			if (other !== panel) {
+				tabRegistry.markHidden(other.getAttribute('data-v2-tab-panel'));
+				other.remove();
+			}
+		}
+		if (!panel.parentNode) split.appendChild(panel);
+		tabRegistry.markMounted(tab, panel);
+		renderTabBody(panel, inst);
 	}
 
 	function filteredMods() {
@@ -1616,7 +1678,7 @@
 			</div>
 
 			<aside class="v2-inspector" id="v2Inspector" aria-label="模组详情" ${(!STATE.inspectorOpen || !selected) ? 'hidden' : ''}>
-				${selected ? `
+				${STATE.inspectorOpen && selected ? `
 					<div class="v2-insp-head">
 						<h2 class="v2-insp-title">${esc(selected.displayName)}</h2>
 						<button class="v2-icon-btn" id="v2InspClose" type="button" aria-label="关闭详情面板">

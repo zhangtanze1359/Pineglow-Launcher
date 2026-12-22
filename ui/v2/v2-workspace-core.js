@@ -670,6 +670,60 @@
 		return String(model || '').toLowerCase() === 'slim' ? 'slim' : 'classic';
 	}
 
+	/**
+	 * 视图挂载 registry（t23）：首屏只物化当前视图，其余按访问懒建；切回复用同一节点。
+	 * 每条记录 { id, el, mounted, mounts }；ensure 只在首次调用 createEl，
+	 * 之后返回同一 entry（不重复创建）；markMounted 记录已挂载状态供断言/诊断。
+	 * 纯函数工厂，不碰 DOM，便于 node:test 直接断言「切回不重复创建」。
+	 */
+	function createViewRegistry() {
+		const entries = new Map();
+		const keyOf = id => String(id);
+		function ensure(id, createEl) {
+			const key = keyOf(id);
+			let entry = entries.get(key);
+			if (!entry) {
+				entry = {
+					id: key,
+					el: typeof createEl === 'function' ? createEl(key) : null,
+					mounted: false,
+					mounts: 0,
+				};
+				entries.set(key, entry);
+			}
+			entry.mounts += 1;
+			return entry;
+		}
+		return {
+			ensure,
+			has: id => entries.has(keyOf(id)),
+			get: id => entries.get(keyOf(id)) || null,
+			markMounted(id, el) {
+				const entry = ensure(id, () => el || null);
+				entry.el = el || entry.el;
+				entry.mounted = true;
+				return entry;
+			},
+			markHidden: id => {
+				const entry = entries.get(keyOf(id));
+				if (entry) entry.mounted = false;
+				return entry || null;
+			},
+			isMounted: id => {
+				const entry = entries.get(keyOf(id));
+				return !!(entry && entry.mounted);
+			},
+			mountedIds: () => Array.from(entries.values()).filter(e => e.mounted).map(e => e.id),
+			ids: () => Array.from(entries.keys()),
+			mounts: id => {
+				const entry = entries.get(keyOf(id));
+				return entry ? entry.mounts : 0;
+			},
+			size: () => entries.size,
+			reset: () => entries.clear(),
+		};
+	}
+
 	/** 资讯元信息行：来源 / 缓存状态 / 校验时间，全部来自接口 meta。 */
 	function newsMetaText(meta) {
 		const m = meta || {};
@@ -715,6 +769,7 @@
 		serverLatencyText,
 		formatBytes,
 		normalizeTimestamp,
+		createViewRegistry,
 		isJoinedServer,
 		memoryRange,
 		memoryGbText,

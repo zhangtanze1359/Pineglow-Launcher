@@ -661,3 +661,84 @@ test('R17: mock 截图元数据与 1×1 fixture 一致，场景标注非真实�
 	const scenario = JSON.parse(read('docs/design/v2-2026-12/scenarios/phase1.json'));
 	assert.ok(String(scenario.evidenceNote || '').includes('1×1'), '场景必须标注截图是 1×1 fixture，不是真实游戏截图');
 });
+/* ============================ t23：首屏按需物化 ============================ */
+
+test('R18: 视图 registry 懒建且切回复用同一节点（未访问视图不存在）', () => {
+	const reg = core.createViewRegistry();
+	const created = [];
+	const make = id => { const el = { id, hidden: false }; created.push(el); return el; };
+
+	const first = reg.ensure('instance', make);
+	assert.equal(first.mounted, false, '新建容器不等于已挂载');
+	const again = reg.ensure('instance', make);
+	assert.equal(again.el, first.el, '第二次 ensure 必须复用同一节点');
+	assert.equal(reg.size(), 1, '同 id 不产生第二个 entry');
+	assert.equal(created.length, 1, 'createEl 只能执行一次');
+	assert.equal(reg.mounts('instance'), 2, 'mount 次数可观测');
+
+	assert.equal(reg.has('content'), false, '首屏未访问的视图不得预先存在');
+	reg.markMounted('instance', first.el);
+	assert.equal(reg.isMounted('instance'), true);
+	assert.deepEqual(reg.mountedIds(), ['instance'], '同一时刻只应有一个视图处于 mounted');
+	reg.markHidden('instance');
+	assert.equal(reg.isMounted('instance'), false);
+	reg.markMounted('content', make('content'));
+	assert.equal(reg.size(), 2, '访问 content 后才建第二个视图');
+	assert.equal(created.length, 2);
+});
+
+test('R19: renderStage 只物化当前视图，页签正文按当前页签懒建（无 13 视图预建）', () => {
+	const stageStart = shell.indexOf('function renderStage');
+	const stageEnd = shell.indexOf('/** 六个 Phase 2 视图的分发', stageStart);
+	const stageBlock = shell.slice(stageStart, stageEnd);
+	assert.ok(stageStart > 0 && stageEnd > stageStart, 'renderStage 代码块必须存在');
+	assert.match(stageBlock, /showViewElement\(STATE\.activeView\)/, '先取/建当前视图容器');
+	assert.equal(/for \(const (view|tab) of/.test(stageBlock), false, 'renderStage 不得遍历所有视图批量物化');
+	// 只有一个 instance 分支、一个 settings 分支、其余走单一 renderView 分发
+	const branchCalls = (stageBlock.match(/render(?:InstanceWorkspace|SettingsView|View)\(/g) || []).length;
+	assert.ok(branchCalls <= 3, 'renderStage 只允许当前视图的分发（≤3 个调用点），实际 ' + branchCalls);
+
+	const tabStart = shell.indexOf('function renderTabPanel');
+	const tabEnd = shell.indexOf('function renderTabBody', tabStart);
+	const tabBlock = shell.slice(tabStart, tabEnd);
+	assert.match(tabBlock, /tabRegistry\.ensure\(tab/, '页签面板走 registry 懒建，首次访问才创建');
+	assert.match(tabBlock, /other\.remove\(\)/, '非当前页签脱离 DOM（缓存节点）而不是 hidden 留在文档里');
+	assert.match(tabBlock, /if \(!panel\.parentNode\) split\.appendChild\(panel\)/, '切回时把缓存节点挂回');
+
+	// 壳层必须使用 registry + 稳定 data 属性；不允许把六个视图渲染函数串成一排预建
+	assert.match(shell, /core\.createViewRegistry\(\)/, '必须使用可断言的 view registry');
+	assert.match(shell, /data-v2-view/, '视图容器需要稳定选择器');
+	assert.match(shell, /data-v2-tab-panel/, '页签面板需要稳定选择器');
+	assert.equal(/renderContentView\([^;]*renderDownloadsView/s.test(shell), false, '不得一次性串联渲染六视图');
+
+	// Inspector 默认折叠：详情节点只在打开时挂载，不随首屏预建（仍保留 id/aria 骨架）
+	assert.match(shell, /STATE\.inspectorOpen && selected \? `/, 'Inspector 详情必须按打开状态懒挂载');
+	assert.ok(shell.includes('id="v2Inspector"'), 'Inspector 折叠时仍保留稳定外壳');
+});
+
+test('R20: 同一视图多次切回不重复创建，页签面板计数不翻倍', () => {
+	const reg = core.createViewRegistry();
+	const el = { id: 'content', hidden: false };
+	const before = reg.size();
+	for (let i = 0; i < 3; i++) {
+		const entry = reg.markMounted('content', reg.ensure('content', () => el).el);
+		assert.equal(entry.el, el, '第 ' + (i + 1) + ' 次切回必须复用同一节点');
+	}
+	assert.equal(reg.size(), before + 1, '三次切回只留一个 entry');
+	assert.equal(reg.mounts('content'), 6, '3 次 ensure + 3 次 markMounted 可观测');
+	assert.equal(reg.mountedIds().filter(id => id === 'content').length, 1, 'mounted id 不重复');
+
+	const tabs = core.createViewRegistry();
+	const panel = { id: 'mods', hidden: false };
+	for (let i = 0; i < 2; i++) {
+		const e = tabs.markMounted('mods', tabs.ensure('mods', () => panel).el);
+		assert.equal(e.el, panel, '页签面板第二次激活必须复用同一节点');
+	}
+	assert.equal(tabs.size(), 1);
+	// 静态复核：挂载函数只在节点不在 DOM 时 append 一次
+	const showStart = shell.indexOf('function showViewElement');
+	const showEnd = shell.indexOf('function renderStage', showStart);
+	const showBlock = shell.slice(showStart, showEnd);
+	assert.match(showBlock, /if \(!el\.parentNode\) stage\.appendChild\(el\)/, '同一节点只在脱离 DOM 时重新挂回，不重复插入');
+	assert.equal((showBlock.match(/appendChild\(/g) || []).length, 1, '追加点只允许一处');
+});
