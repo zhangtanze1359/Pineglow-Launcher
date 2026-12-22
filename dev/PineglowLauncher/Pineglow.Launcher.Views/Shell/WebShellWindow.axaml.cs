@@ -13,6 +13,38 @@ using Pineglow.Launcher.Services;
 
 namespace Pineglow.Launcher.Views.Shell;
 
+/// <summary>
+/// WebView2 用户数据目录：固定在用户可写的 LOCALAPPDATA，绝不放在 exe 旁
+/// （exe 可能在 Program Files、只读盘或 U 盘；多开时还会互锁）。
+/// </summary>
+public static class WebViewUserData
+{
+	public static string Resolve(string? localAppData = null, string? userProfile = null)
+	{
+		string local = localAppData
+			?? Environment.GetEnvironmentVariable("LOCALAPPDATA")
+			?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+		if (!string.IsNullOrWhiteSpace(local))
+			return Path.Combine(local, "PineglowLauncher", "WebView2");
+
+		string profile = userProfile
+			?? Environment.GetEnvironmentVariable("USERPROFILE")
+			?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+		if (!string.IsNullOrWhiteSpace(profile))
+			return Path.Combine(profile, ".pineglow", "WebView2");
+
+		// 两个环境目录都拿不到（极受限环境）：仍不回到 exe 旁，使用临时目录保证可写。
+		return Path.Combine(Path.GetTempPath(), "PineglowLauncher", "WebView2");
+	}
+
+	public static string EnsureDefault()
+	{
+		string path = Resolve();
+		Directory.CreateDirectory(path);
+		return path;
+	}
+}
+
 public sealed partial class WebShellWindow : Window, ILauncherWindowTarget
 {
 	/// <summary>标题里附带的启动提示（最小化后用户仍能在任务栏看到，属于「不静默」的兜底）。</summary>
@@ -253,15 +285,21 @@ public sealed partial class WebShellWindow : Window, ILauncherWindowTarget
 
 	private void OnEnvironmentRequested(object? sender, WebViewEnvironmentRequestedEventArgs e)
 	{
-		string? debugPort = Environment.GetEnvironmentVariable("PINEGLOW_WEBVIEW_DEBUG");
-		if (!string.IsNullOrEmpty(debugPort) && e is WindowsWebView2EnvironmentRequestedEventArgs webView2)
+		if (e is WindowsWebView2EnvironmentRequestedEventArgs webView2)
 		{
-			webView2.AdditionalBrowserArguments = "--remote-debugging-port=" + debugPort;
+			// Issue #7：用户数据固定到 LOCALAPPDATA，避免 exe 旁生成 *.WebView2，
+			// 也避免 Program Files/只读盘初始化失败和多实例互锁。
+			webView2.UserDataFolder = WebViewUserData.EnsureDefault();
+			string? debugPort = Environment.GetEnvironmentVariable("PINEGLOW_WEBVIEW_DEBUG");
+			if (!string.IsNullOrEmpty(debugPort))
+				webView2.AdditionalBrowserArguments = "--remote-debugging-port=" + debugPort;
 		}
 	}
 
 	private async void OnWindowOpenedAsync(object? sender, EventArgs e)
 	{
+		try
+		{
 		InstallResizeHook();
 		ApplyRoundedCorners();
 		SubscribeSystemTheme();
@@ -297,6 +335,12 @@ public sealed partial class WebShellWindow : Window, ILauncherWindowTarget
 			string? uiRoot = LocalApiService.UiRoot;
 			string index = uiRoot == null ? string.Empty : Path.Combine(uiRoot, entryFile);
 			Web.Source = File.Exists(index) ? new Uri(index) : new Uri("about:blank");
+		}
+		}
+		catch (Exception ex)
+		{
+			// Issue #16：WebView2 初始化失败（缺 Runtime/ERROR_BUSY）不再 async void 闪退。
+			StartupFailureReporter.Report(ex);
 		}
 	}
 

@@ -34,12 +34,12 @@ public sealed class App : Application
 		{
 			try
 			{
-				LocalApiService.Start();
+				LocalApiService.StartWithFallback();
 			}
 			catch (Exception ex)
 			{
 				LauncherLog.Error("[LocalApi] 启动失败: " + ex.Message, ex);
-				Console.Error.WriteLine("[LocalApi] 启动失败: " + ex.Message);
+				StartupFailureReporter.Report(ex);
 			}
 		}
 

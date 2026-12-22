@@ -176,6 +176,37 @@ public static partial class LocalApiService
 			return;
 		}
 
+		int port = ResolveStartPort(portOverride);
+		string uiRoot = ResolveUiRoot();
+		_host.Start(port, uiRoot);
+		_ = Task.Run(() => LoopAsync(_host));
+		LauncherLog.Info($"[LocalApi] 监听 127.0.0.1:{port}, ui={uiRoot}");
+		Debug.WriteLine($"[LocalApi] listening on 127.0.0.1:{port}, ui={uiRoot}");
+	}
+
+	/// <summary>
+	/// 宿主启动路径：首选端口被占用时自动换到后续端口（最多 5 个），返回实际端口。
+	/// <see cref="Start(int?)"/> 保持严格契约（端口占用即抛），供测试/诊断和显式覆盖使用。
+	/// </summary>
+	public static int StartWithFallback(int? portOverride = null, int maxAttempts = 5)
+	{
+		if (_host.IsRunning)
+		{
+			return _host.Port;
+		}
+
+		int port = ResolveStartPort(portOverride);
+		string uiRoot = ResolveUiRoot();
+		int actualPort = StartWithPortFallback(port, candidate => _host.Start(candidate, uiRoot), maxAttempts,
+			message => LauncherLog.Info(message));
+		_ = Task.Run(() => LoopAsync(_host));
+		LauncherLog.Info($"[LocalApi] 监听 127.0.0.1:{actualPort}, ui={uiRoot}");
+		Debug.WriteLine($"[LocalApi] listening on 127.0.0.1:{actualPort}, ui={uiRoot}");
+		return actualPort;
+	}
+
+	private static int ResolveStartPort(int? portOverride)
+	{
 		int port = portOverride ?? DefaultPort;
 		string envPort = Environment.GetEnvironmentVariable("PINEGLOW_API_PORT");
 		if (portOverride == null && int.TryParse(envPort, out int envParsed))
@@ -183,11 +214,49 @@ public static partial class LocalApiService
 			port = envParsed;
 		}
 
-		string uiRoot = ResolveUiRoot();
-		_host.Start(port, uiRoot);
-		_ = Task.Run(() => LoopAsync(_host));
-		LauncherLog.Info($"[LocalApi] 监听 127.0.0.1:{port}, ui={uiRoot}");
-		Debug.WriteLine($"[LocalApi] listening on 127.0.0.1:{port}, ui={uiRoot}");
+		return port;
+	}
+
+	/// <summary>
+	/// 首选端口被占用时按 +1 顺序尝试备用端口，最多 <paramref name="maxAttempts"/> 个。
+	/// 只吞端口占用类异常；其它启动错误照常抛出，避免把真正的配置错误伪装成换端口。
+	/// </summary>
+	internal static int StartWithPortFallback(int preferred, Action<int> start, int maxAttempts = 5, Action<string>? log = null)
+	{
+		Exception? lastError = null;
+		for (int i = 0; i < maxAttempts; i++)
+		{
+			int candidate = preferred + i;
+			try
+			{
+				start(candidate);
+				if (i > 0)
+					log?.Invoke($"[LocalApi] 首选端口 {preferred} 被占用，已改用 {candidate}");
+				return candidate;
+			}
+			catch (Exception ex) when (IsPortInUse(ex))
+			{
+				lastError = ex;
+				log?.Invoke($"[LocalApi] 端口 {candidate} 被占用，尝试下一个");
+			}
+		}
+
+		throw lastError ?? new InvalidOperationException("没有可用的本地 API 端口");
+	}
+
+	internal static bool IsPortInUse(Exception ex)
+	{
+		if (ex is HttpListenerException listenerError)
+		{
+			// 183 = ERROR_ALREADY_EXISTS（Windows 端口占用常见码），32/5 = 共享冲突/拒绝访问。
+			if (listenerError.ErrorCode is 183 or 32 or 5)
+				return true;
+			if (listenerError.Message.Contains("already", StringComparison.OrdinalIgnoreCase) ||
+				listenerError.Message.Contains("正在使用", StringComparison.Ordinal))
+				return true;
+		}
+
+		return false;
 	}
 
 	/// <summary>
