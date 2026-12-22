@@ -1,9 +1,5 @@
-/* ==========================================================================
-   Pineglow v2 Views — Phase 0 Instance Workspace + Theme Panel
-   直接进入可操作的工作面：顶部 64px 操控条 + 页签 + 高密度表格 + Inspector
-   ========================================================================== */
 
-/* ---------------- 实例顶部操控条（零 Hero 插画，零假 KPI） ---------------- */
+
 .v2-inst-header {
   display: flex;
   align-items: center;
@@ -95,7 +91,6 @@
   flex-shrink: 0;
 }
 
-/* ---------------- 工作区页签条 ---------------- */
 .v2-tabs {
   display: flex;
   align-items: center;
@@ -166,7 +161,6 @@
   color: var(--v2-fg-3);
 }
 
-/* ---------------- 主工作区：左列表 + 右 Inspector ---------------- */
 .v2-split {
   flex: 1;
   min-height: 0;
@@ -343,35 +337,6 @@
   background: var(--v2-accent);
 }
 
-.v2-mod-row.is-disabled .v2-mod-name {
-  color: var(--v2-fg-3);
-  text-decoration: line-through;
-}
-
-.v2-mod-primary {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.v2-mod-name {
-  font-size: var(--v2-text-base);
-  font-weight: 500;
-  color: var(--v2-fg);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.v2-mod-file {
-  font-size: var(--v2-text-xs);
-  color: var(--v2-fg-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .v2-cell-muted {
   font-size: var(--v2-text-sm);
   color: var(--v2-fg-2);
@@ -460,7 +425,6 @@
   outline-offset: -2px;
 }
 
-/* ---------------- 右侧 Inspector 详情栏 ---------------- */
 .v2-inspector {
   width: var(--v2-inspector-w);
   flex-shrink: 0;
@@ -563,7 +527,6 @@
   gap: 8px;
 }
 
-/* ---------------- Phase 0 外观与系统色调试视图（在「外观」或顶栏胶囊触发） ---------------- */
 .v2-settings-wrap {
   flex: 1;
   min-height: 0;
@@ -692,11 +655,6 @@
   }
 }
 
-/* ==========================================================================
-   Phase 1 新增页签（服务器 / 光影与资源包 / 截图 / 实例设置 / 更新结果）
-   行高沿用 46px/48px 与 8px 刻度；长名字一律 ellipsis 收口，不换行。
-   ========================================================================== */
-
 .v2-row-primary {
   min-width: 0;
   display: flex;
@@ -728,7 +686,6 @@
   white-space: nowrap;
 }
 
-/* ---------------- 服务器列表 ---------------- */
 .v2-server-head,
 .v2-server-row {
   display: grid;
@@ -789,7 +746,6 @@
   outline-offset: -2px;
 }
 
-/* ---------------- 光影与资源包（两分组） ---------------- */
 .v2-packs-pane {
   overflow: hidden;
 }
@@ -863,7 +819,6 @@
   text-decoration: line-through;
 }
 
-/* ---------------- 截图（缩略图网格 + 大图预览） ---------------- */
 .v2-shot-wrap {
   flex: 1;
   min-height: 0;
@@ -989,7 +944,6 @@
   background: var(--v2-canvas);
 }
 
-/* ---------------- 模组检查更新结果（逐行） ---------------- */
 .v2-update-panel {
   flex-shrink: 0;
   margin: 12px 20px 0;
@@ -1065,7 +1019,6 @@
   white-space: nowrap;
 }
 
-/* ---------------- 实例设置表单 ---------------- */
 .v2-settings-actions {
   display: flex;
   align-items: center;
@@ -1230,13 +1183,11 @@
   }
 }
 
-
 /* ==========================================================================
    Pineglow v2 Phase 2 Views — 发现资源 / 版本下载 / 皮肤 3D / 游玩统计 / 资讯 / 全局设置
    沿用 Phase 1 同一套中性灰阶与系统主题色 token：零渐变、零毛玻璃、零越界外投影，
    圆角只用 4/6/8/10/pill 刻度，字阶只用 5 档、字重只用 400/500/600。
    ========================================================================== */
-/* ---------------- 视图共同骨架：占满画布，内部各自滚动 ---------------- */
 .v2-view {
   flex: 1;
   min-height: 0;
@@ -1296,7 +1247,7 @@
   color: var(--v2-fg-3);
   line-height: 1.55;
 }
-/* ---------------- 紧凑筛选条（一个横条，不套第二层侧栏） ---------------- */
+
 .v2-filter-bar {
   display: flex;
   align-items: center;
@@ -1326,7 +1277,7 @@
 .v2-select-sm { flex: 0 0 auto; height: 28px; }
 .v2-filter-search { width: min(300px, 100%); }
 .v2-filter-search input { width: 100%; }
-/* ---------------- 确定性进度（零无限动画） ---------------- */
+
 .v2-progress {
   position: relative;
   display: block;
@@ -1350,7 +1301,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* ---------------- 发现资源：左列表 + 右详情 ---------------- */
+
 .v2-content-split {
   flex: 1;
   min-height: 0;
@@ -1456,7 +1407,7 @@
   padding: 10px 16px;
   border-top: 1px solid var(--v2-border-subtle);
 }
-/* ---------------- 版本下载：列表 + 可折叠队列/缓存边栏 ---------------- */
+
 .v2-dl-split {
   flex: 1;
   min-height: 0;
@@ -1578,7 +1529,7 @@
   padding-top: 8px;
   border-top: 1px solid var(--v2-border-subtle);
 }
-/* ---------------- 皮肤 3D：预览台 + 右侧控制列 ---------------- */
+
 .v2-skins-view { flex-direction: row; gap: 0; }
 .v2-skin-stage {
   flex: 1 1 auto;
@@ -1688,7 +1639,7 @@
   color: var(--v2-fg-3);
   line-height: 1.5;
 }
-/* ---------------- 游玩统计：指标带 + CSS 柱图 + 排行 + 会话 ---------------- */
+
 .v2-play-wrap {
   flex: 1;
   min-height: 0;
@@ -1817,7 +1768,7 @@
   border-bottom: 1px solid var(--v2-border-subtle);
   font-size: var(--v2-text-sm);
 }
-/* ---------------- 资讯：干净阅读流 + 详情 ---------------- */
+
 .v2-news-stream {
   flex: 1;
   min-height: 0;
@@ -1901,7 +1852,7 @@
   color: var(--v2-fg-2);
   line-height: 1.75;
 }
-/* ---------------- 全局设置：176px 轻目录 + 680px 单列 ---------------- */
+
 .v2-set-shell {
   flex: 1;
   min-height: 0;
@@ -1988,7 +1939,7 @@
 .v2-source-row:active { background: var(--v2-surface-3); }
 .v2-source-row:focus-visible { outline: 2px solid var(--v2-focus-ring); outline-offset: -2px; }
 .v2-source-row[aria-checked="true"] { border-color: var(--v2-accent-border); background: var(--v2-accent-soft); }
-/* ---------------- 窄窗（1180×820）：侧列收窄，最小列宽兜底 ---------------- */
+
 @media (max-width: 1240px) {
   .v2-content-detail { width: 300px; flex-basis: 300px; }
   .v2-dl-aside { width: 292px; flex-basis: 292px; }

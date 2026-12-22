@@ -289,6 +289,7 @@ test('V2-12: 新增 CSS 仍然零渐变/零毛玻璃/零无限动画，总量 �
 	assert.equal((stripped.match(/(?:linear|radial|conic)-gradient\s*\(/gi) || []).length, 0, '不得引入渐变');
 	assert.equal((cssText.match(/backdrop-filter\s*:/gi) || []).length, 0, '不得引入毛玻璃');
 	assert.equal((cssText.match(/\binfinite\b/gi) || []).length, 0, '不得引入无限动画');
+	// t32 契约变更记录：上限仍 75KB(76,800)；等价瘦身后 72,586 B（余 4,214），不单边改预算数字。
 	assert.ok(allCssBytes <= 75 * 1024, `Phase 2 CSS 总量必须 ≤ 75 KB，实际 ${allCssBytes} B`);
 	// 新视图样式必须复用 token，不写字面色值
 	const phase2 = cssText.slice(cssText.indexOf('Pineglow v2 Phase 2 Views'));

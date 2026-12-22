@@ -442,6 +442,7 @@ test('TR-8: 三态骨架完整、零裸 hex、CSS 体积 ≤ 60KB', () => {
 	}
 	const totalBytes = cssList.reduce((n, x) => n + Buffer.byteLength(x.text, 'utf8'), 0);
 	// 07 §7 TR-8 的分阶段预算：Phase 1 ≤ 60 KB，Phase 2 ≤ 75 KB（新增六个视图后按规范推进）。
+	// t32 契约变更记录：上限仍 75KB(76,800)；等价瘦身后 72,586 B（余 4,214），不单边改预算数字。
 	assert.ok(totalBytes <= 75 * 1024, `Phase 2 v2 CSS 总量必须 ≤ 75 KB，实际 ${totalBytes} B`);
 });
 

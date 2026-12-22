@@ -271,6 +271,7 @@
 
 8. **`TR-8`（三态骨架完整、发丝边框收敛与 CSS 体积封顶）**
    - **断言句式**：`ui/v2/v2-components.css` 必须包含 `.v2-state`、`.v2-state-icon`、`.v2-ico-lg`（`width: 20px; height: 20px;`）、`.v2-state-title`（`var(--v2-text-md)` + `600`）、`.v2-state-desc`（`var(--v2-text-sm)`）、`.v2-state.is-loading`、`.v2-state.is-error`；`:root` 块外裸 `#hex` 色值出现次数为 `0`；`ui/v2/*.css` 合并 UTF-8 字节数 Phase 1 必须 `≤ 60 * 1024`（Phase 2 必须 `≤ 75 * 1024`）。
+   - **t32 契约变更记录**：Phase 2 上限仍为 `75 * 1024 = 76,800 B`（本次不下调）；t32 对四表做零行为等价瘦身，当前 **72,586 B**，相对上限保留 **4,214 B** 余量。三条预算断言（`v2-system-theme.test.cjs` / `v2-workspace-tabs.test.cjs` / `v2-views-migration.test.cjs`）保持 75KB 上限并同步注明该契约记录，预算数字与代码不单边改动。
    - **对应验收截图问题**：补齐 `01-dark-winblue.png` / `02-light-winblue.png` 对应代码中仅有无图标空态（缺 20px 图标、加载态、错误态）的结构缺口，并防止 Phase 1/2 新增视图失控引入裸色值或膨胀样式体积。
 
 ---

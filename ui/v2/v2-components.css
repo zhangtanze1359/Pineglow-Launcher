@@ -1,7 +1,4 @@
-/* ==========================================================================
-   Pineglow v2 Shared Components
-   按钮 / 图标 / 键帽 / 开关 / 菜单 / 命令面板 / Inspector / 三态
-   ========================================================================== */
+
 
 .v2-ico {
   width: 15px;
@@ -543,7 +540,7 @@
   gap: 4px;
 }
 
-/* ---------------- 通用三态骨架（07 §6 / TR-8）：空态 .is-empty、加载 .is-loading、错误 .is-error ---------------- */
+/* 通用三态骨架（07 §6 / TR-8）：空态 .is-empty、加载 .is-loading、错误 .is-error。 */
 .v2-state,
 .v2-empty {
   display: flex;
@@ -587,8 +584,7 @@
   color: var(--v2-danger);
 }
 
-.v2-state-title,
-.v2-empty-title {
+.v2-state-title {
   margin: 0;
   font-size: var(--v2-text-md);
   font-weight: 600;
@@ -597,8 +593,7 @@
   color: var(--v2-fg);
 }
 
-.v2-state-desc,
-.v2-empty-desc {
+.v2-state-desc {
   margin: 0;
   font-size: var(--v2-text-sm);
   font-weight: 400;
@@ -630,12 +625,6 @@
   border-radius: var(--v2-r-pill);
   background: var(--v2-accent);
   transition: width var(--v2-dur-base) var(--v2-ease);
-}
-
-.v2-state-code {
-  margin: 0;
-  font-size: var(--v2-text-xs);
-  color: var(--v2-danger);
 }
 
 /* Toast */

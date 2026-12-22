@@ -82,5 +82,6 @@ test('v2-css: 四份 v2 样式表零 backdrop-filter、:root 块外零字面色�
 	// 预算随阶段升级：docs/design/v2-2026-12/07-texture-refinement.md §7 TR-8 规定
 	// Phase 1 ≤ 60 KB（Phase 2 ≤ 75 KB）。Phase 2 新增六个视图后按规范推进到 75 KB；
 	// 其余断言（零 backdrop-filter / :root 外零裸色值 / 零无限循环动画）一字未动。
+	// t32 契约变更记录：上限仍 75KB(76,800)；等价瘦身后 72,586 B（余 4,214），不单边改预算数字。
 	assert.ok(totalBytes <= 75 * 1024, `Phase 2 v2 CSS 总量应 ≤ 75 KB，实际 ${totalBytes} B`);
 });
