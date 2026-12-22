@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 
 namespace Pineglow.Launcher.Services;
@@ -6,6 +7,11 @@ namespace Pineglow.Launcher.Services;
 /// <summary>
 /// 轻量日志落盘：按天轮转 launcher-yyyyMMdd.log，保留最近 7 天，线程安全，失败不致命。
 /// 目录：%AppData%\MCMiniLauncher\logs（便携模式为 data\logs）。
+/// <para>
+/// t53（Issue #7 #9）：**全链路同一时区（本地时间）**——文件名的日期、正文时间戳、崩溃转储的文件名与 JSON
+/// 时间戳都用 <see cref="TimeZoneInfo.Local"/>；每个新日志文件开头写一行时区说明，方便用户对照
+/// 「日志 02:18:32」与「转储文件名 20261222-021832-xxx」。
+/// </para>
 /// </summary>
 public static class LauncherLog
 {
@@ -14,6 +20,22 @@ public static class LauncherLog
 	private static string _file = string.Empty;
 	private static StreamWriter? _writer;
 	private static int _lastDay = -1;
+
+	/// <summary>当前时区的可读说明：<c>Asia/Shanghai (UTC+08:00)</c>（t53 #9）。</summary>
+	public static string TimeZoneLabel()
+	{
+		TimeSpan offset = TimeZoneInfo.Local.GetUtcOffset(DateTimeOffset.Now);
+		string sign = offset < TimeSpan.Zero ? "-" : "+";
+		return TimeZoneInfo.Local.Id + " (UTC" + sign + offset.Duration().ToString(@"hh\:mm", CultureInfo.InvariantCulture) + ")";
+	}
+
+	/// <summary>统一时间戳格式（本地时区，与正文/文件名/转储一致）。</summary>
+	public static string FormatLocalTimestamp(DateTimeOffset value) =>
+		value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture);
+
+	/// <summary>日志文件名日期（本地时区）。</summary>
+	public static string FormatLogFileName(DateTimeOffset value) =>
+		"launcher-" + value.ToLocalTime().ToString("yyyyMMdd", CultureInfo.InvariantCulture) + ".log";
 
 	public static void Init(string? directory = null)
 	{
@@ -59,7 +81,7 @@ public static class LauncherLog
 				{
 					RolloverLocked();
 				}
-				_writer.WriteLine($"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} [{level}] {message}");
+				_writer.WriteLine(FormatLocalTimestamp(DateTimeOffset.Now) + " [" + level + "] " + message);
 				_writer.Flush();
 			}
 			catch
@@ -73,7 +95,7 @@ public static class LauncherLog
 	{
 		try
 		{
-			string file = Path.Combine(_dir, "launcher-" + DateTime.Now.ToString("yyyyMMdd") + ".log");
+			string file = Path.Combine(_dir, FormatLogFileName(DateTimeOffset.Now));
 			if (_writer != null && string.Equals(_file, file, StringComparison.Ordinal))
 			{
 				_lastDay = DateTime.Now.DayOfYear;
@@ -83,6 +105,11 @@ public static class LauncherLog
 			_file = file;
 			_lastDay = DateTime.Now.DayOfYear;
 			_writer = new StreamWriter(file, append: true) { AutoFlush = true };
+			// t53 #9：新建的日志文件先写一行时区头（文件名日期 / 正文时间戳 / 崩溃转储时间戳三处已统一成本地时间）。
+			if (_writer.BaseStream.Length == 0)
+			{
+				_writer.WriteLine("# 时区 " + TimeZoneLabel() + " —— 本文件文件名日期、正文时间戳、崩溃转储文件名与 JSON 时间戳均为本地时间");
+			}
 		}
 		catch
 		{

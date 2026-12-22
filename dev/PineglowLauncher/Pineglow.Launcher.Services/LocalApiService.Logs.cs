@@ -46,7 +46,7 @@ public static partial class LocalApiService
 			if (string.IsNullOrEmpty(key)) continue;
 			if (ForbiddenLogPathParams.Contains(key, StringComparer.OrdinalIgnoreCase))
 			{
-				await WriteJsonAsync(response, 400, new
+				await SafeWriteJsonAsync(response, 400, new
 				{
 					ok = false,
 					error = "不接受自定义路径参数；仅支持固定日志来源（launcher / game）。"
@@ -63,7 +63,7 @@ public static partial class LocalApiService
 
 		if (source != "launcher" && source != "game")
 		{
-			await WriteJsonAsync(response, 400, new
+			await SafeWriteJsonAsync(response, 400, new
 			{
 				ok = false,
 				error = "source 只支持 launcher 或 game。"
@@ -77,7 +77,7 @@ public static partial class LocalApiService
 		{
 			if (!int.TryParse(rawLines, out int parsedLines) || parsedLines <= 0)
 			{
-				await WriteJsonAsync(response, 400, new
+				await SafeWriteJsonAsync(response, 400, new
 				{
 					ok = false,
 					error = "lines 必须是大于 0 的整数。"
@@ -90,7 +90,7 @@ public static partial class LocalApiService
 		string rawLevel = request.QueryString["level"] ?? string.Empty;
 		if (!LogTailService.TryNormalizeLevel(rawLevel, out string level))
 		{
-			await WriteJsonAsync(response, 400, new
+			await SafeWriteJsonAsync(response, 400, new
 			{
 				ok = false,
 				error = "level 只支持 ALL / INFO / WARN / ERROR。"
@@ -101,7 +101,7 @@ public static partial class LocalApiService
 		string query = (request.QueryString["q"] ?? request.QueryString["keyword"] ?? string.Empty).Trim();
 		if (query.Length > LogTailService.MaxQueryLength)
 		{
-			await WriteJsonAsync(response, 400, new
+			await SafeWriteJsonAsync(response, 400, new
 			{
 				ok = false,
 				error = $"关键字长度不能超过 {LogTailService.MaxQueryLength} 个字符。"
@@ -126,7 +126,7 @@ public static partial class LocalApiService
 			(string? logFile, string? dirSafetyError) = LogTailService.ResolveLauncherLogFile(logDir);
 			if (!string.IsNullOrEmpty(dirSafetyError))
 			{
-				await WriteJsonAsync(response, 403, new { ok = false, error = dirSafetyError });
+				await SafeWriteJsonAsync(response, 403, new { ok = false, error = dirSafetyError });
 				return;
 			}
 
@@ -145,7 +145,7 @@ public static partial class LocalApiService
 			if (instanceId.Contains("..", StringComparison.Ordinal)
 				|| instanceId.IndexOfAny(new[] { '/', '\\', '\0' }) >= 0)
 			{
-				await WriteJsonAsync(response, 400, new { ok = false, error = "非法的实例标识。" });
+				await SafeWriteJsonAsync(response, 400, new { ok = false, error = "非法的实例标识。" });
 				return;
 			}
 
@@ -156,7 +156,7 @@ public static partial class LocalApiService
 				instance = config.Instances.FirstOrDefault(x => string.Equals(x.Id, instanceId, StringComparison.Ordinal));
 				if (instance == null)
 				{
-					await WriteJsonAsync(response, 404, new { ok = false, error = "实例不存在：" + instanceId });
+					await SafeWriteJsonAsync(response, 404, new { ok = false, error = "实例不存在：" + instanceId });
 					return;
 				}
 			}
@@ -184,11 +184,11 @@ public static partial class LocalApiService
 
 		if (!string.IsNullOrEmpty(result.SafetyError))
 		{
-			await WriteJsonAsync(response, 403, new { ok = false, error = result.SafetyError });
+			await SafeWriteJsonAsync(response, 403, new { ok = false, error = result.SafetyError });
 			return;
 		}
 
-		await WriteJsonAsync(response, 200, new
+		await SafeWriteJsonAsync(response, 200, new
 		{
 			ok = true,
 			source,
@@ -251,7 +251,7 @@ public static partial class LocalApiService
 
 			if (!string.IsNullOrEmpty(instanceId) && instance == null)
 			{
-				await WriteJsonAsync(response, 404, new { ok = false, message = "实例不存在：" + instanceId });
+				await SafeWriteJsonAsync(response, 404, new { ok = false, message = "实例不存在：" + instanceId });
 				return;
 			}
 
@@ -266,7 +266,7 @@ public static partial class LocalApiService
 
 		if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir))
 		{
-			await WriteJsonAsync(response, 400, new { ok = false, message = "日志目录不存在" });
+			await SafeWriteJsonAsync(response, 400, new { ok = false, message = "日志目录不存在" });
 			return;
 		}
 
@@ -281,11 +281,57 @@ public static partial class LocalApiService
 				Process.Start(new ProcessStartInfo { FileName = "xdg-open", Arguments = dir, UseShellExecute = true });
 			}
 			LauncherLog.Info("[logs] 已打开日志目录: " + dir);
-			await WriteJsonAsync(response, 200, new { ok = true, path = dir });
+			await SafeWriteJsonAsync(response, 200, new { ok = true, path = dir });
 		}
 		catch (Exception ex)
 		{
-			await WriteJsonAsync(response, 500, new { ok = false, message = ex.Message });
+			await SafeWriteJsonAsync(response, 500, new { ok = false, message = ex.Message });
 		}
 	}
+	/// <summary>
+	/// 统一的安全写 JSON（t53 / Issue #7 #10「二次写」）。
+	/// <para>
+	/// 原来的症状：同一个 HTTP 响应被写两次时，第二次抛
+	/// <c>InvalidOperationException: This operation cannot be performed after the response has been submitted</c>，
+	/// 日志里每轮检查都刷一条。这里在**写之前**先看 <c>Response.HasStarted</c>，已提交就记一条 Warn 后返回；
+	/// 写的过程中才发现已提交（竞态窗口）也按「已提交」处理，不往上抛。
+	/// </para>
+	/// <para>
+	/// 更新域与日志域里所有「写给客户端」的点都走本方法（不再直接调 WriteJsonAsync）。
+	/// 真正的兜底仍在 <c>LocalApiService.cs</c> 的路由分发（那是 t52 的范围），这里先把范围内的写点收口。
+	/// </para>
+	/// </summary>
+	internal static async Task SafeWriteJsonAsync(HttpListenerResponse response, int status, object payload)
+	{
+		if (response == null)
+		{
+			return;
+		}
+
+		if (WrittenResponses.TryGetValue(response, out _))
+		{
+			LauncherLog.Warn("[api] 该响应已写过，忽略重复写入（status " + status + "，payload "
+				+ (payload == null ? "null" : payload.GetType().Name) + "）");
+			return;
+		}
+
+		WrittenResponses.Add(response, true);
+		try
+		{
+			await WriteJsonAsync(response, status, payload);
+		}
+		catch (Exception ex) when (ex is InvalidOperationException || ex is HttpListenerException || ex is ObjectDisposedException)
+		{
+			// 写的过程中发现已被提交/已关闭（并发收尾）：不再抛给上层，一条日志就够。
+			LauncherLog.Warn("[api] 写响应时发现已提交/已关闭，已忽略（status " + status + "）：" + ex.Message);
+		}
+	}
+
+	/// <summary>
+	/// 已写过的响应记账（弱引用，不阻止响应对象被回收）。
+	/// .NET 的 <c>HttpListenerResponse</c> 没有 ASP.NET 的 <c>HasStarted</c>，所以用记账 + catch 兜底两段式。
+	/// </summary>
+	private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<HttpListenerResponse, object> WrittenResponses =
+		new System.Runtime.CompilerServices.ConditionalWeakTable<HttpListenerResponse, object>();
+
 }

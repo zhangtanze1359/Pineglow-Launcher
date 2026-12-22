@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -87,8 +87,25 @@ public static class UpdateService
 
 	/// <summary>
 	/// 默认的「单次尝试」超时。主源卡住时不能让备用源的预算被一起吃掉。
+	/// <para>
+	/// t53（Issue #7 #10）：**2.5 秒**。国内网络下 GitHub manifest 3.4s / Gitee 0.36s 是常态，
+	/// 15 秒不是「异常阈值」而是「等死一个源」——两源本来就是并发请求，短超时 + 先到先用
+	/// 比「串行等 15s 再回退」快一个数量级，也不会把「检查更新」拖成十几秒。
+	/// </para>
 	/// </summary>
-	public static readonly TimeSpan DefaultManifestAttemptTimeout = TimeSpan.FromSeconds(15);
+	public static readonly TimeSpan DefaultManifestAttemptTimeout = TimeSpan.FromSeconds(2.5);
+
+	/// <summary>
+	/// 「先到先用」之后给其它源补结果的最大宽限（t53）。250ms 足够让同时起的两个源都返回，
+	/// 从而保留 R03「旧主源不得遮蔽新备用源」的保护；真慢的源最多多等 250ms，不会回到「等 15s」。
+	/// </summary>
+	public static readonly TimeSpan ManifestFirstGrace = TimeSpan.FromMilliseconds(250);
+
+	/// <summary>
+	/// 取单个清单源的可注入实现（t53）。生产为 null → 直连 <see cref="FetchManifestAsync"/>（客户端由调用方传入）；
+	/// 测试设置它用受控延迟/结果驱动「先到先用」，全程不碰网络。
+	/// </summary>
+	internal static Func<string, CancellationToken, Task<UpdateManifest?>>? ManifestFetcherForTest { get; set; }
 
 	/// <summary>
 	/// 组装清单地址链（R03）：用户自定义源优先（保留用户意图），其后是内置主源与备用源，按序去重。
@@ -168,6 +185,195 @@ public static class UpdateService
 		UpdateManifest manifest = results[selected].Manifest!;
 		await EnrichReleaseNotesAsync(http, manifest, ct).ConfigureAwait(false);
 		return new ManifestFetchResult(manifest, results[selected].SourceUrl, selected > 0, attempts);
+	}
+
+	/// <summary>
+	/// 生产路径用的「双源并发、先到先用」取清单（t53 / Issue #7 #10）。
+	/// <para>
+	/// 与 <see cref="FetchManifestChainAsync"/> 的区别：这里**不等所有源**。链上每个源各自并发请求、
+	/// 各自 <see cref="DefaultManifestAttemptTimeout"/> 超时、每源最多 <paramref name="maxAttemptsPerSource"/> 次尝试（硬上限 2），
+	/// **第一个拿到合规清单的源直接采用**，其余请求立刻取消。全部失败才写**一条**聚合日志。
+	/// </para>
+	/// <para>
+	/// 为什么不再等最慢的源：Issue #7 的日志是「先打 GitHub 等 15s ×3 再回退 Gitee」，
+	/// 检查更新因此要十几秒。两源并发 + 2.5s 短超时 + 先到先用，用户等待从「等最慢」变成「等最快」。
+	/// 代价是不再比较两源版本号高低（快源可能略旧）——更新检查只关心「有没有比当前新」，
+	/// 略旧的清单最多让用户晚一轮看到新版本，比每次卡十几秒可接受。
+	/// </para>
+	/// </summary>
+	public static async Task<ManifestFetchResult> FetchManifestFirstAsync(
+		HttpClient http,
+		IReadOnlyList<string> chain,
+		CancellationToken ct,
+		TimeSpan? perAttemptTimeout = null,
+		int maxAttemptsPerSource = 2)
+	{
+		ct.ThrowIfCancellationRequested();
+		TimeSpan timeout = perAttemptTimeout ?? DefaultManifestAttemptTimeout;
+		if (chain == null || chain.Count == 0)
+		{
+			return new ManifestFetchResult(null, string.Empty, false, Array.Empty<ManifestAttempt>());
+		}
+
+		// 每源最多 2 次（1 次 + 1 次重试）：慢源不能把「短超时」叠回 15s。
+		maxAttemptsPerSource = Math.Max(1, Math.Min(maxAttemptsPerSource, 2));
+
+		// 先到先用：有源成功就取消其余在飞请求。
+		using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
+		List<ManifestAttempt> attempts = new List<ManifestAttempt>();
+		object attemptsGate = new object();
+
+		async Task<ManifestFetchResult> TrySourceAsync(string url)
+		{
+			for (int attempt = 1; attempt <= maxAttemptsPerSource; attempt++)
+			{
+				if (linked.IsCancellationRequested)
+				{
+					return new ManifestFetchResult(null, string.Empty, false, Array.Empty<ManifestAttempt>());
+				}
+
+				using CancellationTokenSource attemptCts = CancellationTokenSource.CreateLinkedTokenSource(linked.Token);
+				attemptCts.CancelAfter(timeout);
+				try
+				{
+					UpdateManifest? manifest = ManifestFetcherForTest != null
+						? await ManifestFetcherForTest(url, attemptCts.Token).ConfigureAwait(false)
+						: await FetchManifestAsync(http, url, attemptCts.Token).ConfigureAwait(false);
+					ValidateManifest(manifest);
+					ManifestAttempt success = new ManifestAttempt(url, true, attempt == 1 ? "OK" : "OK（第 " + attempt + " 次）");
+					lock (attemptsGate)
+					{
+						attempts.Add(success);
+					}
+					return new ManifestFetchResult(manifest, url, false, new[] { success });
+				}
+				catch (OperationCanceledException) when (ct.IsCancellationRequested)
+				{
+					throw;
+				}
+				catch (Exception ex)
+				{
+					string reason = DescribeManifestFailure(ex, timeout);
+					bool last = attempt == maxAttemptsPerSource;
+					ManifestAttempt failure = new ManifestAttempt(url, false,
+						last ? reason : reason + "（重试 " + (attempt + 1) + "/" + maxAttemptsPerSource + "）");
+					lock (attemptsGate)
+					{
+						attempts.Add(failure);
+					}
+					if (last)
+					{
+						break;
+					}
+
+					try
+					{
+						await Task.Delay(120, linked.Token).ConfigureAwait(false);
+					}
+					catch (OperationCanceledException)
+					{
+						break;
+					}
+				}
+			}
+
+			return new ManifestFetchResult(null, string.Empty, false, Array.Empty<ManifestAttempt>());
+		}
+
+		List<Task<ManifestFetchResult>> pending = chain.Select(TrySourceAsync).ToList();
+		ManifestFetchResult? winner = null;
+		try
+		{
+			while (pending.Count > 0)
+			{
+				Task<ManifestFetchResult> done = await Task.WhenAny(pending).ConfigureAwait(false);
+				pending.Remove(done);
+				ManifestFetchResult result = await done.ConfigureAwait(false);
+				if (result.Ok && result.Manifest != null && !string.IsNullOrWhiteSpace(result.Manifest.Version))
+				{
+					winner = result;
+					break;
+				}
+			}
+
+			// R03 保护（不能因为「先到先用」回退）：首个成功之后**最多再等 ManifestFirstGrace**，
+			// 让另一源把结果补上来；若它有更新的版本就用它。既不等慢源（上限 250ms），
+			// 也不会让「旧主源先答」遮蔽「新备用源」（既有 API 契约：
+			// CheckUpdate_StalePrimary_UsesNewerMirrorAndNotes）。
+			if (winner != null && pending.Count > 0)
+			{
+				DateTime graceDeadline = DateTime.UtcNow.Add(ManifestFirstGrace);
+				while (pending.Count > 0)
+				{
+					TimeSpan left = graceDeadline - DateTime.UtcNow;
+					if (left <= TimeSpan.Zero)
+					{
+						break;
+					}
+
+					Task<Task<ManifestFetchResult>> anyPending = Task.WhenAny(pending);
+					Task graceDelay = Task.Delay(left, linked.Token);
+					Task finished = await Task.WhenAny((Task)anyPending, graceDelay).ConfigureAwait(false);
+					if (!ReferenceEquals(finished, (Task)anyPending))
+					{
+						break;
+					}
+
+					Task<ManifestFetchResult> next = await anyPending.ConfigureAwait(false);
+					pending.Remove(next);
+					ManifestFetchResult extra = await next.ConfigureAwait(false);
+					if (extra.Ok && extra.Manifest != null && !string.IsNullOrWhiteSpace(extra.Manifest.Version)
+						&& IsNewerVersion(extra.Manifest.Version, winner.Manifest!.Version))
+					{
+						winner = extra;
+					}
+				}
+			}
+		}
+		finally
+		{
+			// 有结果或调用方取消后，慢源立刻停手，不再占连接与超时预算。
+			try { linked.Cancel(); } catch { /* 取消本身不失败 */ }
+		}
+
+		ManifestAttempt[] aggregated;
+		lock (attemptsGate)
+		{
+			// 对外契约仍是「每个源一条记录」（manifestSources 的长度 == 源数）：重试写进 reason，
+			// 不把重试次数翻倍成多条「源」（旧 API 测试就按源数断言）。
+			Dictionary<string, ManifestAttempt> byUrl = new Dictionary<string, ManifestAttempt>(StringComparer.OrdinalIgnoreCase);
+			Dictionary<string, int> tryCount = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+			foreach (ManifestAttempt a in attempts)
+			{
+				byUrl[a.Url] = a;
+				tryCount.TryGetValue(a.Url, out int n);
+				tryCount[a.Url] = n + 1;
+			}
+			aggregated = chain
+				.Select(url => byUrl.TryGetValue(url, out ManifestAttempt? hit) ? hit : null)
+				.Where(a => a != null)
+				.Select(a => a!)
+				.Select(a => tryCount.TryGetValue(a.Url, out int n) && n > 1
+					? new ManifestAttempt(a.Url, a.Ok, a.Reason + "（共尝试 " + n + " 次）")
+					: a)
+				.ToArray();
+		}
+
+		if (winner == null)
+		{
+			// 失败只写一条聚合日志（原先每源每轮一条，一次检查能刷三行以上）。
+			string detail = string.Join("；", aggregated.Select(a => Redact(a.Url) + "=" + a.Reason));
+			LauncherLog.Error("[update] 并发取清单全部失败（每源 ≤" + maxAttemptsPerSource + " 次 / 单次 " +
+				timeout.TotalSeconds.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "s）：" +
+				(detail.Length > 0 ? detail : "无尝试记录"));
+			return new ManifestFetchResult(null, string.Empty, aggregated.Length > 1, aggregated);
+		}
+
+		List<string> chainList = chain.ToList();
+		int winnerIndex = chainList.FindIndex(u => string.Equals(u, winner.SourceUrl, StringComparison.OrdinalIgnoreCase));
+		LauncherLog.Info("[update] 并发取清单：先到先用 source=" + Redact(winner.SourceUrl) +
+			"（链上第 " + (winnerIndex + 1) + "/" + chainList.Count + " 个源，尝试记录 " + aggregated.Length + " 条）");
+		return winner with { Attempts = aggregated, UsedFallback = winnerIndex > 0 };
 	}
 
 	/// <summary>匹配官方资产的 tag 后读取该 Release 正文；网络失败时保留清单自带说明。</summary>

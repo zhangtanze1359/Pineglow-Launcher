@@ -109,7 +109,7 @@ public sealed class LaunchExitSnapshotTests : IDisposable
 				Assert.Equal(3, snap.ExitCode);
 				string dir = Path.Combine(_root, "inst-" + i);
 				Directory.CreateDirectory(dir);
-				string? dump = CrashDumpService.TryWriteForExit(dir, "inst-" + i, "实例" + i, 1000 + i, snap, processes[i].Started);
+				string? dump = CrashDumpService.TryWriteForExit(dir, "inst-" + i, "实例" + i, 1000 + i, snap, processes[i].Started, Path.Combine(_root, "dumps"));
 				Assert.NotNull(dump);
 				Assert.True(File.Exists(dump), "第 " + i + " 次退出漏写 dump");
 				using JsonDocument json = JsonDocument.Parse(File.ReadAllText(dump!));
@@ -137,27 +137,36 @@ public sealed class LaunchExitSnapshotTests : IDisposable
 		Assert.Equal(5, exit.ExitCode);
 
 		// 非零 → 必写 dump，且 exitedAt/startedAt 来自快照
-		string? dump = CrashDumpService.TryWriteForExit(_root, "i1", "名称", 4321, exit, started);
+		string? dump = CrashDumpService.TryWriteForExit(_root, "i1", "名称", 4321, exit, started, Path.Combine(_root, "dumps"));
 		Assert.NotNull(dump);
 		Assert.True(File.Exists(dump));
 		using (JsonDocument json = JsonDocument.Parse(File.ReadAllText(dump!)))
 		{
 			Assert.Equal(5, json.RootElement.GetProperty("exitCode").GetInt32());
-			Assert.Equal(exit.ExitedAt.ToString("o"), json.RootElement.GetProperty("exitedAt").GetString());
-			Assert.Equal(started.ToString("o"), json.RootElement.GetProperty("startedAt").GetString());
+			// t53 #9：转储时间戳统一本地时区（与日志正文/文件名一致），不再一个 Z 一个 +08:00
+			string exitedText = json.RootElement.GetProperty("exitedAt").GetString()!;
+			string startedText = json.RootElement.GetProperty("startedAt").GetString()!;
+			Assert.Equal(CrashDumpService.FormatIsoLocal(exit.ExitedAt), exitedText);
+			Assert.Equal(CrashDumpService.FormatIsoLocal(started), startedText);
+			// 不能只「等于同一个 helper」就算过：两个时间戳必须带同一个本地偏移（Z 结尾或两者偏移不同都判红）
+			string localOffset = TimeZoneInfo.Local.GetUtcOffset(exit.ExitedAt)
+				.ToString(@"\+hh\:mm", System.Globalization.CultureInfo.InvariantCulture);
+			Assert.EndsWith(localOffset, exitedText, StringComparison.Ordinal);
+			Assert.EndsWith(localOffset, startedText, StringComparison.Ordinal);
+			Assert.DoesNotContain("Z", exitedText[^1].ToString(), StringComparison.Ordinal);
 		}
 
 		// 0 → 不写
 		Directory.CreateDirectory(Path.Combine(_root, "zero"));
 		string zeroDir = Path.Combine(_root, "zero");
-		string? none = CrashDumpService.TryWriteForExit(zeroDir, "i2", "正常退出", 1, new LauncherService.ProcessExitSnapshot(0, DateTimeOffset.UtcNow), started);
+		string? none = CrashDumpService.TryWriteForExit(zeroDir, "i2", "正常退出", 1, new LauncherService.ProcessExitSnapshot(0, DateTimeOffset.UtcNow), started, Path.Combine(_root, "dumps"));
 		Assert.Null(none);
 		Assert.False(Directory.Exists(Path.Combine(zeroDir, "crash-reports")));
 
 		// 未知退出码 null → 按异常写 dump（exitCode=-1），保证不漏
 		Directory.CreateDirectory(Path.Combine(_root, "unknown"));
 		string unknownDir = Path.Combine(_root, "unknown");
-		string? unknown = CrashDumpService.TryWriteForExit(unknownDir, "i3", "未知退出", 2, new LauncherService.ProcessExitSnapshot(null, DateTimeOffset.UtcNow), started);
+		string? unknown = CrashDumpService.TryWriteForExit(unknownDir, "i3", "未知退出", 2, new LauncherService.ProcessExitSnapshot(null, DateTimeOffset.UtcNow), started, Path.Combine(_root, "dumps"));
 		Assert.NotNull(unknown);
 		Assert.True(File.Exists(unknown));
 		using (JsonDocument json = JsonDocument.Parse(File.ReadAllText(unknown!)))
