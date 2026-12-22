@@ -225,14 +225,17 @@ Release 版要验这条能力，只能走真实启动链路（点「启动游戏
 
 ```powershell
 dotnet build dev/PineglowLauncher/Pineglow.Launcher.csproj -c Release
-# .NET 字符串字面量在 #US 堆里是 UTF-16LE，必须按 UTF-16 查（按 ASCII 查会漏）
-node docs/evidence/t41-focus/scan-hook.cjs dev/PineglowLauncher/bin/Release/net10.0/Pineglow.Launcher.dll PINEGLOW_VERIFY_FOCUS_PID
+
+# .NET 字符串字面量在 #US 堆里是 UTF-16LE：把 DLL 当 UTF-16 文本读，再数匹配次数（按 ASCII 查会漏）。
+# 注意 [System.IO.File] 用的是进程当前目录，不是 PowerShell 的 $PWD，所以先 Resolve-Path 成绝对路径。
+$dll  = (Resolve-Path "dev/PineglowLauncher/bin/Release/net10.0/Pineglow.Launcher.dll").Path
+$text = [System.Text.Encoding]::Unicode.GetString([System.IO.File]::ReadAllBytes($dll))
+"occurrences=" + ($text | Select-String "PINEGLOW_VERIFY_FOCUS_PID" -AllMatches).Matches.Count   # 期望 occurrences=0
 ```
 
-判据：Release 输出 `occurrences=0`；Debug 输出 `occurrences>0`。t44 实测：**Debug 2 次、Release 0 次**，
-同时对照组（`松光启动器` / `LocalApi`）在 Release 里都能查到 4 / 14 次 —— 说明扫描方法本身有效，不是空转。
-扫描脚本已随证据一起入库：`docs/evidence/t41-focus/scan-hook.cjs`（`docs/evidence/` 若被忽略，脚本内容见该目录说明）。
-
+判据：Release 输出 `occurrences=0`；把同一段脚本换成 `bin/Debug/...dll` 后输出 `occurrences>0`。
+t44 实测：**Debug 有命中（byte 级扫描 2 处字面量；上面按行计数会得到 1 行）、Release 0 次**；对照组同样按 UTF-16 查 `松光启动器` / `LocalApi`，Release 里分别是 4 / 14 次，
+证明扫描方法本身有效，不是空转。
 ### 相关单测
 
 `dev/PineglowLauncher.Tests/LaunchFocusTests.cs` 6 条只覆盖 `LaunchFocusCoordinator` 的纯决策
