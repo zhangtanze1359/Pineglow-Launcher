@@ -742,3 +742,55 @@ test('R20: 同一视图多次切回不重复创建，页签面板计数不翻倍
 	assert.match(showBlock, /if \(!el\.parentNode\) stage\.appendChild\(el\)/, '同一节点只在脱离 DOM 时重新挂回，不重复插入');
 	assert.equal((showBlock.match(/appendChild\(/g) || []).length, 1, '追加点只允许一处');
 });
+/* ============================ t26：常驻外壳/浮层回收 ============================ */
+
+test('R21: v2 不再同步加载 i18n.js，雪碧图只保留被引用的 symbol', () => {
+	const v2 = read('ui/v2.html');
+	assert.equal(v2.includes('js/i18n.js'), false, 'v2 不得再同步加载 153,681 B 的 i18n.js');
+	assert.ok(read('ui/index.html').includes('js/i18n.js'), 'v1 index.html 仍保留 i18n.js（未动共享文件）');
+	assert.ok(read('ui/js/i18n.js').length > 100000, 'i18n.js 文件本身不得删除');
+
+	const symbols = [...v2.matchAll(/<symbol[^>]*id="(i-[^"]+)"/g)].map(m => m[1]);
+	const refs = [...v2.matchAll(/href="#(i-[^"]+)"/g)].map(m => m[1]);
+	const dead = ['i-play', 'i-stop', 'i-folder', 'i-terminal', 'i-more', 'i-chevron-down', 'i-refresh', 'i-trash', 'i-package', 'i-copy'];
+	for (const id of dead) {
+		assert.equal(symbols.includes(id), false, '零引用 symbol ' + id + ' 必须删除');
+	}
+	for (const ref of refs) {
+		assert.ok(symbols.includes(ref), '静态 <use> 引用必须能找到 symbol: #' + ref);
+	}
+	assert.equal(symbols.length, 11, '雪碧图仍保留 11 个被引用 symbol');
+	// shell 的动态 ico() 走 ui/js/icons.js 的 PATHS，删掉雪碧图同义 symbol 不影响这些图标
+	const icons = read('ui/js/icons.js');
+	for (const name of ['play', 'square', 'ellipsis', 'trash-2', 'folder', 'file-text', 'download', 'globe', 'plus', 'chevron-right']) {
+		assert.ok(icons.includes("'" + name + "':") || icons.includes('"' + name + '":') || icons.includes(name + ':'), '动态图标 ' + name + ' 必须在 icons.js PATHS 中');
+	}
+});
+
+test('R22: palette/dock popover/status dock 首屏不预置，首次使用才建且缓存复用', () => {
+	const v2 = read('ui/v2.html');
+	for (const id of ['v2PaletteLayer', 'v2DockPopover', 'v2StatusDock', 'v2Menu']) {
+		assert.equal(v2.includes('id="' + id + '"'), false, '首屏 v2.html 不得静态预置 #' + id);
+	}
+	for (const fn of ['ensurePaletteLayer', 'ensureStatusDock', 'ensureDockPopover', 'ensureMenu']) {
+		assert.match(shell, new RegExp('function ' + fn + '\\(\\)'), fn + ' 必须存在');
+	}
+	assert.match(shell, /if \(lazyOverlays\.menu\) return lazyOverlays\.menu/, 'menu 二次打开复用同一节点');
+	assert.match(shell, /if \(lazyOverlays\.palette\) return lazyOverlays\.palette/, 'palette 二次打开复用同一节点');
+	assert.match(shell, /if \(lazyOverlays\.statusDock\) return lazyOverlays\.statusDock/, 'status dock 缓存复用');
+	assert.match(shell, /if \(lazyOverlays\.dockPopover\) return lazyOverlays\.dockPopover/, 'dock popover 缓存复用');
+
+	const openStart = shell.indexOf('function openPalette');
+	const openEnd = shell.indexOf('function closePalette', openStart);
+	const openBlock = shell.slice(openStart, openEnd);
+	assert.match(openBlock, /const layer = ensurePaletteLayer\(\)/, 'Ctrl+K 首次打开时才建 palette 层');
+	assert.ok(openBlock.indexOf('if (STATE.paletteOpen) return') < openBlock.indexOf('ensurePaletteLayer()'), '已打开时不得重复建层');
+
+	const syncStart = shell.indexOf('function syncStatusDock');
+	const syncEnd = shell.indexOf('function stopRunningPoll', syncStart);
+	const syncBlock = shell.slice(syncStart, syncEnd);
+	const runningBranch = syncBlock.indexOf('if (!STATE.running)');
+	assert.ok(runningBranch >= 0 && syncBlock.indexOf('ensureStatusDock()') > runningBranch, 'status dock 只在 running 分支创建');
+	assert.match(syncBlock, /const popEl = ensureDockPopover\(\)/, 'popover 随 running 懒建（需承载 #v2DockElapsed，保持隐藏）');
+	assert.match(syncBlock, /if \(dockBtn\) dockBtn\.hidden = true/, '未运行且未建 dock 时不得创建节点');
+});

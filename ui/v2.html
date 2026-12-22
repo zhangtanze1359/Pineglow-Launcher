@@ -25,18 +25,8 @@
   <symbol id="i-news" viewBox="0 0 16 16"><rect x="2.5" y="2.8" width="11" height="10.4" rx="1.6"/><path d="M5.2 6h5.6M5.2 8.8h5.6M5.2 11.2h3.4"/></symbol>
   <symbol id="i-settings" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 2v1.6M8 12.4V14M2 8h1.6M12.4 8H14M3.8 3.8l1.1 1.1M11.1 11.1l1.1 1.1M12.2 3.8l-1.1 1.1M4.9 11.1l-1.1 1.1"/></symbol>
   <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3.2v9.6M3.2 8h9.6"/></symbol>
-  <symbol id="i-play" viewBox="0 0 16 16"><polygon points="4.5 2.8 13 8 4.5 13.2" fill="currentColor" stroke="none"/></symbol>
-  <symbol id="i-stop" viewBox="0 0 16 16"><rect x="3.8" y="3.8" width="8.4" height="8.4" rx="1.2" fill="currentColor" stroke="none"/></symbol>
-  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M2.2 4.2a1.2 1.2 0 0 1 1.2-1.2h3l1.3 1.5h4.9a1.2 1.2 0 0 1 1.2 1.2v6.1a1.2 1.2 0 0 1-1.2 1.2H3.4a1.2 1.2 0 0 1-1.2-1.2V4.2z"/></symbol>
-  <symbol id="i-terminal" viewBox="0 0 16 16"><rect x="2.2" y="2.8" width="11.6" height="10.4" rx="1.5"/><path d="M5 6.4l2.2 1.8L5 10M8.4 10h2.6"/></symbol>
-  <symbol id="i-more" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1" fill="currentColor" stroke="none"/></symbol>
-  <symbol id="i-chevron-down" viewBox="0 0 16 16"><path d="M4.2 6.2L8 10l3.8-3.8"/></symbol>
-  <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13 7.6A5 5 0 1 0 11.7 11.5M13 3.5v4.1H8.9"/></symbol>
   <symbol id="i-close" viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></symbol>
   <symbol id="i-sidebar" viewBox="0 0 16 16"><rect x="2.2" y="2.8" width="11.6" height="10.4" rx="1.5"/><path d="M6.2 2.8v10.4"/></symbol>
-  <symbol id="i-trash" viewBox="0 0 16 16"><path d="M3.2 4.5h9.6M6 4.5V3.1h4v1.4M4.6 4.5l.6 8.3h5.6l.6-8.3"/></symbol>
-  <symbol id="i-package" viewBox="0 0 16 16"><path d="M8 2L13.5 5v6L8 14l-5.5-3V5L8 2zM8 8l5.5-3M8 8L2.5 5M8 8v6"/></symbol>
-  <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="7.8" height="7.8" rx="1.2"/><path d="M3.8 10.5H3.2A1 1 0 0 1 2.2 9.5V3.2a1 1 0 0 1 1-1h6.3a1 1 0 0 1 1 1v.6"/></symbol>
 </svg>
 
 <div class="v2-app" id="v2App">
@@ -111,41 +101,6 @@
 
     <!-- 侧栏底部状态坞（内嵌运行监控 + 账号与设置） -->
     <div class="v2-dock" id="v2Dock">
-      <div class="v2-dock-popover" id="v2DockPopover" role="dialog" aria-label="运行监控详情" hidden>
-        <div class="v2-dock-pop-head">
-          <span class="v2-dock-pop-title-wrap">
-            <span class="v2-status-pulse" aria-hidden="true"></span>
-            <strong id="v2DockPopTitle">运行中</strong>
-          </span>
-          <button class="v2-icon-btn" id="v2DockPopClose" type="button" aria-label="收起监控详情">
-            <svg class="v2-ico v2-ico-sm"><use href="#i-close"/></svg>
-          </button>
-        </div>
-        <div class="v2-dock-pop-metrics">
-          <div class="v2-dock-metric">
-            <span class="v2-dock-metric-label">运行时长</span>
-            <span class="v2-dock-metric-val v2-mono" id="v2DockElapsed">00:00</span>
-          </div>
-          <div class="v2-dock-metric">
-            <span class="v2-dock-metric-label">分配内存</span>
-            <span class="v2-dock-metric-val v2-mono" id="v2DockMem">4.0 GB</span>
-          </div>
-        </div>
-        <div class="v2-dock-pop-actions">
-          <button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2DockBtnLogs" type="button">日志</button>
-          <button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2DockBtnFolder" type="button">目录</button>
-          <button class="v2-btn v2-btn-danger-ghost v2-btn-sm" id="v2DockBtnStop" type="button" style="margin-left:auto">结束进程</button>
-        </div>
-      </div>
-
-      <button class="v2-status-dock" id="v2StatusDock" type="button" aria-expanded="false" aria-controls="v2DockPopover" hidden>
-        <span class="v2-status-pulse" aria-hidden="true"></span>
-        <span class="v2-status-dock-body">
-          <span class="v2-status-dock-title" id="v2StatusDockTitle">游戏中</span>
-          <span class="v2-status-dock-sub v2-mono" id="v2StatusDockSub">00:00 · 4.0 GB</span>
-        </span>
-      </button>
-
       <div class="v2-account-row">
         <button class="v2-account-btn" id="v2BtnAccount" type="button" aria-label="账号管理">
           <span class="v2-avatar" id="v2AccountAvatar">A</span>
@@ -192,29 +147,8 @@
   </main>
 </div>
 
-<!-- 弹层动作菜单 -->
-<div class="v2-menu" id="v2Menu" role="menu" hidden></div>
-
-<!-- Raycast 命令面板 -->
-<div class="v2-palette-layer" id="v2PaletteLayer" hidden>
-  <div class="v2-palette" id="v2Palette" role="dialog" aria-modal="true" aria-label="命令面板">
-    <div class="v2-palette-head">
-      <svg class="v2-ico"><use href="#i-search"/></svg>
-      <input id="v2PaletteInput" type="text" placeholder="搜索实例、操作、页签或主题…" aria-label="搜索命令">
-      <kbd class="v2-kbd">Esc</kbd>
-    </div>
-    <div class="v2-palette-list" id="v2PaletteList" role="listbox"></div>
-    <div class="v2-palette-foot">
-      <span><kbd class="v2-kbd">↑↓</kbd> 选择</span>
-      <span><kbd class="v2-kbd">Enter</kbd> 执行</span>
-      <span><kbd class="v2-kbd">Esc</kbd> 关闭</span>
-    </div>
-  </div>
-</div>
-
 <div class="v2-toast" id="v2Toast" role="status" aria-live="polite"></div>
 
-<script src="js/i18n.js"></script>
 <script src="js/icons.js"></script>
 <script>
 (function () {

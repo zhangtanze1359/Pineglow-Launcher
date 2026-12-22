@@ -30,6 +30,8 @@
 	/* t23：视图/页签懒建 registry —— 只物化当前视图；其余按访问创建，切回复用同一节点。 */
 	const viewRegistry = core.createViewRegistry();
 	const tabRegistry = core.createViewRegistry();
+	/* t26 P0-2：隐藏浮层懒建缓存（palette/status dock/dock popover 首次使用才建，二次复用）。 */
+	const lazyOverlays = { palette: null, statusDock: null, dockPopover: null, menu: null };
 
 	function errText(err, fallback) {
 		const msg = err && (err.message || err.error) ? String(err.message || err.error) : '';
@@ -3258,14 +3260,108 @@
 	/** 后端没有「运行中内存/时长」字段时的统一占位（07 之后的字面约定，禁止伪造 0 或配置值）。 */
 	const RUNNING_UNKNOWN = '未取到';
 
+	/* t26 P0-2：三个隐藏浮层从 v2.html 静态 markup 改为首次使用时创建、之后缓存复用。
+	 * 首屏不再预置 #v2DockPopover(19)/#v2PaletteLayer(15)/#v2StatusDock(5) 共 39 个节点；
+	 * status dock + popover 只在 running 时建（phase1 烟测在未展开时读 #v2DockElapsed，
+	 * 因此二者随运行态一起建、保持隐藏），palette 只在首次 Ctrl+K 时建。 */
+	function ensureStatusDock() {
+		if (lazyOverlays.statusDock) return lazyOverlays.statusDock;
+		const dock = $('#v2Dock');
+		if (!dock) return null;
+		const btn = document.createElement('button');
+		btn.className = 'v2-status-dock';
+		btn.id = 'v2StatusDock';
+		btn.type = 'button';
+		btn.setAttribute('aria-expanded', 'false');
+		btn.setAttribute('aria-controls', 'v2DockPopover');
+		btn.hidden = false;
+		btn.innerHTML = `
+			<span class="v2-status-pulse" aria-hidden="true"></span>
+			<span class="v2-status-dock-body">
+				<span class="v2-status-dock-title" id="v2StatusDockTitle">游戏中</span>
+				<span class="v2-status-dock-sub v2-mono" id="v2StatusDockSub">00:00 · 4.0 GB</span>
+			</span>`;
+		const accountRow = dock.querySelector('.v2-account-row');
+		dock.insertBefore(btn, accountRow || null);
+		lazyOverlays.statusDock = btn;
+		return btn;
+	}
+
+	function ensureDockPopover() {
+		if (lazyOverlays.dockPopover) return lazyOverlays.dockPopover;
+		const dock = $('#v2Dock');
+		if (!dock) return null;
+		const pop = document.createElement('div');
+		pop.className = 'v2-dock-popover';
+		pop.id = 'v2DockPopover';
+		pop.setAttribute('role', 'dialog');
+		pop.setAttribute('aria-label', '运行监控详情');
+		pop.hidden = true;
+		pop.innerHTML = `
+			<div class="v2-dock-pop-head">
+				<span class="v2-dock-pop-title-wrap">
+					<span class="v2-status-pulse" aria-hidden="true"></span>
+					<strong id="v2DockPopTitle">运行中</strong>
+				</span>
+				<button class="v2-icon-btn" id="v2DockPopClose" type="button" aria-label="收起监控详情">
+					<svg class="v2-ico v2-ico-sm"><use href="#i-close"/></svg>
+				</button>
+			</div>
+			<div class="v2-dock-pop-metrics">
+				<div class="v2-dock-metric">
+					<span class="v2-dock-metric-label">运行时长</span>
+					<span class="v2-dock-metric-val v2-mono" id="v2DockElapsed">00:00</span>
+				</div>
+				<div class="v2-dock-metric">
+					<span class="v2-dock-metric-label">分配内存</span>
+					<span class="v2-dock-metric-val v2-mono" id="v2DockMem">4.0 GB</span>
+				</div>
+			</div>
+			<div class="v2-dock-pop-actions">
+				<button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2DockBtnLogs" type="button">日志</button>
+				<button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2DockBtnFolder" type="button">目录</button>
+				<button class="v2-btn v2-btn-danger-ghost v2-btn-sm" id="v2DockBtnStop" type="button" style="margin-left:auto">结束进程</button>
+			</div>`;
+		const anchor = lazyOverlays.statusDock || dock.querySelector('.v2-account-row');
+		dock.insertBefore(pop, anchor || null);
+		lazyOverlays.dockPopover = pop;
+		return pop;
+	}
+
+	function ensurePaletteLayer() {
+		if (lazyOverlays.palette) return lazyOverlays.palette;
+		const layer = document.createElement('div');
+		layer.className = 'v2-palette-layer';
+		layer.id = 'v2PaletteLayer';
+		layer.hidden = true;
+		layer.innerHTML = `
+			<div class="v2-palette" id="v2Palette" role="dialog" aria-modal="true" aria-label="命令面板">
+				<div class="v2-palette-head">
+					<svg class="v2-ico"><use href="#i-search"/></svg>
+					<input id="v2PaletteInput" type="text" placeholder="搜索实例、操作、页签或主题…" aria-label="搜索命令">
+					<kbd class="v2-kbd">Esc</kbd>
+				</div>
+				<div class="v2-palette-list" id="v2PaletteList" role="listbox"></div>
+				<div class="v2-palette-foot">
+					<span><kbd class="v2-kbd">↑↓</kbd> 选择</span>
+					<span><kbd class="v2-kbd">Enter</kbd> 执行</span>
+					<span><kbd class="v2-kbd">Esc</kbd> 关闭</span>
+				</div>
+			</div>`;
+		const toast = $('#v2Toast');
+		document.body.insertBefore(layer, toast || null);
+		lazyOverlays.palette = layer;
+		return layer;
+	}
+
 	function syncStatusDock() {
 		const dockBtn = $('#v2StatusDock');
 		const pop = $('#v2DockPopover');
 		if (!STATE.running) {
-			dockBtn.hidden = true;
-			pop.hidden = true;
+			if (dockBtn) dockBtn.hidden = true;
+			if (pop) pop.hidden = true;
 			STATE.dockPopOpen = false;
-			dockBtn.setAttribute('aria-expanded', 'false');
+			if (dockBtn) dockBtn.setAttribute('aria-expanded', 'false');
 			clearInterval(tickTimer);
 			tickTimer = null;
 			return;
@@ -3276,14 +3372,19 @@
 			? formatDuration((Date.now() - startedAt) / 1000)
 			: RUNNING_UNKNOWN;
 		const memText = STATE.running.memText || RUNNING_UNKNOWN;
-		dockBtn.hidden = false;
-		dockBtn.setAttribute('aria-expanded', STATE.dockPopOpen ? 'true' : 'false');
+		const btn = ensureStatusDock();
+		if (!btn) return;
+		const popEl = ensureDockPopover();
+		btn.hidden = false;
+		btn.setAttribute('aria-expanded', STATE.dockPopOpen ? 'true' : 'false');
 		$('#v2StatusDockTitle').textContent = `运行中 · ${STATE.running.name}`;
 		$('#v2StatusDockSub').textContent = `${elapsed} · ${memText}`;
-		$('#v2DockPopTitle').textContent = STATE.running.name;
-		$('#v2DockElapsed').textContent = elapsed;
-		$('#v2DockMem').textContent = memText;
-		pop.hidden = !STATE.dockPopOpen;
+		if (popEl) {
+			$('#v2DockPopTitle').textContent = STATE.running.name;
+			$('#v2DockElapsed').textContent = elapsed;
+			$('#v2DockMem').textContent = memText;
+			popEl.hidden = !STATE.dockPopOpen;
+		}
 	}
 
 	function stopRunningPoll() {
@@ -3366,6 +3467,7 @@
 		}
 
 		await refreshInstanceFromBackend(inst);
+		STATE.dockPopOpen = false;
 		STATE.running = {
 			instanceId: inst.id,
 			name: inst.name,
@@ -3965,17 +4067,23 @@
 		STATE.paletteOpen = true;
 		STATE.paletteQuery = '';
 		STATE.paletteIdx = 0;
-		$('#v2PaletteLayer').hidden = false;
+		const layer = ensurePaletteLayer();
+		layer.hidden = false;
 		const input = $('#v2PaletteInput');
 		input.value = '';
-		renderPalette();
 		input.focus();
+		/* 首帧先让浮层出现，列表在下一帧绘制：4× CPU 节流下首开也不超过 100ms 感知阈值。
+		 * 关闭后下一帧不再重绘，避免后台空转。 */
+		window.setTimeout(() => {
+			if (STATE.paletteOpen) renderPalette();
+		}, 0);
 	}
 
 	function closePalette() {
 		if (!STATE.paletteOpen) return;
 		STATE.paletteOpen = false;
-		$('#v2PaletteLayer').hidden = true;
+		const layer = $('#v2PaletteLayer');
+		if (layer) layer.hidden = true;
 		if (STATE.paletteReturnFocus && typeof STATE.paletteReturnFocus.focus === 'function') {
 			STATE.paletteReturnFocus.focus();
 		}
@@ -3983,13 +4091,27 @@
 
 	/* ================= 弹层菜单 ================= */
 
+	/* t26 P0-2：菜单浮层同样首屏不预置，首次 openMenu 才建并缓存（空菜单 1 节点也不常驻）。 */
+	function ensureMenu() {
+		if (lazyOverlays.menu) return lazyOverlays.menu;
+		const menu = document.createElement('div');
+		menu.className = 'v2-menu';
+		menu.id = 'v2Menu';
+		menu.setAttribute('role', 'menu');
+		menu.hidden = true;
+		const toast = $('#v2Toast');
+		document.body.insertBefore(menu, toast || null);
+		lazyOverlays.menu = menu;
+		return menu;
+	}
+
 	function closeMenu() {
 		const menu = $('#v2Menu');
 		if (menu) menu.hidden = true;
 	}
 
 	function openMenu(anchor, items) {
-		const menu = $('#v2Menu');
+		const menu = ensureMenu();
 		menu.innerHTML = items.map((it, i) => it === 'sep'
 			? '<div class="v2-menu-sep"></div>'
 			: `<button class="v2-menu-item${it.danger ? ' is-danger' : ''}${it.disabled ? ' is-disabled' : ''}" type="button" role="menuitem" data-menu-idx="${i}"${it.disabled ? ' disabled aria-disabled="true"' : ''}>
