@@ -30,7 +30,10 @@
 
 	function errText(err, fallback) {
 		const msg = err && (err.message || err.error) ? String(err.message || err.error) : '';
-		return msg || fallback || '未知错误';
+		// api.js 的失败 message 常带 " ( /api/instances/x/launch )" 内部端点后缀，
+		// 面向用户的 toast/错误态不暴露内部路径（ui/js 的根治另开任务）。
+		const cleaned = msg.replace(/\s*\(\s*\/api\/[^)]*\)\s*/gi, ' ').trim();
+		return cleaned || fallback || '未知错误';
 	}
 
 	/** 只用于启动器本机接口的 POST（启停包）：与 api.js 一样带会话令牌，避免裸 fetch 丢鉴权。 */
@@ -173,6 +176,7 @@
 		loaderFilter: 'all',
 		mods: [],
 		modsLoading: false,
+		modsError: null,
 		modSearch: '',
 		modFilter: 'all', // all | enabled | disabled
 		selectedModFile: null,
@@ -182,6 +186,7 @@
 		modUpdates: null,          // null | { ...getModUpdates 结果 } | { error }
 		modUpdatesLoading: false,
 		saves: [],
+		savesError: null,
 		servers: [],
 		serversLoading: false,
 		serversError: null,
@@ -410,10 +415,12 @@
 	async function loadInstanceMods(inst) {
 		if (!inst) {
 			STATE.mods = [];
+			STATE.modsError = null;
 			STATE.selectedModFile = null;
 			return;
 		}
 		STATE.modsLoading = true;
+		STATE.modsError = null;
 		try {
 			const res = await window.SG.api.getMods(inst.id);
 			const rawList = Array.isArray(res) ? res : (Array.isArray(res && res.mods) ? res.mods : []);
@@ -426,22 +433,25 @@
 			if (!STATE.mods.some(m => m.fileName === STATE.selectedModFile)) {
 				STATE.selectedModFile = STATE.mods[0] ? STATE.mods[0].fileName : null;
 			}
-		} catch (_) {
+		} catch (err) {
 			STATE.mods = [];
 			STATE.selectedModFile = null;
+			STATE.modsError = errText(err, '无法读取模组列表');
 		} finally {
 			STATE.modsLoading = false;
 		}
 	}
 
 	async function loadInstanceSaves(inst) {
-		if (!inst) { STATE.saves = []; return; }
+		if (!inst) { STATE.saves = []; STATE.savesError = null; return; }
+		STATE.savesError = null;
 		try {
 			const res = await window.SG.api.getWorlds(STATE.instances);
 			const all = Array.isArray(res) ? res : (Array.isArray(res && res.worlds) ? res.worlds : []);
 			STATE.saves = all.filter(w => !w.instance || w.instance === inst.name || w.instanceId === inst.id);
-		} catch (_) {
+		} catch (err) {
 			STATE.saves = [];
+			STATE.savesError = errText(err, '无法读取存档列表');
 		}
 	}
 
@@ -912,6 +922,8 @@
 		if (changed) {
 			// 页签数据是按实例取的：切换实例时清掉上一份，避免把 A 的截图/服务器串到 B。
 			STATE.modUpdates = null;
+			STATE.modsError = null;
+			STATE.savesError = null;
 			STATE.servers = [];
 			STATE.serversError = null;
 			STATE.packs = { shader: [], resource: [] };
@@ -928,8 +940,8 @@
 		const inst = currentInstance();
 		await Promise.all([loadInstanceMods(inst), loadInstanceSaves(inst)]);
 
-		// 若为 0 Mod 原版实例，自动落到「存档」页签，避免展示空表
-		if (inst && STATE.mods.length === 0 && STATE.activeTab === 'mods') {
+		// 若为 0 Mod 原版实例，自动落到「存档」页签，避免展示空表；读取失败不当作「0 Mod」。
+		if (inst && !STATE.modsError && STATE.mods.length === 0 && STATE.activeTab === 'mods') {
 			STATE.activeTab = 'saves';
 		} else if (inst && STATE.mods.length > 0 && !options.keepTab) {
 			STATE.activeTab = 'mods';
@@ -1486,6 +1498,14 @@
 		const updatableCount = STATE.mods.filter(m => m.hasUpdate).length;
 		const updates = STATE.modUpdates;
 		const updatesSummary = updates && !updates.error ? core.modUpdateSummary(updates) : null;
+		const modsErrorBlock = STATE.modsError ? stateBlock({
+			compact: true,
+			error: STATE.modsError,
+			errorTitle: '无法读取模组列表',
+			retryAction: 'retry-mods',
+			retryLabel: '重新读取',
+			count: 0,
+		}) : '';
 		let updatesBody = '';
 		if (STATE.modUpdatesLoading) {
 			updatesBody = stateBlock({ compact: true, loading: true, count: 0, loadingTitle: '正在检查模组更新…', loadingDesc: '逐项向 Modrinth / CurseForge 查询兼容版本。' });
@@ -1557,7 +1577,7 @@
 						<span class="v2-col-status" role="columnheader">状态</span>
 						<span class="v2-cell-right" role="columnheader">启用</span>
 					</div>
-					${list.length ? list.map(m => {
+					${STATE.modsError ? modsErrorBlock : (list.length ? list.map(m => {
 						const isSel = selected && selected.fileName === m.fileName;
 						const statusChip = !m.enabled
 							? '<span class="v2-chip">已禁用</span>'
@@ -1591,7 +1611,7 @@
 							emptyTitle: '没有匹配的模组',
 							emptyDesc: '调整关键词或筛选条件，或直接从 Modrinth 安装新模组。',
 						})}
-					`}
+					`)}
 				</div>
 			</div>
 
@@ -1636,7 +1656,14 @@
 	}
 
 	function renderSavesTab(container, inst) {
-		const rows = STATE.saves.length ? STATE.saves.map((w, idx) => {
+		const savesErrorBlock = STATE.savesError ? stateBlock({
+			error: STATE.savesError,
+			errorTitle: '无法读取存档列表',
+			retryAction: 'retry-saves',
+			retryLabel: '重新读取',
+			count: 0,
+		}) : '';
+		const rows = STATE.savesError ? savesErrorBlock : (STATE.saves.length ? STATE.saves.map((w, idx) => {
 			const folderName = String(w.folderName || w.name || '');
 			return renderListRow({
 				rowClass: 'v2-world-row',
@@ -1657,7 +1684,7 @@
 			actionAction: 'open-instance-dir',
 			actionLabel: '打开实例目录',
 			count: 0,
-		});
+		}));
 
 		container.innerHTML = `
 			<div class="v2-workpane">
@@ -3173,7 +3200,7 @@
 			return;
 		}
 		// 时长以 launch 后重新拉取的实例 lastLaunchTime（后端真值）为起点；内存后端未提供 → 未取到。
-		const startedAt = Number(STATE.running.startedAt);
+		const startedAt = core.normalizeTimestamp(STATE.running.startedAt);
 		const elapsed = Number.isFinite(startedAt) && startedAt > 0
 			? formatDuration((Date.now() - startedAt) / 1000)
 			: RUNNING_UNKNOWN;
@@ -3223,7 +3250,7 @@
 			const list = await window.SG.api.getInstances();
 			const fresh = (Array.isArray(list) ? list : []).find(i => i.id === inst.id);
 			if (fresh) {
-				inst.lastPlayedTs = fresh.lastPlayedTs;
+				inst.lastPlayedTs = core.normalizeTimestamp(fresh.lastPlayedTs);
 				inst.lastPlayed = fresh.lastPlayed;
 				inst.modsCount = fresh.modsCount;
 			}
@@ -3273,7 +3300,7 @@
 			name: inst.name,
 			pid: 0,
 			// 后端 lastLaunchTime 是启动真值；没有就显示「未取到」，不要用 Date.now() 冒充。
-			startedAt: Number(inst.lastPlayedTs) || 0,
+			startedAt: core.normalizeTimestamp(inst.lastPlayedTs),
 			memText: null,
 			backendRunningCount: null,
 		};
@@ -3567,6 +3594,16 @@
 			}
 			if (action === 'retry-logs') {
 				await loadLogTail();
+				renderStage();
+				return;
+			}
+			if (action === 'retry-mods') {
+				await loadInstanceMods(inst);
+				renderStage();
+				return;
+			}
+			if (action === 'retry-saves') {
+				await loadInstanceSaves(inst);
 				renderStage();
 				return;
 			}

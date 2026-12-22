@@ -26,6 +26,8 @@ const instances = [
 // 运行态（t4 F1）：/api/game-status 的 runningCount 与 launch/stop 真实联动，
  // lastLaunchTime 作为后端真值供界面计算时长（内存后端不提供 → 界面显示「未取到」）。
 let runningInstanceId = null;
+// 模组错误态用例：a2 首次读取失败、第二次成功（验证重试会重新调 getMods 并清空错误）。
+let modsFailurePending = true;
 
 const modsByInstance = {
 	a1: [
@@ -76,8 +78,10 @@ function packList(kind) {
 
 const screenshotItems = {
 	a1: [
-		{ fileName: '2026-12-21_20.15.32.png', sizeBytes: 1843200, createdAt: '2026-12-21T20:15:32+08:00', modifiedAt: '2026-12-21T20:15:32+08:00', width: 1920, height: 1080, thumbnailUrl: '/api/instances/a1/screenshots/2026-12-21_20.15.32.png/file?thumb=1', imageUrl: '/api/instances/a1/screenshots/2026-12-21_20.15.32.png/file' },
-		{ fileName: '2026-12-20_18.42.10.png', sizeBytes: 962560, createdAt: '2026-12-20T18:42:10+08:00', modifiedAt: '2026-12-20T18:42:10+08:00', width: 1280, height: 720, thumbnailUrl: '/api/instances/a1/screenshots/2026-12-20_18.42.10.png/file?thumb=1', imageUrl: '/api/instances/a1/screenshots/2026-12-20_18.42.10.png/file' },
+		// 证据说明：这两个是 1×1 PNG fixture（不是游戏内截图）。尺寸/体积与真实文件一致，
+		// 避免卡片元数据（如 1920×1080 / 1.8 MB）与拉伸色块自相矛盾（t7 L2）。
+		{ fileName: '2026-12-21_20.15.32.png', sizeBytes: PNG_1X1.length, createdAt: '2026-12-21T20:15:32+08:00', modifiedAt: '2026-12-21T20:15:32+08:00', width: 1, height: 1, thumbnailUrl: '/api/instances/a1/screenshots/2026-12-21_20.15.32.png/file?thumb=1', imageUrl: '/api/instances/a1/screenshots/2026-12-21_20.15.32.png/file' },
+		{ fileName: '2026-12-20_18.42.10.png', sizeBytes: PNG_1X1.length, createdAt: '2026-12-20T18:42:10+08:00', modifiedAt: '2026-12-20T18:42:10+08:00', width: 1, height: 1, thumbnailUrl: '/api/instances/a1/screenshots/2026-12-20_18.42.10.png/file?thumb=1', imageUrl: '/api/instances/a1/screenshots/2026-12-20_18.42.10.png/file' },
 	],
 };
 
@@ -325,7 +329,9 @@ const server = http.createServer(async (req, res) => {
 		// a3 故意返回失败：供 smoke 断言「启动失败不进入运行态」。
 		if (inst.id === 'a3') return json(res, 500, { ok: false, error: '启动失败（mock 故障注入）' });
 		runningInstanceId = inst.id;
-		inst.lastLaunchTime = Date.now();
+		// 生产后端 LastLaunchTime 是 DateTimeOffset（System.Text.Json 输出 ISO 字符串），
+		// 这里故意用 ISO 形态驱动前端 normalizeTimestamp，避免只测数字分支。
+		inst.lastLaunchTime = new Date().toISOString();
 		return json(res, 200, { ok: true, pid: 4242, exitEventBase: 0 });
 	}
 	routeMatch = /^\/api\/instances\/([^/]+)\/stop$/.exec(p);
@@ -353,7 +359,14 @@ const server = http.createServer(async (req, res) => {
 	if (p === '/api/servers' && req.method === 'GET') return json(res, 200, { servers });
 
 	let m = /^\/api\/instances\/([^/]+)\/mods$/.exec(p);
-	if (m && req.method === 'GET') return json(res, 200, { instanceId: m[1], mods: modsByInstance[m[1]] || [] });
+	if (m && req.method === 'GET') {
+		// a2 首次读取失败（供 mods 错误态 smoke），重试后成功返回空列表，验证「成功时清空错误」。
+		if (m[1] === 'a2' && modsFailurePending) {
+			modsFailurePending = false;
+			return json(res, 500, { ok: false, error: '模组目录读取失败（mock 故障注入）' });
+		}
+		return json(res, 200, { instanceId: m[1], mods: modsByInstance[m[1]] || [] });
+	}
 
 	m = /^\/api\/instances\/([^/]+)\/mods\/updates$/.exec(p);
 	if (m && req.method === 'GET') {

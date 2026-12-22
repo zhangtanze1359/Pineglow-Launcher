@@ -98,6 +98,20 @@
 		return (n / (1024 * 1024)).toFixed(1) + ' MB';
 	}
 
+	/**
+	 * 后端 lastLaunchTime 兼容两种形态：数字（mock/旧序列化）与 ISO 字符串
+	 * （生产 DateTimeOffset 经 System.Text.Json 输出，如 2026-12-22T09:01:23.244+00:00）。
+	 * 无法解析时返回 0（界面据此显示「未取到」，不再拿 NaN 当时间）。
+	 */
+	function normalizeTimestamp(value) {
+		if (typeof value === 'string') {
+			const parsed = Date.parse(value);
+			return Number.isFinite(parsed) ? parsed : 0;
+		}
+		const n = Number(value);
+		return Number.isFinite(n) ? n : 0;
+	}
+
 	/** 延迟文本：毫秒数值；缺失时为「未测速」，不伪造 0ms。 */
 	function serverLatencyText(server) {
 		const ms = Number(server && server.latency);
@@ -684,6 +698,7 @@
 		serverOnlineText,
 		serverLatencyText,
 		formatBytes,
+		normalizeTimestamp,
 		isJoinedServer,
 		memoryRange,
 		memoryGbText,

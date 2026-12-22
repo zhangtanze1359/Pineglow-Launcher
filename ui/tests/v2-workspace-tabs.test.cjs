@@ -612,3 +612,52 @@ test('R13: 空态统一走 stateBlock（不再散落 .v2-empty 骨架）', () =>
 	assert.equal(emptyUses, 0, 'shell 内不得再有裸 .v2-empty 容器');
 	assert.ok((shell.match(/stateBlock\(\{/g) || []).length >= 8, '空态/错误态必须统一走 stateBlock');
 });
+test('R14: 模组/存档读取失败渲染 .v2-state.is-error（role=alert + 原因 + 重试）', () => {
+	assert.match(shell, /modsError: null/, 'STATE 必须有 modsError');
+	assert.match(shell, /savesError: null/, 'STATE 必须有 savesError');
+	assert.match(shell, /STATE\.modsError = errText\(err, '无法读取模组列表'\)/, 'getMods 失败必须记录原因');
+	assert.match(shell, /STATE\.savesError = errText\(err, '无法读取存档列表'\)/, 'getWorlds 失败必须记录原因');
+	assert.match(shell, /retryAction: 'retry-mods'/, '模组错误态必须提供重试动作');
+	assert.match(shell, /retryAction: 'retry-saves'/, '存档错误态必须提供重试动作');
+	assert.match(shell, /if \(action === 'retry-mods'\)/, 'retry-mods 必须有处理器');
+	assert.match(shell, /if \(action === 'retry-saves'\)/, 'retry-saves 必须有处理器');
+	assert.match(shell, /STATE\.modsError \? modsErrorBlock/, '模组表格必须优先渲染错误态');
+	assert.match(shell, /STATE\.savesError \? savesErrorBlock/, '存档表格必须优先渲染错误态');
+	assert.match(shell, /!STATE\.modsError && STATE\.mods\.length === 0/, '读取失败不得被当作 0 Mod 自动切存档页');
+	// 错误态 role=alert 由公共模板保证
+	assert.match(tabsCommon, /class="v2-state is-error[^"]*" role="alert"/, '错误态必须是 role=alert');
+});
+
+test('R15: lastLaunchTime 兼容 ISO 字符串（生产 DateTimeOffset）与数字', () => {
+	const iso = '2026-12-22T09:01:23.244+00:00';
+	assert.equal(core.normalizeTimestamp(iso), Date.parse(iso));
+	assert.ok(core.normalizeTimestamp(iso) > 0, 'ISO 字符串必须解析成有效时间戳');
+	assert.equal(core.normalizeTimestamp(1766394083244), 1766394083244);
+	assert.equal(core.normalizeTimestamp('not-a-date'), 0);
+	assert.equal(core.normalizeTimestamp(null), 0);
+	assert.match(shell, /core\.normalizeTimestamp\(STATE\.running\.startedAt\)/, 'dock 计算时长前必须归一化');
+	assert.match(shell, /startedAt: core\.normalizeTimestamp\(inst\.lastPlayedTs\)/, '进入运行态前必须归一化 lastPlayedTs');
+	assert.match(shell, /inst\.lastPlayedTs = core\.normalizeTimestamp\(fresh\.lastPlayedTs\)/, 'refreshInstanceFromBackend 必须归一化');
+	const mock = read('docs/design/v2-2026-12/scenarios/mock-server.cjs');
+	assert.match(mock, /inst\.lastLaunchTime = new Date\(\)\.toISOString\(\)/, 'mock 必须提供 ISO lastLaunchTime 用例');
+	const scenario = JSON.parse(read('docs/design/v2-2026-12/scenarios/phase1.json'));
+	const steps = scenario.scenarios.flatMap(s => s.steps || []);
+	assert.ok(steps.some(st => typeof st.eval === 'string' && st.eval.includes("#v2DockElapsed")), 'smoke 必须断言运行时长不再是「未取到」');
+});
+
+test('R16: errText 剥离 /api/… 内部端点后缀', () => {
+	const start = shell.indexOf('function errText');
+	const end = shell.indexOf('async function postLocalApi', start);
+	const block = shell.slice(start, end);
+	assert.ok(block.includes('msg.replace('), 'errText 必须用 replace 剥离后缀');
+	assert.ok(block.includes('\\/api\\/'), '剥离规则必须指向 /api/ 端点');
+	assert.ok(block.includes('.trim()'), '剥离后必须 trim 再回退 fallback');
+});
+
+test('R17: mock 截图元数据与 1×1 fixture 一致，场景标注非真实截图', () => {
+	const mock = read('docs/design/v2-2026-12/scenarios/mock-server.cjs');
+	assert.match(mock, /width: 1, height: 1/, 'mock 截图 width/height 必须与 1×1 fixture 一致');
+	assert.match(mock, /sizeBytes: PNG_1X1\.length/, 'mock sizeBytes 必须等于真实 fixture 字节数');
+	const scenario = JSON.parse(read('docs/design/v2-2026-12/scenarios/phase1.json'));
+	assert.ok(String(scenario.evidenceNote || '').includes('1×1'), '场景必须标注截图是 1×1 fixture，不是真实游戏截图');
+});

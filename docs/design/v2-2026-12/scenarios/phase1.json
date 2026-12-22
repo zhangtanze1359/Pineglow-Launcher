@@ -3,6 +3,7 @@
   "failOnPageError": true,
   "failOnRequestFailure": false,
   "timeoutMs": 15000,
+  "evidenceNote": "screenshots 页签与 06/14 截图中的缩略图是 mock 服返回的 1×1 PNG fixture（与元数据 width/height 1 / sizeBytes 一致），不是真实游戏内截图；真实截图需真机 screenshots 目录。",
   "scenarios": [
     {
       "name": "dark-7-tabs-1440x900",
@@ -104,8 +105,10 @@
         { "click": "#v2BtnLaunch" },
         { "waitForText": { "selector": "#v2BtnLaunch", "includes": "结束游戏" } },
         { "waitFor": "#v2StatusDock" },
+        { "sleep": 1500 },
         { "assertText": { "selector": "#v2StatusDockTitle", "includes": "运行中" } },
         { "assertText": { "selector": "#v2StatusDockSub", "includes": "未取到" } },
+        { "eval": "(() => { const t = document.querySelector('#v2DockElapsed').textContent; return /^\\d{2}:\\d{2}$/.test(t); })()", "expect": true },
         { "screenshot": "11-dark-running.png" },
         { "click": "#v2BtnLaunch" },
         { "waitForText": { "selector": "#v2BtnLaunch", "includes": "启动游戏" } },
@@ -171,7 +174,19 @@
         { "waitForText": { "selector": "#v2Toast", "includes": "启动失败" } },
         { "assertText": { "selector": "#v2BtnLaunch", "includes": "启动游戏" } },
         { "assertHidden": "#v2StatusDock" },
-        { "screenshot": "19-light-launch-failure.png" }
+        { "screenshot": "19-light-launch-failure.png" },
+
+        { "click": "[data-inst-id='a2']" },
+        { "waitForText": { "selector": "#v2InstTitle", "includes": "Forge" } },
+        { "click": "[data-v2-tab='mods']" },
+        { "waitFor": ".v2-state.is-error" },
+        { "assertText": { "selector": ".v2-state-title", "includes": "无法读取模组列表" } },
+        { "assertText": { "selector": "[data-state-action='retry-mods']", "includes": "重新读取" } },
+        { "screenshot": "20-light-mods-error.png" },
+        { "click": "[data-state-action='retry-mods']" },
+        { "waitForGone": ".v2-state.is-error" },
+        { "waitForText": { "selector": ".v2-state-title", "includes": "没有匹配的模组" } },
+        { "screenshot": "21-light-mods-recovered.png" }
       ]
     }
   ]
