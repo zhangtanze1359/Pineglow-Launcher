@@ -121,11 +121,12 @@ public static partial class LocalApiService
 		(manifest, progress, ct) => UpdateService.DownloadUpdateAsync(Outbound.Api, manifest, progress, ct);
 
 	/// <summary>
-	/// 取更新清单的委托。生产路径恒为 `UpdateService.FetchManifestChainAsync(Outbound.Api, chain, …)`；
-	/// 测试可换成受控结果（含“故意延迟到另一个请求先认领”），用来复现跨 await 的时序问题。
+	/// 取更新清单的委托。生产路径恒为 `UpdateService.FetchManifestFirstAsync(Outbound.Api, chain, …)`
+	/// （t53：双源并发 + 2.5s 短超时 + 先到先用）；测试可换成受控结果（含"故意延迟到另一个请求先认领"），
+	/// 用来复现跨 await 的时序问题。
 	/// </summary>
 	internal static Func<IReadOnlyList<string>, CancellationToken, Task<UpdateService.ManifestFetchResult>> FetchManifestInvokerForTest { get; set; } =
-		(chain, ct) => UpdateService.FetchManifestChainAsync(Outbound.Api, chain, ct);
+		(chain, ct) => UpdateService.FetchManifestFirstAsync(Outbound.Api, chain, ct);
 
 	/// <summary>
 	/// 启动替换脚本的委托。生产路径恒为 <see cref="UpdateService.ApplyUpdate"/>；
@@ -215,7 +216,7 @@ public static partial class LocalApiService
 		IReadOnlyList<string> chain = ResolveUpdateUrlChain(config.UpdateUrl);
 		if (chain.Count == 0)
 		{
-			await WriteJsonAsync(response, 200, new { enabled = false, currentVersion = LauncherService.LauncherVersion, message = "未配置更新源（config.json 的 updateUrl）" });
+			await SafeWriteJsonAsync(response, 200, new { enabled = false, currentVersion = LauncherService.LauncherVersion, message = "未配置更新源（config.json 的 updateUrl）" });
 			return;
 		}
 
@@ -223,11 +224,11 @@ public static partial class LocalApiService
 		{
 			// R03：主源失败（404 / 超时 / 坏 JSON / 字段非法）时按链降级到备用源，
 			// 并把每个源的真实结果回给界面，避免只给一句"检查失败"。
-			UpdateService.ManifestFetchResult fetch = await UpdateService.FetchManifestChainAsync(Outbound.Api, chain, CancellationToken.None);
+			UpdateService.ManifestFetchResult fetch = await FetchManifestInvokerForTest(chain, CancellationToken.None);
 			if (!fetch.Ok || fetch.Manifest == null || string.IsNullOrWhiteSpace(fetch.Manifest.Version))
 			{
 				LauncherLog.Error("[update] 检查更新失败: " + fetch.FailureSummary);
-				await WriteJsonAsync(response, 200, new
+				await SafeWriteJsonAsync(response, 200, new
 				{
 					enabled = true,
 					currentVersion = LauncherService.LauncherVersion,
@@ -240,7 +241,7 @@ public static partial class LocalApiService
 			bool available = UpdateService.IsNewerVersion(manifest.Version, LauncherService.LauncherVersion);
 			LauncherLog.Info("[update] 检查更新：current=" + LauncherService.LauncherVersion + " latest=" + manifest.Version
 				+ " available=" + available + " source=" + UpdateService.Redact(fetch.SourceUrl) + " fallback=" + fetch.UsedFallback);
-			await WriteJsonAsync(response, 200, new
+			await SafeWriteJsonAsync(response, 200, new
 			{
 				enabled = true,
 				currentVersion = LauncherService.LauncherVersion,
@@ -258,7 +259,7 @@ public static partial class LocalApiService
 		catch (Exception ex)
 		{
 			LauncherLog.Error("[update] 检查更新失败: " + ex.Message, ex);
-			await WriteJsonAsync(response, 200, new { enabled = true, currentVersion = LauncherService.LauncherVersion, error = ex.Message });
+			await SafeWriteJsonAsync(response, 200, new { enabled = true, currentVersion = LauncherService.LauncherVersion, error = ex.Message });
 		}
 	}
 
@@ -305,12 +306,12 @@ public static partial class LocalApiService
 		if (claimEpoch == -1)
 		{
 			LauncherLog.Info("[update] 已在替换中，忽略下载请求");
-			await WriteJsonAsync(response, 409, new { ok = false, state = "applying", message = "更新正在应用，已忽略重复的下载请求。" });
+			await SafeWriteJsonAsync(response, 409, new { ok = false, state = "applying", message = "更新正在应用，已忽略重复的下载请求。" });
 			return;
 		}
 		if (claimEpoch == 0)
 		{
-			await WriteJsonAsync(response, 200, new { ok = true, state = claimState });
+			await SafeWriteJsonAsync(response, 200, new { ok = true, state = claimState });
 			return;
 		}
 
@@ -321,7 +322,7 @@ public static partial class LocalApiService
 		if (chain.Count == 0)
 		{
 			FailUpdateClaim(claimEpoch, "未配置更新源（config.json 的 updateUrl）");
-			await WriteJsonAsync(response, 400, new { ok = false, state = "failed", message = "未配置更新源（config.json 的 updateUrl）" });
+			await SafeWriteJsonAsync(response, 400, new { ok = false, state = "failed", message = "未配置更新源（config.json 的 updateUrl）" });
 			return;
 		}
 
@@ -334,7 +335,7 @@ public static partial class LocalApiService
 			{
 				LauncherLog.Error("[update] 启动下载失败: " + fetch.FailureSummary);
 				FailUpdateClaim(claimEpoch, fetch.FailureSummary);
-				await WriteJsonAsync(response, 400, new
+				await SafeWriteJsonAsync(response, 400, new
 				{
 					ok = false,
 					state = "failed",
@@ -363,18 +364,18 @@ public static partial class LocalApiService
 			if (!stillMine)
 			{
 				LauncherLog.Info("[update] 取清单期间已有更新的下载认领，丢弃本次结果");
-				await WriteJsonAsync(response, 409, new { ok = false, state = "superseded", message = "已有更新的一次下载，已忽略本次结果。" });
+				await SafeWriteJsonAsync(response, 409, new { ok = false, state = "superseded", message = "已有更新的一次下载，已忽略本次结果。" });
 				return;
 			}
 			LauncherLog.Info("[update] 开始下载更新 v" + manifest.Version + " ← " + manifest.Url);
 			_ = Task.Run(() => DownloadUpdateWorkerAsync(manifest, claimEpoch));
-			await WriteJsonAsync(response, 200, new { ok = true, state = "downloading", version = manifest.Version });
+			await SafeWriteJsonAsync(response, 200, new { ok = true, state = "downloading", version = manifest.Version });
 		}
 		catch (Exception ex)
 		{
 			LauncherLog.Error("[update] 启动下载失败: " + ex.Message, ex);
 			FailUpdateClaim(claimEpoch, ex.Message);
-			await WriteJsonAsync(response, 500, new { ok = false, state = "failed", message = ex.Message });
+			await SafeWriteJsonAsync(response, 500, new { ok = false, state = "failed", message = ex.Message });
 		}
 	}
 
@@ -456,7 +457,7 @@ public static partial class LocalApiService
 		// 界面**不能**因为"脚本已启动"就显示更新完成 —— 只有脚本写出 applied 才算替换成功。
 		string updatesDir = Path.Combine(PlatformPaths.GetConfigDirectory(), "updates");
 		UpdateService.ApplyResult? applyResult = UpdateService.ReadApplyResult(UpdateService.GetApplyStatePath(updatesDir));
-		await WriteJsonAsync(response, 200, new
+		await SafeWriteJsonAsync(response, 200, new
 		{
 			state,
 			progress,
@@ -543,13 +544,13 @@ public static partial class LocalApiService
 			if (claim.Reason == "applying")
 			{
 				LauncherLog.Info("[update] 重复的 apply 请求已忽略（已在替换中）");
-				await WriteJsonAsync(response, 200, new { ok = true, state = "applying", message = "更新已经启动，重启后生效。" });
+				await SafeWriteJsonAsync(response, 200, new { ok = true, state = "applying", message = "更新已经启动，重启后生效。" });
 				return;
 			}
 			string msg = claim.Reason == "downloading"
 				? "更新正在下载，请等下载完成后再应用。"
 				: "更新包未就绪，请先下载。";
-			await WriteJsonAsync(response, 400, new { ok = false, state = claim.Reason, message = msg });
+			await SafeWriteJsonAsync(response, 400, new { ok = false, state = claim.Reason, message = msg });
 			return;
 		}
 
@@ -560,7 +561,7 @@ public static partial class LocalApiService
 		if (!File.Exists(path))
 		{
 			ReleaseApplyClaim(claim.Token, "更新包不存在，请重新下载。");
-			await WriteJsonAsync(response, 400, new { ok = false, state = "failed", message = "更新包不存在，请重新下载。" });
+			await SafeWriteJsonAsync(response, 400, new { ok = false, state = "failed", message = "更新包不存在，请重新下载。" });
 			return;
 		}
 
@@ -574,7 +575,7 @@ public static partial class LocalApiService
 			string reason = "更新包校验失败：磁盘上的文件与清单声明的 SHA256 不符（可能在下载后被截断或替换）。请删除后重新下载。";
 			LauncherLog.Error("[update] " + reason + " path=" + path);
 			ReleaseApplyClaim(claim.Token, reason);
-			await WriteJsonAsync(response, 400, new { ok = false, state = "failed", message = reason, sha256Mismatch = true });
+			await SafeWriteJsonAsync(response, 400, new { ok = false, state = "failed", message = reason, sha256Mismatch = true });
 			return;
 		}
 
@@ -584,7 +585,7 @@ public static partial class LocalApiService
 			// 测试用受控实现计数，从而在**不触碰任何用户 EXE**的前提下断言“只启动一次”。
 			ApplyUpdateInvokerForTest(path, PlatformPaths.GetScriptExtension(), version);
 			LauncherLog.Info("[update] 正在应用更新 v" + version + " → " + path);
-			await WriteJsonAsync(response, 200, new { ok = true, state = "applying", message = "更新已启动，重启后生效。" });
+			await SafeWriteJsonAsync(response, 200, new { ok = true, state = "applying", message = "更新已启动，重启后生效。" });
 			// 真实路径是 Delay(1200) 后 Environment.Exit(0)；测试用受控调度器，避免杀掉 testhost。
 			ExitSchedulerForTest(0, TimeSpan.FromMilliseconds(1200));
 		}
@@ -593,7 +594,7 @@ public static partial class LocalApiService
 			LauncherLog.Error("[update] 应用更新失败: " + ex.Message, ex);
 			// 启动失败要把认领释放掉并把状态落到 failed，否则界面会一直停在「正在替换」。
 			ReleaseApplyClaim(claim.Token, ex.Message);
-			await WriteJsonAsync(response, 500, new { ok = false, state = "failed", message = ex.Message });
+			await SafeWriteJsonAsync(response, 500, new { ok = false, state = "failed", message = ex.Message });
 		}
 	}
 }

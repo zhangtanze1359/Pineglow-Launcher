@@ -11,16 +11,20 @@ using Xunit;
 
 namespace Pineglow.Launcher.Tests;
 
-/// <summary>T-87 转储：异常退出写 crash-reports/pineglow-exit-*.json（含退出码与日志路径指引）。</summary>
+/// <summary>T-87/t53 转储：异常退出写**启动器数据目录**的 crash-dumps/pineglow-exit-*.json（含退出码与日志路径指引）。
+/// t53 #15：不再写进游戏的 crash-reports/。</summary>
 public sealed class CrashDumpServiceTests : IDisposable
 {
 	private readonly string _root = Path.Combine(Path.GetTempPath(), "pg-dump-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+	// t53 #15：转储落在「启动器数据目录」下，测试用独立 temp 目录，避免写进真实 AppData。
+	private readonly string _dataRoot = Path.Combine(Path.GetTempPath(), "pg-dump-data-" + Guid.NewGuid().ToString("N").Substring(0, 8));
 
 	public CrashDumpServiceTests() => Directory.CreateDirectory(_root);
 
 	public void Dispose()
 	{
 		try { if (Directory.Exists(_root)) Directory.Delete(_root, true); } catch { }
+		try { if (Directory.Exists(_dataRoot)) Directory.Delete(_dataRoot, true); } catch { }
 	}
 
 	[Fact]
@@ -31,11 +35,14 @@ public sealed class CrashDumpServiceTests : IDisposable
 		DateTimeOffset started = DateTimeOffset.UtcNow.AddSeconds(-30);
 		DateTimeOffset exited = DateTimeOffset.UtcNow;
 
-		string? path = CrashDumpService.TryWrite(_root, "inst-1", "测试实例", 4242, -1073741819, started, exited);
+		string? path = CrashDumpService.TryWrite(_root, "inst-1", "测试实例", 4242, -1073741819, started, exited, _dataRoot);
 
 		Assert.NotNull(path);
 		Assert.True(File.Exists(path));
-		Assert.StartsWith(Path.Combine(_root, "crash-reports"), path!, StringComparison.OrdinalIgnoreCase);
+		Assert.StartsWith(Path.Combine(_dataRoot, "crash-dumps"), path!, StringComparison.OrdinalIgnoreCase);
+		// t53 #15：游戏的 crash-reports 不得再出现启动器转储
+		Assert.False(Directory.Exists(Path.Combine(_root, "crash-reports")) &&
+			Directory.GetFiles(Path.Combine(_root, "crash-reports"), "pineglow-exit-*.json").Length > 0);
 		using JsonDocument json = JsonDocument.Parse(File.ReadAllText(path!));
 		JsonElement root = json.RootElement;
 		Assert.Equal("pineglow-abnormal-exit", root.GetProperty("kind").GetString());
@@ -53,7 +60,7 @@ public sealed class CrashDumpServiceTests : IDisposable
 	[Fact]
 	public void TryWrite_MissingLogs_StillWritesDump()
 	{
-		string? path = CrashDumpService.TryWrite(_root, "inst-2", "无日志", 1, 1, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
+		string? path = CrashDumpService.TryWrite(_root, "inst-2", "无日志", 1, 1, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, _dataRoot);
 		Assert.NotNull(path);
 		Assert.True(File.Exists(path));
 	}
