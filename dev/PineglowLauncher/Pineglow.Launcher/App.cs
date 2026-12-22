@@ -73,9 +73,11 @@ public sealed class App : Application
 		LocalApiService.LaunchFailed = reason =>
 			Dispatcher.UIThread.Post(() => focus.HandleLaunchFailed(reason));
 
-		// 真机验证用钩子（Issue #7 P0-#1）：设置 PINEGLOW_VERIFY_FOCUS_PID 时，等窗口真正打开后
-		// 再走一次「最小化 + 前置该 pid」流程，用于在没有可启动游戏实例的机器上用 notepad 之类真实窗口验证。
-		// 不设置环境变量时完全不生效，不改变正常启动路径。
+#if DEBUG
+		// 真机验证用钩子（Issue #7 P0-#1）——**只在 Debug 构建里编译**，Release 交付二进制不含这段代码。
+		// 设置 PINEGLOW_VERIFY_FOCUS_PID 时，等窗口真正打开后再走一次「最小化 + 前置该 pid」流程，
+		// 用于在没有可启动游戏实例的机器上用 notepad 之类真实窗口复现 t41 的真机验收记录。
+		// 复现方法见 docs/engineering.md「真机验收钩子（仅 Debug）」。
 		string? verifyPid = Environment.GetEnvironmentVariable("PINEGLOW_VERIFY_FOCUS_PID");
 		if (!string.IsNullOrWhiteSpace(verifyPid) && int.TryParse(verifyPid, out int pid) && pid > 0)
 		{
@@ -90,6 +92,7 @@ public sealed class App : Application
 				Dispatcher.UIThread.Post(() => focus.HandleLaunchSucceeded(pid, minimizeOnLaunch: true));
 			};
 		}
+#endif
 	}
 
 	/// <summary>

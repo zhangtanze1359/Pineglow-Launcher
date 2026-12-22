@@ -184,3 +184,58 @@ seg = path.Trim('/').Split('/')  →  ["api", "instances", "{id}", "launch", ...
 5. ~~`OutboundHttp` 还是静态的~~ —— **已由候选 ③ 第 2 步解决**：它与 config store、三个存储根一起
    作为 `HostDependencies` 进 `LocalApiHost` 的构造参数，替换入口只剩 `OverrideHostDependenciesForTest`。
    仍未解决的是**多实例**：`LocalApiService` 的静态成员被全库调用，同一进程只能有一个 host 在跑。
+
+## 三、真机验收钩子（仅 Debug）
+
+> 来源：t41 修 Issue #7 P0-#1（启动成功后最小化启动器 + 前置游戏窗口）。t44 把当时为真机验证加的钩子收进 `#if DEBUG`，
+> **Release 交付二进制里不存在这段代码**。
+
+### 它是什么
+
+`dev/PineglowLauncher/Pineglow.Launcher/App.cs` 的 `WireLaunchFocus()` 末尾有一段仅 Debug 编译的钩子：
+设置环境变量 `PINEGLOW_VERIFY_FOCUS_PID=<pid>` 时，等主窗口 `Opened` 后先 `Activate()` 自己（模拟「用户刚点启动按钮、
+启动器是前台窗口」），再走一次 `LaunchFocusCoordinator.HandleLaunchSucceeded(pid, minimizeOnLaunch: true)` ——
+即「最小化启动器 + 把该 pid 的窗口前置」。
+
+它**不是**产品功能：不设环境变量时完全不生效；正常启动路径（`LocalApiService.LaunchSucceeded` 回调）不受影响。
+
+### 为什么要收进 `#if DEBUG`
+
+这个钩子的能力是「按任意 pid 抢一次窗口焦点」。留在 Release 等于给交付二进制装了一个无闸的调试后门。
+收进 `#if DEBUG` 后，Release 里连字符串字面量都不存在（证据见文末），比「运行时双变量闸门」更彻底：
+后门代码根本不在产物里，攻击面为零，也不依赖使用者记得去设第二个变量。
+
+### 怎么复现 t41 的真机验收记录（必须用 **Debug** 构建）
+
+```powershell
+# 1) 起一个真实窗口进程代替游戏（本机无 Java/游戏目录时用 notepad，报告里必须标注「notepad 代替游戏」）
+$np = Start-Process notepad.exe -PassThru
+# 2) 用 Debug 构建启动，并设钩子变量（Release 版会忽略它）
+$env:PINEGLOW_VERIFY_FOCUS_PID = "$($np.Id)"
+Start-Process dev/PineglowLauncher/bin/Debug/net10.0/Pineglow.Launcher.exe
+# 3) 期望：启动器窗口最小化（IsIconic=true），notepad 成为前台窗口；
+#    日志 %AppData%\MCMiniLauncher\logs\launcher-*.log 出现：
+#    [focus] 验证钩子触发（PINEGLOW_VERIFY_FOCUS_PID=…）→ 启动器已最小化（启动成功）→ 已把进程 … 的窗口前置（最小化=True）
+```
+
+⚠️ **以后复现不出时先确认构建配置**：用 Release 版启动不会触发钩子（代码根本不在），这不是回归。
+Release 版要验这条能力，只能走真实启动链路（点「启动游戏」，`/api/instances/{id}/launch` 返回 ok+pid 后由宿主执行）。
+
+### Release 里确实没有它（可自己复核）
+
+```powershell
+dotnet build dev/PineglowLauncher/Pineglow.Launcher.csproj -c Release
+# .NET 字符串字面量在 #US 堆里是 UTF-16LE，必须按 UTF-16 查（按 ASCII 查会漏）
+node docs/evidence/t41-focus/scan-hook.cjs dev/PineglowLauncher/bin/Release/net10.0/Pineglow.Launcher.dll PINEGLOW_VERIFY_FOCUS_PID
+```
+
+判据：Release 输出 `occurrences=0`；Debug 输出 `occurrences>0`。t44 实测：**Debug 2 次、Release 0 次**，
+同时对照组（`松光启动器` / `LocalApi`）在 Release 里都能查到 4 / 14 次 —— 说明扫描方法本身有效，不是空转。
+扫描脚本已随证据一起入库：`docs/evidence/t41-focus/scan-hook.cjs`（`docs/evidence/` 若被忽略，脚本内容见该目录说明）。
+
+### 相关单测
+
+`dev/PineglowLauncher.Tests/LaunchFocusTests.cs` 6 条只覆盖 `LaunchFocusCoordinator` 的纯决策
+（成功 / 启动失败 / 配置关闭 / 前置失败降级 / pid 无效 / 默认值护栏），不依赖也不测试这个 Debug 钩子 ——
+所以钩子被 `#if DEBUG` 排除后，这些保护照旧有效。
+
