@@ -2,6 +2,8 @@
 
 **把 Minecraft 的版本、实例和资源，放在一个顺手的地方。**
 
+**当前版本：v1.6.0** · 默认直接进入 v2 界面，`PINEGLOW_UI` 环境变量不再需要；旧版四层 CSS 与 v1 入口已退役。
+
 松光启动器是一款开源 Minecraft 启动器，面向希望方便地安装游戏、管理多个实例和整理内容的玩家。无论是启动原版、配置模组环境，还是为不同玩法保留独立的游戏目录，都可以从这里开始。
 
 [下载与版本](https://github.com/zhangtanze1359/Pineglow-Launcher/releases) · [反馈问题](https://github.com/zhangtanze1359/Pineglow-Launcher/issues) · [许可证](./LICENSE)

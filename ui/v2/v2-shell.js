@@ -169,7 +169,7 @@
 	];
 
 	const STATE = {
-		version: '2.0.0-phase0',
+		version: '',
 		config: {},
 		instances: [],
 		accounts: [],
@@ -371,7 +371,7 @@
 	async function loadInitialState() {
 		try {
 			const data = await window.SG.api.getState();
-			STATE.version = data.version || '2.0.0';
+			STATE.version = data.version || '';
 			STATE.config = data.config || {};
 			STATE.instances = Array.isArray(data.instances) ? data.instances : [];
 			STATE.accounts = Array.isArray(data.accounts) ? data.accounts : [];
@@ -391,7 +391,9 @@
 		}
 
 		const verEl = $('#v2BrandVer');
-		if (verEl) verEl.textContent = 'v' + String(STATE.version).replace(/^v/, '');
+		if (verEl) {
+			verEl.textContent = STATE.version ? 'v' + String(STATE.version).replace(/^v/, '') : '—';
+		}
 		renderAccount();
 		await selectInstance(STATE.selectedInstanceId, { keepView: false });
 	}
