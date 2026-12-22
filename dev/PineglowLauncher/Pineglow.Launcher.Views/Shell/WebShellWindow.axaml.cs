@@ -13,8 +13,10 @@ using Pineglow.Launcher.Services;
 
 namespace Pineglow.Launcher.Views.Shell;
 
-public sealed partial class WebShellWindow : Window
+public sealed partial class WebShellWindow : Window, ILauncherWindowTarget
 {
+	/// <summary>标题里附带的启动提示（最小化后用户仍能在任务栏看到，属于「不静默」的兜底）。</summary>
+	private string _launchNotice = string.Empty;
 	[DllImport("user32.dll")]
 	private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
 
@@ -114,6 +116,29 @@ public sealed partial class WebShellWindow : Window
 			RestoreWindowProc();
 		};
 	}
+
+	/// <summary>
+	/// Issue #7 P0-#1：启动成功后最小化启动器，让出前台给游戏窗口。
+	/// 必须由宿主（<c>LaunchFocusCoordinator</c>）在 UI 线程调用，不能在后台线程直接改窗口状态。
+	/// </summary>
+	public void MinimizeLauncher()
+	{
+		WindowState = WindowState.Minimized;
+		LauncherLog.Info("[focus] 启动器已最小化（启动成功）");
+	}
+
+	/// <summary>
+	/// 启动结果提示：成功/失败都写日志并挂到标题上（最小化后任务栏仍可见），
+	/// 避免「最小化了但游戏没前置」这种静默失败。
+	/// </summary>
+	public void SetLaunchNotice(string notice)
+	{
+		_launchNotice = notice ?? string.Empty;
+		LauncherLog.Info("[focus] 提示：" + _launchNotice);
+		Title = _launchNotice.Length == 0 ? LauncherTitle : LauncherTitle + " · " + _launchNotice;
+	}
+
+	private const string LauncherTitle = "松光启动器";
 
 	private void SubscribeSystemTheme()
 	{

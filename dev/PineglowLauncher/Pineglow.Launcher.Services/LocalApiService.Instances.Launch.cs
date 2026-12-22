@@ -23,7 +23,55 @@ namespace Pineglow.Launcher.Services;
 /// </summary>
 public static partial class LocalApiService
 {
+	/// <summary>
+	/// 启动成功通知：(游戏进程号, 配置里的 minimizeOnLaunch)。
+	/// 宿主（App.cs）订阅后走 LaunchFocusCoordinator：最小化启动器 + 按 pid 前置游戏窗口。
+	/// 只有 <c>Process.Start</c> 成功并写出 200 响应后才会触发，失败路径不会最小化。
+	/// </summary>
+	public static Action<int, bool>? LaunchSucceeded { get; set; }
+
+	/// <summary>启动失败通知（原因）：宿主只记录/提示，不最小化、不前置。</summary>
+	public static Action<string>? LaunchFailed { get; set; }
+
+	private static void NotifyLaunchSucceeded(int processId, bool minimizeOnLaunch)
+	{
+		try
+		{
+			LaunchSucceeded?.Invoke(processId, minimizeOnLaunch);
+		}
+		catch (Exception ex)
+		{
+			// 宿主回调出错不能反过来把启动结果打成失败。
+			LauncherLog.Warn("[focus] 启动成功回调抛错：" + ex.Message);
+		}
+	}
+
+	private static void NotifyLaunchFailed(string reason)
+	{
+		try
+		{
+			LaunchFailed?.Invoke(reason);
+		}
+		catch (Exception ex)
+		{
+			LauncherLog.Warn("[focus] 启动失败回调抛错：" + ex.Message);
+		}
+	}
+
 	private static async Task HandleLaunchAsync(HttpListenerRequest request, HttpListenerResponse response, string instanceId)
+	{
+		try
+		{
+			await LaunchCoreAsync(request, response, instanceId);
+		}
+		catch (Exception ex) when (ex is not OperationCanceledException)
+		{
+			NotifyLaunchFailed(ex.Message);
+			throw;
+		}
+	}
+
+	private static async Task LaunchCoreAsync(HttpListenerRequest request, HttpListenerResponse response, string instanceId)
 	{
 		// 「继续上次」直连失败时，界面会用 skipServer=true 再启动一次（只启动游戏，不进服）。
 		// 这是一个显式请求字段，不在服务端猜“上次服务器”。
@@ -190,6 +238,9 @@ public static partial class LocalApiService
 		// T-100：退出快照读取/转储/备份/自动关窗逻辑移到 LaunchExit.cs，避免域文件超 600 行。
 		_ = Task.Run(() => HandleGameProcessExitAsync(process, instanceId, gameDir, instance?.Name ?? instanceId, launchedPid, playStartedAt, autoCloseOnExit));
 		await WriteJsonAsync(response, 200, new { ok = true, pid = launchedPid, minimizeOnLaunch, exitEventBase = launchExitBase });
+		// Issue #7 P0-#1：启动成功之后才通知宿主做「最小化启动器 + 前置游戏窗口」。
+		// minimizeOnLaunch 一并传出去，宿主按配置决定是否最小化（配置关闭时仍会前置）。
+		NotifyLaunchSucceeded(launchedPid, minimizeOnLaunch);
 	}
 
 	/// <summary>

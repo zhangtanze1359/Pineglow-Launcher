@@ -134,8 +134,8 @@ public sealed class AppConfig
 	[JsonIgnore]
 	public string ProxyPassword { get; set; } = string.Empty;
 
-	/// <summary>游戏启动后自动最小化启动器</summary>
-	public bool MinimizeOnLaunch { get; set; }
+	/// <summary>游戏启动后自动最小化启动器（Issue #7 P0-#1：默认 true，避免启动器挡住游戏窗口；用户可关闭）</summary>
+	public bool MinimizeOnLaunch { get; set; } = true;
 
 	/// <summary>游戏退出后自动关闭启动器</summary>
 	public bool AutoCloseOnExit { get; set; }
