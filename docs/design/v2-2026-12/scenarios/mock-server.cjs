@@ -23,6 +23,10 @@ const instances = [
 	{ id: 'a4', name: '原版 1.21.1', loaderType: 'Vanilla', minecraftVersion: '1.21.1', modsCount: 0, savesCount: 2, maxMemoryMb: 4096, useAutoMemory: true, windowWidth: 1280, windowHeight: 720, serverAddress: '', serverPort: 25565, customJvmArgs: '', customGameArgs: '', javaPath: '' },
 ];
 
+// 运行态（t4 F1）：/api/game-status 的 runningCount 与 launch/stop 真实联动，
+ // lastLaunchTime 作为后端真值供界面计算时长（内存后端不提供 → 界面显示「未取到」）。
+let runningInstanceId = null;
+
 const modsByInstance = {
 	a1: [
 		{ fileName: 'sodium-0.6.8.jar', displayName: 'Sodium', version: '0.6.8', loaderHint: 'Fabric', isEnabled: true, sizeText: '1.4 MB', summary: '现代 OpenGL 渲染优化。', onlineSource: 'Modrinth', hasUpdate: true, latestVersion: '0.6.13' },
@@ -105,7 +109,7 @@ function instanceById(id) {
 }
 
 function instanceSummary(inst, selectedId) {
-	return Object.assign({}, inst, { lastLaunchTime: 0, gameDirectory: 'D:/games/.minecraft', selected: inst.id === selectedId });
+	return Object.assign({}, inst, { lastLaunchTime: inst.lastLaunchTime || 0, gameDirectory: 'D:/games/.minecraft', selected: inst.id === selectedId });
 }
 
 function serveStatic(req, res, urlPath) {
@@ -149,6 +153,48 @@ const server = http.createServer(async (req, res) => {
 			systemTheme: { variant: 'dark', accent: '#0078D4', source: 'windows-registry' },
 		});
 	}
+	let routeMatch = null;
+	if (p === '/api/game-status' && req.method === 'GET') {
+		return json(res, 200, {
+			runningCount: runningInstanceId ? 1 : 0,
+			lastGameExit: null,
+			lastAutoBackup: null,
+			exits: [],
+			lastEventId: 0,
+			autoBackupPending: false,
+		});
+	}
+	routeMatch = /^\/api\/instances\/([^/]+)\/launch$/.exec(p);
+	if (routeMatch && req.method === 'POST') {
+		const inst = instanceById(routeMatch[1]);
+		if (!inst) return json(res, 404, { ok: false, error: '实例不存在' });
+		// a3 故意返回失败：供 smoke 断言「启动失败不进入运行态」。
+		if (inst.id === 'a3') return json(res, 500, { ok: false, error: '启动失败（mock 故障注入）' });
+		runningInstanceId = inst.id;
+		inst.lastLaunchTime = Date.now();
+		return json(res, 200, { ok: true, pid: 4242, exitEventBase: 0 });
+	}
+	routeMatch = /^\/api\/instances\/([^/]+)\/stop$/.exec(p);
+	if (routeMatch && req.method === 'POST') {
+		runningInstanceId = null;
+		return json(res, 200, { ok: true, method: 'graceful', pid: 4242 });
+	}
+	routeMatch = /^\/api\/instances\/([^/]+)\/prelaunch-check$/.exec(p);
+	if (routeMatch && req.method === 'GET') {
+		return json(res, 200, { ok: true, issues: [], errors: [], warnings: [], javaInstallMajor: 21, maxMemoryMb: 4096 });
+	}
+	routeMatch = /^\/api\/instances\/([^/]+)\/repair$/.exec(p);
+	if (routeMatch && req.method === 'POST') return json(res, 200, { ok: true, versionId: '1.21.1' });
+	routeMatch = /^\/api\/instances\/([^/]+)\/duplicate$/.exec(p);
+	if (routeMatch && req.method === 'POST') return json(res, 200, { ok: true, instance: instanceSummary(instanceById(routeMatch[1]), 'a1') });
+	routeMatch = /^\/api\/instances\/([^/]+)\/delete$/.exec(p);
+	if (routeMatch && req.method === 'POST') return json(res, 200, { ok: true });
+	routeMatch = /^\/api\/instances\/([^/]+)\/export-script$/.exec(p);
+	if (routeMatch && req.method === 'GET') {
+		res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Disposition': 'attachment; filename="launch.bat"' });
+		res.end('@echo off\r\n');
+		return;
+	}
 	if (p === '/api/worlds' && req.method === 'GET') return json(res, 200, { worlds });
 	if (p === '/api/servers' && req.method === 'GET') return json(res, 200, { servers });
 
@@ -158,7 +204,7 @@ const server = http.createServer(async (req, res) => {
 	m = /^\/api\/instances\/([^/]+)\/mods\/updates$/.exec(p);
 	if (m && req.method === 'GET') {
 		return json(res, 200, {
-			ok: true, instanceId: m[1], minecraftVersion: '1.21.1', loader: 'Fabric', checkedCount: 4,
+			ok: true, instanceId: m[1], minecraftVersion: '1.21.1', loader: 'Fabric', checkedCount: 5,
 			skipped: {
 				noMetadata: 0, upToDate: 2, noDownload: 0, queryFailed: 1, noCompatibleVersion: 0,
 				items: [

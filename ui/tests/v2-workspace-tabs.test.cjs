@@ -26,6 +26,7 @@ const core = require(path.join(V2, 'v2-workspace-core.js'));
 const shell = read('ui/v2/v2-shell.js');
 const html = read('ui/v2.html');
 const tokensCss = read('ui/v2/v2-tokens.css');
+const tabsCommon = read('ui/v2/v2-tabs-common.js');
 const cssList = CSS_FILES.map(f => ({ file: f, text: read('ui/v2/' + f) }));
 const allCss = cssList.map(x => x.text).join('\n');
 
@@ -87,10 +88,11 @@ const MOCK_SHADOW_INSET_LIGHT = 'inset 1px 1px 2px rgba(15, 23, 42, 0.07)';
 
 test('P1-1: 实例工作台 7 个页签都有独立的渲染分支与 data-v2-tab 标识', () => {
 	for (const tab of ['mods', 'saves', 'servers', 'packs', 'screenshots', 'logs', 'isettings']) {
-		assert.ok(shell.includes(`id: '${tab}'`) || shell.includes(`id: '${tab}'`), `缺少页签定义：${tab}`);
+		assert.ok(shell.includes(`id: '${tab}'`), `缺少页签定义：${tab}`);
 		assert.ok(shell.includes(`STATE.activeTab === '${tab}'`), `renderTabBody 缺少 ${tab} 的分发分支`);
 	}
 	assert.match(shell, /data-v2-tab="\$\{t\.id\}"/, '页签按钮必须带 data-v2-tab');
+	assert.match(shell, /<button class="v2-tab" type="button" role="tab" data-v2-tab="\$\{t\.id\}"/, '页签按钮必须是 role=tab 的原生按钮');
 	assert.match(shell, /renderServersTab\(container/, '缺少服务器页签渲染');
 	assert.match(shell, /renderPacksTab\(container/, '缺少光影与资源包页签渲染');
 	assert.match(shell, /renderScreenshotsTab\(container/, '缺少截图页签渲染');
@@ -205,7 +207,7 @@ test('P2-4: 三态判定与日志错误行、更新结果逐行', () => {
 	assert.equal(core.isErrorLogLine('ok line'), false);
 	assert.equal(core.firstErrorLine('no errors here'), '');
 	const result = {
-		checkedCount: 6,
+		checkedCount: 5,
 		candidates: [{ fileName: 'sodium.jar', installedVersionNumber: '0.6.8', latestVersionNumber: '0.6.13' }],
 		skipped: { upToDate: 2, queryFailed: 1, noCompatibleVersion: 1, items: [
 			{ fileName: 'modmenu.jar', status: 'queryFailed', detail: 'timeout' },
@@ -218,7 +220,7 @@ test('P2-4: 三态判定与日志错误行、更新结果逐行', () => {
 	assert.equal(lines[1].kind, 'failed');
 	assert.ok(lines[1].text.includes('查询失败'));
 	const summary = core.modUpdateSummary(result);
-	assert.deepEqual([summary.candidates, summary.checked, summary.upToDate, summary.queryFailed, summary.noCompatible], [1, 6, 2, 1, 1]);
+	assert.deepEqual([summary.candidates, summary.checked, summary.upToDate, summary.queryFailed, summary.noCompatible], [1, 5, 2, 1, 1]);
 	assert.match(shell, /逐项向 Modrinth \/ CurseForge 查询兼容版本/, '检查更新加载态必须说明真实来源');
 });
 
@@ -390,12 +392,15 @@ test('TR-7: 10 类控件四态齐备、位移回正、滚动容器内嵌焦点�
 		assert.ok(rule, `${selector} 缺少 :focus-visible 内嵌焦点环`);
 		assert.match(rule.body, /outline-offset:\s*-2px/, `${selector} 焦点环必须 outline-offset:-2px 防裁切`);
 	}
-	// 位移集合收敛
+	// 位移集合收敛：交互态只允许 07 §5.1 的位移集合；translateX(13px)/rotate(90deg)/
+	// translateY(6px)/translateY(0) 仅属于 base 或入场态（开关滑块位置、拆分箭头旋转、toast 入场），
+	// 不构成新的 hover/active 位移。
 	for (const rule of allRules) {
 		const transform = /(?<!-)\btransform\s*:\s*([^;]+);/g;
 		let m;
 		while ((m = transform.exec(rule.body))) {
-			const value = m[1].trim();
+			// 允许降级媒体查询里的 `!important`：去掉修饰词后仍按同一白名单判定。
+			const value = m[1].trim().replace(/\s*!important$/i, '');
 			if (value === 'none' || value === 'translateX(13px)' || value === 'rotate(90deg)' || value === 'translateY(6px)' || value === 'translateY(0)') continue;
 			assert.ok(/^translateY\(0\) scale\(0\.985\)$|^scale\(0\.985\)$|^translateY\(-1px\)$|^translateY\(0\)$/.test(value), `${rule.selector} 使用了白名单外的位移：${value}`);
 		}
@@ -417,9 +422,9 @@ test('TR-8: 三态骨架完整、零裸 hex、CSS 体积 ≤ 60KB', () => {
 	const desc = allRules.find(r => r.selector.includes('.v2-state-desc'));
 	assert.match(desc.body, /font-size:\s*var\(--v2-text-sm\);/, '三态描述必须 12px');
 	assert.doesNotMatch(desc.body, /font-weight:\s*600;/, '三态描述不得 600');
-	assert.ok(/class="v2-state is-loading[^"]*" role="status" aria-busy="true"/.test(shell), '加载态必须 aria-busy=true + role=status');
-	assert.ok(/class="v2-state is-error[^"]*" role="alert"/.test(shell), '错误态必须 role=alert');
-	assert.ok(shell.includes('v2-state-progress'), '加载态必须使用确定性进度条（零 infinite 动画）');
+	assert.ok(/class="v2-state is-loading[^"]*" role="status" aria-busy="true"/.test(tabsCommon), '加载态必须 aria-busy=true + role=status');
+	assert.ok(/class="v2-state is-error[^"]*" role="alert"/.test(tabsCommon), '错误态必须 role=alert');
+	assert.ok(tabsCommon.includes('v2-state-progress'), '加载态必须使用确定性进度条（零 infinite 动画）');
 	// :root 外零裸 hex
 	for (const { file, text } of cssList) {
 		const src = stripComments(text);
@@ -491,4 +496,118 @@ test('P4-3: 键盘可达（每页签 Tab 序列、↑↓/Space/Enter、Esc 关�
 	assert.match(allCss, /\.v2-state-icon[\s\S]*?background: var\(--v2-surface-2\)/, '三态图标槽必须可见');
 	assert.ok(allCss.includes('outline: 2px solid var(--v2-focus-ring);'), '焦点环必须在深/浅两套底色上可见');
 	assert.match(html, /v2-workspace-core\.js[\s\S]*v2-shell\.js/, '纯函数层必须先于 shell 加载');
+});
+
+/* ============================ 5. t4 review 修复回归 ============================ */
+
+test('R1: 启动/停止走真实 launchInstance/stopInstance，运行态由 getGameStatus 轮询且不伪造内存/时长', () => {
+	assert.match(shell, /window\.SG\.api\.launchInstance\(inst\.id\)/, '启动必须调用 launchInstance');
+	assert.match(shell, /window\.SG\.api\.stopInstance\(inst\.id\)/, '结束必须调用 stopInstance');
+	assert.match(shell, /getGameStatus\(\)/, '运行态必须由 getGameStatus 轮询驱动');
+	assert.match(shell, /runningPollTimer = setInterval\(pollRunningStatus/, '必须建立 getGameStatus 轮询定时器');
+	assert.match(shell, /const RUNNING_UNKNOWN = '未取到';/, '后端缺失值必须显示「未取到」');
+	assert.doesNotMatch(shell, /SG\.api\.launch\(/, '不得再调用不存在的 SG.api.launch');
+	assert.doesNotMatch(shell, /SG\.api\.stopGame/, '不得再调用不存在的 SG.api.stopGame');
+	assert.doesNotMatch(shell, /memMb: STATE\.config\.maxMemoryMb/, '不得把配置内存冒充运行内存');
+	assert.doesNotMatch(shell, /startedAt: Date\.now\(\)/, '不得用本地时钟冒充后端启动时刻');
+	// 失败不进入运行态：赋值 STATE.running 只在 launch ok 之后（同一函数内顺序断言）
+	const fn = shell.slice(shell.indexOf('async function toggleLaunch'), shell.indexOf('/* ================= 页签动作'));
+	assert.ok(fn.indexOf('await window.SG.api.launchInstance') >= 0, '必须先 await 真实启动');
+	assert.ok(fn.indexOf('STATE.running = {') > fn.indexOf('await window.SG.api.launchInstance'), '只有 launch 成功后才允许进入运行态');
+	assert.ok(fn.indexOf("toast('启动失败：'") >= 0 && fn.indexOf("STATE.running = {") > fn.indexOf("toast('启动失败：'"), '启动失败分支必须在运行态赋值之前返回');
+});
+
+test('R2: 目录/菜单/Inspector 全部 await 真实 API，未实现项明确禁用且无假成功文案', () => {
+	for (const fake of ['预检通过：Java 21 与游戏文件完整', '已复制当前实例配置', '准备导出 .mrpack', '可在日志与诊断中开启二分排查', '危险操作需应用内二次确认', '已触发「删除', '已更新 ${mod.displayName} 至']) {
+		assert.equal(shell.includes(fake), false, `仍有假成功文案：${fake}`);
+	}
+	assert.match(shell, /async function openInstanceDirectoryAction/, '实例目录必须复用统一动作（含 ok 检查）');
+	assert.match(shell, /async function backupSaveAction/, '存档备份点击与键盘必须复用统一动作');
+	assert.match(shell, /async function openSaveDirectoryAction/, '存档目录必须复用统一动作');
+	assert.match(shell, /window\.SG\.api\.prelaunchCheck\(inst\.id\)/, '预检必须调用真实接口');
+	assert.match(shell, /window\.SG\.api\.duplicateInstance\(inst\.id/, '复制实例必须调用真实接口');
+	assert.match(shell, /window\.SG\.api\.deleteInstance\(inst\.id\)/, '删除实例必须调用真实接口');
+	assert.match(shell, /runPrelaunchCheck\(inst\)/, '菜单必须绑定真实预检');
+	assert.match(shell, /loadModUpdates\(currentInstance\(\)\)/, '命令面板检查更新必须调用 loadModUpdates');
+	assert.match(shell, /disabled: true/, '未实现的二分排查菜单项必须显式禁用');
+	assert.match(shell, /data-pack-toggle|role="switch"/, '开关保持可断言');
+	assert.doesNotMatch(shell, /pack\.displayName = core\.packDisplayName\(pack\.fileName/, '切换后不得把展示名退化为文件名');
+	assert.match(shell, /packDisplayName/, 'packDisplayName 仅作无元数据兜底');
+});
+
+test('R3: 日志读取失败渲染 .v2-state.is-error（role=alert + 原因 + 重试）', () => {
+	assert.match(shell, /logTailError: null/, 'STATE 必须有 logTailError');
+	assert.match(shell, /STATE\.logTailError = '无法读取 latest\.log：'/, '读取失败必须记录原因');
+	assert.match(shell, /error: STATE\.logTailError/, '错误态必须使用该原因');
+	assert.match(shell, /retryAction: 'retry-logs'/, '错误态必须提供重试动作');
+	assert.match(shell, /if \(action === 'retry-logs'\)/, '重试动作必须有处理器');
+	assert.match(shell, /id="v2BtnOpenLogsDir"/, '打开日志目录必须保留');
+	// stateBlock 的 role=alert 由公共模板保证
+	const common = read('ui/v2/v2-tabs-common.js');
+	assert.match(common, /class="v2-state is-error[^"]*" role="alert"/, '错误态必须是 role=alert');
+});
+
+test('R4: 窄窗分段筛选器不折行，搜索框按 180px 基宽换行', () => {
+	const segButton = ruleFor('.v2-seg button');
+	assert.ok(segButton, '缺少 .v2-seg button 规则');
+	assert.match(segButton.body, /white-space:\s*nowrap;/);
+	assert.match(segButton.body, /flex-shrink:\s*0;/);
+	const media = allCss.slice(allCss.indexOf('/* 窄窗口：服务器/包/更新行让出列宽'));
+	assert.match(media, /\.v2-search\s*{[^}]*flex:\s*1 1 180px;/s, '窄窗搜索框必须 flex 1 1 180px');
+	assert.match(media, /\.v2-search\s*{[^}]*min-width:\s*120px;/s, '窄窗搜索框必须 min-width:120px');
+	assert.match(media, /\.v2-toolbar-left\s*{[^}]*flex-wrap:\s*wrap;/s, '窄窗工具条必须允许换行');
+	const scenario = JSON.parse(read('docs/design/v2-2026-12/scenarios/phase1.json'));
+	const steps = scenario.scenarios.flatMap(s => s.steps || []);
+	assert.ok(steps.some(st => typeof st.eval === 'string' && st.eval.includes('scrollHeight <= b.clientHeight')), 'ui-smoke 必须断言 .v2-seg button 无纵向裁切');
+});
+
+test('R5: 浅色导航选中态复用 sidebar-active token + 1px 发丝边框', () => {
+	const base = ruleFor('.v2-nav-item');
+	assert.ok(base, '缺少 .v2-nav-item 规则');
+	assert.match(base.body, /border:\s*1px solid transparent;/, '导航项必须预留 1px 边框避免选中态跳动');
+	const active = ruleFor('.v2-nav-item.is-active');
+	assert.ok(active, '缺少 .v2-nav-item.is-active 规则');
+	assert.match(active.body, /background:\s*var\(--v2-sidebar-active-bg\);/);
+	assert.match(active.body, /border-color:\s*var\(--v2-sidebar-active-border\);/);
+	assert.match(tokensCss, /--v2-sidebar-active-bg: #FFFFFF;/, '浅色选中背景必须是 canvas (#FFFFFF)');
+	assert.match(tokensCss, /--v2-sidebar-active-border: rgba\(15, 23, 42, 0\.06\);/, '浅色选中边框必须是 subtle 发丝边');
+});
+
+test('R6: packs 分组按 kind 独立错误态，空态只在成功且 0 项时出现', () => {
+	assert.match(shell, /packsError: { shader: null, resource: null }/, 'STATE 必须按 kind 记录错误');
+	assert.match(shell, /shader: shader\.status === 'rejected'/, '光影失败必须单独记录');
+	assert.match(shell, /resource: resource\.status === 'rejected'/, '资源包失败必须单独记录');
+	assert.match(shell, /renderPackGroup\('shader', '光影包', 'layers', shader, 0, errors\.shader\)/, '分组必须接收各自错误');
+	assert.match(shell, /const body = error \? errorBlock : \(packs\.length \? rowsBlock : emptyBlock\);/, '错误优先于空态');
+	assert.match(shell, /retryAction,/, '分组错误态必须给重试动作');
+	assert.doesNotMatch(shell, /v2-inline-alert/, '不再用顶部提示条替代分组错误态');
+});
+
+test('R8: 4 个列表共用 renderListRow，拆分计划与脚本顺序落地', () => {
+	const common = read('ui/v2/v2-tabs-common.js');
+	assert.match(common, /function renderListRow/, '公共模板必须存在');
+	assert.match(common, /function stateBlock/, '三态骨架必须收进公共模块');
+	assert.ok((shell.match(/renderListRow\(/g) || []).length >= 4, '4 个列表（模组/存档/服务器/包）必须共用 renderListRow');
+	assert.match(html, /v2-tabs-common\.js[\s\S]*v2-shell\.js/, '公共模块必须先于 shell 加载');
+	assert.ok(fs.existsSync(path.join(ROOT, 'docs/design/v2-2026-12/09-shell-split-plan.md')), '必须落拆分计划文档');
+	// 公共模块自身也要守住 400 行预算
+	const commonLines = common.split('\n').length;
+	assert.ok(commonLines <= 400, `v2-tabs-common.js 必须 ≤400 行，实际 ${commonLines}`);
+});
+
+test('R10/R11/R12: 降级动效禁位移、Inspector 描述行高 1.45、Phase 1 间距回到 8px 刻度', () => {
+	const reduced = tokensCss.slice(tokensCss.indexOf('@media (prefers-reduced-motion: reduce)'));
+	assert.match(reduced, /transform:\s*none !important;/, 'reduced-motion 必须禁交互位移');
+	const desc = ruleFor('.v2-insp-desc');
+	assert.match(desc.body, /line-height:\s*1\.45;/, 'Inspector 描述行高必须 1.45');
+	assert.equal(allCss.includes('padding: 12px 0 18px;'), false, '刻度外 padding 12px 0 18px 必须收口');
+	assert.equal(allCss.includes('padding: 14px 20px 20px;'), false, '刻度外 padding 14px 20px 20px 必须收口');
+	assert.equal(allCss.includes('margin: 10px 20px 0;'), false, '刻度外 margin 10px 20px 0 必须收口');
+	assert.equal(allCss.includes('padding: 10px 12px;'), false, '刻度外 padding 10px 12px 必须收口');
+});
+
+test('R13: 空态统一走 stateBlock（不再散落 .v2-empty 骨架）', () => {
+	const emptyUses = (shell.match(/class="v2-empty"/g) || []).length;
+	assert.equal(emptyUses, 0, 'shell 内不得再有裸 .v2-empty 容器');
+	assert.ok((shell.match(/stateBlock\(\{/g) || []).length >= 8, '空态/错误态必须统一走 stateBlock');
 });

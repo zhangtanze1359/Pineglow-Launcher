@@ -23,6 +23,10 @@
 	// 纯函数层：启停命名、加入服务器补丁、设置校验、三态判定、日志错误行、更新结果行。
 	// 规则不在页签渲染里各写一遍，统一由 v2-workspace-core.js 提供（测试直接 require 它）。
 	const core = window.PGV2WorkspaceCore || null;
+	const tabsUi = window.PGV2TabsCommon || null;
+	if (tabsUi) tabsUi.configure({ esc, icoLg, core });
+	const stateBlock = input => tabsUi.stateBlock(input);
+	const renderListRow = opts => tabsUi.renderListRow(opts);
 
 	function errText(err, fallback) {
 		const msg = err && (err.message || err.error) ? String(err.message || err.error) : '';
@@ -173,6 +177,8 @@
 		modFilter: 'all', // all | enabled | disabled
 		selectedModFile: null,
 		inspectorOpen: true,
+		modDeleteArm: null,        // 两段式删除：第一次点击只武装，第二次才真删
+		instanceDeleteArm: null,   // 实例菜单同上
 		modUpdates: null,          // null | { ...getModUpdates 结果 } | { error }
 		modUpdatesLoading: false,
 		saves: [],
@@ -182,13 +188,14 @@
 		serverSearch: '',
 		packs: { shader: [], resource: [] },
 		packsLoading: false,
-		packsError: null,
+		packsError: { shader: null, resource: null },
 		screenshots: [],
 		screenshotsDirectory: '',
 		screenshotsLoading: false,
 		screenshotsError: null,
 		shotPreview: null,         // 预览中的截图文件名
 		logTail: '',
+		logTailError: null,
 		isettingsDraft: null,
 		isettingsErrors: {},
 		isettingsSaving: false,
@@ -206,6 +213,7 @@
 	};
 
 	let tickTimer = null;
+	let runningPollTimer = null;
 	let toastTimer = null;
 
 	function toast(msg) {
@@ -436,7 +444,7 @@
 	async function loadInstancePacks(inst) {
 		if (!inst) { STATE.packs = { shader: [], resource: [] }; return; }
 		STATE.packsLoading = true;
-		STATE.packsError = null;
+		STATE.packsError = { shader: null, resource: null };
 		const mapPack = raw => ({
 			fileName: String((raw && raw.fileName) || ''),
 			displayName: core.packDisplayName(raw && raw.fileName, raw && raw.displayName),
@@ -451,10 +459,11 @@
 			shader: shader.status === 'fulfilled' && Array.isArray(shader.value) ? shader.value.map(mapPack) : [],
 			resource: resource.status === 'fulfilled' && Array.isArray(resource.value) ? resource.value.map(mapPack) : [],
 		};
-		const failed = [];
-		if (shader.status === 'rejected') failed.push('光影包：' + errText(shader.reason));
-		if (resource.status === 'rejected') failed.push('资源包：' + errText(resource.reason));
-		STATE.packsError = failed.length ? failed.join('；') : null;
+		// 两个分组各自记录失败：一个目录读不到，不能连累另一个分组的空态/错误态判断。
+		STATE.packsError = {
+			shader: shader.status === 'rejected' ? errText(shader.reason, '无法读取光影目录') : null,
+			resource: resource.status === 'rejected' ? errText(resource.reason, '无法读取资源包目录') : null,
+		};
 		STATE.packsLoading = false;
 	}
 
@@ -520,7 +529,8 @@
 	async function ensureTabData(tab, inst) {
 		if (!inst) return;
 		if (tab === 'servers' && !STATE.serversLoading && !STATE.serversError && !STATE.servers.length) await loadInstanceServers();
-		if (tab === 'packs' && !STATE.packsLoading && !STATE.packsError && !STATE.packs.shader.length && !STATE.packs.resource.length) await loadInstancePacks(inst);
+		if (tab === 'packs' && !STATE.packsLoading && !STATE.packsError.shader && !STATE.packsError.resource
+			&& !STATE.packs.shader.length && !STATE.packs.resource.length) await loadInstancePacks(inst);
 		if (tab === 'screenshots' && !STATE.screenshotsLoading && !STATE.screenshotsError && !STATE.screenshots.length) await loadInstanceScreenshots(inst);
 		if (tab === 'logs') await loadLogTail();
 		if (tab === 'saves' && !STATE.saves.length) await loadInstanceSaves(inst);
@@ -546,6 +556,7 @@
 	}
 
 	async function loadLogTail() {
+		STATE.logTailError = null;
 		try {
 			const res = await window.SG.api.getLogTail({ lines: 40 });
 			if (res && Array.isArray(res.entries)) {
@@ -558,8 +569,10 @@
 				// 没有真实日志就保持空态；不许用示例日志冒充运行输出。
 				STATE.logTail = '';
 			}
-		} catch (_) {
+		} catch (err) {
+			// 读取失败与「确实没有日志」必须分开：失败保留错误事实，界面给 role=alert + 重试。
 			STATE.logTail = '';
+			STATE.logTailError = '无法读取 latest.log：' + errText(err, '本地服务没有返回日志内容');
 		}
 	}
 
@@ -576,7 +589,7 @@
 			STATE.servers = [];
 			STATE.serversError = null;
 			STATE.packs = { shader: [], resource: [] };
-			STATE.packsError = null;
+			STATE.packsError = { shader: null, resource: null };
 			STATE.screenshots = [];
 			STATE.screenshotsDirectory = '';
 			STATE.screenshotsError = null;
@@ -641,7 +654,7 @@
 		$('#v2InstCount').textContent = String(STATE.instances.length);
 		const container = $('#v2InstList');
 		if (!list.length) {
-			container.innerHTML = `<div class="v2-empty" style="padding:20px 10px"><p class="v2-empty-desc">没有匹配的实例</p></div>`;
+			container.innerHTML = stateBlock({ compact: true, count: 0, emptyIcon: 'box', emptyTitle: '没有匹配的实例', emptyDesc: '调整搜索关键词或加载器筛选。' });
 			return;
 		}
 		container.innerHTML = list.map(inst => {
@@ -699,12 +712,12 @@
 	function renderInstanceWorkspace(stage) {
 		const inst = currentInstance();
 		if (!inst) {
-			stage.innerHTML = `
-				<div class="v2-empty" style="flex:1">
-					<h2 class="v2-empty-title">还没有游戏实例</h2>
-					<p class="v2-empty-desc">新建一个 Minecraft 实例，或接管本机已有的 .minecraft 目录开始使用。</p>
-					<button class="v2-btn v2-btn-primary" type="button" id="v2EmptyCreate">新建实例</button>
-				</div>`;
+			stage.innerHTML = stateBlock({
+				count: 0,
+				emptyIcon: 'box',
+				emptyTitle: '还没有游戏实例',
+				emptyDesc: '新建一个 Minecraft 实例，或接管本机已有的 .minecraft 目录开始使用（当前工作台未提供新建入口）。',
+			});
 			return;
 		}
 
@@ -802,40 +815,6 @@
 		});
 	}
 
-	/** 统一三态骨架（07 §6）：空/加载/错误共用 .v2-state、20px 图标槽、至多 1 个主操作。 */
-	function stateBlock(input) {
-		const s = input || {};
-		const state = core.tabState({ loading: s.loading, error: s.error, count: s.count });
-		const compact = s.compact ? ' is-compact' : '';
-		if (state === 'loading') {
-			return `
-				<div class="v2-state is-loading${compact}" role="status" aria-busy="true">
-					<span class="v2-state-icon" aria-hidden="true">${icoLg('arrow-up-circle')}</span>
-					<h2 class="v2-state-title">${esc(s.loadingTitle || '正在读取…')}</h2>
-					<p class="v2-state-desc">${esc(s.loadingDesc || '正在校验本地文件索引与版本元数据。')}</p>
-					<div class="v2-state-progress" aria-hidden="true"><span class="v2-state-progress-bar" style="width:38%"></span></div>
-				</div>`;
-		}
-		if (state === 'error') {
-			return `
-				<div class="v2-state is-error${compact}" role="alert">
-					<span class="v2-state-icon" aria-hidden="true">${icoLg('alert-circle')}</span>
-					<h2 class="v2-state-title">${esc(s.errorTitle || '无法读取数据')}</h2>
-					<p class="v2-state-desc">${esc(String(s.error || ''))}</p>
-					<div class="v2-state-actions">
-						<button class="v2-btn v2-btn-secondary" type="button" data-state-action="${esc(s.retryAction || 'retry')}">${esc(s.retryLabel || '重新加载')}</button>
-					</div>
-				</div>`;
-		}
-		return `
-			<div class="v2-state is-empty${compact}" role="status">
-				<span class="v2-state-icon" aria-hidden="true">${icoLg(s.emptyIcon || 'box')}</span>
-				<h2 class="v2-state-title">${esc(s.emptyTitle || '这里还是空的')}</h2>
-				<p class="v2-state-desc">${esc(s.emptyDesc || '')}</p>
-				${s.actionAction ? `<div class="v2-state-actions"><button class="v2-btn v2-btn-secondary" type="button" data-state-action="${esc(s.actionAction)}">${esc(s.actionLabel || '打开目录')}</button></div>` : ''}
-			</div>`;
-	}
-
 	function renderTabBody(container, inst) {
 		if (STATE.activeTab === 'mods') { renderModsTab(container); return; }
 		if (STATE.activeTab === 'saves') { renderSavesTab(container, inst); return; }
@@ -867,22 +846,21 @@
 				actionLabel: '刷新列表',
 			})
 			: list.map((server, idx) => {
-				const selected = idx === STATE.listIndex.servers;
-				return `
-					<div class="v2-server-row${selected ? ' is-selected' : ''}" role="row" data-server-row="${idx}" data-server-id="${esc(server.id)}">
-						<div class="v2-row-primary">
-							<span class="v2-row-name">${esc(server.name || '未命名服务器')}</span>
-							<span class="v2-row-sub v2-mono">${esc(core.serverAddressText(server))}</span>
-						</div>
-						<span class="v2-cell-muted v2-num" role="gridcell">${esc(core.serverOnlineText(server))}</span>
-						<span class="v2-cell-muted v2-mono v2-num" role="gridcell">${esc(core.serverLatencyText(server))}</span>
-						<span class="v2-cell-muted" role="gridcell" data-server-version>${esc(server.version || '未知版本')}</span>
-						<span class="v2-cell-right" role="gridcell">
-							<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" data-server-join="${esc(server.id)}"${core.isJoinedServer(inst, server) ? ' disabled' : ''}>
-								${core.isJoinedServer(inst, server) ? '已加入' : '加入'}
-							</button>
-						</span>
-					</div>`;
+				const joined = core.isJoinedServer(inst, server);
+				return renderListRow({
+					rowClass: 'v2-server-row',
+					attrs: `data-server-row="${idx}" data-server-id="${esc(server.id)}"`,
+					selected: idx === STATE.listIndex.servers,
+					name: esc(server.name || '未命名服务器'),
+					sub: esc(core.serverAddressText(server)),
+					subClass: 'v2-mono',
+					cells: [
+						{ className: 'v2-cell-muted v2-num', html: esc(core.serverOnlineText(server)) },
+						{ className: 'v2-cell-muted v2-mono v2-num', html: esc(core.serverLatencyText(server)) },
+						{ className: 'v2-cell-muted', html: esc(server.version || '未知版本'), attrs: 'data-server-version' },
+					],
+					action: `<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" data-server-join="${esc(server.id)}"${joined ? ' disabled' : ''}>${joined ? '已加入' : '加入'}</button>`,
+				});
 			}).join('');
 
 		container.innerHTML = `
@@ -914,44 +892,49 @@
 
 	/* ---------------- 光影与资源包页签：两分组各自启停 + 打开目录 ---------------- */
 
-	function renderPackGroup(kind, label, icon, packs, groupIndexBase) {
+	function renderPackGroup(kind, label, icon, packs, groupIndexBase, error) {
 		const openAction = kind === 'shader' ? 'open-shader-dir' : 'open-resource-dir';
 		const retryAction = kind === 'shader' ? 'retry-shader-pack' : 'retry-resource-pack';
 		const rows = packs.map((pack, idx) => {
 			const globalIdx = groupIndexBase + idx;
-			const selected = globalIdx === STATE.listIndex.packs;
-			return `
-				<div class="v2-pack-row${selected ? ' is-selected' : ''}${pack.enabled ? '' : ' is-disabled'}" role="row" data-pack-kind="${kind}" data-pack-file="${esc(pack.fileName)}" data-pack-row="${globalIdx}">
-					<div class="v2-row-primary">
-						<span class="v2-row-title-line">
-							<span class="v2-row-name">${esc(pack.displayName)}</span>
-							${pack.enabled ? '' : '<span class="v2-chip is-warn">已停用</span>'}
-						</span>
-						<span class="v2-row-sub v2-mono">${esc(pack.fileName)}</span>
-					</div>
-					<span class="v2-cell-muted v2-mono v2-num" role="gridcell">${esc(pack.sizeText)}</span>
-					<span class="v2-cell-right" role="gridcell">
-						<button class="v2-switch" type="button" role="switch"
-							aria-checked="${pack.enabled ? 'true' : 'false'}"
-							aria-label="切换 ${esc(pack.displayName)}"
-							${STATE.packsLoading ? 'disabled' : ''}
-							data-pack-toggle="${kind}" data-pack-toggle-file="${esc(pack.fileName)}"></button>
-					</span>
-				</div>`;
-		}).join('');
-		const body = packs.length
-			? `<div class="v2-table-wrap is-group" role="grid" aria-label="${esc(label)}列表">${rows}</div>`
-			: stateBlock({
-				compact: true,
-				loading: STATE.packsLoading,
-				error: null,
-				count: packs.length,
-				emptyIcon: icon,
-				emptyTitle: '这个分组还是空的',
-				emptyDesc: '把 .zip 文件放进目录，或用导入按钮添加；停用的包会留在目录里可随时启用。',
-				actionAction: openAction,
-				actionLabel: '打开目录',
+			return renderListRow({
+				rowClass: 'v2-pack-row',
+				attrs: `data-pack-kind="${kind}" data-pack-file="${esc(pack.fileName)}" data-pack-row="${globalIdx}"`,
+				selected: globalIdx === STATE.listIndex.packs,
+				disabled: !pack.enabled,
+				name: esc(pack.displayName),
+				sub: esc(pack.fileName),
+				subClass: 'v2-mono',
+				titleChip: pack.enabled ? '' : '<span class="v2-chip is-warn">已停用</span>',
+				cells: [{ className: 'v2-cell-muted v2-mono v2-num', html: esc(pack.sizeText) }],
+				action: `<button class="v2-switch" type="button" role="switch"
+					aria-checked="${pack.enabled ? 'true' : 'false'}"
+					aria-label="切换 ${esc(pack.displayName)}"
+					${STATE.packsLoading ? 'disabled' : ''}
+					data-pack-toggle="${kind}" data-pack-toggle-file="${esc(pack.fileName)}"></button>`,
 			});
+		}).join('');
+		const rowsBlock = `<div class="v2-table-wrap is-group" role="grid" aria-label="${esc(label)}列表">${rows}</div>`;
+		// 错误只在本分组出现；空态只有在「成功且 0 项」时成立。
+		const errorBlock = stateBlock({
+			compact: true,
+			error,
+			errorTitle: '无法读取' + label,
+			retryAction,
+			retryLabel: '重新读取',
+			count: 0,
+		});
+		const emptyBlock = stateBlock({
+			compact: true,
+			loading: STATE.packsLoading,
+			count: packs.length,
+			emptyIcon: icon,
+			emptyTitle: '这个分组还是空的',
+			emptyDesc: '把 .zip 文件放进目录，或用导入按钮添加；停用的包会留在目录里可随时启用。',
+			actionAction: openAction,
+			actionLabel: '打开目录',
+		});
+		const body = error ? errorBlock : (packs.length ? rowsBlock : emptyBlock);
 		return `
 			<section class="v2-pack-group" aria-label="${esc(label)}">
 				<div class="v2-pack-head">
@@ -967,11 +950,10 @@
 	function renderPacksTab(container, inst) {
 		const shader = STATE.packs.shader;
 		const resource = STATE.packs.resource;
-		const groups = (STATE.packsLoading && !shader.length && !resource.length)
-			? `<div class="v2-workpane"><div class="v2-toolbar"><div class="v2-toolbar-left"><span class="v2-cell-muted">正在读取光影与资源包目录…</span></div></div>${stateBlock({ loading: true, count: 0, loadingTitle: '正在读取光影与资源包…' })}</div>`
-			: `
-				${renderPackGroup('shader', '光影包', 'layers', shader, 0)}
-				${renderPackGroup('resource', '资源包', 'box', resource, shader.length)}`;
+		const errors = STATE.packsError || { shader: null, resource: null };
+		const groups = `
+			${renderPackGroup('shader', '光影包', 'layers', shader, 0, errors.shader)}
+			${renderPackGroup('resource', '资源包', 'box', resource, shader.length, errors.resource)}`;
 		container.innerHTML = `
 			<div class="v2-workpane v2-packs-pane">
 				<div class="v2-toolbar">
@@ -983,7 +965,6 @@
 						<button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2BtnRefreshPacks" type="button">刷新</button>
 					</div>
 				</div>
-				${STATE.packsError ? `<div class="v2-inline-alert" role="alert">${esc(STATE.packsError)}</div>` : ''}
 				<div class="v2-packs-body">${groups}</div>
 			</div>`;
 	}
@@ -1242,29 +1223,33 @@
 							: (m.hasUpdate
 								? '<span class="v2-chip is-accent">可更新</span>'
 								: '<span class="v2-chip is-ok">最新</span>');
-						return `
-							<div class="v2-mod-row${isSel ? ' is-selected' : ''}${m.enabled ? '' : ' is-disabled'}"
-								role="row" data-mod-file="${esc(m.fileName)}" aria-selected="${isSel ? 'true' : 'false'}">
-								<div class="v2-mod-primary" role="gridcell">
-									<span class="v2-mod-name">${esc(m.displayName)}</span>
-									<span class="v2-mod-file v2-mono">${esc(m.fileName)}</span>
-								</div>
-								<span class="v2-cell-muted v2-mono" role="gridcell">${esc(m.version)}${m.hasUpdate && m.latestVersion ? ` → ${esc(m.latestVersion)}` : ''}</span>
-								<span class="v2-cell-muted v2-mono" role="gridcell">${esc(m.sizeText)}</span>
-								<span class="v2-col-status" role="gridcell">${statusChip}</span>
-								<span class="v2-cell-right" role="gridcell">
-									<button class="v2-switch" type="button" role="switch"
-										aria-checked="${m.enabled ? 'true' : 'false'}"
-										aria-label="切换 ${esc(m.displayName)}"
-										data-mod-toggle="${esc(m.fileName)}"></button>
-								</span>
-							</div>
-						`;
+						return renderListRow({
+							rowClass: 'v2-mod-row',
+							attrs: `data-mod-file="${esc(m.fileName)}" aria-selected="${isSel ? 'true' : 'false'}"`,
+							selected: isSel,
+							disabled: !m.enabled,
+							name: esc(m.displayName),
+							sub: esc(m.fileName),
+							subClass: 'v2-mono',
+							cells: [
+								{ className: 'v2-cell-muted v2-mono', html: esc(m.version) + (m.hasUpdate && m.latestVersion ? ` → ${esc(m.latestVersion)}` : '') },
+								{ className: 'v2-cell-muted v2-mono', html: esc(m.sizeText) },
+								{ className: 'v2-col-status', html: statusChip },
+							],
+							action: `<button class="v2-switch" type="button" role="switch"
+								aria-checked="${m.enabled ? 'true' : 'false'}"
+								aria-label="切换 ${esc(m.displayName)}"
+								data-mod-toggle="${esc(m.fileName)}"></button>`,
+						});
 					}).join('') : `
-						<div class="v2-empty">
-							<h2 class="v2-empty-title">没有匹配的模组</h2>
-							<p class="v2-empty-desc">调整关键词或筛选条件，或直接从 Modrinth 安装新模组。</p>
-						</div>
+						${stateBlock({
+							compact: true,
+							error: null,
+							count: 0,
+							emptyIcon: 'box',
+							emptyTitle: '没有匹配的模组',
+							emptyDesc: '调整关键词或筛选条件，或直接从 Modrinth 安装新模组。',
+						})}
 					`}
 				</div>
 			</div>
@@ -1300,11 +1285,9 @@
 					</div>
 					<div class="v2-insp-foot">
 						<button class="v2-btn v2-btn-danger-ghost v2-btn-sm" id="v2InspDelete" type="button">
-							${ico('trash-2', true)}删除
+							${ico('trash-2', true)}${STATE.modDeleteArm === selected.fileName ? '确认删除' : '删除'}
 						</button>
-						${selected.hasUpdate
-							? `<button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2InspUpdate" type="button">更新到 ${esc(selected.latestVersion)}</button>`
-							: `<button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2InspCopyFile" type="button">${ico('file-text', true)}复制文件名</button>`}
+						<button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2InspCopyFile" type="button">${ico('file-text', true)}复制文件名</button>
 					</div>
 				` : ''}
 			</aside>
@@ -1314,17 +1297,18 @@
 	function renderSavesTab(container, inst) {
 		const rows = STATE.saves.length ? STATE.saves.map((w, idx) => {
 			const folderName = String(w.folderName || w.name || '');
-			const selected = idx === STATE.listIndex.saves;
-			return `
-				<div class="v2-world-row${selected ? ' is-selected' : ''}" role="row" data-save-row="${idx}">
-					<span class="v2-row-name">${esc(w.name || folderName)}</span>
-					<span class="v2-cell-muted">${esc(w.lastPlayed || '—')}</span>
-					<span class="v2-cell-muted v2-mono v2-num">${esc(w.size || w.sizeText || '—')}</span>
-					<span class="v2-cell-right">
-						<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" data-save-backup="${esc(folderName)}">备份</button>
-						<button class="v2-btn v2-btn-ghost v2-btn-sm" type="button" data-save-open="${esc(folderName)}">目录</button>
-					</span>
-				</div>`;
+			return renderListRow({
+				rowClass: 'v2-world-row',
+				attrs: `data-save-row="${idx}"`,
+				selected: idx === STATE.listIndex.saves,
+				name: esc(w.name || folderName),
+				cells: [
+					{ className: 'v2-cell-muted', html: esc(w.lastPlayed || '—') },
+					{ className: 'v2-cell-muted v2-mono v2-num', html: esc(w.size || w.sizeText || '—') },
+				],
+				action: `<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" data-save-backup="${esc(folderName)}">备份</button>
+					<button class="v2-btn v2-btn-ghost v2-btn-sm" type="button" data-save-open="${esc(folderName)}">目录</button>`,
+			});
 		}).join('') : stateBlock({
 			emptyIcon: 'archive',
 			emptyTitle: '当前实例还没有存档',
@@ -1360,7 +1344,13 @@
 	function renderLogsTab(container) {
 		const lines = core.logLines(STATE.logTail);
 		const errorLine = core.firstErrorLine(STATE.logTail);
-		const body = lines.length ? `
+		const body = STATE.logTailError ? stateBlock({
+			error: STATE.logTailError,
+			errorTitle: '无法读取运行日志',
+			retryAction: 'retry-logs',
+			retryLabel: '重新读取',
+			count: 0,
+		}) : lines.length ? `
 			<div class="v2-log-box" id="v2LogBox" role="log" tabindex="0" aria-label="最近日志行">
 				${lines.map(line => `<span class="v2-log-line${core.isErrorLogLine(line) ? ' is-error' : ''}">${esc(line)}</span>`).join('')}
 			</div>` : stateBlock({
@@ -1379,7 +1369,7 @@
 					<div class="v2-toolbar-left">
 						<span class="v2-chip v2-mono">latest.log</span>
 						<span class="v2-cell-muted">最近 <span class="v2-num">${lines.length}</span> 行运行输出</span>
-						${errorLine ? '<span class="v2-chip is-warn">检测到错误行</span>' : '<span class="v2-chip is-ok">未见错误行</span>'}
+						${STATE.logTailError ? '<span class="v2-chip is-warn">读取失败</span>' : (errorLine ? '<span class="v2-chip is-warn">检测到错误行</span>' : '<span class="v2-chip is-ok">未见错误行</span>')}
 					</div>
 					<div class="v2-toolbar-right">
 						<button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2BtnRefreshLogs" type="button">刷新</button>
@@ -1457,15 +1447,20 @@
 			news: ['资讯', '将在 Phase 2 改为干净两列阅读流，移除伪造渐变占位块。'],
 		};
 		const [title, desc] = map[STATE.activeView] || ['工作区', '正在迁移。'];
-		stage.innerHTML = `
-			<div class="v2-empty" style="flex:1">
-				<h2 class="v2-empty-title">${esc(title)}</h2>
-				<p class="v2-empty-desc">${esc(desc)}</p>
-				<button class="v2-btn v2-btn-secondary" type="button" id="v2BackToWorkspace">返回实例工作台</button>
-			</div>`;
+		stage.innerHTML = stateBlock({
+			count: 0,
+			emptyIcon: 'compass',
+			emptyTitle: title,
+			emptyDesc: desc,
+			actionAction: 'back-workspace',
+			actionLabel: '返回实例工作台',
+		});
 	}
 
 	/* ================= 运行态与侧栏底部状态坞 ================= */
+
+	/** 后端没有「运行中内存/时长」字段时的统一占位（07 之后的字面约定，禁止伪造 0 或配置值）。 */
+	const RUNNING_UNKNOWN = '未取到';
 
 	function syncStatusDock() {
 		const dockBtn = $('#v2StatusDock');
@@ -1479,11 +1474,15 @@
 			tickTimer = null;
 			return;
 		}
-		const elapsed = formatDuration((Date.now() - STATE.running.startedAt) / 1000);
-		const memText = (STATE.running.memMb / 1024).toFixed(1) + ' GB';
+		// 时长以 launch 后重新拉取的实例 lastLaunchTime（后端真值）为起点；内存后端未提供 → 未取到。
+		const startedAt = Number(STATE.running.startedAt);
+		const elapsed = Number.isFinite(startedAt) && startedAt > 0
+			? formatDuration((Date.now() - startedAt) / 1000)
+			: RUNNING_UNKNOWN;
+		const memText = STATE.running.memText || RUNNING_UNKNOWN;
 		dockBtn.hidden = false;
 		dockBtn.setAttribute('aria-expanded', STATE.dockPopOpen ? 'true' : 'false');
-		$('#v2StatusDockTitle').textContent = `游戏中 · ${STATE.running.name}`;
+		$('#v2StatusDockTitle').textContent = `运行中 · ${STATE.running.name}`;
 		$('#v2StatusDockSub').textContent = `${elapsed} · ${memText}`;
 		$('#v2DockPopTitle').textContent = STATE.running.name;
 		$('#v2DockElapsed').textContent = elapsed;
@@ -1491,14 +1490,66 @@
 		pop.hidden = !STATE.dockPopOpen;
 	}
 
+	function stopRunningPoll() {
+		if (runningPollTimer) clearInterval(runningPollTimer);
+		runningPollTimer = null;
+	}
+
+	/** 运行态由 /api/game-status 轮询驱动：runningCount=0 即收摊，不在前端自行「假装还在跑」。 */
+	async function pollRunningStatus() {
+		if (!STATE.running) { stopRunningPoll(); return; }
+		if (!window.SG.api || typeof window.SG.api.getGameStatus !== 'function') return;
+		try {
+			const status = await window.SG.api.getGameStatus();
+			if (!STATE.running) return;
+			if (status && status.runningCount !== undefined && status.runningCount !== null && Number(status.runningCount) === 0) {
+				const name = STATE.running.name;
+				STATE.running = null;
+				stopRunningPoll();
+				syncStatusDock();
+				renderSidebarInstances();
+				renderStage();
+				toast(`游戏已退出${name ? '：' + name : ''}`);
+				return;
+			}
+			STATE.running.backendRunningCount = status ? Number(status.runningCount) : null;
+			syncStatusDock();
+		} catch (_) {
+			// 轮询失败不改变运行态；下一次轮询继续，避免把网络抖动写成「已退出」。
+		}
+	}
+
+	async function refreshInstanceFromBackend(inst) {
+		if (!inst || typeof window.SG.api.getInstances !== 'function') return inst;
+		try {
+			const list = await window.SG.api.getInstances();
+			const fresh = (Array.isArray(list) ? list : []).find(i => i.id === inst.id);
+			if (fresh) {
+				inst.lastPlayedTs = fresh.lastPlayedTs;
+				inst.lastPlayed = fresh.lastPlayed;
+				inst.modsCount = fresh.modsCount;
+			}
+		} catch (_) { /* 刷新失败不影响运行态，只是时长可能显示未取到 */ }
+		return inst;
+	}
+
 	async function toggleLaunch() {
 		const inst = currentInstance();
 		if (!inst) return;
 		if (STATE.running && STATE.running.instanceId === inst.id) {
-			if (window.SG.apiMode === 'live' && typeof window.SG.api.stopGame === 'function') {
-				try { await window.SG.api.stopGame(inst.id); } catch (_) { /* ignore */ }
+			if (typeof window.SG.api.stopInstance !== 'function') {
+				toast('当前环境未提供停止接口，无法结束游戏');
+				return;
+			}
+			try {
+				const res = await window.SG.api.stopInstance(inst.id);
+				if (res && res.ok === false) throw new Error(res.message || '结束失败');
+			} catch (err) {
+				toast('结束失败：' + errText(err));
+				return;
 			}
 			STATE.running = null;
+			stopRunningPoll();
 			syncStatusDock();
 			renderSidebarInstances();
 			renderStage();
@@ -1506,23 +1557,33 @@
 			return;
 		}
 
-		if (window.SG.apiMode === 'live' && typeof window.SG.api.launch === 'function') {
-			try {
-				await window.SG.api.launch(inst.id);
-			} catch (err) {
-				toast('启动失败：' + (err && err.message ? err.message : '请检查启动前配置'));
-				return;
-			}
+		if (typeof window.SG.api.launchInstance !== 'function') {
+			toast('当前环境未提供启动接口，无法启动游戏');
+			return;
+		}
+		try {
+			const res = await window.SG.api.launchInstance(inst.id);
+			if (res && res.ok === false) throw new Error(res.message || '启动失败');
+		} catch (err) {
+			toast('启动失败：' + errText(err, '请检查启动前配置'));
+			return;
 		}
 
+		await refreshInstanceFromBackend(inst);
 		STATE.running = {
 			instanceId: inst.id,
 			name: inst.name,
-			startedAt: Date.now(),
-			memMb: STATE.config.maxMemoryMb || 4096,
+			pid: 0,
+			// 后端 lastLaunchTime 是启动真值；没有就显示「未取到」，不要用 Date.now() 冒充。
+			startedAt: Number(inst.lastPlayedTs) || 0,
+			memText: null,
+			backendRunningCount: null,
 		};
 		clearInterval(tickTimer);
 		tickTimer = setInterval(syncStatusDock, 1000);
+		stopRunningPoll();
+		runningPollTimer = setInterval(pollRunningStatus, 2000);
+		pollRunningStatus();
 		syncStatusDock();
 		renderSidebarInstances();
 		renderStage();
@@ -1531,11 +1592,224 @@
 
 	/* ================= 页签动作（三态动作 / 目录 / 设置落盘） ================= */
 
+	/** 本机目录类动作统一入口：任何 ok=false / 异常都走失败 toast，成功后只报后端路径。 */
+	async function openInstanceDirectoryAction() {
+		const inst = currentInstance();
+		if (!inst) return;
+		try {
+			const res = await window.SG.api.openInstanceDirectory(inst.id);
+			if (res && res.ok === false) throw new Error(res.message || '打开失败');
+			toast(res && res.path ? '已打开 ' + res.path : '已打开实例目录');
+		} catch (err) {
+			toast('打开实例目录失败：' + errText(err));
+		}
+	}
+
+	async function backupSaveAction(folder) {
+		const inst = currentInstance();
+		if (!inst || !folder) return;
+		try {
+			const res = await window.SG.api.createSaveBackup(inst.id, folder);
+			if (res && res.ok === false) throw new Error('备份失败');
+			toast(`已备份存档 ${folder}${res && res.path ? ' → ' + res.path : ''}`);
+		} catch (err) {
+			toast('备份失败：' + errText(err));
+		}
+	}
+
+	async function openSaveDirectoryAction(folder) {
+		const inst = currentInstance();
+		if (!inst || !folder) return;
+		try {
+			const res = await window.SG.api.openSaveDirectory(inst.id, folder);
+			if (res && res.ok === false) throw new Error(res.message || '打开失败');
+			toast(res && res.path ? '已打开 ' + res.path : '已打开存档目录');
+		} catch (err) {
+			toast('打开存档目录失败：' + errText(err));
+		}
+	}
+
+	/* ---- 实例/模组真实动作（t4 F2：全部 await 真实 API，失败不报成功） ---- */
+
+	async function runPrelaunchCheck(inst) {
+		try {
+			const res = await window.SG.api.prelaunchCheck(inst.id);
+			if (res === null) throw new Error('预检接口未返回结果');
+			if (!res.ok) {
+				const detail = (Array.isArray(res.errors) && res.errors.length ? res.errors.join('；') : '')
+					|| (Array.isArray(res.issues) && res.issues.length ? (res.issues.length + ' 项待处理') : '');
+				toast('预检未通过：' + (detail || '请打开日志与诊断查看原因'));
+				return;
+			}
+			toast('预检通过');
+		} catch (err) {
+			toast('预检失败：' + errText(err));
+		}
+	}
+
+	async function repairInstanceAction(inst) {
+		try {
+			const res = await window.SG.api.repairInstance(inst.id);
+			if (res && res.ok === false) throw new Error('补齐失败');
+			toast('已补齐运行文件' + (res && res.versionId ? '：' + res.versionId : ''));
+		} catch (err) {
+			toast('补齐运行文件失败：' + errText(err));
+		}
+	}
+
+	async function reloadInstanceList() {
+		try {
+			const list = await window.SG.api.getInstances();
+			if (Array.isArray(list) && list.length) STATE.instances = list;
+			if (!STATE.instances.some(i => i.id === STATE.selectedInstanceId)) {
+				STATE.selectedInstanceId = STATE.instances.length ? STATE.instances[0].id : null;
+			}
+			await selectInstance(STATE.selectedInstanceId, { keepView: false });
+		} catch (err) {
+			toast('刷新实例列表失败：' + errText(err));
+		}
+	}
+
+	async function duplicateInstanceAction(inst) {
+		try {
+			const res = await window.SG.api.duplicateInstance(inst.id, '');
+			if (res && res.ok === false) throw new Error('复制失败');
+			const name = (res && res.instance && res.instance.name) || '实例副本';
+			toast('已复制实例配置：' + name);
+			await reloadInstanceList();
+		} catch (err) {
+			toast('复制实例失败：' + errText(err));
+		}
+	}
+
+	async function deleteInstanceAction(inst) {
+		if (STATE.instanceDeleteArm !== inst.id) {
+			STATE.instanceDeleteArm = inst.id;
+			toast('再次点击「确认删除实例」才会执行删除');
+			return;
+		}
+		STATE.instanceDeleteArm = null;
+		try {
+			const res = await window.SG.api.deleteInstance(inst.id);
+			if (res && res.ok === false) throw new Error('删除失败');
+			toast('已删除实例 ' + inst.name);
+			await reloadInstanceList();
+		} catch (err) {
+			toast('删除实例失败：' + errText(err));
+		}
+	}
+
+	function saveBlob(blob, fileName) {
+		const url = URL.createObjectURL(blob);
+		const anchor = document.createElement('a');
+		anchor.href = url;
+		anchor.download = fileName;
+		document.body.appendChild(anchor);
+		anchor.click();
+		anchor.remove();
+		setTimeout(() => URL.revokeObjectURL(url), 4000);
+		return fileName;
+	}
+
+	async function downloadResponseBlob(res, fallbackName) {
+		const blob = await res.blob();
+		const cd = res.headers && typeof res.headers.get === 'function' ? (res.headers.get('Content-Disposition') || '') : '';
+		const match = /filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i.exec(cd);
+		const fileName = (match && (decodeURIComponent(match[1] || '') || match[2])) || fallbackName;
+		return saveBlob(blob, fileName);
+	}
+
+	async function exportInstanceArchive(inst) {
+		try {
+			const res = await fetch('/api/instances/' + encodeURIComponent(inst.id) + '/export-mrpack', {
+				headers: { 'X-Pineglow-Token': (window.SG && window.SG.apiToken) ? String(window.SG.apiToken) : '' },
+			});
+			if (!res.ok) throw new Error('HTTP ' + res.status);
+			const fileName = await downloadResponseBlob(res, (inst.name || 'instance') + '.mrpack');
+			toast('已导出 ' + fileName);
+		} catch (err) {
+			toast('导出整合包失败：' + errText(err));
+		}
+	}
+
+	async function exportLaunchScript(inst) {
+		try {
+			const res = await window.SG.api.exportScript(inst.id);
+			if (!res || res.ok === false) throw new Error('导出失败');
+			saveBlob(res.blob, res.fileName || 'launch.bat');
+			toast('已导出启动脚本 ' + res.fileName);
+		} catch (err) {
+			toast('导出启动脚本失败：' + errText(err));
+		}
+	}
+
+	async function deleteModAction(fileName) {
+		const inst = currentInstance();
+		if (!inst || !fileName) return;
+		try {
+			const res = await window.SG.api.deleteMod(inst.id, fileName);
+			if (res && res.ok === false) throw new Error('删除失败');
+			STATE.selectedModFile = null;
+			STATE.inspectorOpen = false;
+			await loadInstanceMods(inst);
+			renderStage();
+			toast((res && res.recoverable) ? '已移入恢复区：' + fileName : '已删除 ' + fileName);
+		} catch (err) {
+			toast('删除失败：' + errText(err));
+		}
+	}
+
+	let modImportInput = null;
+
+	function readFileBase64(file) {
+		return new Promise((resolve, reject) => {
+			const reader = new FileReader();
+			reader.onload = () => {
+				const text = String(reader.result || '');
+				resolve(text.indexOf(',') >= 0 ? text.slice(text.indexOf(',') + 1) : text);
+			};
+			reader.onerror = () => reject(new Error('读取文件失败'));
+			reader.readAsDataURL(file);
+		});
+	}
+
+	async function importModFile(file) {
+		const inst = currentInstance();
+		if (!inst || !file) return;
+		try {
+			const base64 = await readFileBase64(file);
+			const res = await window.SG.api.importLocalMod(inst.id, file.name, base64);
+			if (res && res.ok === false) throw new Error(res.message || '导入失败');
+			await loadInstanceMods(inst);
+			renderStage();
+			toast(res && res.duplicate ? '已存在同名模组：' + (res.fileName || file.name) : '已导入 ' + ((res && res.fileName) || file.name));
+		} catch (err) {
+			toast('导入失败：' + errText(err));
+		}
+	}
+
+	function pickModFile() {
+		if (!modImportInput) {
+			modImportInput = document.createElement('input');
+			modImportInput.type = 'file';
+			modImportInput.accept = '.jar';
+			modImportInput.hidden = true;
+			modImportInput.addEventListener('change', async () => {
+				const file = modImportInput.files && modImportInput.files[0];
+				modImportInput.value = '';
+				if (file) await importModFile(file);
+			});
+			document.body.appendChild(modImportInput);
+		}
+		modImportInput.click();
+	}
+
 	async function openScreenshotDirectory() {
 		const inst = currentInstance();
 		if (!inst) return;
 		try {
 			const res = await window.SG.api.openScreenshot(inst.id, '');
+			if (res && res.ok === false) throw new Error(res.message || '打开失败');
 			toast(res && res.path ? '已打开 ' + res.path : '已打开截图目录');
 		} catch (err) {
 			toast('打开截图目录失败：' + errText(err));
@@ -1545,6 +1819,7 @@
 	async function openLogDirectory() {
 		try {
 			const res = await window.SG.api.openLogDirectory();
+			if (res && res.ok === false) throw new Error(res.message || res.error || '打开失败');
 			toast(res && res.path ? '已打开 ' + res.path : '已打开日志目录');
 		} catch (err) {
 			toast('打开日志目录失败：' + errText(err));
@@ -1582,9 +1857,21 @@
 				await openLogDirectory();
 				return;
 			}
+			if (action === 'retry-logs') {
+				await loadLogTail();
+				renderStage();
+				return;
+			}
 			if (action === 'open-instance-dir') {
-				const res = await window.SG.api.openInstanceDirectory(inst.id);
-				toast(res && res.ok === false ? '打开目录失败' : '已打开实例目录');
+				await openInstanceDirectoryAction();
+				return;
+			}
+			if (action === 'back-workspace') {
+				STATE.activeView = 'instance';
+				renderSidebarNav();
+				renderSidebarInstances();
+				renderBreadcrumb();
+				renderStage();
 				return;
 			}
 		} catch (err) {
@@ -1768,12 +2055,7 @@
 		if (STATE.activeTab === 'saves') {
 			const folder = String(row.folderName || row.name || '');
 			if (!folder) return;
-			try {
-				const res = await window.SG.api.createSaveBackup(inst.id, folder);
-				toast(res && res.path ? '已备份 → ' + res.path : '已备份存档 ' + folder);
-			} catch (err) {
-			toast('备份失败：' + errText(err));
-			}
+			await backupSaveAction(folder);
 		}
 	}
 
@@ -1795,7 +2077,7 @@
 				title: '检查 Mod 更新',
 				sub: inst.name,
 				icon: 'arrow-up-circle',
-				run: () => toast(`已检查 ${inst.name} 的 ${STATE.mods.length} 个模组`),
+				run: () => loadModUpdates(currentInstance()),
 			});
 			entries.push({
 				group: '当前实例操作',
@@ -1836,7 +2118,7 @@
 		if (STATE.paletteIdx >= list.length) STATE.paletteIdx = Math.max(0, list.length - 1);
 		const container = $('#v2PaletteList');
 		if (!list.length) {
-			container.innerHTML = '<div class="v2-empty" style="padding:28px"><p class="v2-empty-desc">没有匹配的命令或实例</p></div>';
+			container.innerHTML = stateBlock({ compact: true, count: 0, emptyIcon: 'search', emptyTitle: '没有匹配的命令', emptyDesc: '换个关键词试试。' });
 			return;
 		}
 		let html = '';
@@ -1890,9 +2172,9 @@
 		const menu = $('#v2Menu');
 		menu.innerHTML = items.map((it, i) => it === 'sep'
 			? '<div class="v2-menu-sep"></div>'
-			: `<button class="v2-menu-item${it.danger ? ' is-danger' : ''}" type="button" role="menuitem" data-menu-idx="${i}">
+			: `<button class="v2-menu-item${it.danger ? ' is-danger' : ''}${it.disabled ? ' is-disabled' : ''}" type="button" role="menuitem" data-menu-idx="${i}"${it.disabled ? ' disabled aria-disabled="true"' : ''}>
 				<span>${esc(it.label)}</span>
-				${it.kbd ? `<kbd class="v2-kbd">${esc(it.kbd)}</kbd>` : ''}
+				${it.disabled ? '<span class="v2-menu-tag">未实现</span>' : (it.kbd ? `<kbd class="v2-kbd">${esc(it.kbd)}</kbd>` : '')}
 			</button>`
 		).join('');
 		menu._items = items;
@@ -2039,6 +2321,7 @@
 			const modRow = e.target.closest('[data-mod-file]');
 			if (modRow) {
 				STATE.selectedModFile = modRow.getAttribute('data-mod-file');
+				STATE.modDeleteArm = null;
 				STATE.inspectorOpen = true;
 				renderStage();
 				return;
@@ -2059,25 +2342,22 @@
 				return;
 			}
 			if (e.target.closest('#v2InspCopyFile')) {
-				if (STATE.selectedModFile && navigator.clipboard) {
-					navigator.clipboard.writeText(STATE.selectedModFile).catch(() => {});
-				}
-				toast('已复制文件名：' + STATE.selectedModFile);
-				return;
-			}
-			if (e.target.closest('#v2InspUpdate')) {
-				const mod = STATE.mods.find(m => m.fileName === STATE.selectedModFile);
-				if (mod && mod.latestVersion) {
-					mod.version = mod.latestVersion;
-					mod.hasUpdate = false;
-					renderStage();
-					toast(`已更新 ${mod.displayName} 至 ${mod.version}`);
-				}
+				const file = STATE.selectedModFile;
+				if (!file) { toast('没有选中的模组文件'); return; }
+				toast(copyText(file) ? '已复制文件名：' + file : '复制失败：剪贴板不可用');
 				return;
 			}
 			if (e.target.closest('#v2InspDelete')) {
 				const mod = STATE.mods.find(m => m.fileName === STATE.selectedModFile);
-				if (mod) toast(`已触发「删除 ${mod.displayName}」确认流程`);
+				if (!mod) return;
+				if (STATE.modDeleteArm !== mod.fileName) {
+					STATE.modDeleteArm = mod.fileName;
+					renderStage();
+					toast(`再次点击「确认删除」才会删除 ${mod.displayName}`);
+					return;
+				}
+				STATE.modDeleteArm = null;
+				await deleteModAction(mod.fileName);
 				return;
 			}
 
@@ -2124,18 +2404,20 @@
 				const list = kind === 'shader' ? STATE.packs.shader : STATE.packs.resource;
 				const pack = list.find(p => p.fileName === file);
 				if (!inst || !pack) return;
+				const displayName = pack.displayName;
+				const wasEnabled = !!pack.enabled;
 				packToggle.disabled = true;
 				try {
 					if (window.SG.apiMode !== 'live') {
+						// mock/file 演示：本地按同一命名规则翻转，不重算 displayName。
 						pack.fileName = core.packToggleNextFileName(pack.fileName, !pack.enabled);
 						pack.enabled = !pack.enabled;
 					} else {
-						const res = await postLocalApi(core.packTogglePath(inst.id, kind), core.packToggleBody(file));
-						pack.fileName = String(res.fileName || core.packToggleNextFileName(file, res.isEnabled !== false));
-						pack.enabled = res.isEnabled !== false;
+						await postLocalApi(core.packTogglePath(inst.id, kind), core.packToggleBody(file));
+						// 切换后重取列表：展示名由 api 的元数据决定，packDisplayName 只做无元数据兜底。
+						await loadInstancePacks(inst);
 					}
-					pack.displayName = core.packDisplayName(pack.fileName, '');
-					toast(`${pack.enabled ? '已启用' : '已停用'} ${pack.displayName}`);
+					toast(`${wasEnabled ? '已停用' : '已启用'} ${displayName}`);
 					renderStage();
 				} catch (err) {
 					packToggle.disabled = false;
@@ -2180,31 +2462,18 @@
 			// 存档：备份与打开目录走实例级真实接口
 			const saveBackup = e.target.closest('[data-save-backup]');
 			if (saveBackup) {
-				const inst = currentInstance();
 				const folder = saveBackup.getAttribute('data-save-backup');
-				if (!inst || !folder) return;
+				if (!folder) return;
 				saveBackup.disabled = true;
-				try {
-					const res = await window.SG.api.createSaveBackup(inst.id, folder);
-					if (res && res.ok === false) throw new Error('备份失败');
-					toast(`已备份存档 ${folder}${res && res.path ? ' → ' + res.path : ''}`);
-				} catch (err) {
-					toast('备份失败：' + errText(err));
-				}
+				await backupSaveAction(folder);
 				saveBackup.disabled = false;
 				return;
 			}
 			const saveOpen = e.target.closest('[data-save-open]');
 			if (saveOpen) {
-				const inst = currentInstance();
 				const folder = saveOpen.getAttribute('data-save-open');
-				if (!inst || !folder) return;
-				try {
-					const res = await window.SG.api.openSaveDirectory(inst.id, folder);
-					toast(res && res.path ? '已打开 ' + res.path : '已打开存档目录');
-				} catch (err) {
-					toast('打开目录失败：' + errText(err));
-				}
+				if (!folder) return;
+				await openSaveDirectoryAction(folder);
 				return;
 			}
 			if (e.target.closest('#v2BtnRefreshSaves')) {
@@ -2263,11 +2532,7 @@
 			// 启动游戏与操作栏
 			if (e.target.closest('#v2BtnLaunch')) { toggleLaunch(); return; }
 			if (e.target.closest('#v2BtnOpenDir')) {
-				const inst = currentInstance();
-				if (inst && window.SG.apiMode === 'live') {
-					window.SG.api.openInstanceDirectory(inst.id).catch(() => {});
-				}
-				toast('已打开实例目录');
+				await openInstanceDirectoryAction();
 				return;
 			}
 			if (e.target.closest('#v2BtnQuickLogs')) {
@@ -2280,22 +2545,30 @@
 				await loadModUpdates(currentInstance());
 				return;
 			}
+			if (e.target.closest('#v2BtnAddMod')) {
+				pickModFile();
+				return;
+			}
 			if (e.target.closest('#v2BtnInstMore')) {
+				const inst = currentInstance();
+				if (!inst) return;
 				openMenu(e.target.closest('#v2BtnInstMore'), [
-					{ label: '启动前检查', kbd: 'C', run: () => toast('预检通过：Java 21 与游戏文件完整') },
-					{ label: '复制实例配置', kbd: 'D', run: () => toast('已复制当前实例配置') },
-					{ label: '导出整合包 (.mrpack)', kbd: 'E', run: () => toast('准备导出 .mrpack') },
-					{ label: '模组二分排查 (Bisect)', kbd: 'B', run: () => toast('可在日志与诊断中开启二分排查') },
+					{ label: '启动前检查', kbd: 'C', run: () => runPrelaunchCheck(inst) },
+					{ label: '复制实例配置', kbd: 'D', run: () => duplicateInstanceAction(inst) },
+					{ label: '导出整合包 (.mrpack)', kbd: 'E', run: () => exportInstanceArchive(inst) },
+					{ label: '模组二分排查 (Bisect)', kbd: 'B', disabled: true },
 					'sep',
-					{ label: '删除实例', danger: true, run: () => toast('危险操作需应用内二次确认') },
+					{ label: STATE.instanceDeleteArm === inst.id ? '确认删除实例' : '删除实例', danger: true, run: () => deleteInstanceAction(inst) },
 				]);
 				return;
 			}
 			if (e.target.closest('#v2BtnLaunchMenu')) {
+				const inst = currentInstance();
+				if (!inst) return;
 				openMenu(e.target.closest('#v2BtnLaunchMenu'), [
-					{ label: '启动前检查', kbd: 'C', run: () => toast('预检通过：账户、Java 与核心文件就绪') },
-					{ label: '补齐运行文件', kbd: 'F', run: () => toast('已发起运行文件校验') },
-					{ label: '导出启动脚本', kbd: 'X', run: () => toast('已准备离线启动脚本') },
+					{ label: '启动前检查', kbd: 'C', run: () => runPrelaunchCheck(inst) },
+					{ label: '补齐运行文件', kbd: 'F', run: () => repairInstanceAction(inst) },
+					{ label: '导出启动脚本', kbd: 'X', run: () => exportLaunchScript(inst) },
 				]);
 				return;
 			}
@@ -2349,7 +2622,7 @@
 				return;
 			}
 			if (e.target.closest('#v2DockBtnFolder')) {
-				toast('已打开运行实例目录');
+				await openInstanceDirectoryAction();
 				return;
 			}
 			if (e.target.closest('#v2DockBtnStop')) {

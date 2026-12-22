@@ -129,6 +129,7 @@
   height: 29px;
   padding: 0 8px;
   border-radius: var(--v2-r-sm);
+  border: 1px solid transparent;
   color: var(--v2-fg-2);
   font-size: var(--v2-text-sm);
   font-weight: 500;
@@ -143,7 +144,9 @@
 }
 
 .v2-nav-item.is-active {
-  background: var(--v2-surface-2);
+  /* 07 §2.2：浅色 surface-2 与 frame 只差 ΔL*=1.05%，选中态必须用 canvas + subtle 边。 */
+  background: var(--v2-sidebar-active-bg);
+  border-color: var(--v2-sidebar-active-border);
   color: var(--v2-fg);
 }
 

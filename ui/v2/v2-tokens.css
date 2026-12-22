@@ -240,4 +240,29 @@ button:disabled {
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
+  /* 07 §5.1：降级用户不允许再看到 1px 抬升与 scale(.985)（开关滑块的位置位移保留）。 */
+  .v2-btn:hover,
+  .v2-btn:active,
+  .v2-icon-btn:hover,
+  .v2-icon-btn:active,
+  .v2-inst-item:hover,
+  .v2-inst-item:active,
+  .v2-mod-row:hover,
+  .v2-mod-row:active,
+  .v2-tab:hover,
+  .v2-tab:active,
+  .v2-palette-item:hover,
+  .v2-palette-item:active,
+  .v2-switch:hover,
+  .v2-switch:active,
+  .v2-pack-row:hover,
+  .v2-pack-row:active,
+  .v2-server-row:hover,
+  .v2-server-row:active,
+  .v2-world-row:hover,
+  .v2-world-row:active,
+  .v2-shot-card:hover,
+  .v2-shot-card:active {
+    transform: none !important;
+  }
 }

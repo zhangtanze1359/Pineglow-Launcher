@@ -98,7 +98,18 @@
 
         { "click": "[data-v2-tab='mods']" },
         { "waitFor": ".v2-mod-row" },
-        { "eval": "(() => { const tabs = document.querySelectorAll('[data-v2-tab], button:not([disabled]), input, select, textarea'); return tabs.length >= 8; })()", "expect": true }
+        { "eval": "(() => { const tabs = document.querySelectorAll('[data-v2-tab], button:not([disabled]), input, select, textarea'); return tabs.length >= 8; })()", "expect": true },
+        { "eval": "[...document.querySelectorAll('.v2-seg button')].every(b => b.scrollHeight <= b.clientHeight + 1)", "expect": true },
+
+        { "click": "#v2BtnLaunch" },
+        { "waitForText": { "selector": "#v2BtnLaunch", "includes": "结束游戏" } },
+        { "waitFor": "#v2StatusDock" },
+        { "assertText": { "selector": "#v2StatusDockTitle", "includes": "运行中" } },
+        { "assertText": { "selector": "#v2StatusDockSub", "includes": "未取到" } },
+        { "screenshot": "11-dark-running.png" },
+        { "click": "#v2BtnLaunch" },
+        { "waitForText": { "selector": "#v2BtnLaunch", "includes": "启动游戏" } },
+        { "assertHidden": "#v2StatusDock" }
       ]
     },
     {
@@ -110,6 +121,7 @@
         { "waitFor": ".v2-mod-row" },
         { "eval": "document.documentElement.dataset.theme", "expect": "light" },
         { "assertCount": { "selector": ".v2-tab", "equals": 7 } },
+        { "eval": "[...document.querySelectorAll('.v2-seg button')].every(b => b.scrollHeight <= b.clientHeight + 1)", "expect": true },
         { "eval": "document.documentElement.scrollWidth <= window.innerWidth && document.querySelector('#v2App').scrollWidth <= window.innerWidth", "expect": true },
         { "screenshot": "11-light-mods-1180.png" },
 
@@ -151,7 +163,15 @@
         { "waitFor": ".v2-world-row" },
         { "assertText": { "selector": ".v2-world-row", "includes": "Vanilla World" } },
         { "eval": "document.documentElement.scrollWidth <= window.innerWidth", "expect": true },
-        { "screenshot": "18-light-saves-1180.png" }
+        { "screenshot": "18-light-saves-1180.png" },
+
+        { "click": "[data-inst-id='a3']" },
+        { "waitForText": { "selector": "#v2InstTitle", "includes": "NeoForge" } },
+        { "click": "#v2BtnLaunch" },
+        { "waitForText": { "selector": "#v2Toast", "includes": "启动失败" } },
+        { "assertText": { "selector": "#v2BtnLaunch", "includes": "启动游戏" } },
+        { "assertHidden": "#v2StatusDock" },
+        { "screenshot": "19-light-launch-failure.png" }
       ]
     }
   ]

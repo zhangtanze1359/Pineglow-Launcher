@@ -393,6 +393,17 @@
   color: var(--v2-danger);
 }
 
+.v2-menu-item.is-disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.v2-menu-tag {
+  margin-left: auto;
+  font-size: var(--v2-text-xs);
+  color: var(--v2-fg-3);
+}
+
 .v2-menu-item .v2-kbd {
   margin-left: auto;
 }
