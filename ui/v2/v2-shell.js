@@ -394,7 +394,11 @@
 		if (verEl) verEl.textContent = 'v' + String(STATE.version).replace(/^v/, '');
 
 		renderAccount();
-		renderSidebarInstances();
+		/* t38（F-O2 消除重复首屏渲染）：selectInstance 内部已经调 renderSidebarInstances()
+		 * + renderSidebarNav()，启动路径这里再渲一遍等于同一帧内把侧栏子树重排两次
+		 * （mutation 时间线实测 #v2InstList 先 +9/-0 再 +9/-9，两次内容相同）。
+		 * 去掉这一遍后首屏的侧栏清单只渲一次，DOM 结果与旧版一致（视觉零变化）。
+		 * 取数失败时 STATE.instances 为空，selectInstance(null) 仍会把空态清单渲染出来。 */
 		await selectInstance(STATE.selectedInstanceId, { keepView: false });
 	}
 
@@ -1450,6 +1454,15 @@
 				<div class="v2-shot-wrap">${grid}</div>
 			</div>
 			${previewLayer}`;
+
+		/* t38（F-O1）：视图容器现在带 contain: paint，固定定位的大图层必须挂到 body
+		 * 才不会被 containment 的裁剪/包含块影响（视觉仍是全屏遮罩，位置不变）。
+		 * 每次渲染先清掉上一次挂在 body 上的旧层，避免 Esc 关闭后残留。 */
+		const shotLayer = container.querySelector('#v2ShotLayer');
+		if (shotLayer) {
+			for (const stale of document.body.querySelectorAll(':scope > #v2ShotLayer')) stale.remove();
+			document.body.appendChild(shotLayer);
+		}
 	}
 
 	/* ---------------- 实例设置页签：表单 + 行内校验 + 真实落盘 ---------------- */

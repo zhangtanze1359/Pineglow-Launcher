@@ -169,13 +169,16 @@
 }
 
 /* 页签正文包装层：在 .v2-split 行布局中占满左侧剩余宽度（F-B1）
- * display:flex 让 workpane 与 Inspector 并排；min-width:0 防表格把主轴撑破。 */
+ * display:flex 让 workpane 与 Inspector 并排；min-width:0 防表格把主轴撑破。
+ * t38（F-O1）：contain: layout paint 让页签内部的重排/重绘止步于本层，
+ * 不把 Inspector 列与侧栏一起拖进每次内容刷新（只做 layout+paint，不做 size）。 */
 .v2-tabpanel {
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
   display: flex;
   overflow: hidden;
+  contain: layout paint;
 }
 
 .v2-workpane {
@@ -1948,3 +1951,26 @@
   .v2-version-head,
   .v2-version-row { grid-template-columns: minmax(0, 1.5fr) 78px minmax(0, 1fr) 84px; gap: 10px; }
 }
+
+/* t38（F-O1 布局隔离）：视图容器与列表滚动容器统一 contain: layout paint。
+ * 为什么只做 layout + paint、不做 size：
+ *   size 会让容器忽略子内容尺寸，必须给每个容器写死高度；本项目的面板高度由
+ *   .v2-split 的 flex 链算出来（1440 = 870 / 1180 = 610 两档都要对），写死任何一层
+ *   都会把几何断言（phase1 第 8 步）或窄窗布局搞坏，风险最高，故不采用。
+ * 为什么不会裁掉浮层：Ctrl+K 面板（.v2-palette-layer）、实例菜单（.v2-menu）、
+ *   状态坞浮层、Toast 都挂在 document.body；截图大图层由 renderScreenshotsTab
+ *   渲染后显式移到 body（见 v2-shell.js F-O1 注释），所以 paint 裁剪碰不到它们。
+ * 为什么不影响 sticky 表头：sticky 相对最近的滚动容器（.v2-table-wrap 等）定位，
+ *   contain 不改变滚动容器本身，表头仍随滚动固定（t38 已实测滚动验证）。 */
+[data-v2-view],
+.v2-table-wrap,
+.v2-content-list,
+.v2-shot-wrap,
+.v2-play-wrap,
+.v2-news-stream,
+.v2-dl-aside-body,
+.v2-insp-body,
+.v2-set-detail {
+  contain: layout paint;
+}
+
