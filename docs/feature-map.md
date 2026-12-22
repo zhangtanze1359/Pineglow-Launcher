@@ -266,3 +266,51 @@
   - `SG.launchLifecycle`：`doLaunch`/`doLaunchInternal`/`doStopGame`/`refreshPlayButton`/退出监视/自动备份/预检动作/`openInstanceSettings/openLogViewer/openThemeStudio/openScreenshots` 等启动生命周期；带 `dispose()`（停止退出监视/提示队列/Play 形变定时器并复位 launchInFlight）与测试访问器。
 - 生命周期收口：启动模块以 `stopGameExitWatch`/`dispose` 清理退出轮询、提示与 Play 定时器；视图模块 load/render/refresh 仍由 `goTo`/`invalidate` 代际与 `SG.*` 现有生命周期收口；无新增全局状态、无空壳或重复代码。
 - `ui/index.html` 与 SCRIPT_ORDER：`modal-host → diagnostics → mods-packs → views-launch → launcher`；入口脚本 **23 个（≤23）**；新增 `ui/tests/p16-phase2-split.test.cjs`（launcher≤2,500、真实函数/最小行、脚本数/顺序、命名空间/包装、dispose 清理、纯 LF）；inventory 同步。
+
+## 18. v2 实例工作台（`ui/v2.html` + `ui/v2/v2-shell.js`，Phase 1 / 2026-12-22）
+
+> 入口 `ui/v2.html`（脚本顺序 `v2-system-theme.js → v2-workspace-core.js → v2-shell.js`，纯函数层必须先于 shell）。
+> **不改 `ui/index.html` 默认路由**；旧 v1 十视图仍走 `ui/index.html`。v2 页面只在 `?theme=dark|light&accent=<hex>` 与 WebView2 宿主里使用。
+> 规则/纯函数在 `ui/v2/v2-workspace-core.js`（`window.PGV2WorkspaceCore`，Node 可直接 `require`），
+> 断言在 `ui/tests/v2-workspace-tabs.test.cjs`，真实渲染证据由 `docs/design/v2-2026-12/scenarios/phase1.json` + `scripts/ui-smoke.mjs` 产出。
+
+### 18.1 实例工作台 7 页签（`.v2-tab[data-v2-tab="<id>"]`）
+
+| `data-v2-tab` | 页面 | 真实数据来源 | 关键选择器 / 按钮 id | 期望 |
+|---|---|---|---|---|
+| `mods`（默认） | 模组 | `SG.api.getMods(instId)` | `#v2ModTable .v2-mod-row[data-mod-file]`、`[data-mod-toggle]`、`#v2BtnCheckUpdates`、`#v2BtnCloseUpdates`、`#v2UpdatePanel .v2-update-line`、`#v2Inspector` | 行高 46px；`Space` 启停；检查更新逐行显示「可更新 / 已最新 / 查询失败」 |
+| `saves` | 存档 | `SG.api.getWorlds(instances)` + `createSaveBackup` / `openSaveDirectory` | `.v2-world-row[data-save-row]`、`[data-save-backup]`、`[data-save-open]`、`#v2BtnRefreshSaves` | 行高 48px；点备份/目录均调用真实接口并 toast 路径 |
+| `servers` | 服务器 | `SG.api.getServers()` + `updateInstanceSettings` | `.v2-server-row[data-server-row]`、`[data-server-join]`、`#v2ServerSearch`、`#v2BtnRefreshServers` | 地址/在线/延迟/版本；「加入」把 `serverAddress`/`serverPort` 写入实例，工具栏出现「启动服务器」chip |
+| `packs` | 光影与资源包 | `SG.api.getShaderPacks` / `getResourcePacks` + `POST /api/instances/{id}/{shaderpacks|resourcepacks}/toggle` | `.v2-pack-group`（2 个）、`.v2-pack-row[data-pack-kind][data-pack-file]`、`[data-pack-toggle]`、`[data-state-action="open-shader-dir"]` / `"open-resource-dir"` | 两分组各自启停；停用 = 文件名加 `.disabled`（后端重命名，游戏只加载 `.zip`），行内显示「已停用」chip |
+| `screenshots` | 截图 | `SG.api.listScreenshots` / `openScreenshot` | `.v2-shot-grid .v2-shot-card[data-shot-open]`、`#v2ShotLayer`、`#v2ShotClose`、`#v2BtnOpenScreenshotsDir`、`[data-state-action="open-screenshots"]` | 缩略图网格；点卡开大图预览，`Esc` / 点空白关闭；无截图时只给「打开截图目录」空态，不造假图 |
+| `logs` | 日志与诊断 | `SG.api.getLogTail({lines})` / `openLogDirectory` | `#v2LogBox .v2-log-line`（`.is-error` 红字）、`#v2BtnRefreshLogs`、`#v2BtnOpenLogsDir`、`#v2BtnCopyError` | 行级渲染；含 ERROR/Exception/Caused by 的行标红；复制错误行后 toast |
+| `isettings` | 实例设置 | `SG.api.updateInstanceSettings` / `pickInstanceJava` | `#v2SetName`、`#v2SetAutoMemory`、`#v2SetMemory` + `#v2SetMemoryVal`、`#v2SetJava` + `#v2BtnPickJava`、`#v2SetWinW`/`#v2SetWinH`、`#v2SetJvm`/`#v2SetGameArgs`、`#v2BtnSaveSettings`、`#v2BtnResetSettings`、`.v2-field-error[data-err-for]` | 校验失败逐行 `role="alert"` 错误；保存成功 toast「实例设置已保存」并同步侧栏/标题；自动内存时滑杆 disabled |
+
+### 18.2 统一三态骨架（07 §6 / TR-8）
+
+| 选择器 | 期望 |
+|---|---|
+| `.v2-state.is-empty[role="status"]` / `.v2-state.is-loading[aria-busy="true"]` / `.v2-state.is-error[role="alert"]` | 所有页签共用；`.is-compact` 用于侧栏/分组 |
+| `.v2-state-icon` 内 `.v2-ico-lg` | 36×36 槽 + 20×20 线性图标 |
+| `.v2-state-title` / `.v2-state-desc` | 14px/600、12px/400（无 600） |
+| `.v2-state-actions [data-state-action]` | 至多 1 个主操作：`retry-servers|retry-packs|retry-screenshots|open-screenshots|open-shader-dir|open-resource-dir|open-logs|open-instance-dir` |
+| `.v2-state-progress` | 160×3px 确定性进度条，零 infinite 动画 |
+
+### 18.3 键盘与焦点
+
+- 每页签内原生 `button/input/select/textarea`，Tab 序列不落空；页签本身是 `role="tab"` 的原生按钮。
+- 列表页签统一 `↑↓` 选择行（`.is-selected`），`Space`/`Enter` 执行该行主动作（加入服务器 / 启停包 / 预览截图 / 备份存档）；模组页签 `Space` 启停。
+- `Esc`：先关截图预览层（`#v2ShotLayer`），再关模组 Inspector，最后关菜单/状态坞弹层。
+- 滚动容器内的项统一 `outline-offset: -2px` 内嵌焦点环（`.v2-inst-item` / `.v2-mod-row` / `.v2-tab` / `.v2-palette-item` / `.v2-pack-row` / `.v2-shot-card` / `.v2-log-box`）。
+
+### 18.4 验证
+
+```bash
+node --test ui/tests/v2-workspace-tabs.test.cjs
+# 需要本地 mock /api 静态服（端口 4199）：
+node scripts/ui-smoke.mjs --scenario docs/design/v2-2026-12/scenarios/phase1.json \
+  --base-url http://127.0.0.1:4199 --out-dir docs/evidence/v2-phase1 --json docs/evidence/v2-phase1/smoke.json
+```
+
+> mock 口径：`ui/tests/v2-workspace-tabs.test.cjs` 只用纯函数 + 静态结构断言，不冒充视觉验收；
+> 视觉证据是 `docs/evidence/v2-phase1/*.png`（1440×900 深色 + 1180×820 浅色）。

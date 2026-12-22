@@ -47,10 +47,17 @@
   --v2-elevated: #191D23;
   --v2-scrim: rgba(4, 5, 7, 0.62);
 
-  /* 1px 发丝边框 */
-  --v2-border-subtle: rgba(255, 255, 255, 0.05);
-  --v2-border: rgba(255, 255, 255, 0.085);
-  --v2-border-strong: rgba(255, 255, 255, 0.15);
+  /* 1px 发丝边框（07 §2.1 深色 alpha 矩阵） */
+  --v2-border-subtle: rgba(255, 255, 255, 0.055);
+  --v2-border: rgba(255, 255, 255, 0.095);
+  --v2-border-strong: rgba(255, 255, 255, 0.17);
+  /* 高饱和实心主按钮内部分隔线（拆分 CTA 竖线） */
+  --v2-border-on-accent: rgba(255, 255, 255, 0.22);
+  /* 侧栏选中项：深色 ΔL*=9.80% 去边框，浅色仅留 subtle 边 */
+  --v2-sidebar-active-bg: #1E2229;
+  --v2-sidebar-active-border: transparent;
+  /* 中性静态芯片：深色 ΔL*=6.87% 去边框 */
+  --v2-chip-border: transparent;
 
   /* 文字色阶 */
   --v2-fg: #ECEEF2;
@@ -64,7 +71,9 @@
   --v2-warn-soft: rgba(229, 169, 59, 0.14);
   --v2-danger: #E55353;
   --v2-danger-hover: #F06565;
+  --v2-danger-active: #CC4343;
   --v2-danger-soft: rgba(229, 83, 83, 0.14);
+  --v2-danger-soft-active: rgba(229, 83, 83, 0.22);
   --v2-danger-border: rgba(229, 83, 83, 0.34);
 
   /* 加载器极克制标记色 */
@@ -77,6 +86,7 @@
   /* 系统主题色派生槽位（运行期由 v2-system-theme.js 按 Windows 主题色实时覆写） */
   --v2-accent: #2F9E78;
   --v2-accent-hover: #36B087;
+  --v2-accent-active: #278867;
   --v2-accent-fg: #FFFFFF;
   --v2-accent-text: #4DD1A3;
   --v2-accent-soft: rgba(47, 158, 120, 0.14);
@@ -84,9 +94,10 @@
   --v2-accent-border: rgba(47, 158, 120, 0.36);
   --v2-focus-ring: rgba(47, 158, 120, 0.48);
 
-  /* 阴影（仅浮层使用，画布内不靠重阴影） */
-  --v2-shadow-canvas: 0 1px 2px rgba(0, 0, 0, 0.28);
-  --v2-shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.48), 0 0 0 1px var(--v2-border-strong);
+  /* 三档阴影（07 §1.2；外投影只允许 .v2-canvas 与 4 个浮层共 5 个选择器） */
+  --v2-shadow-canvas: 1px 2px 6px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --v2-shadow-inset: inset 1px 1px 2px rgba(0, 0, 0, 0.36);
+  --v2-shadow-popover: 2px 12px 32px rgba(0, 0, 0, 0.56), 0 0 0 1px var(--v2-border-strong);
 }
 
 :root[data-theme="light"] {
@@ -100,9 +111,13 @@
   --v2-elevated: #FFFFFF;
   --v2-scrim: rgba(15, 20, 30, 0.28);
 
-  --v2-border-subtle: rgba(15, 23, 42, 0.055);
-  --v2-border: rgba(15, 23, 42, 0.095);
-  --v2-border-strong: rgba(15, 23, 42, 0.17);
+  --v2-border-subtle: rgba(15, 23, 42, 0.06);
+  --v2-border: rgba(15, 23, 42, 0.105);
+  --v2-border-strong: rgba(15, 23, 42, 0.18);
+  --v2-border-on-accent: rgba(255, 255, 255, 0.26);
+  --v2-sidebar-active-bg: #FFFFFF;
+  --v2-sidebar-active-border: rgba(15, 23, 42, 0.06);
+  --v2-chip-border: rgba(15, 23, 42, 0.06);
 
   --v2-fg: #111318;
   --v2-fg-2: #525866;
@@ -123,8 +138,14 @@
   --v2-loader-quilt: #AF3B78;
   --v2-loader-vanilla: #525866;
 
-  --v2-shadow-canvas: 0 1px 3px rgba(15, 23, 42, 0.06);
-  --v2-shadow-popover: 0 14px 34px rgba(15, 23, 42, 0.14), 0 0 0 1px var(--v2-border-strong);
+  --v2-accent-active: #247D5E;
+
+  --v2-danger-active: #9E2121;
+  --v2-danger-soft-active: rgba(201, 50, 50, 0.16);
+
+  --v2-shadow-canvas: 1px 2px 6px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.80);
+  --v2-shadow-inset: inset 1px 1px 2px rgba(15, 23, 42, 0.07);
+  --v2-shadow-popover: 2px 12px 32px rgba(15, 23, 42, 0.14), 0 0 0 1px var(--v2-border-strong);
 }
 
 *, *::before, *::after {
@@ -174,9 +195,9 @@ button:disabled {
 
 .v2-mono {
   font-family: var(--v2-font-mono);
-  font-variant-numeric: tabular-nums;
 }
 
+/* 等宽数字只给计数/版本/时长/体积/延迟/内存六类数值节点（07 §3.2 TR-6）。 */
 .v2-num {
   font-variant-numeric: tabular-nums;
 }

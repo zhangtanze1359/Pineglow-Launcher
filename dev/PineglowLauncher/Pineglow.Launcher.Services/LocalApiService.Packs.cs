@@ -41,6 +41,12 @@ public static partial class LocalApiService
 	private static Task HandleOpenShaderPacksDirectoryAsync(HttpListenerResponse response, string instanceId)
 		=> HandleOpenPackDirectoryAsync(response, instanceId, ResourceContentKind.Shader);
 
+	private static Task HandleToggleResourcePackAsync(HttpListenerRequest request, HttpListenerResponse response, string instanceId)
+		=> HandleTogglePackAsync(request, response, instanceId, ResourceContentKind.ResourcePack);
+
+	private static Task HandleToggleShaderPackAsync(HttpListenerRequest request, HttpListenerResponse response, string instanceId)
+		=> HandleTogglePackAsync(request, response, instanceId, ResourceContentKind.Shader);
+
 	private static async Task HandleImportLocalPackAsync(
 		HttpListenerRequest request, HttpListenerResponse response, string instanceId, ResourceContentKind kind)
 	{
@@ -178,6 +184,78 @@ public static partial class LocalApiService
 	private static string PackLabel(ResourceContentKind kind) => kind == ResourceContentKind.Shader ? "光影包" : "资源包";
 
 	private static string PackKindText(ResourceContentKind kind) => kind == ResourceContentKind.Shader ? "shader" : "resourcepack";
+
+	/// <summary>停用后缀：文件仍在目录里，游戏/光影加载器只认 .zip，因此重命名即「停用」。</summary>
+	private const string DisabledPackSuffix = ".disabled";
+
+	/// <summary>
+	/// 启停一个资源包 / 光影包：<c>name.zip</c> ↔ <c>name.zip.disabled</c> 重命名。
+	/// 只做内存与磁盘上的原子重命名，不删文件；同名冲突时明确报错而不是覆盖。
+	/// </summary>
+	private static async Task HandleTogglePackAsync(
+		HttpListenerRequest request, HttpListenerResponse response, string instanceId, ResourceContentKind kind)
+	{
+		RequestScope scope = BeginWriteScope(instanceId, requireNoBisect: true);
+		GameInstance instance = scope.Instance!;
+		string gameDir = scope.GameDirectory;
+
+		using JsonDocument body = await ReadBodyAsync(request);
+		string fileName = (JsonUtil.GetString(body.RootElement, "fileName") ?? string.Empty).Trim();
+		string label = PackLabel(kind);
+		if (string.IsNullOrWhiteSpace(fileName))
+		{
+			throw new InvalidOperationException("缺少" + label + "文件名。");
+		}
+		if (fileName.IndexOfAny(new[] { '/', '\\', '\0' }) >= 0 || Path.GetFileName(fileName) != fileName)
+		{
+			throw new InvalidOperationException(label + "文件名包含非法路径字符。");
+		}
+
+		string directory = kind == ResourceContentKind.Shader
+			? new ShaderPackService(gameDir).GetDirectory(instance)
+			: new ResourcePackService(gameDir).GetResourcePacksDirectory(instance);
+		Directory.CreateDirectory(directory);
+
+		bool disabling = !fileName.EndsWith(DisabledPackSuffix, StringComparison.OrdinalIgnoreCase);
+		if (!disabling)
+		{
+			// 停用文件只接受 .zip.disabled，避免把无关文件改名成可加载形态。
+			ValidatePackFileName(fileName.Substring(0, fileName.Length - DisabledPackSuffix.Length), kind);
+		}
+		else
+		{
+			ValidatePackFileName(fileName, kind, requireZip: false);
+			if (!fileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+			{
+				throw new InvalidOperationException("只能启停 .zip 格式的" + label + "。");
+			}
+		}
+
+		string activeName = disabling ? fileName : fileName.Substring(0, fileName.Length - DisabledPackSuffix.Length);
+		string activePath = Path.Combine(directory, activeName);
+		string disabledPath = activePath + DisabledPackSuffix;
+
+		if (disabling)
+		{
+			if (!File.Exists(activePath)) throw new InvalidOperationException(label + "不存在：" + activeName);
+			if (File.Exists(disabledPath)) throw new InvalidOperationException("同名停用文件已存在：" + Path.GetFileName(disabledPath));
+			File.Move(activePath, disabledPath);
+		}
+		else
+		{
+			if (!File.Exists(disabledPath)) throw new InvalidOperationException("已停用的" + label + "不存在：" + fileName);
+			if (File.Exists(activePath)) throw new InvalidOperationException("同名" + label + "已处于启用状态：" + activeName);
+			File.Move(disabledPath, activePath);
+		}
+
+		await WriteJsonAsync(response, 200, new
+		{
+			ok = true,
+			kind = PackKindText(kind),
+			fileName = Path.GetFileName(disabling ? disabledPath : activePath),
+			isEnabled = !disabling
+		});
+	}
 
 	private static void ValidatePackFileName(string fileName, ResourceContentKind kind, bool requireZip = true)
 	{

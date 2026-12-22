@@ -407,6 +407,12 @@ public static partial class LocalApiService
 		GameInstance instance = scope.Instance!;
 		string gameDir = scope.GameDirectory;
 		List<ResourcePackInfo> packs = new ResourcePackService(gameDir).GetResourcePacks(instance);
+		// Phase 1：停用包（.zip.disabled）仍然留在目录里，必须继续可见才能再启用。
+		string resourceDir = new ResourcePackService(gameDir).GetResourcePacksDirectory(instance);
+		var disabledPacks = Directory.EnumerateFiles(resourceDir, "*.zip.disabled")
+			.Select(path => new FileInfo(path))
+			.Select(file => new { file.Name, SizeText = PackStorage.FormatSize(file.Length) })
+			.ToList();
 		await WriteJsonAsync(response, 200, new
 		{
 			instanceId,
@@ -420,8 +426,20 @@ public static partial class LocalApiService
 				p.PackFormat,
 				p.SizeText,
 				p.HasCover,
+				isEnabled = true,
 				cover = p.HasCover && p.CoverBytes != null ? "data:image/png;base64," + Convert.ToBase64String(p.CoverBytes) : null
-			})
+			}).Concat(disabledPacks.Select(p => new
+			{
+				FileName = p.Name,
+				FullPath = Path.Combine(resourceDir, p.Name),
+				DisplayName = p.Name.Substring(0, p.Name.Length - ".disabled".Length),
+				Description = string.Empty,
+				PackFormat = 0,
+				SizeText = p.SizeText,
+				HasCover = false,
+				isEnabled = false,
+				cover = (string?)null
+			}))
 		});
 	}
 
@@ -432,6 +450,18 @@ public static partial class LocalApiService
 		GameInstance instance = scope.Instance!;
 		string gameDir = scope.GameDirectory;
 		List<ShaderPackInfo> packs = new ShaderPackService(gameDir).GetPacks(instance);
-		await WriteJsonAsync(response, 200, new { instanceId, kind = "shader", packs = packs.Select(p => new { p.FileName, p.FullPath, p.SizeText }) });
+		// 同上：停用的光影包（.zip.disabled）也要列出来，供界面「启用」。
+		string shaderDir = new ShaderPackService(gameDir).GetDirectory(instance);
+		var disabledPacks = Directory.EnumerateFiles(shaderDir, "*.zip.disabled")
+			.Select(path => new FileInfo(path))
+			.Select(file => new { file.Name, SizeText = PackStorage.FormatSize(file.Length) })
+			.ToList();
+		await WriteJsonAsync(response, 200, new
+		{
+			instanceId,
+			kind = "shader",
+			packs = packs.Select(p => new { p.FileName, p.FullPath, p.SizeText, isEnabled = true })
+				.Concat(disabledPacks.Select(p => new { FileName = p.Name, FullPath = Path.Combine(shaderDir, p.Name), SizeText = p.SizeText, isEnabled = false }))
+		});
 	}
 }

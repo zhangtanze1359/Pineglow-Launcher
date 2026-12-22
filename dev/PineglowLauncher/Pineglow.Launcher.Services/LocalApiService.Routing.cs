@@ -148,9 +148,12 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("POST", 5, "导入本地资源包", (ctx, s) => HandleImportResourcePackAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "resourcepacks"), (4, "import")));
 		r.Add(ApiRoute.Exact("POST", 5, "删除资源包", (ctx, s) => HandleDeleteResourcePackAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "resourcepacks"), (4, "delete")));
 		r.Add(ApiRoute.Exact("POST", 5, "打开资源包目录", (ctx, s) => HandleOpenResourcePacksDirectoryAsync(ctx.Response, s[2]), (1, "instances"), (3, "resourcepacks"), (4, "open")));
+		// Phase 1 实例工作台「光影与资源包」页签：启用/停用走 .zip ↔ .zip.disabled 重命名（游戏只加载 .zip，停用文件仍留在目录里可再启用）。
+		r.Add(ApiRoute.Exact("POST", 5, "启停资源包", (ctx, s) => HandleToggleResourcePackAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "resourcepacks"), (4, "toggle")));
 		r.Add(ApiRoute.Exact("POST", 5, "导入本地光影包", (ctx, s) => HandleImportShaderPackAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "shaderpacks"), (4, "import")));
 		r.Add(ApiRoute.Exact("POST", 5, "删除光影包", (ctx, s) => HandleDeleteShaderPackAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "shaderpacks"), (4, "delete")));
 		r.Add(ApiRoute.Exact("POST", 5, "打开光影目录", (ctx, s) => HandleOpenShaderPacksDirectoryAsync(ctx.Response, s[2]), (1, "instances"), (3, "shaderpacks"), (4, "open")));
+		r.Add(ApiRoute.Exact("POST", 5, "启停光影包", (ctx, s) => HandleToggleShaderPackAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "shaderpacks"), (4, "toggle")));
 
 		// 恢复区
 		r.Add(ApiRoute.Exact("POST", 6, "把隔离文件恢复到原位置", (ctx, s) => HandleRestoreRecoveryAsync(ctx.Request, ctx.Response, s[2], s[4]), (1, "instances"), (3, "recovery"), (5, "restore")));
