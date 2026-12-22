@@ -3611,14 +3611,6 @@
 				await openInstanceDirectoryAction();
 				return;
 			}
-			if (action === 'back-workspace') {
-				STATE.activeView = 'instance';
-				renderSidebarNav();
-				renderSidebarInstances();
-				renderBreadcrumb();
-				renderStage();
-				return;
-			}
 		} catch (err) {
 			toast('操作失败：' + errText(err));
 		}
