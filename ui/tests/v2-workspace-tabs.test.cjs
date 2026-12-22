@@ -794,3 +794,19 @@ test('R22: palette/dock popover/status dock 首屏不预置，首次使用才建
 	assert.match(syncBlock, /const popEl = ensureDockPopover\(\)/, 'popover 随 running 懒建（需承载 #v2DockElapsed，保持隐藏）');
 	assert.match(syncBlock, /if \(dockBtn\) dockBtn\.hidden = true/, '未运行且未建 dock 时不得创建节点');
 });
+test('R23: .v2-tabpanel 必须在 .v2-split 的 flex 行布局中（F-B1 回归）', () => {
+	const viewsCss = read('ui/v2/v2-views.css');
+	const rule = viewsCss.match(/\.v2-tabpanel\s*\{([^}]+)\}/);
+	assert.ok(rule, '.v2-tabpanel 缺少 CSS 规则（包装层会被当成普通 block）');
+	assert.match(rule[1], /flex:\s*1 1 auto;/, 'tabpanel 必须占满主轴剩余宽度');
+	assert.match(rule[1], /min-width:\s*0;/, 'tabpanel 必须允许收缩，防止表格撑破主轴');
+	assert.match(rule[1], /min-height:\s*0;/);
+	assert.match(rule[1], /display:\s*flex;/, 'tabpanel 必须是 flex 行，才能让 workpane 与 Inspector 并排');
+	assert.match(rule[1], /overflow:\s*hidden;/);
+	assert.match(shell, /el\.className = 'v2-tabpanel'/, 'shell 必须给页签包装层该 class');
+	const scenario = JSON.parse(read('docs/design/v2-2026-12/scenarios/phase1.json'));
+	const steps = scenario.scenarios.flatMap(s => s.steps || []);
+	const geometry = steps.filter(st => typeof st.eval === 'string' && st.eval.includes('#v2Inspector') && st.eval.includes('.v2-workpane') && st.eval.includes('getBoundingClientRect'));
+	assert.ok(geometry.length >= 2, 'phase1 深/浅两套都要有 Inspector 并排的真实几何断言');
+	assert.ok(geometry.every(st => st.eval.includes('insp.left >= pane.right - 2') && st.eval.includes('panel.width - (split.width - insp.width)')), '几何断言必须同时校验并排与宽度等式');
+});

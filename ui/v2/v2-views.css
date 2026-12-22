@@ -174,6 +174,16 @@
   overflow: hidden;
 }
 
+/* 页签正文包装层：在 .v2-split 行布局中占满左侧剩余宽度（F-B1）
+ * display:flex 让 workpane 与 Inspector 并排；min-width:0 防表格把主轴撑破。 */
+.v2-tabpanel {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
 .v2-workpane {
   flex: 1;
   min-width: 0;

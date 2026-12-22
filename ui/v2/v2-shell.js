@@ -1219,7 +1219,12 @@
 		}
 		if (!panel.parentNode) split.appendChild(panel);
 		tabRegistry.markMounted(tab, panel);
+		/* F-B1：Inspector 从页签面板移到 #v2SplitArea 的同一 flex 行（与 tabpanel 并排），
+		 * 这样 .v2-tabpanel 只承载 workpane 并精确占满 split 剩余宽度（split - inspector）。 */
+		for (const stale of split.querySelectorAll('#v2Inspector')) stale.remove();
 		renderTabBody(panel, inst);
+		const inspector = panel.querySelector('#v2Inspector');
+		if (inspector) split.appendChild(inspector);
 	}
 
 	function filteredMods() {

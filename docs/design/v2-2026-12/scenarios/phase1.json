@@ -16,6 +16,7 @@
         { "assertCount": { "selector": ".v2-tab", "equals": 7 } },
         { "assertAttr": { "selector": "[data-v2-tab='mods']", "name": "aria-selected", "equals": "true" } },
         { "eval": "document.documentElement.scrollWidth <= window.innerWidth && document.querySelector('#v2App').scrollWidth <= window.innerWidth", "expect": true },
+        { "eval": "(() => { const r = s => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; }; const split = r('#v2SplitArea'), panel = r('.v2-tabpanel'), pane = r('.v2-workpane'), insp = r('#v2Inspector'); if (!split || !panel || !pane || !insp) return false; return insp.left >= pane.right - 2 && Math.abs(insp.top - pane.top) <= 2 && Math.abs(panel.width - (split.width - insp.width)) <= 2; })()", "expect": true },
         { "screenshot": "01-dark-mods.png" },
 
         { "click": "#v2BtnCheckUpdates" },
@@ -126,6 +127,7 @@
         { "assertCount": { "selector": ".v2-tab", "equals": 7 } },
         { "eval": "[...document.querySelectorAll('.v2-seg button')].every(b => b.scrollHeight <= b.clientHeight + 1)", "expect": true },
         { "eval": "document.documentElement.scrollWidth <= window.innerWidth && document.querySelector('#v2App').scrollWidth <= window.innerWidth", "expect": true },
+        { "eval": "(() => { const r = s => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; }; const split = r('#v2SplitArea'), panel = r('.v2-tabpanel'), pane = r('.v2-workpane'), insp = r('#v2Inspector'); if (!split || !panel || !pane || !insp) return false; return insp.left >= pane.right - 2 && Math.abs(insp.top - pane.top) <= 2 && Math.abs(panel.width - (split.width - insp.width)) <= 2; })()", "expect": true },
         { "screenshot": "11-light-mods-1180.png" },
 
         { "click": "[data-v2-tab='servers']" },
