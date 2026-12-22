@@ -392,13 +392,7 @@
 
 		const verEl = $('#v2BrandVer');
 		if (verEl) verEl.textContent = 'v' + String(STATE.version).replace(/^v/, '');
-
 		renderAccount();
-		/* t38（F-O2 消除重复首屏渲染）：selectInstance 内部已经调 renderSidebarInstances()
-		 * + renderSidebarNav()，启动路径这里再渲一遍等于同一帧内把侧栏子树重排两次
-		 * （mutation 时间线实测 #v2InstList 先 +9/-0 再 +9/-9，两次内容相同）。
-		 * 去掉这一遍后首屏的侧栏清单只渲一次，DOM 结果与旧版一致（视觉零变化）。
-		 * 取数失败时 STATE.instances 为空，selectInstance(null) 仍会把空态清单渲染出来。 */
 		await selectInstance(STATE.selectedInstanceId, { keepView: false });
 	}
 
@@ -956,6 +950,13 @@
 			STATE.activeTab = 'mods';
 		}
 
+		commitSelectionRender();
+	}
+
+	/* t40：实例选择/启动的唯一渲染提交点。所有数据 await 完成后才写首屏，
+	 * renderStage 只在这里调用一次；账号/版本号也从 loadInitialState 移到这里，
+	 * 避免 await 之间出现「空壳+账号」的中间布局帧。 */
+	function commitSelectionRender() {
 		renderSidebarNav();
 		renderSidebarInstances();
 		renderBreadcrumb();
@@ -1400,6 +1401,9 @@
 	function renderScreenshotsTab(container, inst) {
 		const items = STATE.screenshots;
 		const preview = STATE.shotPreview ? items.find(i => core.screenshotKey(i) === STATE.shotPreview) : null;
+		/* t38 把预览层移到 body 后，Esc/关闭时 renderStage 重建本页签不会带走旧层；
+		 * 每次渲染先回收 body 上的旧 #v2ShotLayer，避免无预览时残留全屏遮罩。 */
+		for (const stale of document.body.querySelectorAll(':scope > #v2ShotLayer')) stale.remove();
 		const grid = items.length
 			? `<div class="v2-shot-grid" role="list">
 				${items.map((item, idx) => {
