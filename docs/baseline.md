@@ -2,13 +2,13 @@
 
 <!-- 由 node scripts/gates.cjs --baseline 生成；手改会在下次生成时被覆盖。 -->
 
-- 分支：`feat/v1.6.0-release` @ `a5ccacf`
-- 生成时间：2026-12-22T20:22:45.407Z
+- 分支：`feat/v1.6.1-release` @ `fc05acf`
+- 生成时间：2026-12-22T22:18:26.291Z
 - 命令：`node scripts/gates.cjs --baseline`
 
 | 门槛 | 结果 |
 | --- | --- |
-| C# 全量测试 | 1979 条通过 / 跳过 0 条 |
+| C# 全量测试 | 1995 条通过 / 跳过 0 条 |
 | 前端全量 + 清单 | 689 条通过 |
 | CSS token | 66 个 token |
 | UI 资源闭包 | 通过 |
