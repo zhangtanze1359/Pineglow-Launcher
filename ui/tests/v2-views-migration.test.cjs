@@ -134,7 +134,7 @@ test('V2-5: 版本下载读 getVersions/getDownloads/getContentTasks，行内安
 
 test('V2-6: 下载轮询只在运行中开启（1s），空闲零请求', () => {
 	assert.match(shell, /setInterval\(pollDownloadTasks, 1000\)/, '运行中任务必须每 1s 轮询');
-	assert.match(shell, /core\.downloadNeedsPolling\(STATE\.downloads\.concat\(STATE\.contentTasks \|\| \[\]\)\)/, '轮询判定必须走纯函数');
+	assert.match(shell, /core\.downloadNeedsPolling\(core\.queueTasksOf\(STATE\.downloads, STATE\.contentTasks\)\)/, '轮询判定必须走同一聚合纯函数（版本下载 + 内容安装）');
 	assert.match(shell, /if \(!active\) \{\s*stopDownloadPolling\(\);/s, '没有运行中任务必须停表');
 	assert.match(shell, /if \(id !== 'downloads'\) stopDownloadPolling\(\)/, '离开下载视图必须停表');
 	assert.equal(core.downloadNeedsPolling([]), false);
@@ -326,6 +326,7 @@ test('V2-13: 每个视图都有 loading / empty / error 三态骨架', () => {
 	}
 });
 
+
 test('V2-14: 视图状态复位与实例切换不串数据', () => {
 	// 视图数据是全局的：切实例不清内容/统计；但安装目标始终取当前实例
 	assert.match(shell, /const inst = currentInstance\(\);\s*\n\s*const item = STATE\.content\.items\.find/, '安装必须按当前实例');
@@ -335,4 +336,48 @@ test('V2-14: 视图状态复位与实例切换不串数据', () => {
 	assert.equal(shell.includes('const f = core.contentFilters(STATE.contentFilters);'), true, '筛选必须经纯函数归一');
 	assert.deepEqual(core.contentFilters({ source: 'CURSEFORGE', category: 'SHADER', loader: 'weird' }), { source: 'curseforge', category: 'shader', loader: 'all', q: '' });
 	assert.equal(core.contentFilters({ q: 'x' }).q, 'x');
+});
+
+test('V2-15: 队列摘要与队列行同源——摘要合计恒等于行数（F-A 回归护栏）', () => {
+	// ① 纯下载任务：合计 == 行数
+	const dl = [{ status: 'queued' }, { status: 'completed' }];
+	assert.equal(core.queueTasksOf(dl, []).length, 2);
+	const s1 = core.queueSummaryOf(dl, []);
+	assert.equal(s1.total, 2, '纯下载任务时摘要 total 必须等于行数');
+	assert.equal(s1.active + s1.completed + s1.failed + s1.paused, 2, '四个分项之和必须等于行数');
+
+	// ② 纯内容安装任务：必须被统计（旧口径 core.queueSummary(STATE.downloads) 在这里会得到 0）
+	const ct = [{ status: 'queued' }, { status: 'completed' }, { status: 'failed' }];
+	const s2 = core.queueSummaryOf([], ct);
+	assert.equal(s2.total, 3, '纯内容安装任务时摘要 total 必须等于行数（漏算就会变 0）');
+	assert.equal(s2.active + s2.completed + s2.failed + s2.paused, 3);
+	assert.equal(core.queueSummary([]).total, 0, '旧口径对纯内容安装任务确实会得到 0 —— 这正是 F-A 的成因');
+
+	// ③ 两者混合：摘要与行同源，合计 == 行数
+	const tasks = core.queueTasksOf(dl, ct);
+	const mixed = core.queueSummaryOf(dl, ct);
+	assert.equal(tasks.length, 5, '两条下载 + 三条内容安装 = 五行');
+	assert.equal(mixed.total, tasks.length, '混合队列：摘要 total 必须等于行数');
+	assert.equal(mixed.active + mixed.completed + mixed.failed + mixed.paused, tasks.length, '混合队列：四个分项之和必须等于行数');
+	assert.equal(mixed.completed, 2);
+	assert.equal(mixed.failed, 1);
+	// 旧口径（只喂 downloads）在混合场景下必然小于行数 —— 断言「为什么会漏」而不只是「渲染不报错」
+	assert.equal(core.queueSummary(dl).total, 2);
+	assert.ok(core.queueSummary(dl).total < tasks.length, '必须证明旧口径在混合队列下漏算 contentTasks');
+
+	// ④ 暂停态也必须有归属，否则 paused 行会成为「看不见的行」
+	const paused = core.queueSummaryOf([{ status: 'paused' }], [{ status: 'queued' }]);
+	assert.equal(paused.paused, 1);
+	assert.equal(paused.active + paused.completed + paused.failed + paused.paused, 2);
+
+	// ⑤ 静态：摘要与行不得各算一套（这正是 F-A 的代码形状）
+	const summaryBlock = fnBlock('renderQueueSummary');
+	assert.ok(summaryBlock.includes('core.queueSummaryOf(STATE.downloads, STATE.contentTasks)'), '摘要必须用与行同源的聚合');
+	assert.equal(summaryBlock.includes('core.queueSummary(STATE.downloads)'), false, '摘要不得退回「只统计 downloads」的旧口径');
+	assert.ok(summaryBlock.includes('q.paused'), '摘要必须渲染已暂停计数（否则合计无法覆盖 paused 行）');
+	const rowsBlock = fnBlock('renderQueueRows');
+	assert.ok(rowsBlock.includes('core.queueTasksOf('), '队列行必须用同一聚合函数拼两源');
+	assert.ok(rowsBlock.includes("queueKind: 'content'") && rowsBlock.includes("queueKind: 'download'"), '两源任务都必须带来源 kind（行内要标明来源）');
+	assert.equal(shell.includes('core.queueSummary(STATE.downloads)'), false, 'shell 内不得残留旧口径调用');
+	assert.ok(shell.includes('core.queueTasksOf(STATE.downloads, STATE.contentTasks)'), '轮询判定与行、摘要共用同一聚合');
 });

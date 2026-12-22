@@ -733,7 +733,7 @@
 
 	function syncDownloadPolling() {
 		const active = STATE.activeView === 'downloads'
-			&& core.downloadNeedsPolling(STATE.downloads.concat(STATE.contentTasks || []));
+			&& core.downloadNeedsPolling(core.queueTasksOf(STATE.downloads, STATE.contentTasks));
 		if (!active) {
 			stopDownloadPolling();
 			return;
@@ -1788,11 +1788,12 @@
 	}
 
 	function renderQueueSummary() {
-		const q = core.queueSummary(STATE.downloads);
+		const q = core.queueSummaryOf(STATE.downloads, STATE.contentTasks);
 		return `
 			<span class="v2-chip${q.active ? ' is-accent' : ''}">进行中 <span class="v2-num">${q.active}</span></span>
 			<span class="v2-chip">已完成 <span class="v2-num">${q.completed}</span></span>
-			<span class="v2-chip${q.failed ? ' is-warn' : ''}">失败 <span class="v2-num">${q.failed}</span></span>`;
+			<span class="v2-chip${q.failed ? ' is-warn' : ''}">失败 <span class="v2-num">${q.failed}</span></span>
+			${q.paused ? `<span class="v2-chip">已暂停 <span class="v2-num">${q.paused}</span></span>` : ''}`;
 	}
 
 	function contentTaskPct(task) {
@@ -1805,7 +1806,10 @@
 			return `
 				<div class="v2-task-row" data-task-kind="content" data-task-id="${esc(task.id)}">
 					<span class="v2-task-main">
-						<span class="v2-row-name">${esc(STATE.content.installed[String(task.title || '')] || task.title || core.contentCategoryLabel(task.category))}</span>
+						<span class="v2-row-title-line">
+							<span class="v2-row-name">${esc(STATE.content.installed[String(task.title || '')] || task.title || core.contentCategoryLabel(task.category))}</span>
+							<span class="v2-chip">内容安装</span>
+						</span>
 						<span class="v2-row-sub">${esc(core.contentCategoryLabel(task.category))} · ${esc(core.taskStatusLabel(task.status))}</span>
 					</span>
 					${progressTrack(contentTaskPct(task))}
@@ -1815,7 +1819,10 @@
 		return `
 			<div class="v2-task-row" data-task-kind="download" data-task-id="${esc(task.id)}" data-task-status="${esc(s)}">
 				<span class="v2-task-main">
-					<span class="v2-row-name">${esc(task.name || '版本任务')}</span>
+					<span class="v2-row-title-line">
+						<span class="v2-row-name">${esc(task.name || '版本任务')}</span>
+						<span class="v2-chip">版本下载</span>
+					</span>
 					<span class="v2-row-sub v2-mono">${esc(core.taskStatusLabel(task.status))} · ${esc(core.taskProgressText(task))}</span>
 				</span>
 				${progressTrack(task.progress)}
@@ -1828,8 +1835,10 @@
 	}
 
 	function renderQueueRows() {
-		const rows = STATE.downloads.map(t => taskRow(t, 'download'))
-			.concat((STATE.contentTasks || []).map(t => taskRow(t, 'content')));
+		const rows = core.queueTasksOf(
+			(STATE.downloads || []).map(t => Object.assign({}, t, { queueKind: 'download' })),
+			(STATE.contentTasks || []).map(t => Object.assign({}, t, { queueKind: 'content' }))
+		).map(t => taskRow(t, t.queueKind));
 		if (!rows.length) {
 			return stateBlock({
 				compact: true,

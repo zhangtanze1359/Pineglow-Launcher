@@ -465,6 +465,22 @@
 		return out;
 	}
 
+	/**
+	 * 队列任务聚合：版本下载 + 内容安装。
+	 * 「下载队列」在界面上是同一栏，两套接口的数据必须由**这一个**函数聚合，
+	 * 否则摘要与行会各算一套、计数与行数对不上（F-A 回归）。
+	 */
+	function queueTasksOf(downloads, contentTasks) {
+		const a = Array.isArray(downloads) ? downloads : [];
+		const b = Array.isArray(contentTasks) ? contentTasks : [];
+		return a.concat(b);
+	}
+
+	/** 摘要聚合：与队列行完全同源，`total` 恒等于行数。 */
+	function queueSummaryOf(downloads, contentTasks) {
+		return queueSummary(queueTasksOf(downloads, contentTasks));
+	}
+
 	/** 任务进度文本：百分比 + 已下载/总量（接口缺字节时只给百分比）。 */
 	function taskProgressText(task) {
 		const t = task || {};
@@ -735,6 +751,8 @@
 		downloadNeedsPolling,
 		taskStatusLabel,
 		queueSummary,
+		queueTasksOf,
+		queueSummaryOf,
 		taskProgressText,
 		formatPlaytime,
 		sessionSeconds,

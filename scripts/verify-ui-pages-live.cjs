@@ -37,6 +37,17 @@
  *
  * 用法：
  *   node scripts/verify-ui-pages-live.cjs --app <单文件EXE> [--out <截图目录>] [--json <报告>] [--keep]
+ *
+ * v2 入口分支（2026-12-22，t19）：
+ *   发布产物若带 PINEGLOW_UI=v2，窗口加载 ui/v2.html，DOM 契约与 v1 不同：
+ *     - 就绪判据 `#v2Stage` + `[data-v2-nav]`（不存在 .nav-item[data-nav]）；
+ *     - 视图切换 `[data-v2-nav="<id>"]`，id 取 v2 实际值
+ *       instance / content / downloads / skins / playtime / news / settings
+ *       （来源 docs/feature-map.md §18；v1 的 installations 对应 v2 的 instance 工作台）；
+ *     - 每视图断言 `#v2CrumbCurrent` 面包屑非空（并按视图期望文案核对）+ `#v2Stage` 有内容，
+ *       截图写入 --out，报告 views[view] 逐条 PASS/FAIL。
+ *   脚本在 CDP 连接后先探测两种契约，命中 v2 走 v2 分支，否则原 v1 路径一字不变。
+ *   启动示例：PINEGLOW_UI=v2 node scripts/verify-ui-pages-live.cjs --app <EXE> --out <dir>
  */
 
 'use strict';
@@ -614,6 +625,146 @@ function connectCdp(wsUrl) {
   });
 }
 
+/* ---------------------------------------------------------------- v2 入口分支 */
+
+/* v2 契约来源：docs/feature-map.md §18「v2 实例工作台」。
+ * 侧栏导航是 `[data-v2-nav]`（content/downloads/skins/playtime/news，设置是 #v2BtnSettings 同样带 data-v2-nav）；
+ * 默认视图 instance 没有独立的侧栏按钮（v1 的 installations 对应 v2 的实例工作台），
+ * 因此 instance 用「点侧栏实例项」这条真实用户路径返回，兜底用 __pgV2.nav('instance')
+ * ——与 Ctrl+K「返回实例工作台」是同一个 goToView 入口。
+ * v2 没有 v1 的 #view-<id> 容器，稳定断言用 #v2Stage + #v2CrumbCurrent。 */
+const V2_VIEWS = ['instance', 'content', 'downloads', 'skins', 'playtime', 'news', 'settings'];
+const V2_VIEW_EXPECTED_CRUMB = {
+  content: '发现资源',
+  downloads: '版本下载',
+  skins: '皮肤 3D',
+  playtime: '游玩统计',
+  news: '资讯',
+  settings: '全局设置'
+};
+const V2_READY_EXPR = `!!(document.querySelector('#v2Stage') && document.querySelector('[data-v2-nav]'))`;
+/* 应用层就绪：DOM 出现还不够 —— 页面可能刚从 about:blank 跳转过来、v2-shell 尚未完成
+ * loadInitialState/bindEvents；等 __pgV2.getState + 实例列表/标题出现后再逐视图点击，
+ * 否则首次 click 会打在尚未绑定事件的按钮上（t19 复跑实测）。 */
+const V2_APP_READY_EXPR = `!!(document.querySelector('#v2Stage') && document.querySelector('[data-v2-nav]')
+  && window.__pgV2 && typeof window.__pgV2.getState === 'function'
+  && (document.querySelector('#v2InstTitle') || window.__pgV2.getState().instances.length === 0))`;
+const V1_READY_EXPR = `!!document.querySelector('.nav-item[data-nav="installations"]')`;
+
+async function runV2Pages(ctx) {
+  const { evaluate, cdp, report, shotsDir } = ctx;
+  await waitFor(async () => (await evaluate(V2_APP_READY_EXPR)) === true, 30000, 500);
+
+  report.uiMode = 'v2';
+  report.v2Mapping = { installations: 'instance' };
+  report.defaultRoute = await evaluate(`(() => {
+    const stage = document.querySelector('#v2Stage');
+    const crumb = document.querySelector('#v2CrumbCurrent');
+    const crumbText = crumb ? (crumb.textContent || '').trim() : '';
+    return {
+      ok: !!stage && crumbText.length > 0,
+      view: 'instance',
+      crumb: crumbText,
+      stageTextLen: stage ? (stage.innerText || '').replace(/\\s+/g, ' ').trim().length : 0
+    };
+  })()`);
+  if (!report.defaultRoute || report.defaultRoute.ok !== true) {
+    report.problems.push('v2 默认路由未落到 instance 工作台（#v2Stage 或 #v2CrumbCurrent 缺失）');
+  }
+
+  const openV2View = async (view) => {
+    if (view === 'instance') {
+      // instance 没有侧栏 nav 按钮：点当前实例（真实用户动作）回到工作台，兜底程序化入口。
+      return await evaluate(`(() => {
+        const item = document.querySelector('[data-inst-id]');
+        if (item) { item.click(); return 'instance-item'; }
+        if (window.__pgV2 && typeof window.__pgV2.nav === 'function') { window.__pgV2.nav('instance'); return 'pgV2.nav'; }
+        return false;
+      })()`);
+    }
+    return await evaluate(`(() => {
+      const b = document.querySelector('[data-v2-nav="${view}"]');
+      if (!b) return false;
+      b.click();
+      return true;
+    })()`);
+  };
+
+  for (const view of V2_VIEWS) {
+    const startedAt = Date.now();
+    const entry = await openV2View(view);
+    if (entry === false || entry === null || entry === undefined) {
+      report.views[view] = { ok: false, outcome: 'broken', reason: '找不到 v2 视图入口 [data-v2-nav="' + view + '"]' };
+      report.problems.push(`v2 视图 ${view}: 找不到入口 [data-v2-nav="${view}"]`);
+      continue;
+    }
+    await sleep(400);
+
+    // 真实断言：面包屑 #v2CrumbCurrent 非空（非 instance 还核对期望文案）+ #v2Stage 有内容或视图根存在。
+    let probe = null;
+    const deadline = Date.now() + 20000;
+    while (true) {
+      probe = await evaluate(`(() => {
+        const crumb = document.querySelector('#v2CrumbCurrent');
+        const stage = document.querySelector('#v2Stage');
+        const nav = document.querySelector('[data-v2-nav="${view}"]');
+        const state = (window.__pgV2 && typeof window.__pgV2.getState === 'function') ? window.__pgV2.getState() : null;
+        const text = stage ? (stage.innerText || '').replace(/\\s+/g, ' ').trim() : '';
+        return {
+          crumb: crumb ? (crumb.textContent || '').trim() : '',
+          navPresent: !!nav,
+          activeByNav: nav ? nav.classList.contains('is-active') : !!(state && state.activeView === '${view}'),
+          activeView: state ? state.activeView : null,
+          stageTextLen: text.length,
+          sample: text.slice(0, 200),
+          hasStage: !!stage
+        };
+      })()`);
+      if (probe && probe.crumb.length > 0 && probe.activeByNav && probe.stageTextLen > 0) break;
+      if (Date.now() >= deadline) break;
+      await sleep(400);
+    }
+    const settleMs = Date.now() - startedAt;
+
+    const shotPath = path.join(shotsDir, `v2-${view}.png`);
+    let shotBytes = 0;
+    try {
+      const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      const buf = Buffer.from(shot.data, 'base64');
+      fs.writeFileSync(shotPath, buf);
+      shotBytes = buf.length;
+    } catch (e) {
+      report.problems.push(`v2 视图 ${view}: 截图失败 ${e.message}`);
+    }
+
+    const expectedCrumb = V2_VIEW_EXPECTED_CRUMB[view] || null;
+    const crumbMatched = expectedCrumb ? probe.crumb.includes(expectedCrumb) : probe.crumb.length > 0;
+    const ok = !!(probe && probe.activeByNav && crumbMatched && probe.stageTextLen > 0 && shotBytes > 5000);
+    report.views[view] = {
+      ok,
+      outcome: ok ? 'ok' : 'broken',
+      uiMode: 'v2',
+      entry: String(entry),
+      activeNav: probe ? probe.activeView : null,
+      activeByNav: probe ? probe.activeByNav : false,
+      crumb: probe ? probe.crumb : '',
+      expectedCrumb,
+      crumbMatched,
+      exists: probe ? probe.hasStage : false,
+      textLen: probe ? probe.stageTextLen : 0,
+      sample: probe ? probe.sample : '',
+      settleMs,
+      screenshot: shotPath,
+      screenshotBytes: shotBytes
+    };
+    const tag = ok ? 'OK  ' : 'FAIL';
+    console.log(`[ui-pages] ${tag} v2-${view.padEnd(12)} crumb="${probe ? probe.crumb : ''}" expected="${expectedCrumb || '-'}" navActive=${probe ? probe.activeByNav : false} textLen=${probe ? probe.stageTextLen : 0} settle=${settleMs}ms shot=${shotBytes}B`);
+    if (!ok) {
+      report.problems.push(`v2 视图 ${view}: crumb="${probe ? probe.crumb : ''}" expected="${expectedCrumb || '-'}" navActive=${probe ? probe.activeByNav : false} textLen=${probe ? probe.stageTextLen : 0} shot=${shotBytes}`);
+    }
+  }
+}
+
 /* ---------------------------------------------------------------- 主流程 */
 
 async function main() {
@@ -712,7 +863,11 @@ async function main() {
     const target = await waitFor(async () => {
       const res = await fetch(`http://127.0.0.1:${debugPort}/json/list`);
       const list = await res.json();
-      return list.find((t) => t.type === 'page' && typeof t.webSocketDebuggerUrl === 'string');
+      /* 只接本机入口页：v2 启动时 WebView 先有 about:blank target，若抓到它会因
+       * 页面尚未导航而读不到任何 UI（t19 复跑踩过）。v1 的 index.html 同样匹配本机 URL。 */
+      return list.find((t) => t.type === 'page'
+        && typeof t.webSocketDebuggerUrl === 'string'
+        && String(t.url || '').startsWith(apiBase + '/'));
     }, 45000, 1000);
     console.log(`[ui-pages] CDP target: ${target.url}`);
     report.cdpTargetUrl = target.url;
@@ -728,6 +883,20 @@ async function main() {
       return r && r.result ? r.result.value : undefined;
     };
 
+    // 入口契约探测：v2（#v2Stage + [data-v2-nav]）或 v1（.nav-item[data-nav]）。
+    // 命中 v2 走 v2 分支；否则继续下面原有的 v1 路径（v1 选择器与断言一字不改）。
+    let uiMode = null;
+    const modeDeadline = Date.now() + 30000;
+    while (!uiMode && Date.now() < modeDeadline) {
+      const mode = await evaluate(`(() => ({ v2: ${V2_READY_EXPR}, v1: ${V1_READY_EXPR} }))()`);
+      if (mode && mode.v2 === true) uiMode = 'v2';
+      else if (mode && mode.v1 === true) uiMode = 'v1';
+      else await sleep(500);
+    }
+    report.uiMode = uiMode || 'v1';
+    if (report.uiMode === 'v2') {
+      await runV2Pages({ evaluate, cdp, report, shotsDir });
+    } else {
     // 等界面脚本完成首屏（存在一级导航，实例工作台可进入）
     await waitFor(async () => {
       const ready = await evaluate(`!!document.querySelector('.nav-item[data-nav="installations"]')`);
@@ -1008,6 +1177,7 @@ async function main() {
         }
       }
     }
+    }
 
     // 记录外部依赖的真实耗时（downloads 页依赖它；本机外部网络受限时以此解释 WAIT）
     try {
@@ -1110,9 +1280,11 @@ async function main() {
 
   const viewCount = Object.keys(report.views).length;
   const okViews = Object.values(report.views).filter((v) => v.ok).length;
-  report.verdict = report.problems.length === 0 && okViews === VIEWS.length ? 'PASS' : 'FAIL';
+  // v1 十个视图 / v2 七个视图（instance 对应 installations），期望条数随入口契约切换。
+  const expectedViews = report.uiMode === 'v2' ? V2_VIEWS.length : VIEWS.length;
+  report.verdict = report.problems.length === 0 && okViews === expectedViews ? 'PASS' : 'FAIL';
   report.summary = {
-    views: VIEWS.length,
+    views: expectedViews,
     okViews,
     externalPending: report.externalPending.length,
     landedEmptyStates: report.landedEmptyStates.length,
@@ -1144,7 +1316,7 @@ async function main() {
   }
 
   console.log('');
-  console.log(`UI-PAGES RESULT=${safeReport.verdict} views=${okViews}/${VIEWS.length} externalPending=${safeReport.externalPending.length} empty=${safeReport.landedEmptyStates.length} errorStates=${safeReport.landedErrorStates.length} exceptions=${safeReport.exceptions.length} consoleErrors=${safeReport.consoleErrors.length} uiAssetFailures=${safeReport.uiAssetFailures.length} productLocalFailures=${safeReport.productLocalFailures.length}`);
+  console.log(`UI-PAGES RESULT=${safeReport.verdict} uiMode=${safeReport.uiMode || 'v1'} views=${okViews}/${expectedViews} externalPending=${safeReport.externalPending.length} empty=${safeReport.landedEmptyStates.length} errorStates=${safeReport.landedErrorStates.length} exceptions=${safeReport.exceptions.length} consoleErrors=${safeReport.consoleErrors.length} uiAssetFailures=${safeReport.uiAssetFailures.length} productLocalFailures=${safeReport.productLocalFailures.length}`);
   console.log(`  （非致命，逐条记录）newsImageProxy=${safeReport.newsImageProxyFailures.length} contentIcon=${safeReport.contentIconFailures.length} skinImage=${safeReport.skinImageFailures.length} upstreamNetwork=${safeReport.upstreamNetworkFailures.length} cosmetic=${safeReport.cosmeticFailures.length} external=${safeReport.externalNetworkFailures.length}`);
   if (safeReport.apiFailureBodies.length > 0) {
     console.log('  API 失败响应体（用于区分策略拒绝 / 上游缺失 / 环境 DNS；判断用完整正文，展示已截断）:');
@@ -1189,6 +1361,8 @@ module.exports = {
   TOP_VIEWS,
   ALIAS_VIEWS,
   SUB_VIEWS,
+  V2_VIEWS,
+  V2_READY_EXPR,
   VIEW_MIN_TEXT,
   IMG_VISIBLE_FN,
   IMG_PROBE_TEMPLATE,
