@@ -500,6 +500,8 @@ SG.api = (() => {
 				instances: (data.instances || []).map(i => mapInstance(i, data.config.selectedInstanceId)),
 				accounts: (data.accounts || []).map(a => mapAccount(a, data.config.selectedAccountId)),
 				java: (data.java || []).map(j => ({ path: j.javaPath, versionMajor: j.versionMajor, versionText: j.versionText, vendor: j.vendor, valid: !!j.isValid })),
+				version: data.version || '',
+				systemTheme: data.systemTheme || null,
 			};
 		},
 		/** N09-09 补充（游戏退出显式提示）：轻量「退出事件」状态。
@@ -848,6 +850,11 @@ SG.api = (() => {
 				loader: m.loaderHint || '',
 				enabled: !!m.isEnabled,
 				sizeText: m.sizeText || fmtBytes(m.sizeBytes),
+				summary: m.summary || '',
+				onlineSource: m.onlineSource || '',
+				hasUpdate: !!m.hasUpdate,
+				latestVersion: m.latestVersion || m.onlineVersionNumber || '',
+				dependencies: Array.isArray(m.dependencies) ? m.dependencies : [],
 			}));
 		},
 		async toggleMod(instanceId, fileName) {

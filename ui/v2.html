@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="pineglow-session-token" content="__PINEGLOW_SESSION_TOKEN__">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%232F9E78'/%3E%3Cpath d='M8 2.6L4.6 7.4h2L4 11h8L9.4 7.4h2L8 2.6zM8 11v2.6' fill='none' stroke='%23fff' stroke-width='1.5' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
+<title>松光启动器</title>
+<link rel="stylesheet" href="v2/v2-tokens.css">
+<link rel="stylesheet" href="v2/v2-shell.css">
+<link rel="stylesheet" href="v2/v2-components.css">
+<link rel="stylesheet" href="v2/v2-views.css">
+</head>
+<body>
+<a class="v2-sr-only" href="#v2Stage">跳到主内容</a>
+
+<!-- 统一线性图标集（16px 网格，1.65px 描边） -->
+<svg style="display:none" aria-hidden="true">
+  <symbol id="i-pine" viewBox="0 0 16 16"><path d="M8 1.75L4.1 7.2h2.2L3.5 11.2h9l-2.8-4h2.2L8 1.75zM8 11.2v3.05" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7.2" cy="7.2" r="4.6"/><path d="M10.7 10.7L14 14"/></symbol>
+  <symbol id="i-compass" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><polygon points="10.6 5.4 9.1 9.1 5.4 10.6 6.9 6.9 10.6 5.4"/></symbol>
+  <symbol id="i-download" viewBox="0 0 16 16"><path d="M8 2.5v7.5M5 7.2L8 10.2l3-3M2.8 13.2h10.4"/></symbol>
+  <symbol id="i-user" viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.7"/><path d="M3.2 13.5c.6-2.4 2.5-3.6 4.8-3.6s4.2 1.2 4.8 3.6"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.6v3.5l2.4 1.5"/></symbol>
+  <symbol id="i-news" viewBox="0 0 16 16"><rect x="2.5" y="2.8" width="11" height="10.4" rx="1.6"/><path d="M5.2 6h5.6M5.2 8.8h5.6M5.2 11.2h3.4"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 2v1.6M8 12.4V14M2 8h1.6M12.4 8H14M3.8 3.8l1.1 1.1M11.1 11.1l1.1 1.1M12.2 3.8l-1.1 1.1M4.9 11.1l-1.1 1.1"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3.2v9.6M3.2 8h9.6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 16 16"><polygon points="4.5 2.8 13 8 4.5 13.2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 16 16"><rect x="3.8" y="3.8" width="8.4" height="8.4" rx="1.2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M2.2 4.2a1.2 1.2 0 0 1 1.2-1.2h3l1.3 1.5h4.9a1.2 1.2 0 0 1 1.2 1.2v6.1a1.2 1.2 0 0 1-1.2 1.2H3.4a1.2 1.2 0 0 1-1.2-1.2V4.2z"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 16 16"><rect x="2.2" y="2.8" width="11.6" height="10.4" rx="1.5"/><path d="M5 6.4l2.2 1.8L5 10M8.4 10h2.6"/></symbol>
+  <symbol id="i-more" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 16 16"><path d="M4.2 6.2L8 10l3.8-3.8"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13 7.6A5 5 0 1 0 11.7 11.5M13 3.5v4.1H8.9"/></symbol>
+  <symbol id="i-close" viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></symbol>
+  <symbol id="i-sidebar" viewBox="0 0 16 16"><rect x="2.2" y="2.8" width="11.6" height="10.4" rx="1.5"/><path d="M6.2 2.8v10.4"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 16 16"><path d="M3.2 4.5h9.6M6 4.5V3.1h4v1.4M4.6 4.5l.6 8.3h5.6l.6-8.3"/></symbol>
+  <symbol id="i-package" viewBox="0 0 16 16"><path d="M8 2L13.5 5v6L8 14l-5.5-3V5L8 2zM8 8l5.5-3M8 8L2.5 5M8 8v6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="7.8" height="7.8" rx="1.2"/><path d="M3.8 10.5H3.2A1 1 0 0 1 2.2 9.5V3.2a1 1 0 0 1 1-1h6.3a1 1 0 0 1 1 1v.6"/></symbol>
+</svg>
+
+<div class="v2-app" id="v2App">
+  <!-- ============ 左侧单一整合侧栏（外框壳层） ============ -->
+  <aside class="v2-sidebar" id="v2Sidebar" aria-label="主侧栏">
+    <div class="v2-brand-row" data-win-drag="true">
+      <div class="v2-brand">
+        <span class="v2-brand-mark" aria-hidden="true"><svg><use href="#i-pine"/></svg></span>
+        <span class="v2-brand-name">松光</span>
+        <span class="v2-brand-ver v2-mono" id="v2BrandVer">v2.0</span>
+      </div>
+      <button class="v2-icon-btn" id="v2BtnCollapseSidebar" type="button" aria-label="收起侧栏" title="收起侧栏">
+        <svg class="v2-ico"><use href="#i-sidebar"/></svg>
+      </button>
+    </div>
+
+    <button class="v2-cmd-trigger" id="v2CmdTrigger" type="button" aria-label="打开命令面板">
+      <svg class="v2-ico v2-ico-sm"><use href="#i-search"/></svg>
+      <span class="v2-cmd-trigger-text">命令或跳转…</span>
+      <kbd class="v2-kbd">Ctrl K</kbd>
+    </button>
+
+    <nav class="v2-nav-list" aria-label="功能导航">
+      <button class="v2-nav-item" type="button" data-v2-nav="content">
+        <svg class="v2-ico"><use href="#i-compass"/></svg>
+        <span>发现资源</span>
+      </button>
+      <button class="v2-nav-item" type="button" data-v2-nav="downloads">
+        <svg class="v2-ico"><use href="#i-download"/></svg>
+        <span>版本下载</span>
+        <span class="v2-nav-badge v2-mono" id="v2DlBadge" hidden></span>
+      </button>
+      <button class="v2-nav-item" type="button" data-v2-nav="skins">
+        <svg class="v2-ico"><use href="#i-user"/></svg>
+        <span>皮肤 3D</span>
+      </button>
+      <button class="v2-nav-item" type="button" data-v2-nav="playtime">
+        <svg class="v2-ico"><use href="#i-clock"/></svg>
+        <span>游玩统计</span>
+      </button>
+      <button class="v2-nav-item" type="button" data-v2-nav="news">
+        <svg class="v2-ico"><use href="#i-news"/></svg>
+        <span>资讯</span>
+      </button>
+    </nav>
+
+    <!-- 侧栏核心区：实例清单 -->
+    <section class="v2-inst-section" aria-label="实例列表">
+      <div class="v2-sec-head">
+        <span class="v2-sec-label">实例 <span class="v2-sec-count v2-num" id="v2InstCount">0</span></span>
+        <button class="v2-icon-btn" id="v2BtnAddInstance" type="button" aria-label="新建或导入实例" title="新建或导入实例">
+          <svg class="v2-ico v2-ico-sm"><use href="#i-plus"/></svg>
+        </button>
+      </div>
+
+      <label class="v2-side-filter">
+        <svg class="v2-ico v2-ico-sm"><use href="#i-search"/></svg>
+        <input id="v2InstSearch" type="search" placeholder="筛选实例…" aria-label="筛选实例">
+        <kbd class="v2-kbd">/</kbd>
+      </label>
+
+      <div class="v2-loader-pills" id="v2LoaderPills" role="group" aria-label="按加载器筛选">
+        <button class="v2-loader-pill" type="button" data-loader-filter="all" aria-pressed="true">全部</button>
+        <button class="v2-loader-pill" type="button" data-loader-filter="fabric" aria-pressed="false">Fabric</button>
+        <button class="v2-loader-pill" type="button" data-loader-filter="forge" aria-pressed="false">Forge</button>
+        <button class="v2-loader-pill" type="button" data-loader-filter="neoforge" aria-pressed="false">NeoForge</button>
+        <button class="v2-loader-pill" type="button" data-loader-filter="vanilla" aria-pressed="false">原版</button>
+      </div>
+
+      <div class="v2-inst-list" id="v2InstList" role="listbox" aria-label="游戏实例"></div>
+    </section>
+
+    <!-- 侧栏底部状态坞（内嵌运行监控 + 账号与设置） -->
+    <div class="v2-dock" id="v2Dock">
+      <div class="v2-dock-popover" id="v2DockPopover" role="dialog" aria-label="运行监控详情" hidden>
+        <div class="v2-dock-pop-head">
+          <span class="v2-dock-pop-title-wrap">
+            <span class="v2-status-pulse" aria-hidden="true"></span>
+            <strong id="v2DockPopTitle">运行中</strong>
+          </span>
+          <button class="v2-icon-btn" id="v2DockPopClose" type="button" aria-label="收起监控详情">
+            <svg class="v2-ico v2-ico-sm"><use href="#i-close"/></svg>
+          </button>
+        </div>
+        <div class="v2-dock-pop-metrics">
+          <div class="v2-dock-metric">
+            <span class="v2-dock-metric-label">运行时长</span>
+            <span class="v2-dock-metric-val v2-mono" id="v2DockElapsed">00:00</span>
+          </div>
+          <div class="v2-dock-metric">
+            <span class="v2-dock-metric-label">分配内存</span>
+            <span class="v2-dock-metric-val v2-mono" id="v2DockMem">4.0 GB</span>
+          </div>
+        </div>
+        <div class="v2-dock-pop-actions">
+          <button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2DockBtnLogs" type="button">日志</button>
+          <button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2DockBtnFolder" type="button">目录</button>
+          <button class="v2-btn v2-btn-danger-ghost v2-btn-sm" id="v2DockBtnStop" type="button" style="margin-left:auto">结束进程</button>
+        </div>
+      </div>
+
+      <button class="v2-status-dock" id="v2StatusDock" type="button" aria-expanded="false" aria-controls="v2DockPopover" hidden>
+        <span class="v2-status-pulse" aria-hidden="true"></span>
+        <span class="v2-status-dock-body">
+          <span class="v2-status-dock-title" id="v2StatusDockTitle">游戏中</span>
+          <span class="v2-status-dock-sub v2-mono" id="v2StatusDockSub">00:00 · 4.0 GB</span>
+        </span>
+      </button>
+
+      <div class="v2-account-row">
+        <button class="v2-account-btn" id="v2BtnAccount" type="button" aria-label="账号管理">
+          <span class="v2-avatar" id="v2AccountAvatar">A</span>
+          <span class="v2-account-meta">
+            <span class="v2-account-name" id="v2AccountName">Alex</span>
+            <span class="v2-account-mode" id="v2AccountMode">离线模式</span>
+          </span>
+        </button>
+        <button class="v2-icon-btn" id="v2BtnSettings" type="button" data-v2-nav="settings" aria-label="全局设置" title="全局设置">
+          <svg class="v2-ico"><use href="#i-settings"/></svg>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="v2-splitter" id="v2Splitter" role="separator" aria-orientation="vertical" aria-label="调整侧栏宽度" tabindex="0"></div>
+
+  <!-- ============ 右侧独立圆角工作画布 ============ -->
+  <main class="v2-canvas">
+    <header class="v2-winbar">
+      <div class="v2-winbar-left">
+        <button class="v2-icon-btn" id="v2BtnExpandSidebar" type="button" aria-label="展开侧栏" title="展开侧栏" hidden>
+          <svg class="v2-ico"><use href="#i-sidebar"/></svg>
+        </button>
+        <div class="v2-crumb" id="v2Crumb"><span>实例</span><span>/</span><strong id="v2CrumbCurrent">—</strong></div>
+      </div>
+
+      <div class="v2-drag-spacer" data-win-drag="true" aria-hidden="true"></div>
+
+      <div class="v2-winbar-right">
+        <button class="v2-sys-theme-pill" id="v2ThemePill" type="button" title="查看或调整跟随系统外观">
+          <span class="v2-accent-swatch" aria-hidden="true"></span>
+          <span id="v2ThemePillText">跟随系统</span>
+        </button>
+        <div class="v2-win-controls">
+          <button class="v2-wc" id="v2WcMin" type="button" aria-label="最小化"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>
+          <button class="v2-wc" id="v2WcMax" type="button" aria-label="最大化"><svg viewBox="0 0 12 12"><rect x="2.2" y="2.2" width="7.6" height="7.6" rx="1"/></svg></button>
+          <button class="v2-wc is-close" id="v2WcClose" type="button" aria-label="关闭"><svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>
+        </div>
+      </div>
+    </header>
+
+    <div class="v2-stage" id="v2Stage" tabindex="-1"></div>
+  </main>
+</div>
+
+<!-- 弹层动作菜单 -->
+<div class="v2-menu" id="v2Menu" role="menu" hidden></div>
+
+<!-- Raycast 命令面板 -->
+<div class="v2-palette-layer" id="v2PaletteLayer" hidden>
+  <div class="v2-palette" id="v2Palette" role="dialog" aria-modal="true" aria-label="命令面板">
+    <div class="v2-palette-head">
+      <svg class="v2-ico"><use href="#i-search"/></svg>
+      <input id="v2PaletteInput" type="text" placeholder="搜索实例、操作、页签或主题…" aria-label="搜索命令">
+      <kbd class="v2-kbd">Esc</kbd>
+    </div>
+    <div class="v2-palette-list" id="v2PaletteList" role="listbox"></div>
+    <div class="v2-palette-foot">
+      <span><kbd class="v2-kbd">↑↓</kbd> 选择</span>
+      <span><kbd class="v2-kbd">Enter</kbd> 执行</span>
+      <span><kbd class="v2-kbd">Esc</kbd> 关闭</span>
+    </div>
+  </div>
+</div>
+
+<div class="v2-toast" id="v2Toast" role="status" aria-live="polite"></div>
+
+<script src="js/i18n.js"></script>
+<script src="js/icons.js"></script>
+<script>
+(function () {
+  var params = new URLSearchParams(location.search || '');
+  var forceMock = params.get('mock') === '1' || location.protocol !== 'http:';
+  if (forceMock) {
+    document.write('<scr' + 'ipt src="js/api-mock.js"></scr' + 'ipt>');
+  } else {
+    document.documentElement.setAttribute('data-pineglow-product', 'true');
+  }
+})();
+</script>
+<script src="js/api.js"></script>
+<script src="v2/v2-system-theme.js"></script>
+<script src="v2/v2-shell.js"></script>
+</body>
+</html>

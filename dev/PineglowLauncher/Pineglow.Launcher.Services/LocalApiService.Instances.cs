@@ -73,7 +73,8 @@ public static partial class LocalApiService
 			},
 			instances,
 			accounts = config.Accounts.Select(BuildAccountSummary),
-			java = JavaLocator.ScanAsync(null).GetAwaiter().GetResult()
+			java = JavaLocator.ScanAsync(null).GetAwaiter().GetResult(),
+			systemTheme = SystemThemeService.GetCurrent()
 		});
 	}
 

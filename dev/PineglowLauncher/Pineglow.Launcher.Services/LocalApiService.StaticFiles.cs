@@ -80,7 +80,9 @@ public static partial class LocalApiService
 
 		response.ContentType = contentType;
 		byte[] bytes = await File.ReadAllBytesAsync(full);
-		bool isIndex = Path.GetFileName(full).Equals("index.html", StringComparison.OrdinalIgnoreCase);
+		string fileName = Path.GetFileName(full);
+		bool isIndex = fileName.Equals("index.html", StringComparison.OrdinalIgnoreCase)
+			|| fileName.Equals("v2.html", StringComparison.OrdinalIgnoreCase);
 		bool isHead = string.Equals(context.Request.HttpMethod, "HEAD", StringComparison.OrdinalIgnoreCase);
 		if (isIndex)
 		{

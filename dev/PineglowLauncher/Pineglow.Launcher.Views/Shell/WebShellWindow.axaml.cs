@@ -3,8 +3,10 @@ using System.IO;
 using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Pineglow.Launcher.Services;
@@ -94,6 +96,7 @@ public sealed partial class WebShellWindow : Window
 	private IntPtr _prevWndProc;
 	private Win32WndProc? _wndProcDelegate;
 
+	private IPlatformSettings? _platformSettings;
 	private bool _dragging;
 	private int _dragBaseX;
 	private int _dragBaseY;
@@ -103,8 +106,66 @@ public sealed partial class WebShellWindow : Window
 	public WebShellWindow()
 	{
 		InitializeComponent();
+		ApplyWindowSurfaceForTheme(SystemThemeService.GetCurrent());
 		Opened += OnWindowOpenedAsync;
-		Closed += (_, _) => RestoreWindowProc();
+		Closed += (_, _) =>
+		{
+			UnsubscribeSystemTheme();
+			RestoreWindowProc();
+		};
+	}
+
+	private void SubscribeSystemTheme()
+	{
+		_platformSettings = Application.Current?.PlatformSettings;
+		if (_platformSettings != null)
+		{
+			_platformSettings.ColorValuesChanged += OnPlatformColorValuesChanged;
+		}
+	}
+
+	private void UnsubscribeSystemTheme()
+	{
+		if (_platformSettings != null)
+		{
+			_platformSettings.ColorValuesChanged -= OnPlatformColorValuesChanged;
+			_platformSettings = null;
+		}
+	}
+
+	private void ApplyWindowSurfaceForTheme(SystemThemeInfo info)
+	{
+		Background = info.Variant == "light"
+			? new SolidColorBrush(Color.Parse("#EEF0F3"))
+			: new SolidColorBrush(Color.Parse("#0B0C0E"));
+	}
+
+	private void OnPlatformColorValuesChanged(object? sender, PlatformColorValues e)
+	{
+		Dispatcher.UIThread.Post(() =>
+		{
+			SystemThemeInfo info = SystemThemeService.GetCurrent();
+			ApplyWindowSurfaceForTheme(info);
+			PushSystemThemeToWeb(info);
+		});
+	}
+
+	private void PushSystemThemeToWeb(SystemThemeInfo info)
+	{
+		try
+		{
+			string payload = JsonSerializer.Serialize(new
+			{
+				variant = info.Variant,
+				accent = info.Accent,
+				source = info.Source
+			});
+			_ = Web.InvokeScript($"window.__pgApplySystemTheme && window.__pgApplySystemTheme({payload});");
+		}
+		catch
+		{
+			// WebView 尚未就绪或已销毁：页面会在 /api/state 首次拉取时同步系统主题
+		}
 	}
 
 	private void InstallResizeHook()
@@ -178,9 +239,13 @@ public sealed partial class WebShellWindow : Window
 	{
 		InstallResizeHook();
 		ApplyRoundedCorners();
+		SubscribeSystemTheme();
 
 		// cache-busting：避免 WebView 缓存旧版 UI（每次启动加时间戳参数）
 		string cacheBuster = "?v=" + DateTime.Now.ToString("yyyyMMddHHmmss");
+		bool useV2 = string.Equals(Environment.GetEnvironmentVariable("PINEGLOW_UI"), "v2", StringComparison.OrdinalIgnoreCase);
+		string entryPath = useV2 ? "v2.html" : string.Empty;
+		string entryFile = useV2 ? "v2.html" : "index.html";
 
 		// A19 修复（MR21 边界）：端口**必须**取自 LocalApiService.Port。
 		// 修复前这里硬编码 48123，而 LocalApiService.Start() 支持 PINEGLOW_API_PORT 覆盖
@@ -198,14 +263,14 @@ public sealed partial class WebShellWindow : Window
 			{
 				throw new InvalidOperationException("API unavailable");
 			}
-			Web.Source = new Uri($"http://127.0.0.1:{apiPort}/" + cacheBuster);
+			Web.Source = new Uri($"http://127.0.0.1:{apiPort}/{entryPath}" + cacheBuster);
 		}
 		catch
 		{
 			// R01：单文件发行的 UI 不在 EXE 旁，而在 UiBundle 解包目录里；
 			// 这里统一问 LocalApiService 要实际 UI 根，不再自己拼 AppContext.BaseDirectory/UI。
 			string? uiRoot = LocalApiService.UiRoot;
-			string index = uiRoot == null ? string.Empty : Path.Combine(uiRoot, "index.html");
+			string index = uiRoot == null ? string.Empty : Path.Combine(uiRoot, entryFile);
 			Web.Source = File.Exists(index) ? new Uri(index) : new Uri("about:blank");
 		}
 	}
