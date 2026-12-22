@@ -2,7 +2,7 @@
 
 **把 Minecraft 的版本、实例和资源，放在一个顺手的地方。**
 
-**当前版本：v1.6.0** · 默认直接进入 v2 界面，`PINEGLOW_UI` 环境变量不再需要；旧版四层 CSS 与 v1 入口已退役。
+**当前版本：v1.6.1** · 默认直接进入 v2 界面，`PINEGLOW_UI` 环境变量不再需要；旧版四层 CSS 与 v1 入口已退役。本版补充单实例互斥、WebView2 用户目录迁移与更新/诊断卫生修复。
 
 松光启动器是一款开源 Minecraft 启动器，面向希望方便地安装游戏、管理多个实例和整理内容的玩家。无论是启动原版、配置模组环境，还是为不同玩法保留独立的游戏目录，都可以从这里开始。
 
@@ -51,7 +51,7 @@ dotnet build dev/PineglowLauncher/Pineglow.Launcher.csproj -c Release
 | 项 | 要求 | 说明 |
 | --- | --- | --- |
 | 操作系统 | Windows x64 | 正式附件只发布 `win-x64`；本轮验收环境为 Windows 11 x64 |
-| WebView2 Runtime | **必需** | 界面由 WebView2 承载。Windows 11 与装有新版 Edge 的 Windows 10 通常已具备；缺失时需安装 Evergreen Runtime，否则窗口起不来界面 |
+| WebView2 Runtime | **必需** | 界面由 WebView2 承载。Windows 11 与装有新版 Edge 的 Windows 10 通常已具备；缺失时需安装 Evergreen Runtime，否则启动会弹出安装指引并记录到 `%LOCALAPPDATA%\PineglowLauncher\logs\startup-error.log`。用户数据目录固定为 `%LOCALAPPDATA%\PineglowLauncher\WebView2`（缺 `LOCALAPPDATA` 时回退 `%USERPROFILE%\.pineglow\WebView2`），不再在 EXE 旁生成 `*.WebView2` 目录 |
 | .NET 运行时 | 不需要 | 附件是 self-contained 单文件，运行时随 EXE 自带 |
 | 原生图形库 | 已内嵌 | SkiaSharp / HarfBuzz 等原生库随单文件自解包，不需要额外 DLL 或 `UI/` 目录 |
 
