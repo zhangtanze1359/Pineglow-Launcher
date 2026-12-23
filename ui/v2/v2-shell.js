@@ -234,6 +234,10 @@
 		sources: null, sourcesLoading: false, sourcesError: null,
 		updateStatus: null, updateStatusLoading: false, updateStatusError: null,
 		settingsGroup: 'appearance',
+		storageCleanup: null,          // 存储与清理预览（GET /api/storage）
+		storageCleanupLoading: false,
+		storageCleanupError: null,
+		storageArm: false,             // 二次确认（第一次点只武装，第二次才真删）
 		settingsSaving: false, settingsAlert: '', settingsSaved: '',
 		translationConfigLoaded: false, translationApiReady: false,
 		translationTesting: false, translationTestStatus: '', translationTestOk: null,
@@ -3046,8 +3050,26 @@
 
 	/* ---------------- 全局设置：176px 轻目录 + 680px 单列，外观为第一项 ---------------- */
 
-	function renderSettingsView(stage) {
+	/**
+	 * 设置分组（UI 层）：core 提供 7 个基础分组，「存储与清理」由本层插入在「关于」之前。
+	 * 这样 core 的分组表仍保持 v1.6.3 的 7 项语义，新增入口只在视图层表达。
+	 */
+	const STORAGE_SETTINGS_GROUP = Object.freeze({
+		key: 'storage',
+		label: '存储与清理',
+		desc: '数据目录占用、可清理项与一键清理',
+	});
+
+	function settingsGroupsForUi() {
 		const groups = core.settingsGroups();
+		const about = groups.findIndex(g => g.key === 'about');
+		const head = about >= 0 ? groups.slice(0, about) : groups;
+		const tail = about >= 0 ? groups.slice(about) : [];
+		return head.concat([STORAGE_SETTINGS_GROUP]).concat(tail);
+	}
+
+	function renderSettingsView(stage) {
+		const groups = settingsGroupsForUi();
 		const key = groups.some(g => g.key === STATE.settingsGroup) ? STATE.settingsGroup : 'appearance';
 		STATE.settingsGroup = key;
 		const group = groups.find(g => g.key === key) || groups[0];
@@ -3082,6 +3104,110 @@
 			</div>`;
 	}
 
+	/* ================= 存储与清理（t70） ================= */
+
+	/** 字节 → 可读文本（<1 KB 也给整数，避免「0.0 MB」误导）。 */
+	function storageBytes(bytes) {
+		const n = Number(bytes) || 0;
+		if (n < 1024) return n + " B";
+		if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+		if (n < 1024 * 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + " MB";
+		return (n / (1024 * 1024 * 1024)).toFixed(2) + " GB";
+	}
+
+	/** 拉存储占用与可清理预览；失败保留旧数据并显示错误，不编造数字。 */
+	async function loadStorageCleanup() {
+		STATE.storageCleanupLoading = true;
+		STATE.storageCleanupError = null;
+		STATE.storageArm = false;
+		renderStage();
+		try {
+			STATE.storageCleanup = await sgJson("/api/storage");
+		} catch (err) {
+			STATE.storageCleanupError = errText(err, "读取存储占用失败");
+		} finally {
+			STATE.storageCleanupLoading = false;
+			renderStage();
+		}
+	}
+
+	/** 清理：必须已在预览页且经过二次确认（storageArm）。 */
+	async function runStorageCleanup() {
+		const report = STATE.storageCleanup;
+		const items = (report && Array.isArray(report.cleanupItems)) ? report.cleanupItems : [];
+		if (!STATE.storageArm) {
+			STATE.storageArm = true;
+			renderStage();
+			return;
+		}
+		STATE.storageArm = false;
+		if (!items.length) { return; }
+		try {
+			const res = await sgJson("/api/storage/clean", {
+				method: "POST",
+				body: JSON.stringify({ items: items.map(i => i.id) })
+			});
+			toast("已清理 " + (res.files || 0) + " 个文件 · 释放 " + storageBytes(res.freed || 0));
+		} catch (err) {
+			toast("清理失败：" + errText(err));
+		}
+		await loadStorageCleanup();
+	}
+
+	function renderStorageGroup() {
+		const report = STATE.storageCleanup;
+		const cats = (report && Array.isArray(report.cleanupCategories)) ? report.cleanupCategories : [];
+		const items = (report && Array.isArray(report.cleanupItems)) ? report.cleanupItems : [];
+		const errorBlock = STATE.storageCleanupError
+			? `<div class="v2-state is-error" role="alert"><h2 class="v2-state-title">无法读取存储占用</h2><p class="v2-state-desc">${esc(STATE.storageCleanupError)}</p></div>`
+			: "";
+		const catRows = cats.map(c => `
+			<div class="v2-set-row" data-storage-cat="${esc(c.key)}">
+				<div>
+					<div class="v2-set-row-title">${esc(c.label)}</div>
+					<div class="v2-set-row-desc v2-mono">${esc(c.files)} 个文件</div>
+				</div>
+				<span class="v2-chip v2-mono v2-num" data-storage-cat-bytes>${esc(storageBytes(c.bytes))}</span>
+			</div>`).join("");
+		const itemRows = items.length
+			? items.map(i => `
+				<div class="v2-set-row" data-cleanup-item="${esc(i.id)}">
+					<div>
+						<div class="v2-set-row-title v2-mono">${esc(i.id)}</div>
+						<div class="v2-set-row-desc">${esc(i.reason)}</div>
+					</div>
+					<span class="v2-chip v2-mono v2-num" data-cleanup-item-bytes>${esc(storageBytes(i.bytes))}</span>
+				</div>`).join("")
+			: `<div class="v2-set-row" data-cleanup-empty="true"><div><div class="v2-set-row-title">没有可清理项</div><div class="v2-set-row-desc">当前只保留最新版本与上一版 UI、最新一个更新包，暂无堆积。</div></div></div>`;
+		const totalBytes = Number(report && report.reclaimableBytes) || 0;
+		const armLabel = STATE.storageArm
+			? `确认清理 ${items.length} 项 · 释放 ${storageBytes(totalBytes)}`
+			: `清理 ${items.length} 项 · 释放 ${storageBytes(totalBytes)}`;
+		return `
+			<div class="v2-set-group" data-set-group-body="storage">
+				<div class="v2-set-row is-stacked">
+					<div>
+						<div class="v2-set-row-title">数据目录</div>
+						<div class="v2-set-row-desc v2-mono" data-storage-root>${esc((report && report.dataRoot) || "读取中…")}</div>
+					</div>
+					<div class="v2-toolbar-right">
+						<button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2StorageRefresh" type="button" ${STATE.storageCleanupLoading ? "disabled" : ""}>刷新占用</button>
+						<button class="v2-btn v2-btn-primary v2-btn-sm" id="v2StorageClean" type="button" ${items.length ? "" : "disabled"}>${esc(armLabel)}</button>
+					</div>
+				</div>
+				${errorBlock}
+				<div class="v2-set-row is-stacked">
+					<div><div class="v2-set-row-title">各类目占用</div><div class="v2-set-row-desc">UI 版本 / 更新包 / Java 运行时 / 缓存 / 日志。游戏目录与存档不计入清理范围。</div></div>
+				</div>
+				${catRows || `<div class="v2-set-row"><div class="v2-set-row-desc">读取中…</div></div>`}
+				<div class="v2-set-row is-stacked">
+					<div><div class="v2-set-row-title">可清理项（预览）</div><div class="v2-set-row-desc">保留当前 UI 版本与至多 1 个上一版、最新 1 个更新包；过期日志只清 7 天前的。绝不触碰 .minecraft / 存档 / 模组 / 资源包 / 备份。</div></div>
+					<span class="v2-chip v2-mono v2-num" data-cleanup-total>${esc(storageBytes(totalBytes))}</span>
+				</div>
+				${itemRows}
+			</div>`;
+	}
+
 	function renderSettingsGroupBody(key) {
 		if (key === 'appearance') return renderAppearanceGroup();
 		if (key === 'account') return renderAccountGroup();
@@ -3089,6 +3215,7 @@
 		if (key === 'performance') return renderPerformanceGroup();
 		if (key === 'network') return renderNetworkGroup();
 		if (key === 'update') return renderUpdateGroup();
+		if (key === 'storage') return renderStorageGroup();
 		return renderAboutGroup();
 	}
 
@@ -4620,6 +4747,7 @@
 				renderStage();
 				if (STATE.settingsGroup === 'update' && !STATE.updateStatus && !STATE.updateStatusLoading && !STATE.updateStatusError) loadUpdateStatus();
 				if (STATE.settingsGroup === 'download' && !STATE.sources && !STATE.sourcesLoading && !STATE.sourcesError) loadSources();
+				if (STATE.settingsGroup === 'storage' && !STATE.storageCleanup && !STATE.storageCleanupLoading && !STATE.storageCleanupError) loadStorageCleanup();
 				return;
 			}
 			const gSwitch = e.target.closest('[data-global-switch]');
@@ -4786,6 +4914,16 @@
 				STATE.skins.capeId = null;
 				STATE.skins.note = '';
 				renderStage();
+				return;
+			}
+
+			// ---- 存储与清理（t70）：刷新预览 / 二次确认后清理 ----
+			if (e.target.closest('#v2StorageRefresh')) {
+				await loadStorageCleanup();
+				return;
+			}
+			if (e.target.closest('#v2StorageClean')) {
+				await runStorageCleanup();
 				return;
 			}
 

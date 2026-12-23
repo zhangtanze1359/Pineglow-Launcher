@@ -135,9 +135,17 @@ public sealed class JavaRuntimeService
 			}
 			finally
 			{
-				if (Directory.Exists(workDirectory))
+				// t70：安装临时目录必须在成功/失败/取消三条路径都清掉；删除失败也不能掩盖原始异常。
+				try
 				{
-					Directory.Delete(workDirectory, recursive: true);
+					if (Directory.Exists(workDirectory))
+					{
+						Directory.Delete(workDirectory, recursive: true);
+					}
+				}
+				catch (Exception cleanupError)
+				{
+					_log("[java] 安装临时目录清理失败（下次启动可从存储清理页移除）：" + cleanupError.Message);
 				}
 			}
 		}

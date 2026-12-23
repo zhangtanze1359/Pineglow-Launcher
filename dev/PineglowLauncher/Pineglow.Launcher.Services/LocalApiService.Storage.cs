@@ -31,6 +31,8 @@ public static partial class LocalApiService
 		}
 		long cache = DirectorySize(ContentIconCacheDirectory);
 		long logs = DirectorySize(LauncherLog.GetLogDirectory());
+		// v1.6.4：类目占用 + 可清理清单（预览只列启动器自有产物；执行按 id 精确匹配）。
+		CleanupReport cleanup = StorageCleanupService.Build();
 		await WriteJsonAsync(response, 200, new
 		{
 			ok = true,
@@ -38,13 +40,47 @@ public static partial class LocalApiService
 			cache,
 			logs,
 			cacheDirectory = ContentIconCacheDirectory,
-			logDirectory = LauncherLog.GetLogDirectory()
+			logDirectory = LauncherLog.GetLogDirectory(),
+			dataRoot = cleanup.DataRoot,
+			cleanupCategories = cleanup.Categories.Select(c => new { key = c.Key, label = c.Label, bytes = c.Bytes, files = c.Files }).ToArray(),
+			cleanupItems = cleanup.Items.Select(i => new { id = i.Id, category = i.Category, path = i.Path, reason = i.Reason, bytes = i.Bytes, files = i.Files }).ToArray(),
+			reclaimableBytes = cleanup.ReclaimableBytes,
+			reclaimableFiles = cleanup.ReclaimableFiles,
+			cleanupTotalBytes = cleanup.TotalBytes
 		});
 	}
 
 	private static async Task HandleCleanStorageAsync(HttpListenerRequest request, HttpListenerResponse response)
 	{
 		using JsonDocument body = await ReadBodyAsync(request);
+		// v1.6.4：优先按「预览里的条目 id」清理（客户端只传 id，不传路径）。
+		List<string> ids = new List<string>();
+		if (body.RootElement.TryGetProperty("items", out JsonElement idArr) && idArr.ValueKind == JsonValueKind.Array)
+		{
+			foreach (JsonElement item in idArr.EnumerateArray())
+			{
+				if (item.ValueKind == JsonValueKind.String)
+				{
+					string id = (item.GetString() ?? string.Empty).Trim();
+					if (id.Length > 0) ids.Add(id);
+				}
+			}
+		}
+		if (ids.Count > 0)
+		{
+			CleanupResult result = StorageCleanupService.Execute(ids);
+			await WriteJsonAsync(response, 200, new
+			{
+				ok = result.Errors.Count == 0,
+				freed = result.FreedBytes,
+				files = result.RemovedFiles,
+				removed = result.Removed,
+				skipped = result.Skipped,
+				errors = result.Errors
+			});
+			return;
+		}
+
 		List<string> targets = new List<string>();
 		if (body.RootElement.TryGetProperty("targets", out JsonElement arr) && arr.ValueKind == JsonValueKind.Array)
 		{

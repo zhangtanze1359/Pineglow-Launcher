@@ -230,7 +230,7 @@ test('V2-9: 资讯 = 干净阅读流 + 详情 + 白名单外链，无假渐变�
 
 test('V2-10: 全局设置 = 176px 目录 + 680px 单列，外观第一且默认跟随系统', () => {
 	const groups = core.settingsGroups().map(g => g.key);
-	assert.deepEqual(groups, ['appearance', 'account', 'download', 'performance', 'network', 'update', 'about'], '分组顺序固定且外观第一');
+	assert.deepEqual(groups, ['appearance', 'account', 'download', 'performance', 'network', 'update', 'about'], 'core 的基础分组顺序固定且外观第一');
 	assert.equal(core.settingsGroupLabel('appearance'), '外观');
 	const block = fnBlock('renderSettingsView');
 	assert.ok(block.includes('data-set-group-key='), '目录项必须带稳定选择器');
@@ -544,4 +544,34 @@ test('GLOSSARY-21: 命中大词典显示中文，未命中仍标「暂无中文�
 	);
 	assert.equal(miss.missingZh, true, '大词典未命中仍必须标「暂无中文」');
 	assert.ok(fnBlock('renderContentView').includes('data-content-badge="missing-zh"'));
+});
+
+/* ========================================================================================
+ * t70 · 设置页「存储与清理」（Issue #7 #8 堆积清理）
+ * ======================================================================================== */
+
+test('STORAGE-22: 设置页有「存储与清理」分组，且显示数据目录与各类目占用', () => {
+	const shellText = shell;
+	const groups = core.settingsGroups();
+	assert.ok(shellText.includes("label: '存储与清理'"), 'UI 层必须提供 storage 分组（设置在「关于」之前）');
+	assert.ok(shellText.includes('function settingsGroupsForUi()'), '分组在视图层插入，core 表保持 7 项');
+	assert.ok(shellText.includes('data-set-group-body="storage"'), '必须渲染 storage 分组体');
+	assert.ok(shellText.includes('data-storage-root'), '必须显示数据目录路径');
+	assert.ok(/data-storage-cat="\$\{esc\(c\.key\)\}"|data-storage-cat=/.test(shellText), '必须逐类目渲染占用');
+	const keys = ['ui', 'updates', 'runtimes', 'cache', 'logs'].join('|');
+	assert.ok(shellText.includes('UI 版本') && shellText.includes('更新包') && shellText.includes('Java 运行时'), '类目名称必须可读');
+});
+
+test('STORAGE-23: 清理必须二次确认，且只提交预览条目 id（不提交路径）', () => {
+	const a = shell.indexOf('async function runStorageCleanup()');
+	const b = shell.indexOf('function renderStorageGroup()');
+	assert.ok(a > 0 && b > a, 'runStorageCleanup 必须存在');
+	const fn = shell.slice(a, b);
+	assert.ok(fn.includes('if (!STATE.storageArm)'), '第一次点击必须只武装，不立即删除');
+	assert.ok(fn.includes('STATE.storageArm = true;'), '武装状态要置为 true');
+	assert.ok(fn.includes('items.map(i => i.id)'), '只把预览条目的 id 提交给后端（不接受任意路径）');
+	assert.ok(fn.includes('/api/storage/clean'), '必须调用清理接口');
+	assert.ok(shell.includes('id="v2StorageClean"'), '需要有清理按钮');
+	assert.ok(shell.includes('data-cleanup-item'), '必须渲染可清理项清单（带预览）');
+	assert.ok(shell.includes('data-cleanup-total'), '必须显示预计释放体积');
 });
