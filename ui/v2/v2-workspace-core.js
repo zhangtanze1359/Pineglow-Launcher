@@ -897,7 +897,7 @@
 
 	/* ---------------- t80：列表选中原地更新 + 必须重建时的滚动位置保存与恢复 ---------------- */
 
-	/** 重建舞台时需要保存/恢复滚动位置的稳定容器清单（禁止用浏览器滚动定位 API 掩盖）。 */
+	/** 重建舞台时需要保存/恢复滚动位置的稳定容器清单（禁止用 scrollIntoView：它会把列表强行拉到目标行，破坏用户阅读位置）。 */
 	const SCROLL_PRESERVE_SELECTORS = Object.freeze([
 		'#v2ContentList',
 		'#v2ContentDetail',
@@ -951,7 +951,7 @@
 		return snap;
 	}
 
-	/** 重建后原像素恢复各滚动区域的 scrollTop/scrollLeft（绝不调用浏览器滚动定位 API）。 */
+	/** 重建后原像素恢复各滚动区域的 scrollTop/scrollLeft（绝不调用 scrollIntoView：它会把列表强行拉到目标行，破坏用户阅读位置）。 */
 	function restoreScrollMap(root, snap) {
 		if (!root || !snap) return 0;
 		let restored = 0;

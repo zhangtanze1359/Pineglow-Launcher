@@ -707,7 +707,10 @@ test('SCROLL-29: 发现资源列表点击与展开原文原地更新，两滚动
 	const origClickBlock = shell.slice(shell.indexOf("const toggleOrig = e.target.closest('[data-content-toggle-orig]');"), shell.indexOf("const mtBtn = e.target.closest('[data-content-machine-translate]');"));
 	assert.ok(origClickBlock.includes('updateContentDetailInPlace(true)'), '点展开原文必须原地更新详情且保留详情滚动');
 	assert.equal(origClickBlock.includes('renderStage('), false, '点展开原文不得整舞台 renderStage()');
-	assert.equal(/scrollIntoView\s*\(/.test(shell), false, '禁止用 scrollIntoView 掩盖跳顶');
+	const coreSrc = read('ui/v2/v2-workspace-core.js');
+	const scrollIntoViewCall = /\.scrollIntoView\s*\(/;
+	assert.equal(scrollIntoViewCall.test(shell), false, 'shell 中禁止调用 scrollIntoView 掩盖跳顶（注释不算调用点）');
+	assert.equal(scrollIntoViewCall.test(coreSrc), false, 'core 中禁止调用 scrollIntoView 掩盖跳顶（注释不算调用点）');
 
 	// 两处不同滚动位（180px、520px）下原地选中 + 重建恢复均保持 scrollTop 差 ≤2px
 	for (const pos of [180, 520]) {
