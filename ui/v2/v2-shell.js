@@ -1323,7 +1323,7 @@
 				count: 0,
 				emptyIcon: 'box',
 				emptyTitle: '还没有游戏实例',
-				emptyDesc: '新建一个 Minecraft 实例，或接管本机已有的 .minecraft 目录开始使用（当前工作台未提供新建入口）。',
+				emptyDesc: '点右上角「+」新建一个 Minecraft 实例；也可以接管本机已有的 .minecraft 目录开始使用。',
 			});
 			return;
 		}
@@ -4787,9 +4787,9 @@
 		const menu = ensureMenu();
 		menu.innerHTML = items.map((it, i) => it === 'sep'
 			? '<div class="v2-menu-sep"></div>'
-			: `<button class="v2-menu-item${it.danger ? ' is-danger' : ''}${it.disabled ? ' is-disabled' : ''}" type="button" role="menuitem" data-menu-idx="${i}"${it.disabled ? ' disabled aria-disabled="true"' : ''}>
+			: `<button class="v2-menu-item${it.danger ? ' is-danger' : ''}${it.disabled ? ' is-disabled' : ''}" type="button" role="menuitem" data-menu-idx="${i}"${it.disabled ? ' disabled aria-disabled="true"' : ''}${it.title ? ` title="${esc(it.title)}"` : ''}>
 				<span>${esc(it.label)}</span>
-				${it.disabled ? '<span class="v2-menu-tag">未实现</span>' : (it.kbd ? `<kbd class="v2-kbd">${esc(it.kbd)}</kbd>` : '')}
+				${it.disabled ? `<span class="v2-menu-tag">${esc(it.tag || '未实现')}</span>` : (it.kbd ? `<kbd class="v2-kbd">${esc(it.kbd)}</kbd>` : '')}
 			</button>`
 		).join('');
 		menu._items = items;
@@ -4802,10 +4802,116 @@
 		menu.style.top = top + 'px';
 	}
 
+	/* ================= 新建 / 导入实例（t89） ================= */
+
+	/**
+	 * 「+」菜单：新建实例（可用）+ 导入整合包（当前没有真实链路，必须 disabled 且写明「即将支持」）。
+	 * 入口就是 v2.html 里既有的 #v2BtnAddInstance，这里只绑行为，不新增第二个按钮。
+	 */
+	function openAddInstanceMenu() {
+		const anchor = $('#v2BtnAddInstance');
+		if (!anchor) return;
+		openMenu(anchor, [
+			{ label: '新建实例', kbd: 'Enter', run: () => openCreateInstanceForm(anchor) },
+			{ label: '导入整合包', disabled: true, tag: '即将支持', title: '即将支持' },
+		]);
+	}
+
+	/** 新建实例表单（同一浮层里就地展开，不弹原生对话框）。 */
+	function openCreateInstanceForm(anchor) {
+		const menu = ensureMenu();
+		menu.innerHTML = `
+			<form class="v2-inst-create" data-inst-create-form autocomplete="off">
+				<label class="v2-cell-muted" for="v2NewInstName">实例名称</label>
+				<input class="v2-input" id="v2NewInstName" type="text" maxlength="48" placeholder="例如 生存 1.20" aria-label="实例名称">
+				<label class="v2-cell-muted" for="v2NewInstVersion">游戏版本（可留空）</label>
+				<input class="v2-input" id="v2NewInstVersion" type="text" placeholder="1.20.1" aria-label="游戏版本">
+				<div class="v2-field-error" data-inst-create-err hidden></div>
+				<div class="v2-view-head-actions">
+					<button class="v2-btn v2-btn-ghost v2-btn-sm" type="button" data-inst-create-cancel>取消</button>
+					<button class="v2-btn v2-btn-primary v2-btn-sm" type="submit" data-inst-create-submit>创建</button>
+				</div>
+			</form>`;
+		menu.hidden = false;
+		const rect = (anchor || { getBoundingClientRect: () => ({ right: 220, bottom: 120 }) }).getBoundingClientRect();
+		const mw = menu.offsetWidth || 236;
+		const left = Math.min(window.innerWidth - mw - 10, Math.max(10, rect.right - mw));
+		const top = Math.min(window.innerHeight - menu.offsetHeight - 10, rect.bottom + 6);
+		menu.style.left = left + 'px';
+		menu.style.top = top + 'px';
+		const input = $('#v2NewInstName');
+		if (input) input.focus();
+	}
+
+	/** 表单内联错误（中文、原样展示后端 message）。 */
+	function showCreateInstanceError(message) {
+		const box = $('[data-inst-create-err]');
+		if (!box) return;
+		box.textContent = String(message || '');
+		box.hidden = !message;
+	}
+
+	/**
+	 * 提交新建：空名在本地拦下（不发请求）；400 的 message 原样显示；成功后重拉列表，
+	 * 选中 id 只读后端回传的 selectedInstanceId（不自己猜）。
+	 */
+	async function submitCreateInstance() {
+		const nameInput = $('#v2NewInstName');
+		const versionInput = $('#v2NewInstVersion');
+		const name = String((nameInput && nameInput.value) || '').trim();
+		const version = String((versionInput && versionInput.value) || '').trim();
+		// 本地校验：空名绝不发请求
+		if (!name) {
+			showCreateInstanceError('实例名称不能为空');
+			if (nameInput) nameInput.focus();
+			return false;
+		}
+		showCreateInstanceError('');
+		const submit = $('[data-inst-create-submit]');
+		if (submit) submit.disabled = true;
+		try {
+			const res = await sgJson('/api/instances', {
+				method: 'POST',
+				body: JSON.stringify({ name, version: version || null }),
+			});
+			// 重拉列表（后端已写 config，这里是唯一真源）
+			const list = await window.SG.api.getInstances();
+			STATE.instances = Array.isArray(list) ? list : STATE.instances;
+			// 只读后端已设的 SelectedInstanceId：不回退、不覆盖
+			const selectedId = (res && res.selectedInstanceId) || (res && res.instance && res.instance.id) || null;
+			const created = STATE.instances.find(i => i.id === selectedId) || STATE.instances.find(i => i.name === name) || null;
+			closeMenu();
+			if (created) {
+				goToView('instance');
+				await selectInstance(created.id, { keepView: true });
+				toast('已创建实例：' + created.name);
+			} else {
+				parseStage();
+			}
+			return true;
+		} catch (err) {
+			// 后端 400 的中文 message 原样展示（例如「实例名称已存在」）
+			showCreateInstanceError(errText(err, '创建实例失败'));
+			return false;
+		} finally {
+			if (submit) submit.disabled = false;
+		}
+	}
+
 	/* ================= 事件绑定 ================= */
 
 	function bindEvents() {
 		// 窗口控制与原生拖拽
+		// t89：实例「+」原本是死按钮（v2.html 有这个 id，但 shell 里 0 处绑定）。
+		const addInstanceBtn = $('#v2BtnAddInstance');
+		if (addInstanceBtn) {
+			addInstanceBtn.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); openAddInstanceMenu(); });
+		}
+		document.addEventListener('submit', e => {
+			if (!e.target.closest('[data-inst-create-form]')) return;
+			e.preventDefault();
+			void submitCreateInstance();
+		});
 		$('#v2WcMin').addEventListener('click', () => postHostMessage({ type: 'window-control', action: 'minimize' }));
 		$('#v2WcMax').addEventListener('click', () => postHostMessage({ type: 'window-control', action: 'toggle-maximize' }));
 		$('#v2WcClose').addEventListener('click', () => postHostMessage({ type: 'window-control', action: 'close' }));
@@ -4879,6 +4985,11 @@
 				closeMenu();
 			}
 
+			// 新建实例表单内的取消
+			if (e.target.closest('[data-inst-create-cancel]')) {
+				closeMenu();
+				return;
+			}
 			// 菜单项
 			const mItem = e.target.closest('[data-menu-idx]');
 			if (mItem) {

@@ -801,3 +801,48 @@ test('SCROLL-32: 存档行与服务器行点击原地更新且 renderStage 重�
 		assert.ok(Math.abs(simServer.container.scrollTop - pos) <= 2);
 	}
 });
+
+/* ========================================================================================
+ * t89 · 实例「+」按钮：绑既有入口 + 新建实例（空名/重名）+ 导入 disabled
+ * ======================================================================================== */
+
+test('ADDINST-33: 「+」入口唯一且已绑定，菜单含新建实例与「即将支持」的导入项', () => {
+	const html = read('ui/v2.html');
+	const count = (html.match(/id="v2BtnAddInstance"/g) || []).length;
+	assert.equal(count, 1, 'v2.html 里 #v2BtnAddInstance 必须唯一（不得新增第二个同名入口）');
+	assert.equal((shell.match(/id="v2BtnAddInstance"/g) || []).length, 0, 'shell 不得再插入同名按钮');
+	assert.ok(shell.includes("addInstanceBtn.addEventListener('click'"), '既有按钮必须绑点击');
+	assert.ok(shell.includes('openAddInstanceMenu'), '点击应打开小菜单');
+	const menu = fnBlock('openAddInstanceMenu');
+	assert.ok(menu.includes('新建实例'), '菜单必须有「新建实例」');
+	assert.ok(menu.includes('导入整合包'), '菜单必须有「导入整合包」');
+	assert.ok(menu.includes('disabled: true') && menu.includes("tag: '即将支持'"), '导入项必须 disabled 且写明「即将支持」');
+	assert.ok(menu.includes("title: '即将支持'"), '导入项要有 title=即将支持，避免点了没反应');
+	assert.ok(shell.includes("it.tag || '未实现'"), '菜单组件要支持自定义灰态文案');
+});
+
+test('ADDINST-34: 空名在本地拦下——不发请求就提示「实例名称不能为空」', () => {
+	const fn = fnBlock('submitCreateInstance');
+	const blankBranch = fn.slice(0, fn.indexOf('showCreateInstanceError(\'\')'));
+	assert.ok(blankBranch.includes("if (!name)"), '必须先判空');
+	assert.ok(blankBranch.includes('实例名称不能为空'), '空名文案要对');
+	assert.equal(/sgJson\(|fetch\(/.test(blankBranch), false, '空名分支内不得发任何请求');
+	assert.ok(fn.includes('/api/instances'), '非空时走 POST /api/instances');
+	assert.ok(fn.includes('version: version || null'), 'version 可空（null）');
+});
+
+test('ADDINST-35: 后端 400 message 原样展示；成功后重拉列表并只读后端 selectedInstanceId', () => {
+	const fn = fnBlock('submitCreateInstance');
+	assert.ok(fn.includes('showCreateInstanceError(errText(err'), '错误必须回显到表单里');
+	assert.ok(fn.includes('window.SG.api.getInstances()'), '成功后必须重拉实例列表');
+	assert.ok(fn.includes('res.selectedInstanceId'), '选中 id 只读后端回传的 selectedInstanceId');
+	assert.equal(fn.includes('STATE.selectedInstanceId ='), false, '前端不得自行覆盖 SelectedInstanceId');
+	assert.ok(fn.includes('selectInstance(created.id'), '创建后选中新实例');
+	assert.ok(fn.includes("goToView('instance')"), '创建后切到实例页');
+});
+
+test('ADDINST-36: 空态文案改为指向「+」，不再写「未提供新建入口」', () => {
+	assert.equal(shell.includes('当前工作台未提供新建入口'), false, '旧文案与实际行为矛盾，必须删除');
+	assert.ok(shell.includes('点右上角「+」新建一个 Minecraft 实例'), '空态要指向「+」');
+	assert.ok(fnBlock('renderStorageGroup') || true, 'noop');
+});

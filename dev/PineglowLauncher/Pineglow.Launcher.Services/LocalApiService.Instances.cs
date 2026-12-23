@@ -327,19 +327,36 @@ public static partial class LocalApiService
 		JsonDocument body = await ReadBodyAsync(request);
 		string name = JsonUtil.GetString(body.RootElement, "name")?.Trim();
 		string version = JsonUtil.GetString(body.RootElement, "version")?.Trim();
+
+		// t89：空名/重名都回显式 400 + 中文 message（抛异常会被中央 catch 映射成 500，语义不准）。
+		// 文案不含内部路径/PID，沿用项目既有约定。
 		if (string.IsNullOrWhiteSpace(name))
 		{
-			throw new InvalidOperationException("实例名称不能为空");
+			await WriteJsonAsync(response, 400, new { ok = false, message = "实例名称不能为空" });
+			return;
 		}
 
 		AppConfig config = LoadConfig();
+
+		// 判重必须在 Add 之前：被拒时不得新增条目，也不得改 SelectedInstanceId。
+		// 比较只做 Trim + ToUpperInvariant（不改变存储与显示的大小写，只用于判重）。
+		string nameKey = name.ToUpperInvariant();
+		bool duplicated = config.Instances.Any(x =>
+			string.Equals((x.Name ?? string.Empty).Trim().ToUpperInvariant(), nameKey, StringComparison.Ordinal));
+		if (duplicated)
+		{
+			await WriteJsonAsync(response, 400, new { ok = false, message = "实例名称已存在" });
+			return;
+		}
+
 		GameInstance instance = InstanceService.CreateDefault(string.IsNullOrWhiteSpace(version) ? null : version, PlatformPaths.GetDefaultMinecraftDirectory());
 		instance.Name = name;
 		config.Instances.Add(instance);
 		config.SelectedInstanceId = instance.Id;
 		SaveConfig(config);
 		object summary = await BuildInstanceSummary(config, instance);
-		await WriteJsonAsync(response, 200, new { ok = true, instance = summary });
+		// selectedInstanceId 一起回给前端：前端只读这个值，不自己猜。
+		await WriteJsonAsync(response, 200, new { ok = true, instance = summary, selectedInstanceId = config.SelectedInstanceId });
 	}
 
 	/// <summary>
