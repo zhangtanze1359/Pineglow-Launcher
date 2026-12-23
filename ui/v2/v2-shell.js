@@ -3390,6 +3390,13 @@
 					<div class="v2-kv-row"><dt>游戏目录</dt><dd class="v2-mono" title="${esc(cfg.gameDirectory || '')}">${esc(cfg.gameDirectory || '未设置')}</dd></div>
 					<div class="v2-kv-row"><dt>当前实例目录</dt><dd class="v2-mono" title="${esc(inst && inst.gameDir ? inst.gameDir : '')}">${esc(inst && inst.gameDir ? inst.gameDir : '未返回')}</dd></div>
 				</dl>
+				<div class="v2-set-row">
+					<div>
+						<div class="v2-set-row-title">模组中文词典来源</div>
+						<div class="v2-set-row-desc">部分社区映射来自 MC百科（mcmod.cn）分类页（https://www.mcmod.cn/class/category/1-1.html），按 CC BY-NC-SA 3.0 使用，抓取日期 2026-12-23；逐条页面 URL 见词典 provenance。内置词典离线可用，词典未命中时显示「暂无中文」。</div>
+					</div>
+					<span class="v2-chip">CC BY-NC-SA 3.0</span>
+				</div>
 				<div class="v2-settings-actions is-start">
 					<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" id="v2BtnOpenLogsDir">打开日志目录</button>
 					<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" id="v2BtnOpenInstanceDir">打开实例目录</button>

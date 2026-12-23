@@ -1,0 +1,9 @@
+{
+  "entries": 2477,
+  "readMs": 1.26,
+  "match1000Ms": 0.73,
+  "totalMs": 1.99,
+  "hits": 1000,
+  "budgetMs": 50,
+  "pass": true
+}

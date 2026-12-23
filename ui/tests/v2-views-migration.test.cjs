@@ -502,3 +502,46 @@ test('V2-19: 设置页翻译区块含开关/服务商/密钥/测试连接/仅词
 	assert.equal(patchWithKey.translationApiKey, 'sec');
 	assert.ok(fnBlock('saveGlobalSettings').includes('delete nextCfg.translationApiKey'), '保存后不得把明文密钥留在 STATE.config');
 });
+test('GLOSSARY-20: 内置大词典 ≥2000 条且有可回溯来源和常见命中', () => {
+	const glossary = JSON.parse(read('dev/PineglowLauncher/Data/mod-glossary-zh.json'));
+	const provenance = JSON.parse(read('docs/evidence/v1.6.3-i18n/provenance.json'));
+	const keys = Object.keys(glossary.mods);
+	assert.ok(keys.length >= 2000, `mods 应 ≥2000，实际 ${keys.length}`);
+	for (const [en, zh] of [
+		['Sodium', '钠'],
+		['Create', '机械动力'],
+		['Mekanism', '通用机械'],
+		['Botania', '植物魔法'],
+		['Twilight Forest', '暮色森林'],
+		['Applied Energistics 2', '应用能源'],
+		["Farmer's Delight", '农夫乐事'],
+	]) {
+		assert.ok(keys.some(k => k.toLowerCase() === en.toLowerCase()), `缺少常见模组 ${en}`);
+		assert.match(glossary.mods[en] || '', new RegExp(zh), `${en} 中文名应包含 ${zh}`);
+	}
+	assert.match(glossary._source.license, /CC BY-NC-SA 3.0/);
+	assert.ok(glossary._source.capturedAt, '必须记录抓取日期');
+	assert.ok(Object.keys(provenance.entries).length >= 2000, '逐条 provenance 应 ≥2000');
+	const sample = Object.entries(provenance.entries)[0];
+	assert.ok(sample[1].url.startsWith('https://www.mcmod.cn/class/'), '每条必须指向 MC百科模组页');
+	assert.equal(provenance.license, 'CC BY-NC-SA 3.0');
+});
+
+test('GLOSSARY-21: 命中大词典显示中文，未命中仍标「暂无中文」', () => {
+	const glossary = JSON.parse(read('dev/PineglowLauncher/Data/mod-glossary-zh.json'));
+	const map = {
+		Create: { text: 'Create', translated: glossary.mods.Create, source: 'glossary', machineTranslated: false },
+	};
+	const hit = core.resolveLocalizedContent({ id: 'mod-create', title: 'Create', desc: '' }, map, 'zh');
+	assert.equal(hit.displayTitle, '机械动力');
+	assert.equal(hit.missingZh, false);
+	assert.equal(hit.isMachine, false);
+
+	const miss = core.resolveLocalizedContent(
+		{ id: 'mod-miss', title: 'Unknown Mod That Is Not In Glossary', desc: '' },
+		{ 'Unknown Mod That Is Not In Glossary': { text: 'Unknown Mod That Is Not In Glossary', translated: '', source: 'none', machineTranslated: false } },
+		'zh'
+	);
+	assert.equal(miss.missingZh, true, '大词典未命中仍必须标「暂无中文」');
+	assert.ok(fnBlock('renderContentView').includes('data-content-badge="missing-zh"'));
+});
