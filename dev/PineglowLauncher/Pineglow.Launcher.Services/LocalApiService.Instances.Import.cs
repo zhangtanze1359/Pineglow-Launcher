@@ -162,6 +162,22 @@ public static partial class LocalApiService
 		// 写成 "cancelled = wasActive && Cancel(...)" 会因短路求值跳过登记，"取消先到" 的能力就没了（实测踩过）。
 		bool cancelResult = operationId.Length > 0 && PackOps.Cancel(ImportOperationScope, operationId);
 		bool cancelled = wasActive && cancelResult;
+
+		// v1.6.5：取消也可能发生在**上传阶段**（后台导入任务尚未登记）。此时必须把该 operationId
+		// 名下的分块上传会话摘除并删除 staging 临时文件，否则用户点了取消、盘上还留着一个 660 MB 的 zip。
+		LocalApiDomains domains = Domains;
+		int purgedUploads = 0;
+		if (operationId.Length > 0)
+		{
+			foreach (ImportUploadSession session in domains.ImportUploads.TakeByOperationId(operationId))
+			{
+				TryDeleteDirQuiet(session.TempDir);
+				purgedUploads++;
+			}
+			// 后台任务已被取消时，状态表也要给出一致的终态（没有任务则改不到任何记录）。
+			domains.ImportJobs.Cancel(operationId, "导入已取消，未生成实例。");
+		}
+
 		// 没有在途操作时，取消以墓碑形式记录：该 operationId 之后才被受理会被直接取消。
 		// 如实报成 pendingCancel，避免界面误报"已取消进行中的导入"。
 		bool pendingCancel = operationId.Length > 0 && !wasActive;
@@ -171,7 +187,9 @@ public static partial class LocalApiService
 			operationId,
 			cancelled,
 			pendingCancel,
-			message = cancelled ? "cancelled" : (pendingCancel ? "recorded_for_later" : "no_active_operation"),
+			uploadCancelled = purgedUploads > 0,
+			purgedUploads,
+			message = (cancelled || purgedUploads > 0) ? "cancelled" : (pendingCancel ? "recorded_for_later" : "no_active_operation"),
 		});
 	}
 

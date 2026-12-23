@@ -19,7 +19,7 @@ namespace Pineglow.Launcher.Services;
 /// </summary>
 internal sealed class StorageRoots : IEquatable<StorageRoots>
 {
-	public StorageRoots(string recovery, string bisect, string diagnostics, string? themes = null, string? newsCache = null)
+	public StorageRoots(string recovery, string bisect, string diagnostics, string? themes = null, string? newsCache = null, string? importStaging = null)
 	{
 		Recovery = Require(recovery, nameof(recovery));
 		Bisect = Require(bisect, nameof(bisect));
@@ -28,6 +28,9 @@ internal sealed class StorageRoots : IEquatable<StorageRoots>
 		Themes = themes == null ? string.Empty : Require(themes, nameof(themes));
 		// T-59：新闻缓存根可选。缺省空=未配置，新闻服务兜底 <配置>/cache（与改动前逐字一致）。
 		NewsCache = newsCache == null ? string.Empty : Require(newsCache, nameof(newsCache));
+		// v1.6.5：整合包分块上传的 staging 根可选。缺省空=未配置，上传层兜底 <配置>/staging/import；
+		// 测试必须显式给一个临时根，否则会把 staging 写进真实配置目录。
+		ImportStaging = importStaging == null ? string.Empty : Require(importStaging, nameof(importStaging));
 	}
 
 	/// <summary>恢复区（文件恢复与存档恢复共用，存档记录在它的 <c>saves/</c> 子目录）。</summary>
@@ -46,6 +49,10 @@ internal sealed class StorageRoots : IEquatable<StorageRoots>
 	/// 图片子目录为此根下的 news-images/。</summary>
 	public string NewsCache { get; }
 
+	/// <summary>整合包分块上传的 staging 根（v1.6.5）。空 = 未配置，上传层兜底
+	/// &lt;配置目录&gt;/staging/import。所有临时 zip 都落在这里，取消/失败即删。</summary>
+	public string ImportStaging { get; }
+
 	/// <summary>生产默认：配置目录下三个并列子目录（都在游戏目录之外）。</summary>
 	public static StorageRoots Production()
 	{
@@ -55,7 +62,8 @@ internal sealed class StorageRoots : IEquatable<StorageRoots>
 			Path.Combine(config, "bisect"),
 			Path.Combine(config, "diagnostics"),
 			Path.Combine(config, "themes"),
-			Path.Combine(config, "cache"));
+			Path.Combine(config, "cache"),
+			Path.Combine(config, "staging", "import"));
 	}
 
 	private static string Require(string value, string name)
@@ -73,12 +81,13 @@ internal sealed class StorageRoots : IEquatable<StorageRoots>
 		&& string.Equals(Bisect, other.Bisect, StringComparison.OrdinalIgnoreCase)
 		&& string.Equals(Diagnostics, other.Diagnostics, StringComparison.OrdinalIgnoreCase)
 		&& string.Equals(Themes, other.Themes, StringComparison.OrdinalIgnoreCase)
-		&& string.Equals(NewsCache, other.NewsCache, StringComparison.OrdinalIgnoreCase);
+		&& string.Equals(NewsCache, other.NewsCache, StringComparison.OrdinalIgnoreCase)
+		&& string.Equals(ImportStaging, other.ImportStaging, StringComparison.OrdinalIgnoreCase);
 
 	public override bool Equals(object? obj) => Equals(obj as StorageRoots);
 
 	public override int GetHashCode() => HashCode.Combine(
-		Recovery.ToLowerInvariant(), Bisect.ToLowerInvariant(), Diagnostics.ToLowerInvariant(), Themes.ToLowerInvariant(), NewsCache.ToLowerInvariant());
+		Recovery.ToLowerInvariant(), Bisect.ToLowerInvariant(), Diagnostics.ToLowerInvariant(), Themes.ToLowerInvariant(), NewsCache.ToLowerInvariant(), ImportStaging.ToLowerInvariant());
 
-	public override string ToString() => $"recovery={Recovery}; bisect={Bisect}; diagnostics={Diagnostics}; themes={Themes}; newsCache={NewsCache}";
+	public override string ToString() => $"recovery={Recovery}; bisect={Bisect}; diagnostics={Diagnostics}; themes={Themes}; newsCache={NewsCache}; importStaging={ImportStaging}";
 }

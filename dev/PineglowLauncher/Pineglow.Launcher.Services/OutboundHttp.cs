@@ -54,6 +54,13 @@ internal sealed class OutboundHttp
 	/// </summary>
 	public const int DownloadTimeoutSeconds = 600;
 
+	/// <summary>
+	/// v1.6.5：整合包导入的元数据请求超时。上传完成后的解析/建实例在后台任务里跑，
+	/// 慢网络下 45 秒的 API 超时会把合法 .mrpack 判成失败；导入链路单独给 120 秒，
+	/// 且与「上游超时 / 导入失败」两个错误码一一对应。
+	/// </summary>
+	public const int ImportTimeoutSeconds = 120;
+
 	private readonly object _gate = new object();
 
 	/// <summary>当前这一组客户端。整组替换（不是逐个字段改），读侧永远看不到半配置状态。</summary>
@@ -87,6 +94,9 @@ internal sealed class OutboundHttp
 	public HttpClient News => _clients.News;
 
 	public HttpClient Download => _clients.Download;
+
+	/// <summary>v1.6.5：整合包导入专用的长超时客户端（元数据解析不因慢网络被误判失败）。</summary>
+	public HttpClient Import => _clients.Import;
 
 	/// <summary>
 	/// 按配置换一组客户端。签名未变时**不重建**（保存配置是很频繁的操作）。
@@ -181,7 +191,8 @@ internal sealed class OutboundHttp
 		CreateClient(CreateHandler(_proxy, allowAutoRedirect: true, useCookies: true), ApiTimeoutSeconds),
 		CreateAi(_proxy),
 		CreateClient(CreateHandler(_proxy, allowAutoRedirect: true, useCookies: true), NewsTimeoutSeconds),
-		CreateClient(CreateHandler(_proxy, allowAutoRedirect: true, useCookies: true), DownloadTimeoutSeconds));
+		CreateClient(CreateHandler(_proxy, allowAutoRedirect: true, useCookies: true), DownloadTimeoutSeconds),
+		CreateClient(CreateHandler(_proxy, allowAutoRedirect: true, useCookies: true), ImportTimeoutSeconds));
 
 	/// <summary>AI 专用客户端：禁止自动跟随 302/307/308，避免固定首跳 allowlist 被绕过。</summary>
 	internal static HttpClient CreateAi(ProxySettings proxy) =>
@@ -237,7 +248,7 @@ internal sealed class OutboundHttp
 			SHA256.HashData(Encoding.UTF8.GetBytes(a)),
 			SHA256.HashData(Encoding.UTF8.GetBytes(b)));
 
-	private sealed class NamedClients(HttpClient api, HttpClient ai, HttpClient news, HttpClient download)
+	private sealed class NamedClients(HttpClient api, HttpClient ai, HttpClient news, HttpClient download, HttpClient import)
 	{
 		public HttpClient Api { get; } = api;
 
@@ -246,6 +257,8 @@ internal sealed class OutboundHttp
 		public HttpClient News { get; } = news;
 
 		public HttpClient Download { get; } = download;
+
+		public HttpClient Import { get; } = import;
 	}
 
 	/// <summary>

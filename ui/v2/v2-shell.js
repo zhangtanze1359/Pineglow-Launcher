@@ -4917,7 +4917,7 @@
 		el.hidden = false;
 		el.innerHTML = `
 			<div class="v2-cell-muted" data-drop-progress="${esc(p.text)}">${esc(p.text)}</div>
-			<div class="v2-cell-muted v2-mono" style="font-size:var(--v2-text-xs)">${dropState.queue.map(i => esc(i.name) + ' · ' + esc(dropStatusLabel(i.status)) + (i.message ? '：' + esc(i.message) : '')).join('<br>')}</div>
+			<div class="v2-cell-muted v2-mono" style="font-size:var(--v2-text-xs)">${dropState.queue.map(i => esc(i.name) + ' · ' + esc(dropStatusLabel(i.status)) + (i.bytesText ? ' · ' + esc(i.bytesText) : '') + (i.message ? '：' + esc(i.message) : '')).join('<br>')}</div>
 			<div class="v2-view-head-actions">
 				${p.running ? '<button class="v2-btn v2-btn-ghost v2-btn-sm" type="button" id="v2DropCancel">取消导入</button>' : ''}
 			</div>`;
@@ -4949,6 +4949,7 @@
 			kind: core.classifyDroppedFile(f.name),
 			status: 'pending',
 			message: '',
+			bytesText: '',
 		}));
 		dropState.running = true;
 		dropState.cancelled = false;
@@ -4996,6 +4997,15 @@
 		failed = failed;
 	}
 
+	/** 拖入进度的字节数格式（已传/总量/百分比用同一口径，避免与 api.js 的字符串混用）。 */
+	function fmtDropBytes(n) {
+		if (!n && n !== 0) return '—';
+		if (n >= 1024 * 1024 * 1024) return (n / 1024 / 1024 / 1024).toFixed(1) + ' GB';
+		if (n >= 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + ' MB';
+		if (n >= 1024) return (n / 1024).toFixed(0) + ' KB';
+		return n + ' B';
+	}
+
 	/**
 	 * .zip：先按整合包做分块上传（begin → chunk → finish）。
 	 * 服务端判定「这不是可用的整合包」时（缺少 dependencies / 没有 modrinth.index.json 等结构类错误）
@@ -5007,9 +5017,13 @@
 		dropState.operationId = opId;
 		let res;
 		try {
-			res = await window.SG.api.importInstanceChunked(item.file, opId, () => {
+			res = await window.SG.api.importInstanceChunked(item.file, opId, (sent, total, ratio) => {
+				// 字节级进度：已传/总量/百分比。传完后服务端转后台解析，界面给出明确阶段。
+				item.bytesText = fmtDropBytes(sent) + ' / ' + fmtDropBytes(total) + ' · ' + Math.round((ratio || 0) * 100) + '%';
+				item.message = (ratio || 0) >= 1 ? '已上传，服务端解析元数据并生成实例…' : '';
 				if (dropState.queue.length) renderDropProgress();
 			});
+			item.message = '';
 		} catch (err) {
 			const message = errText(err, '');
 			const structural = /整合包|dependencies|modrinth|manifest|结构|格式|缺少|不是|无效|unsupported/i.test(message)

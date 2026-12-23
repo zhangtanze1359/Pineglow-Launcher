@@ -91,6 +91,13 @@ public sealed class AppConfig
 	/// <summary>T-88：存档备份轮换——总容量上限字节数（默认 50 GB）。</summary>
 	public long BackupRetentionMaxBytes { get; set; } = 50L * 1024 * 1024 * 1024;
 
+	/// <summary>
+	/// v1.6.5：单个整合包的上传总上限（字节）。默认 4 GiB。
+	/// 旧配置没有此字段时反序列化得默认值（零迁移）；越界值由 <c>LocalApiService</c>
+	/// 夹到 1 MiB–16 GiB，不因一份坏配置把导入永久关闭。
+	/// </summary>
+	public long ImportMaxBytes { get; set; } = 4L * 1024 * 1024 * 1024;
+
 	/// <summary>AI 诊断功能开关</summary>
 	public bool AiDiagnosisEnabled { get; set; }
 

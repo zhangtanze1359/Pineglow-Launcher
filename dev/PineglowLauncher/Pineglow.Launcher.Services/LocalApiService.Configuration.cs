@@ -387,6 +387,10 @@ public static partial class LocalApiService
 			config.BackupRetentionMaxBytes = (long)Math.Round(gb * 1024d * 1024d * 1024d);
 		}
 
+		// v1.6.5：整合包导入上限（字节，1 MiB–16 GiB）。实现放在 ImportLimits 域文件里，
+		// 这里只留一行接线，避免本文件越过 600 行拆分上限。
+		ApplyImportMaxBytesPatch(config, root);
+
 		string playerName = JsonUtil.GetString(root, "playerName");
 		if (playerName != null) config.PlayerName = playerName;
 
