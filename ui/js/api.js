@@ -1572,17 +1572,20 @@ SG.api = (() => {
 				throw err;
 			}
 		},
-		// 分块导入（2026-11-24）：>24 MiB 的整合包走整包 base64 会被请求体上限拒绝。
-		// begin 拿 uploadId → 逐块发（每块 ≤ chunkBytes）→ finish 触发服务端导入。
-		// onProgress(received, total) 可选，用于把进度反馈给界面。
+		// 分块导入（2026-11-24；v1.6.5 改为字节级进度 + finish 非阻塞 + 状态轮询）。
+		// begin 拿 uploadId → 逐块发（每块 ≤ chunkBytes）→ finish 只做落盘校验并返回 operationId，
+		// 元数据解析/建实例在服务端后台跑；这里轮询 /api/instances/import/status 直到实例出现。
+		// onProgress(received, total, ratio) 可选，用于把字节级进度反馈给界面。
 		async importInstanceChunked(file, operationId, onProgress) {
 			// PERF-02：按块从 File 读取，不再一次性 arrayBuffer() 把整包读进内存。
 			// 大整合包的峰值内存从 O(整包) 降为 O(单块)，fetch 仍是逐块上传。
 			const sizeBytes = file.size;
-			// base64 膨胀 4/3；超过上限的包必须走分块。
+			// v1.6.5：开始上传前把 operationId 与 sizeBytes 一起交给服务端（磁盘预检与取消都需要）。
+			const opId = operationId || ('imp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10));
 			const begin = await _post('/api/instances/import/upload-begin', {
 				fileName: file.name,
 				sizeBytes,
+				operationId: opId,
 			});
 			if (!begin || !begin.ok) throw new Error((begin && begin.error) || '无法开始上传');
 			const uploadId = begin.uploadId;
@@ -1597,6 +1600,7 @@ SG.api = (() => {
 				return btoa(s);
 			};
 
+			let sent = 0;
 			for (let offset = 0; offset < sizeBytes; offset += chunkBytes) {
 				const end = Math.min(offset + chunkBytes, sizeBytes);
 				const slice = new Uint8Array(await file.slice(offset, end).arrayBuffer());
@@ -1606,17 +1610,72 @@ SG.api = (() => {
 					dataBase64: toB64(slice),
 				});
 				if (!r || !r.ok) throw new Error((r && r.error) || '分块上传失败');
-				if (onProgress) { try { onProgress(r.received, sizeBytes); } catch { /* 进度回调失败不影响上传 */ } }
+				sent = typeof r.received === 'number' ? r.received : end;
+				if (onProgress) { try { onProgress(sent, sizeBytes, sizeBytes > 0 ? sent / sizeBytes : 1); } catch { /* 进度回调失败不影响上传 */ } }
 			}
 
-			// t91：finish 阶段服务端要解压整包并建实例，可能远超默认 15s；这里关闭前端超时。
-			const fin = await _post('/api/instances/import/upload-finish', { uploadId }, { timeoutMs: 0 });
+			const readStatus = async () => {
+				try {
+					const st = await _req('/api/instances/import/status?operationId=' + encodeURIComponent(opId));
+					return st && typeof st === 'object' ? st : null;
+				} catch {
+					return null; // 一次状态查询失败不代表导入失败，交给轮询继续
+				}
+			};
+
+			// finish 只做落盘 + 完整性校验，服务端保证 5 秒内返回；仍保留 timeoutMs:0，
+			// 避免慢磁盘/大 SHA 计算把请求判成超时。
+			const finishOnce = () => _post('/api/instances/import/upload-finish', { uploadId, operationId: opId }, { timeoutMs: 0 });
+			let fin = null;
+			try {
+				fin = await finishOnce();
+			} catch (err) {
+				// 取消要如实透出；其它失败先查状态（请求可能在服务端已完成，只是响应丢了），再重试 1 次。
+				if (err && err.payload && err.payload.cancelled) { err.cancelled = true; throw err; }
+				const st = await readStatus();
+				if (st && st.status === 'succeeded') return { ok: true, instanceId: st.instanceId || '', name: st.name || '' };
+				try { fin = await finishOnce(); } catch (retryErr) { err.retryError = retryErr; throw err; }
+			}
 			if (!fin || !fin.ok) {
 				const err = new Error((fin && fin.error) || '导入失败');
 				err.cancelled = !!(fin && fin.cancelled);
 				throw err;
 			}
-			return { ok: true, instanceId: fin.instanceId || '', name: fin.name || '' };
+
+			// 轮询后台任务：succeeded 才算实例出现；failed 按 code 分流「上游超时 / 导入失败」。
+			const deadline = Date.now() + 30 * 60 * 1000;
+			let delay = 300;
+			let unknownPolls = 0;
+			for (;;) {
+				const st = await readStatus();
+				if (st && st.status === 'succeeded') {
+					return { ok: true, instanceId: st.instanceId || '', name: st.name || '' };
+				}
+				if (st && st.status === 'cancelled') {
+					const err = new Error(st.message || '导入已取消，未生成实例。');
+					err.cancelled = true;
+					throw err;
+				}
+				if (st && st.status === 'failed') {
+					const err = new Error(st.message || '导入失败');
+					err.code = st.code || 'import_failed';
+					throw err;
+				}
+				if (st && st.status === 'unknown') {
+					unknownPolls++;
+					// finish 已登记任务，正常不会出现 unknown；连续 3 次才判定任务丢失（服务重启/过期）。
+					if (unknownPolls >= 3) throw new Error(st.message || '找不到该导入任务，请重新导入。');
+				} else {
+					unknownPolls = 0;
+				}
+				if (Date.now() > deadline) {
+					const err = new Error('导入等待超时：服务端仍在解析，请稍后在实例列表查看，或重新导入。');
+					err.code = 'status_timeout';
+					throw err;
+				}
+				await new Promise((resolve) => setTimeout(resolve, delay));
+				delay = Math.min(2000, Math.round(delay * 1.5));
+			}
 		},
 		// MR11：取消进行中的导入。必须总是调用（服务端也靠它登记"取消先到"的墓碑）。
 		async cancelImport(operationId) {

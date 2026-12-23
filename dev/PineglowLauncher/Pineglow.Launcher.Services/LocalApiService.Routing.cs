@@ -78,6 +78,7 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("POST", 4, "开始分块导入", (ctx, _) => HandleImportUploadBeginAsync(ctx.Request, ctx.Response), (1, "instances"), (2, "import"), (3, "upload-begin")));
 		r.Add(ApiRoute.Exact("POST", 4, "追加分块", (ctx, _) => HandleImportUploadChunkAsync(ctx.Request, ctx.Response), (1, "instances"), (2, "import"), (3, "upload-chunk")));
 		r.Add(ApiRoute.Exact("POST", 4, "完成分块导入", (ctx, _) => HandleImportUploadFinishAsync(ctx.Request, ctx.Response), (1, "instances"), (2, "import"), (3, "upload-finish")));
+	r.Add(ApiRoute.Exact("GET", 4, "导入后台任务状态（只读）", (ctx, _) => HandleImportStatusAsync(ctx.Request, ctx.Response), (1, "instances"), (2, "import"), (3, "status")));
 		r.Add(ApiRoute.Exact("POST", 3, "重新挂回磁盘上的游戏目录", (ctx, _) => HandleRegisterInstanceAsync(ctx.Request, ctx.Response), (1, "instances"), (2, "register")));
 		// 实例级设置：目录 / Java / 内存 / 窗口 / 退出后自动备份。
 		// 以下四条与 /delete、/launch 保持同一形状：4 段、实例 id 在第 2 段、动作名在第 3 段。

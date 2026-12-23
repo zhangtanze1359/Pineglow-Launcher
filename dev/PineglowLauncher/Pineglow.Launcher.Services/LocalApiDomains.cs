@@ -75,6 +75,14 @@ internal sealed class LocalApiDomains
 
 	public AiOperationRegistry PackOps { get; } = new AiOperationRegistry();
 
+	/* ---------------- v1.6.5：整合包分块上传会话 / 后台导入任务状态 ---------------- */
+
+	/// <summary>进行中的分块上传会话（按 host 一份；容量 8、TTL 30 分钟）。</summary>
+	public ImportUploadSessionStore ImportUploads { get; } = new ImportUploadSessionStore();
+
+	/// <summary>已完成上传、正在后台解析/建实例的任务状态（按 host 一份；容量 64、TTL 30 分钟）。</summary>
+	public ImportJobRegistry ImportJobs { get; } = new ImportJobRegistry();
+
 	/* ---------------- 二分定位占用 ---------------- */
 
 	public ConcurrentDictionary<string, byte> BisectInFlight { get; } = new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
