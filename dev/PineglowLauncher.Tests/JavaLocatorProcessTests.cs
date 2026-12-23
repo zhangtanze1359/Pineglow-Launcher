@@ -43,8 +43,11 @@ public sealed class JavaLocatorProcessTests : IDisposable
         Assert.Equal(expected, json.RootElement.GetProperty("ok").GetBoolean());
         if (!expected)
         {
-            var issue = Assert.Single(json.RootElement.GetProperty("issues").EnumerateArray(), value => value.GetProperty("severity").GetString() == "error");
-            Assert.Equal("select-java", issue.GetProperty("action").GetString());
+            // v1.6.2：Java 主版本不匹配现在是 error（可能同时保留原 resolve-failed），
+            // 因此只要求存在一个“选择 Java”错误，不再断言唯一。
+            Assert.Contains(json.RootElement.GetProperty("issues").EnumerateArray(),
+                value => value.GetProperty("severity").GetString() == "error"
+                    && value.GetProperty("action").GetString() == "select-java");
         }
     }
 

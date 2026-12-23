@@ -68,6 +68,14 @@ public static class PrelaunchIssueCodes
 	/// <summary>T-65：实际将用的 Java 主版本低于目标要求（软提示，可一键自动下载正确版本）。</summary>
 	public const string JavaTooOld = "java.too-old";
 
+	/// <summary>Issue #7 #5：选中/将用的 Java 主版本与目标版本要求不一致（v1.6.2 起为硬拦截）。</summary>
+	public const string JavaVersionMismatch = "java.version-mismatch";
+
+	/// <summary>Issue #7 #3：assets/indexes 缺失或 objects 数量/抽样哈希不符合索引。</summary>
+	public const string AssetsMissing = "assets.missing";
+
+	public const string AssetsIndexMissing = "assets.index-missing";
+
 	/// <summary>全部已知问题码。测试用它做「新增问题码必须登记」的门槛。</summary>
 	public static readonly string[] All =
 	{
@@ -81,6 +89,9 @@ public static class PrelaunchIssueCodes
 		RendererVulkanShaderConflict,
 		RendererGraphicsApi264,
 		JavaTooOld,
+		JavaVersionMismatch,
+		AssetsMissing,
+		AssetsIndexMissing,
 	};
 }
 
@@ -110,7 +121,10 @@ public static class PrelaunchActions
 	/// <summary>T-65：自动下载目标要求的 Java 主版本并应用到本实例（不破坏手选流程，之后仍可改选）。</summary>
 	public const string InstallRequiredJava = "install-required-java";
 
-	public static readonly string[] All = { InstallVersion, SelectJava, OpenInstanceSettings, DisableVulkanMod, FixGraphicsApi, InstallRequiredJava };
+	/// <summary>v1.6.2：按 asset index 补齐缺失 objects（带进度）。</summary>
+	public const string RepairAssets = "repair-assets";
+
+	public static readonly string[] All = { InstallVersion, SelectJava, OpenInstanceSettings, DisableVulkanMod, FixGraphicsApi, InstallRequiredJava, RepairAssets };
 }
 
 /// <summary>
@@ -152,6 +166,22 @@ public sealed record PrelaunchFacts(
 	/// <summary>T-65：要求主版本是否可识别。不可识别时不误报（回退默认 17 的旧逻辑不变）。</summary>
 	public bool JavaRequirementKnown { get; init; }
 
+	/// <summary>v1.6.2：资产索引是否存在。</summary>
+	public bool AssetIndexPresent { get; init; }
+
+	public bool AssetIndexConfigured { get; init; }
+
+	public int AssetExpectedObjects { get; init; }
+
+	public int AssetPresentObjects { get; init; }
+
+	public int AssetMissingCount { get; init; }
+
+	public int AssetSampleMismatches { get; init; }
+
+	/// <summary>用户在实例设置里选择「缺少资源也仍要启动」。</summary>
+	public bool AssetsOverride { get; init; }
+
 	public const long LowDiskThresholdBytes = 512L * 1024 * 1024;
 
 	/// <summary>可用内存占比达到该值时提示（不是错误，只是可能卡顿）。</summary>
@@ -185,6 +215,27 @@ public static class PrelaunchCheckEvaluator
 				$"实例关联的游戏版本「{facts.MinecraftVersion.Trim()}」未安装或版本文件缺失，请先在下载页安装该版本后再启动。",
 				PrelaunchActions.InstallVersion,
 				"去安装版本"));
+		}
+
+		// Issue #7 #3/#5：版本存在时才做资源完整性判定；索引/对象缺失默认硬拦截。
+		if (facts.VersionFileExists && facts.AssetIndexConfigured && !facts.AssetIndexPresent)
+		{
+			issues.Add(PrelaunchIssue.Error(
+				PrelaunchIssueCodes.AssetsIndexMissing,
+				"游戏资源索引缺失（assets/indexes），进游戏会没有声音/材质。请先修复游戏文件。",
+				PrelaunchActions.RepairAssets,
+				"修复游戏文件"));
+		}
+		else if (facts.AssetIndexPresent && (facts.AssetMissingCount > 0 || facts.AssetSampleMismatches > 0))
+		{
+			string detail = $"游戏资源不完整：缺少 {facts.AssetMissingCount} 个文件（期望 {facts.AssetExpectedObjects}，实有 {facts.AssetPresentObjects}）";
+			if (facts.AssetSampleMismatches > 0)
+				detail += $"，抽样哈希不符 {facts.AssetSampleMismatches} 个";
+			detail += "。继续启动会出现无声音/贴图缺失。";
+			PrelaunchIssue issue = facts.AssetsOverride
+				? PrelaunchIssue.Warning(PrelaunchIssueCodes.AssetsMissing, detail + "（已选择仍要启动，风险自担）", PrelaunchActions.RepairAssets, "修复游戏文件")
+				: PrelaunchIssue.Error(PrelaunchIssueCodes.AssetsMissing, detail + " 请先修复游戏文件，或在实例设置中勾选「缺少资源仍要启动」。", PrelaunchActions.RepairAssets, "修复游戏文件");
+			issues.Add(issue);
 		}
 
 		if (!string.IsNullOrWhiteSpace(facts.JavaResolveError))
@@ -247,16 +298,18 @@ public static class PrelaunchCheckEvaluator
 				"禁用 VulkanMod（回到 OpenGL）"));
 		}
 
-		// T-65：实际 Java 主版本低于要求 → 软提示（不拦截），可一键自动下载正确主版本并应用到本实例。
-		// 高于要求不提示；要求不可识别时不误报（ActualJavaMajor<=0 也视为未知，不提示）。
+		// Issue #7 #5 / v1.6.2：主版本不匹配（含过高）硬拦截；提示将使用的版本与路径。
+		// 要求不可识别或实际未检出时不误报。
 		if (facts.JavaRequirementKnown && facts.RequiredJavaMajor > 0
-			&& facts.ActualJavaMajor > 0 && facts.ActualJavaMajor < facts.RequiredJavaMajor)
+			&& facts.ActualJavaMajor > 0 && facts.ActualJavaMajor != facts.RequiredJavaMajor)
 		{
-			issues.Add(PrelaunchIssue.Warning(
-				PrelaunchIssueCodes.JavaTooOld,
-				$"当前 Java {facts.ActualJavaMajor} 低于该版本要求的 Java {facts.RequiredJavaMajor}：继续启动会失败。点下方按钮可自动下载 Java {facts.RequiredJavaMajor} 并应用到本实例，或在设置中手选兼容的 Java。",
-				PrelaunchActions.InstallRequiredJava,
-				$"下载并使用 Java {facts.RequiredJavaMajor}"));
+			string path = string.IsNullOrWhiteSpace(facts.JavaPath) ? "（未提供路径）" : facts.JavaPath;
+			string reason = facts.ActualJavaMajor < facts.RequiredJavaMajor ? "低于" : "高于";
+			issues.Add(PrelaunchIssue.Error(
+				PrelaunchIssueCodes.JavaVersionMismatch,
+				$"当前选用的 Java {facts.ActualJavaMajor}（{path}）{reason}该版本要求的 Java {facts.RequiredJavaMajor}；启动将使用 Java {facts.ActualJavaMajor}，会无法启动。请在设置中选择 Java {facts.RequiredJavaMajor}，或使用下方一键安装。",
+				facts.ActualJavaMajor < facts.RequiredJavaMajor ? PrelaunchActions.InstallRequiredJava : PrelaunchActions.SelectJava,
+				$"选择 Java {facts.RequiredJavaMajor}"));
 		}
 
 		// T-64：26.4 默认 Vulkan 且崩溃后不再自动降级；Iris/光影在 Vulkan 下静默不渲染。

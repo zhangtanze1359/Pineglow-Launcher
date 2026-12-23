@@ -167,6 +167,8 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("POST", 4, "强制结束游戏进程", (ctx, s) => HandleForceStopInstanceAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "force-stop")));
 		r.Add(ApiRoute.Exact("POST", 4, "AI 诊断", (ctx, s) => HandleDiagnoseInstanceAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "diagnose")));
 		r.Add(ApiRoute.Exact("GET", 4, "启动前检查", (ctx, s) => HandlePrelaunchCheckAsync(ctx.Response, s[2]), (1, "instances"), (3, "prelaunch-check")));
+		r.Add(ApiRoute.Exact("POST", 4, "修复游戏资源", (ctx, s) => HandleRepairAssetsAsync(ctx.Response, s[2]), (1, "instances"), (3, "repair-assets")));
+		r.Add(ApiRoute.Exact("GET", 4, "游戏资源修复进度", (ctx, s) => HandleAssetRepairStatusAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "repair-assets")));
 		r.Add(ApiRoute.Exact("GET", 4, "存档列表", (ctx, s) => HandleListSavesAsync(ctx.Response, s[2]), (1, "instances"), (3, "saves")));
 		r.Add(ApiRoute.Exact("GET", 4, "Mod 列表", (ctx, s) => HandleListModsAsync(ctx.Response, s[2]), (1, "instances"), (3, "mods")));
 		r.Add(ApiRoute.Exact("GET", 4, "资源包列表", (ctx, s) => HandleListResourcePacksAsync(ctx.Response, s[2]), (1, "instances"), (3, "resourcepacks")));

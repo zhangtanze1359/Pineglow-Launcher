@@ -204,6 +204,8 @@
 		screenshotsLoading: false,
 		screenshotsError: null,
 		shotPreview: null,         // 预览中的截图文件名
+		preflight: null,            // 当前实例的启动预检结果（GET /prelaunch-check）
+		assetRepair: null,          // 资源修复任务进度
 		logTail: '',
 		logTailError: null,
 		isettingsDraft: null,
@@ -557,6 +559,7 @@
 			customJvmArgs: String(inst.customJvmArgs || ''),
 			customGameArgs: String(inst.customGameArgs || ''),
 			autoBackupOnExit: !!inst.autoBackupOnExit,
+			allowLaunchWithMissingAssets: !!inst.allowLaunchWithMissingAssets,
 		};
 	}
 
@@ -963,6 +966,8 @@
 		renderSidebarInstances();
 		renderBreadcrumb();
 		renderStage();
+		const inst = currentInstance();
+		if (inst) setTimeout(() => refreshPreflight(inst), 0);
 	}
 
 	/* ================= 侧栏渲染 ================= */
@@ -1120,7 +1125,18 @@
 
 		const lk = loaderKey(inst.loader);
 		const isRunning = STATE.running && STATE.running.instanceId === inst.id;
-		const javaMajor = (STATE.java[0] && STATE.java[0].versionMajor) || 21;
+		const preflight = STATE.preflight && STATE.preflight.instanceId === inst.id ? STATE.preflight : null;
+		const launchBlocked = !!(preflight && !preflight.ok);
+		const javaInfo = (preflight && preflight.java) || null;
+		const javaPath = (javaInfo && javaInfo.path) || inst.javaPath || '';
+		const selectedJava = STATE.java.find(j => j.path && javaPath && j.path === javaPath)
+			|| (STATE.java[0] && !javaPath ? STATE.java[0] : null);
+		const javaMajor = (javaInfo && javaInfo.actualMajor) || (selectedJava && selectedJava.versionMajor) || 0;
+		const firstPreflightError = preflight && preflight.errors && preflight.errors.length ? preflight.errors[0] : '';
+		const repair = STATE.assetRepair && STATE.assetRepair.instanceId === inst.id ? STATE.assetRepair : null;
+		const repairText = repair && repair.running
+			? `修复中 ${repair.completed || 0}/${repair.total || 0}${repair.failed ? ' · 失败 ' + repair.failed : ''}`
+			: '修复游戏文件';
 		const memText = inst.useAutoMemory
 			? '自动内存'
 			: core.memoryGbText(Number(inst.maxMemoryMb) || Number(STATE.config.maxMemoryMb) || 4096);
@@ -1146,12 +1162,13 @@
 						<div class="v2-spec-line">
 							<span>MC <span class="v2-mono v2-num">${esc(inst.version || '—')}</span></span>
 							<span class="v2-spec-sep">·</span>
-							<span>Java <span class="v2-mono v2-num">${javaMajor}</span></span>
+							<span title="${esc(javaPath)}">Java <span class="v2-mono v2-num">${javaMajor || '—'}</span></span>
 							<span class="v2-spec-sep">·</span>
 							<span class="v2-mono v2-num">${esc(memText)}</span>
 							<span class="v2-spec-sep">·</span>
-							<span class="v2-spec-status"><span class="v2-spec-status-dot"></span>${isRunning ? '运行中' : '预检就绪'}</span>
+							<span class="v2-spec-status"><span class="v2-spec-status-dot"></span>${isRunning ? '运行中' : (launchBlocked ? '预检未通过' : '预检就绪')}</span>
 						</div>
+						${firstPreflightError ? `<p class="v2-field-error v2-preflight-note" role="alert">${esc(firstPreflightError)}</p>` : ''}
 					</div>
 				</div>
 				<div class="v2-inst-head-right">
@@ -1161,11 +1178,14 @@
 					<button class="v2-btn v2-btn-secondary" id="v2BtnQuickLogs" type="button">
 						${ico('file-text', true)}日志
 					</button>
+					<button class="v2-btn v2-btn-secondary" id="v2BtnRepairAssets" type="button" ${repair && repair.running ? 'disabled' : ''} title="${esc(firstPreflightError || '按资源索引补齐缺失文件')}">
+						${ico('download', true)}${esc(repairText)}
+					</button>
 					<button class="v2-icon-btn is-bordered" id="v2BtnInstMore" type="button" aria-label="更多实例操作" aria-haspopup="menu">
 						${ico('ellipsis', false)}
 					</button>
 					<div class="v2-split-cta">
-						<button class="v2-btn ${isRunning ? 'v2-btn-danger-solid' : 'v2-btn-primary'} v2-split-main" id="v2BtnLaunch" type="button">
+						<button class="v2-btn ${isRunning ? 'v2-btn-danger-solid' : 'v2-btn-primary'} v2-split-main" id="v2BtnLaunch" type="button" ${launchBlocked ? 'disabled' : ''} title="${esc(firstPreflightError)}">
 							${ico(isRunning ? 'square' : 'play', true)}
 							<span>${isRunning ? '结束游戏' : '启动游戏'}</span>
 						</button>
@@ -1527,6 +1547,14 @@
 							</div>
 							<p class="v2-field-hint">只接受能运行 -version 的真实 Java；版本与实例 MC 不符合时后端会拒绝保存。</p>
 							${settingsFieldError(errors, 'javaPath')}
+						</div>
+
+						<div class="v2-field" data-field="allowLaunchWithMissingAssets">
+							<div class="v2-field-row">
+								<label class="v2-set-row-title" for="v2SetAllowMissingAssets">缺少资源仍要启动</label>
+								<input id="v2SetAllowMissingAssets" data-set-field="allowLaunchWithMissingAssets" type="checkbox" ${draft.allowLaunchWithMissingAssets ? 'checked' : ''}>
+							</div>
+							<p class="v2-field-hint">默认关闭：资源缺失会拦截启动。勾选后仅放宽资源检查（Java 版本不匹配仍会拦截），风险会写入日志。</p>
 						</div>
 
 						<div class="v2-field" data-field="windowWidth">
@@ -3442,6 +3470,70 @@
 		return inst;
 	}
 
+	async function sgJson(path, options) {
+		const token = (window.SG && window.SG.apiToken)
+			|| (document.querySelector('meta[name="pineglow-session-token"]') || {}).content || '';
+		const res = await fetch(path, Object.assign({}, options || {}, {
+			headers: Object.assign({ 'X-Pineglow-Token': token, 'Content-Type': 'application/json' }, (options && options.headers) || {})
+		}));
+		let payload = null;
+		try { payload = await res.json(); } catch (_) { }
+		if (!res.ok) throw new Error((payload && (payload.message || payload.error)) || ('HTTP ' + res.status));
+		return payload || {};
+	}
+
+	async function refreshPreflight(inst) {
+		if (!inst) return;
+		try {
+			const data = await sgJson('/api/instances/' + encodeURIComponent(inst.id) + '/prelaunch-check');
+			if (!data || currentInstance()?.id !== inst.id) return;
+			STATE.preflight = {
+				instanceId: inst.id,
+				ok: !!data.ok,
+				issues: Array.isArray(data.issues) ? data.issues : [],
+				errors: Array.isArray(data.errors) ? data.errors : [],
+				java: data.java || null,
+				assets: data.assets || null,
+			};
+			renderStage();
+		} catch (_) { /* 预检请求失败时不禁止启动，交给真正的启动错误提示 */ }
+	}
+
+	async function repairGameAssets() {
+		const inst = currentInstance();
+		if (!inst || STATE.assetRepair?.running) return;
+		STATE.assetRepair = { instanceId: inst.id, running: true, completed: 0, total: 0, failed: 0, message: '正在创建修复任务…' };
+		renderStage();
+		try {
+			const start = await sgJson('/api/instances/' + encodeURIComponent(inst.id) + '/repair-assets', { method: 'POST', body: '{}' });
+			STATE.assetRepair.taskId = start.taskId;
+			STATE.assetRepair.total = Number(start.total) || 0;
+			STATE.assetRepair.message = STATE.assetRepair.total ? `正在修复 ${STATE.assetRepair.total} 个资源文件` : '正在检查资源索引…';
+			renderStage();
+			const taskId = start.taskId;
+			for (let i = 0; i < 1200; i++) {
+				await new Promise(resolve => setTimeout(resolve, 500));
+				const status = await sgJson('/api/instances/' + encodeURIComponent(inst.id) + '/repair-assets?taskId=' + encodeURIComponent(taskId));
+				if (STATE.assetRepair?.taskId !== taskId) return;
+				STATE.assetRepair.completed = Number(status.completed) || 0;
+				STATE.assetRepair.total = Number(status.total) || 0;
+				STATE.assetRepair.failed = Number(status.failed) || 0;
+				STATE.assetRepair.message = String(status.message || '');
+				renderStage();
+				if (status.done) {
+					STATE.assetRepair.running = false;
+					await refreshPreflight(inst);
+					toast(status.state === 'completed' ? '游戏资源已修复' : `资源修复未完全完成：${status.missingAfter || 0} 个缺失、${status.failed || 0} 个失败`);
+					return;
+				}
+			}
+		} catch (err) {
+			if (STATE.assetRepair) { STATE.assetRepair.running = false; STATE.assetRepair.message = '修复失败：' + errText(err); }
+			renderStage();
+			toast('资源修复失败：' + errText(err));
+		}
+	}
+
 	async function toggleLaunch() {
 		const inst = currentInstance();
 		if (!inst) return;
@@ -3469,6 +3561,18 @@
 		if (typeof window.SG.api.launchInstance !== 'function') {
 			toast('当前环境未提供启动接口，无法启动游戏');
 			return;
+		}
+		try {
+			const pre = await sgJson('/api/instances/' + encodeURIComponent(inst.id) + '/prelaunch-check');
+			if (pre && !pre.ok) {
+				STATE.preflight = { instanceId: inst.id, ok: false, issues: pre.issues || [], errors: pre.errors || [], java: pre.java || null, assets: pre.assets || null };
+				renderStage();
+				toast((pre.errors && pre.errors[0]) || '启动前检查未通过，请先修复游戏文件或 Java');
+				return;
+			}
+			if (pre) STATE.preflight = { instanceId: inst.id, ok: true, issues: pre.issues || [], errors: [], java: pre.java || null, assets: pre.assets || null };
+		} catch (_) {
+			// 预检接口不可用时保持原启动路径，由后端启动守卫再次拦截。
 		}
 		try {
 			const res = await window.SG.api.launchInstance(inst.id);
@@ -3849,6 +3953,7 @@
 			inst.windowHeight = patch.windowHeight;
 			inst.customJvmArgs = patch.customJvmArgs;
 			inst.customGameArgs = patch.customGameArgs;
+			inst.allowLaunchWithMissingAssets = !!patch.allowLaunchWithMissingAssets;
 			STATE.isettingsDraft = buildSettingsDraft(inst);
 			STATE.isettingsErrors = {};
 			STATE.isettingsSaving = false;
@@ -3875,6 +3980,7 @@
 			const field = el.getAttribute('data-set-field');
 			if (!field || !STATE.isettingsDraft) return;
 			let value = el.value;
+			if (el.type === 'checkbox') value = !!el.checked;
 			if (field === 'maxMemoryMb' || field === 'windowWidth' || field === 'windowHeight') {
 				value = Number(value);
 			}
@@ -4655,7 +4761,11 @@
 			}
 
 			// 启动游戏与操作栏
-			if (e.target.closest('#v2BtnLaunch')) { toggleLaunch(); return; }
+		if (e.target.closest('#v2BtnLaunch')) { toggleLaunch(); return; }
+			if (e.target.closest('#v2BtnRepairAssets')) {
+				await repairGameAssets();
+				return;
+			}
 			if (e.target.closest('#v2BtnOpenDir')) {
 				await openInstanceDirectoryAction();
 				return;

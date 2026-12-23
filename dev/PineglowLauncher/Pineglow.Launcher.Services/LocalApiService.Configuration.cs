@@ -306,6 +306,12 @@ public static partial class LocalApiService
 			instance.AutoBackupOnExit = flag.GetBoolean();
 		}
 
+		if (root.TryGetProperty("allowLaunchWithMissingAssets", out JsonElement allowAssets)
+			&& (allowAssets.ValueKind == JsonValueKind.True || allowAssets.ValueKind == JsonValueKind.False))
+		{
+			instance.AllowLaunchWithMissingAssets = allowAssets.GetBoolean();
+		}
+
 		string serverAddress = JsonUtil.GetString(root, "serverAddress");
 		if (serverAddress != null)
 		{
@@ -335,6 +341,7 @@ public static partial class LocalApiService
 			ok = true,
 			instanceId,
 			autoBackupOnExit = instance.AutoBackupOnExit,
+			allowLaunchWithMissingAssets = instance.AllowLaunchWithMissingAssets,
 			instance = summary
 		});
 	}

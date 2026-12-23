@@ -341,10 +341,22 @@ public static partial class LocalApiService
 			}
 		}
 
+		// Java 解析失败时也要把「选中的路径」带进预检摘要，提示才能明确指出将用哪个文件。
+		if (string.IsNullOrWhiteSpace(javaPath))
+		{
+			string configuredForDisplay = !string.IsNullOrWhiteSpace(instance.JavaPath) ? instance.JavaPath : config.JavaPath;
+			if (!string.IsNullOrWhiteSpace(configuredForDisplay)) javaPath = configuredForDisplay;
+		}
+
 		// 版本文件是否真的存在：选了版本不等于装了版本。缺这个判定会让
 		// “实例指向一个从没下载过的版本”一路放行，直到真正启动时才抛 JSON 错误。
 		bool versionFileExists = string.IsNullOrWhiteSpace(instance.MinecraftVersion)
 			|| File.Exists(VersionResolver.GetVersionJsonPath(gameDir, instance.MinecraftVersion));
+
+		// v1.6.2：资产完整性（索引缺失 / objects 期望 vs 实有 / 抽样 SHA1）。
+		AssetIntegrityResult assets = string.IsNullOrWhiteSpace(instance.MinecraftVersion) || !versionFileExists || !gameDirExists
+			? AssetIntegrityService.Inspect(gameDir, null)
+			: AssetIntegrityService.Inspect(gameDir, instance.MinecraftVersion);
 
 		PrelaunchFacts facts = new PrelaunchFacts(
 			instance.MinecraftVersion ?? string.Empty,
@@ -365,7 +377,14 @@ public static partial class LocalApiService
 			GraphicsApiKind = graphicsApiKind,
 			RequiredJavaMajor = requiredJavaMajor,
 			ActualJavaMajor = actualJavaMajor,
-			JavaRequirementKnown = javaRequirementKnown
+			JavaRequirementKnown = javaRequirementKnown,
+			AssetIndexPresent = assets.IndexPresent,
+			AssetIndexConfigured = assets.IndexConfigured,
+			AssetExpectedObjects = assets.ExpectedObjects,
+			AssetPresentObjects = assets.PresentObjects,
+			AssetMissingCount = assets.MissingCount,
+			AssetSampleMismatches = assets.SampleMismatches,
+			AssetsOverride = instance.AllowLaunchWithMissingAssets
 		};
 
 		List<PrelaunchIssue> issues = PrelaunchCheckEvaluator.Evaluate(facts);
@@ -387,6 +406,23 @@ public static partial class LocalApiService
 			warnings,
 			issues,
 			javaInstallMajor = errors.Count == 0 ? javaInstallMajor : 0,
+			java = new
+			{
+				path = javaPath,
+				actualMajor = actualJavaMajor,
+				requiredMajor = requiredJavaMajor,
+				requirementKnown = javaRequirementKnown
+			},
+			assets = new
+			{
+				indexPresent = assets.IndexPresent,
+				indexId = assets.IndexId,
+				expectedObjects = assets.ExpectedObjects,
+				presentObjects = assets.PresentObjects,
+				missingCount = assets.MissingCount,
+				sampleMismatches = assets.SampleMismatches,
+				overrideEnabled = instance.AllowLaunchWithMissingAssets
+			},
 			maxMemoryMb,
 			gameDir
 		});

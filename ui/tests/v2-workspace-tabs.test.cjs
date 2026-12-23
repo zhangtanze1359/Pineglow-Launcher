@@ -183,7 +183,7 @@ test('P2-3: 实例设置校验（行内错误、不静默失败）与落盘补�
 	const map = core.errorMap(errs);
 	assert.ok(map.name && map.maxMemoryMb, 'errorMap 必须保留逐字段文案');
 	assert.deepEqual(core.settingsPatch({ name: ' 松光 ', useAutoMemory: true, maxMemoryMb: 4096, javaPath: 'C:/jdk/bin/java.exe', windowWidth: 1280, windowHeight: 720, customJvmArgs: ' -Xmx2G ', customGameArgs: '' }), {
-		name: '松光', windowWidth: 1280, windowHeight: 720, useAutoMemory: true, customJvmArgs: '-Xmx2G', customGameArgs: '', javaPath: 'C:/jdk/bin/java.exe',
+		name: '松光', windowWidth: 1280, windowHeight: 720, useAutoMemory: true, customJvmArgs: '-Xmx2G', customGameArgs: '', javaPath: 'C:/jdk/bin/java.exe', allowLaunchWithMissingAssets: false,
 	});
 	const manual = core.settingsPatch({ name: 'A', useAutoMemory: false, maxMemoryMb: 2048, windowWidth: 1280, windowHeight: 720 });
 	assert.equal(manual.maxMemoryMb, 2048, '手动内存必须写入补丁');
@@ -829,4 +829,29 @@ test('R25: 截图预览层必须留在 #v2Stage 内，禁止 O1 body 搬移', ()
 	const guard = steps.filter(st => typeof st.eval === 'string' && st.eval.includes('#v2ShotLayer') && st.eval.includes('#v2Stage'));
 	assert.ok(guard.length >= 1, 'phase1 必须有运行时断言：预览层在 #v2Stage 内');
 	assert.equal(steps.some(st => st.assertHidden === '#v2ShotLayer'), true, 'phase1 必须保留 assertHidden #v2ShotLayer');
+});
+test('PREFLIGHT-1: 预检拦截时启动按钮禁用并展示中文原因', () => {
+	const start = shell.indexOf('function renderInstanceWorkspace');
+	const end = shell.indexOf('function renderTabPanel', start);
+	assert.ok(start >= 0 && end > start, 'renderInstanceWorkspace 代码块必须存在');
+	const block = shell.slice(start, end);
+	assert.match(block, /const launchBlocked = !!\(preflight && !preflight\.ok\)/, '必须由预检结果决定启动拦截');
+	assert.match(block, /id="v2BtnLaunch"[^>]*\$\{launchBlocked \? 'disabled' : ''\}/, '拦截时启动按钮必须 disabled');
+	assert.match(block, /firstPreflightError \? `<p class="v2-field-error v2-preflight-note" role="alert">/, '必须展示可读中文错误');
+	assert.match(block, /javaInfo && javaInfo\.actualMajor/, 'Java 版本必须来自预检/实际将用版本');
+	assert.match(block, /title="\$\{esc\(javaPath\)\}"/, 'Java 路径必须出现在实例页标题');
+});
+
+test('PREFLIGHT-2: 修复按钮带进度，启动路径先调用 prelaunchCheck，override 可保存', () => {
+	const start = shell.indexOf('async function repairGameAssets');
+	const end = shell.indexOf('async function toggleLaunch', start);
+	assert.ok(start >= 0 && end > start, 'repairGameAssets 代码块必须存在');
+	const block = shell.slice(start, end);
+	assert.match(block, /\/api\/instances\/' \+ encodeURIComponent\(inst\.id\) \+ '\/repair-assets'/, '必须走 repair-assets POST');
+	assert.match(block, /repair-assets\?taskId=/, '必须轮询 repair-assets 进度');
+	assert.match(block, /completed[\s\S]*total[\s\S]*failed/, '进度必须包含 completed/total/failed');
+	assert.match(block, /status\.done/, '必须等待任务完成');
+	assert.match(shell, /sgJson\('\/api\/instances\/' \+ encodeURIComponent\(inst\.id\) \+ '\/prelaunch-check'\)/, '启动前必须调用预检并保留完整 java/assets 字段');
+	assert.match(shell, /allowLaunchWithMissingAssets/, '实例设置必须可保存“缺少资源仍要启动”');
+	assert.match(shell, /repair && repair\.running \? 'disabled'/, '修复进行中按钮禁用');
 });

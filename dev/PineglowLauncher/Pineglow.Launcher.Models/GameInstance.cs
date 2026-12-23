@@ -17,6 +17,9 @@ public sealed class GameInstance
 
 	public int MaxMemoryMb { get; set; } = 4096;
 
+	/// <summary>Issue #7 #3：用户接受缺少资源文件的启动风险（预检从错误降为警告）。</summary>
+	public bool AllowLaunchWithMissingAssets { get; set; }
+
 	public bool UseAutoMemory { get; set; }
 
 	public int WindowWidth { get; set; } = 1280;

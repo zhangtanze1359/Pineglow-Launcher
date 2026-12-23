@@ -90,6 +90,7 @@ public static partial class LocalApiService
 		// 先解析实际目录再等待，且等待发生在 TryBeginLaunch 之前——否则预约本身会让
 		// runningCount 变成 1，界面会误以为游戏已经在跑。
 		RequestScope launchScope = BeginReadScope(instanceId);
+
 		await WaitForAutoBackupGateAsync(instanceId, launchScope.GameDirectory, TimeSpan.FromSeconds(60));
 
 		// MR03 收尾之三（A7 剩余项：**严格原子性**）：
@@ -106,6 +107,11 @@ public static partial class LocalApiService
 
 		try
 		{
+			// v1.6.2：在派发进程前做硬预检（资源完整性 / Java 主版本），避免“启动失败后才发现”。
+			LaunchPreflightResult preflight = await LaunchPreflightGuard.CheckAsync(
+				launchScope.Config, launchScope.Instance!, launchScope.GameDirectory);
+			if (!preflight.Ok)
+				throw new InvalidOperationException(preflight.Message);
 			await LaunchBodyAsync(response, launchScope, skipServer);
 		}
 		finally

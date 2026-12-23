@@ -190,6 +190,7 @@
 			useAutoMemory: !!d.useAutoMemory,
 			customJvmArgs: String(d.customJvmArgs == null ? '' : d.customJvmArgs).trim(),
 			customGameArgs: String(d.customGameArgs == null ? '' : d.customGameArgs).trim(),
+			allowLaunchWithMissingAssets: !!d.allowLaunchWithMissingAssets,
 		};
 		if (!d.useAutoMemory) patch.maxMemoryMb = Number(d.maxMemoryMb);
 		// 空字符串是「跟随全局」的合法值（LocalApiService 的 /settings 会把空串存回默认）。

@@ -30,8 +30,12 @@ public sealed class JavaTooOldPrelaunchTests : IDisposable
 	{
 		string dir = Path.Combine(_root, "versions", version);
 		Directory.CreateDirectory(dir);
+		string indexId = version + "-assets";
+		string indexPath = Path.Combine(_root, "assets", "indexes", indexId + ".json");
+		Directory.CreateDirectory(Path.GetDirectoryName(indexPath)!);
+		File.WriteAllText(indexPath, "{\"objects\":{}}");
 		File.WriteAllText(Path.Combine(dir, version + ".json"),
-			$"{{\"id\":\"{version}\",\"javaVersion\":{{\"majorVersion\":{javaMajor}}}}}");
+			$"{{\"id\":\"{version}\",\"assetIndex\":{{\"id\":\"{indexId}\",\"url\":\"https://example.invalid/{indexId}.json\"}},\"javaVersion\":{{\"majorVersion\":{javaMajor}}}}}");
 	}
 
 	[Fact]
@@ -69,7 +73,7 @@ public sealed class JavaTooOldPrelaunchTests : IDisposable
 		VersionFileExists: true);
 
 	[Fact]
-	public void Evaluator_ActualBelowRequired_WarnsWithFixAction()
+	public void Evaluator_ActualMismatch_BlocksWithFixAction()
 	{
 		PrelaunchIssue issue = Assert.Single(
 			PrelaunchCheckEvaluator.Evaluate(Healthy() with
@@ -78,28 +82,34 @@ public sealed class JavaTooOldPrelaunchTests : IDisposable
 				RequiredJavaMajor = 25,
 				ActualJavaMajor = 21
 			}),
-			i => i.Code == PrelaunchIssueCodes.JavaTooOld);
+			i => i.Code == PrelaunchIssueCodes.JavaVersionMismatch);
 
-		Assert.Equal(PrelaunchIssue.SeverityWarning, issue.Severity);
-		Assert.False(issue.IsError);
+		Assert.Equal(PrelaunchIssue.SeverityError, issue.Severity);
+		Assert.True(issue.IsError);
 		Assert.Equal(PrelaunchActions.InstallRequiredJava, issue.Action);
 		Assert.Contains("21", issue.Message);
 		Assert.Contains("25", issue.Message);
+		Assert.Contains(@"C:\java\bin\javaw.exe", issue.Message);
 	}
 
 	[Fact]
-	public void Evaluator_EqualOrAboveRequired_NoTooOldWarning()
+	public void Evaluator_EqualRequired_NoMismatch_ButHigherIsBlocked()
 	{
-		foreach (int actual in new[] { 25, 26 })
+		var equal = PrelaunchCheckEvaluator.Evaluate(Healthy() with
 		{
-			var issues = PrelaunchCheckEvaluator.Evaluate(Healthy() with
-			{
-				JavaRequirementKnown = true,
-				RequiredJavaMajor = 25,
-				ActualJavaMajor = actual
-			});
-			Assert.DoesNotContain(issues, i => i.Code == PrelaunchIssueCodes.JavaTooOld);
-		}
+			JavaRequirementKnown = true,
+			RequiredJavaMajor = 25,
+			ActualJavaMajor = 25
+		});
+		Assert.DoesNotContain(equal, i => i.Code == PrelaunchIssueCodes.JavaVersionMismatch);
+
+		var higher = PrelaunchCheckEvaluator.Evaluate(Healthy() with
+		{
+			JavaRequirementKnown = true,
+			RequiredJavaMajor = 25,
+			ActualJavaMajor = 26
+		});
+		Assert.Contains(higher, i => i.Code == PrelaunchIssueCodes.JavaVersionMismatch && i.IsError);
 	}
 
 	[Fact]
@@ -113,7 +123,7 @@ public sealed class JavaTooOldPrelaunchTests : IDisposable
 				RequiredJavaMajor = 17,
 				ActualJavaMajor = 8
 			}),
-			i => i.Code == PrelaunchIssueCodes.JavaTooOld);
+			i => i.Code == PrelaunchIssueCodes.JavaVersionMismatch);
 
 		// 实际主版本未知（0=未检出/不可用）
 		Assert.DoesNotContain(
@@ -123,7 +133,7 @@ public sealed class JavaTooOldPrelaunchTests : IDisposable
 				RequiredJavaMajor = 25,
 				ActualJavaMajor = 0
 			}),
-			i => i.Code == PrelaunchIssueCodes.JavaTooOld);
+			i => i.Code == PrelaunchIssueCodes.JavaVersionMismatch);
 	}
 }
 
@@ -175,8 +185,12 @@ public sealed class JavaTooOldPrelaunchRouteTests : IAsyncLifetime
 	{
 		string dir = Path.Combine(_root, "versions", version);
 		Directory.CreateDirectory(dir);
+		string indexId = version + "-assets";
+		string indexPath = Path.Combine(_root, "assets", "indexes", indexId + ".json");
+		Directory.CreateDirectory(Path.GetDirectoryName(indexPath)!);
+		File.WriteAllText(indexPath, "{\"objects\":{}}");
 		File.WriteAllText(Path.Combine(dir, version + ".json"),
-			$"{{\"id\":\"{version}\",\"javaVersion\":{{\"majorVersion\":{javaMajor}}}}}");
+			$"{{\"id\":\"{version}\",\"assetIndex\":{{\"id\":\"{indexId}\",\"url\":\"https://example.invalid/{indexId}.json\"}},\"javaVersion\":{{\"majorVersion\":{javaMajor}}}}}");
 	}
 
 	private string WriteProbe()
@@ -202,14 +216,13 @@ public sealed class JavaTooOldPrelaunchRouteTests : IAsyncLifetime
 	}
 
 	[Fact]
-	public async Task BelowRequired_WarnsTooOld_AndDoesNotBlock()
+	public async Task BelowRequired_BlocksWithMismatch()
 	{
 		(bool ok, List<JsonElement> issues) = await IssuesAsync(BelowId);
 
-		// 软提示：ok 仍为 true（不拦截启动），但必须能看到 java.too-old 与修复动作
-		Assert.True(ok);
-		JsonElement issue = Assert.Single(issues, i => i.GetProperty("code").GetString() == "java.too-old");
-		Assert.Equal("warning", issue.GetProperty("severity").GetString());
+		Assert.False(ok, "Java 主版本低于要求时必须拦截启动");
+		JsonElement issue = Assert.Single(issues, i => i.GetProperty("code").GetString() == "java.version-mismatch");
+		Assert.Equal("error", issue.GetProperty("severity").GetString());
 		Assert.Equal("install-required-java", issue.GetProperty("action").GetString());
 		Assert.Contains("25", issue.GetProperty("message").GetString());
 	}
@@ -219,17 +232,17 @@ public sealed class JavaTooOldPrelaunchRouteTests : IAsyncLifetime
 	{
 		(bool ok, List<JsonElement> issues) = await IssuesAsync(EqualId);
 
-		Assert.True(ok);
+		Assert.True(ok, string.Join(" | ", issues.Select(i => i.GetProperty("message").GetString())));
 		Assert.DoesNotContain(issues, i => i.GetProperty("code").GetString() == "java.too-old");
 	}
 
 	[Fact]
-	public async Task AboveRequired_NoTooOldWarning_KeepsExistingResolveError()
+	public async Task AboveRequired_BlocksWithMismatch_KeepsExistingResolveError()
 	{
 		(bool ok, List<JsonElement> issues) = await IssuesAsync(AboveId);
 
 		Assert.False(ok);
-		Assert.DoesNotContain(issues, i => i.GetProperty("code").GetString() == "java.too-old");
+		Assert.Contains(issues, i => i.GetProperty("code").GetString() == "java.version-mismatch");
 		Assert.Contains(issues, i => i.GetProperty("code").GetString() == "java.resolve-failed");
 	}
 
@@ -283,8 +296,8 @@ public sealed class JavaTooOldPrelaunchRouteTests : IAsyncLifetime
 			Assert.Equal(expectedJava, detail.RootElement.GetProperty("instance").GetProperty("javaPath").GetString());
 
 			(bool ok, List<JsonElement> issues) = await IssuesAsync(BelowId);
-			Assert.True(ok, "预检应通过");
-			Assert.DoesNotContain(issues, i => i.GetProperty("code").GetString() == "java.too-old");
+			Assert.True(ok, "预检应通过：" + string.Join(" | ", issues.Select(i => i.GetProperty("message").GetString())));
+			Assert.DoesNotContain(issues, i => i.GetProperty("code").GetString() == "java.version-mismatch");
 		}
 		finally
 		{

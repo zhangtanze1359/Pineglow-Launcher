@@ -138,6 +138,7 @@ public static partial class LocalApiService
 			instance.JavaPath,
 			instance.MaxMemoryMb,
 			instance.UseAutoMemory,
+			instance.AllowLaunchWithMissingAssets,
 			instance.WindowWidth,
 			instance.WindowHeight,
 			instance.ServerAddress,
@@ -208,6 +209,59 @@ public static partial class LocalApiService
 		await new MinecraftDownloader(Outbound.Api, LauncherLog.Info)
 			.RepairInstalledVersionAsync(scope.GameDirectory, instance.MinecraftVersion, cts.Token);
 		await WriteJsonAsync(response, 200, new { ok = true, instanceId, versionId = instance.MinecraftVersion });
+	}
+
+	/// <summary>v1.6.2：按 asset index 只补缺失 objects，立即返回后台任务，进度用 GET 同路径查询。</summary>
+	private static async Task HandleRepairAssetsAsync(HttpListenerResponse response, string instanceId)
+	{
+		RequestScope scope = BeginWriteScope(instanceId, new ScopeWording
+		{
+			Busy = pid => $"该配置正在运行（进程 {pid}），请先退出游戏再修复资源文件。"
+		});
+		GameInstance instance = scope.Instance!;
+		if (string.IsNullOrWhiteSpace(instance.MinecraftVersion))
+			throw new InvalidOperationException("该配置还没有关联游戏版本，无法修复资源。请先安装一个版本。");
+		if (!Directory.Exists(scope.GameDirectory))
+			throw new InvalidOperationException("游戏目录不存在：" + scope.GameDirectory);
+
+		DownloadSource source = MirrorHelper.CurrentSource;
+		AssetRepairStatus job = AssetRepairService.Start(instanceId, scope.GameDirectory, instance.MinecraftVersion, Outbound.Api, source, LauncherLog.Info);
+		await WriteJsonAsync(response, 200, new
+		{
+			ok = true,
+			instanceId,
+			taskId = job.TaskId,
+			state = job.State,
+			total = job.Total,
+			completed = job.Completed,
+			failed = job.Failed
+		});
+	}
+
+	private static async Task HandleAssetRepairStatusAsync(HttpListenerRequest request, HttpListenerResponse response, string instanceId)
+	{
+		_ = BeginReadScope(instanceId);
+		string? taskId = request.QueryString["taskId"];
+		AssetRepairStatus? job = AssetRepairService.GetStatus(instanceId, taskId);
+		if (job == null)
+		{
+			await WriteJsonAsync(response, 404, new { ok = false, message = "没有找到资源修复任务" });
+			return;
+		}
+
+		await WriteJsonAsync(response, 200, new
+		{
+			ok = true,
+			instanceId,
+			taskId = job.TaskId,
+			state = job.State,
+			total = job.Total,
+			completed = job.Completed,
+			failed = job.Failed,
+			missingAfter = job.MissingAfter,
+			message = job.Message,
+			done = job.Done
+		});
 	}
 
 	private static async Task HandleOpenInstanceDirectoryAsync(HttpListenerResponse response, string instanceId)
