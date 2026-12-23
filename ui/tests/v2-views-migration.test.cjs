@@ -874,3 +874,8 @@ test('CONTEXT-39: 右键菜单鼠标点定位越界翻转，且没有全局禁�
 	assert.match(menuBlock, /Math\.min\(window\.innerWidth - mw - 10/, '右侧越界应限制在视口内');
 	assert.match(shell, /async function pasteIntoEditable/, '粘贴必须保留真实实现');
 });
+
+test('CONTEXT-40: 自定义右键菜单 Esc 可关闭', () => {
+	assert.match(shell, /event\.key === 'Escape' && menu && !menu\.hidden/, '必须有 Esc 关闭自定义菜单的捕获监听');
+	assert.match(shell, /event\.stopImmediatePropagation\(\);[\s\S]*?closeMenu\(\);/, 'Esc 关闭后不得继续触发其它 Escape 逻辑');
+});

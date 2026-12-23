@@ -4952,7 +4952,11 @@
 		const el = editableContextTarget(target);
 		if (!el) return;
 		try {
-			const text = await navigator.clipboard.readText();
+			const hostText = await requestHostClipboardText();
+			let text = hostText;
+			if (!text) {
+				try { text = await navigator.clipboard.readText(); } catch (_) { text = ''; }
+			}
 			if (!text) return;
 			if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
 				el.focus();
@@ -4966,6 +4970,24 @@
 		} catch (_) {
 			try { el.focus(); document.execCommand('paste'); } catch (_) { /* 保留原生控件可用 */ }
 		}
+	}
+
+	/** 优先向 WebView2 宿主索取系统剪贴板文本；超时/非宿主环境返回 null，再由浏览器 API 兜底。 */
+	function requestHostClipboardText() {
+		return new Promise(resolve => {
+			let settled = false;
+			const finish = value => {
+				if (settled) return;
+				settled = true;
+				clearTimeout(timer);
+				if (window.__pgReceiveClipboardText === receive) delete window.__pgReceiveClipboardText;
+				resolve(String(value == null ? '' : value));
+			};
+			const receive = payload => finish(payload && payload.text);
+			window.__pgReceiveClipboardText = receive;
+			postHostMessage({ type: 'clipboard-read' });
+			const timer = setTimeout(() => finish(''), 800);
+		});
 	}
 
 	function selectAllInContext(target) {
@@ -5012,6 +5034,14 @@
 
 	function bindEvents() {
 		document.addEventListener('contextmenu', openContextMenu);
+		document.addEventListener('keydown', event => {
+			const menu = $('#v2Menu');
+			if (event.key === 'Escape' && menu && !menu.hidden) {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				closeMenu();
+			}
+		}, true);
 		// 窗口控制与原生拖拽
 		// t89：实例「+」原本是死按钮（v2.html 有这个 id，但 shell 里 0 处绑定）。
 		const addInstanceBtn = $('#v2BtnAddInstance');

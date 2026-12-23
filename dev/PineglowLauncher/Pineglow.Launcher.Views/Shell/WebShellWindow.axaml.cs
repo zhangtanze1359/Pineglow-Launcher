@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Platform;
@@ -607,6 +608,30 @@ public sealed partial class WebShellWindow : Window, ILauncherWindowTarget
 			{
 				_dragging = false;
 			}
+			else if (type == "clipboard-read")
+			{
+				// 仅由用户点击自定义右键菜单触发；值只回传给前端，不写日志。
+				ReplyClipboardTextAsync();
+			}
+		}
+	}
+
+	private async void ReplyClipboardTextAsync()
+	{
+		try
+		{
+			string text = string.Empty;
+			var top = TopLevel.GetTopLevel(this);
+			if (top?.Clipboard != null)
+			{
+				text = await top.Clipboard.TryGetTextAsync() ?? string.Empty;
+			}
+			string payload = JsonSerializer.Serialize(new { type = "clipboard-text", text });
+			_ = Web.InvokeScript("window.__pgReceiveClipboardText && window.__pgReceiveClipboardText(" + payload + ");");
+		}
+		catch (Exception ex)
+		{
+			LauncherLog.Warn("[clipboard] 读取系统剪贴板失败（不阻断）：" + ex.GetType().Name);
 		}
 	}
 
