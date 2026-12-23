@@ -11,7 +11,7 @@ namespace Pineglow.Launcher.Services;
 /// 异常退出转储（T-87）。
 /// <para>
 /// t53（Issue #7 #15）：转储**不再写进游戏的 <c>crash-reports/</c>**，改写到启动器自己的数据目录
-/// <c>&lt;AppData&gt;\MCMiniLauncher\crash-dumps\</c>。理由：`pineglow-exit-*.json` 混在游戏崩溃报告里
+/// <c>&lt;AppData&gt;\PineglowLauncher\crash-dumps\</c>。理由：`pineglow-exit-*.json` 混在游戏崩溃报告里
 /// 既干扰「游戏自己崩了没」的判断，任务管理器结束游戏也会生成噪声；启动器自己的诊断产物应该待在自己的目录。
 /// </para>
 /// <para>
@@ -26,7 +26,7 @@ public static class CrashDumpService
 	public const string CrashDumpFolderName = "crash-dumps";
 
 	/// <summary>
-	/// 转储目录：默认 <c>%AppData%\MCMiniLauncher\crash-dumps</c>；便携模式或测试可显式传 <paramref name="dataRoot"/>。
+	/// 转储目录：默认 <c>%AppData%\PineglowLauncher\crash-dumps</c>；便携模式或测试可显式传 <paramref name="dataRoot"/>。
 	/// </summary>
 	public static string GetCrashDumpDirectory(string? dataRoot = null)
 	{

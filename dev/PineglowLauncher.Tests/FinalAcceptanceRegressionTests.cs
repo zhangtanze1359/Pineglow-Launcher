@@ -596,6 +596,8 @@ public sealed class FinalAcceptanceRegressionTests
 		Assert.Contains("CredDeleteW", backend, StringComparison.Ordinal);
 
 		// 目标前缀与持久化常量属于落盘格式，必须仍在
+		// v1.6.4：新前缀必须是 PineglowLauncher/；旧前缀只作为回退常量保留。
+		Assert.Contains("PineglowLauncher/", backend, StringComparison.Ordinal);
 		Assert.Contains("MCMiniLauncher/", backend, StringComparison.Ordinal);
 		_out.WriteLine("[R0] SecretStore.cs 无内联原生调用；SecretStoreBackend.cs 保留原生实现与目标前缀");
 	}

@@ -7,6 +7,10 @@ namespace Pineglow.Launcher.Services;
 public static class PlatformPaths
 {
 	private const string PortableMarkerFileName = "portable.flag";
+	private const string DataDirectoryName = "PineglowLauncher";
+	private const string LegacyDataDirectoryName = "MCMiniLauncher";
+	private const string DataRootOverrideEnv = "PINEGLOW_DATA_ROOT";
+	private const string LegacyDataRootOverrideEnv = "PINEGLOW_LEGACY_DATA_ROOT";
 
 	private static bool IsPortableMode => File.Exists(Path.Combine(AppContext.BaseDirectory, "portable.flag"));
 
@@ -34,12 +38,40 @@ public static class PlatformPaths
 		{
 			return Path.Combine(AppContext.BaseDirectory, "data");
 		}
+		string? overrideRoot = Environment.GetEnvironmentVariable(DataRootOverrideEnv);
+		if (!string.IsNullOrWhiteSpace(overrideRoot))
+		{
+			return Path.GetFullPath(overrideRoot);
+		}
+		return Path.Combine(GetApplicationDataRoot(), DataDirectoryName);
+	}
+
+	/// <summary>旧品牌数据根；只用于一次性迁移与凭据回退，不参与新的读写路径。</summary>
+	internal static string GetLegacyConfigDirectory()
+	{
+		if (IsPortableMode)
+		{
+			return Path.Combine(AppContext.BaseDirectory, "data");
+		}
+		string? overrideRoot = Environment.GetEnvironmentVariable(LegacyDataRootOverrideEnv);
+		if (!string.IsNullOrWhiteSpace(overrideRoot))
+		{
+			return Path.GetFullPath(overrideRoot);
+		}
+		return Path.Combine(GetApplicationDataRoot(), LegacyDataDirectoryName);
+	}
+
+	internal static string GetDataMigrationMarkerPath() =>
+		Path.Combine(GetConfigDirectory(), ".migrated-from-mcmini.json");
+
+	private static string GetApplicationDataRoot()
+	{
 		string folderPath = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
 		if (string.IsNullOrWhiteSpace(folderPath))
 		{
 			folderPath = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 		}
-		return Path.Combine(folderPath, "MCMiniLauncher");
+		return folderPath;
 	}
 
 	public static string GetConfigPath()

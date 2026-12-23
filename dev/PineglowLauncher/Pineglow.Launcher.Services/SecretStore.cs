@@ -16,7 +16,8 @@ namespace Pineglow.Launcher.Services;
 ///
 /// 三条硬约束（本轮保持不变）：
 ///   1. **生产默认行为不变**：Windows 走原生凭据管理器，非 Windows 走 <c>secrets.json</c>；
-///   2. **凭据命名/前缀/迁移策略不变**：目标名仍是 <c>MCMiniLauncher/{name}</c>，
+///   2. **凭据命名/前缀**：v1.6.4 起目标名是 <c>PineglowLauncher/{name}</c>；旧名
+///      <c>MCMiniLauncher/{name}</c> 仅用于读取回退，迁移后仍可读到旧值。
 ///      常量值仍是 <c>MicrosoftRefreshToken</c> / <c>CurseForgeApiKey</c> / <c>ProxyPassword</c>；
 ///   3. **测试不再可达原生 API**：测试程序集可安装内存后端（见
 ///      <see cref="InstallProductionBackendForTest"/>），并且可证明原生调用次数为 0。
@@ -117,7 +118,28 @@ public static class SecretStore
 	public static string Load(string name)
 	{
 		ValidateName(name);
-		return CurrentBackend.Read(name) ?? string.Empty;
+		ISecretStoreBackend backend = CurrentBackend;
+		string? value = backend.Read(name);
+		if (!string.IsNullOrEmpty(value))
+		{
+			return value;
+		}
+
+		// 旧品牌回退：读到旧名后尽力提升到新名；失败只影响下次读取，不影响启动。
+		string? legacy = backend.ReadLegacy(name);
+		if (string.IsNullOrEmpty(legacy))
+		{
+			return string.Empty;
+		}
+		try
+		{
+			backend.Write(name, legacy);
+		}
+		catch
+		{
+			// 不把凭据值写日志，也不因迁移写入失败阻断本次读取。
+		}
+		return legacy;
 	}
 
 	/// <summary>写入凭据；<paramref name="value"/> 为空/null 表示删除（与修复前一致）。</summary>

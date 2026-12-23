@@ -6,7 +6,7 @@ namespace Pineglow.Launcher.Services;
 
 /// <summary>
 /// 轻量日志落盘：按天轮转 launcher-yyyyMMdd.log，保留最近 7 天，线程安全，失败不致命。
-/// 目录：%AppData%\MCMiniLauncher\logs（便携模式为 data\logs）。
+/// 目录：%AppData%\PineglowLauncher\logs（便携模式为 data\logs）。
 /// <para>
 /// t53（Issue #7 #9）：**全链路同一时区（本地时间）**——文件名的日期、正文时间戳、崩溃转储的文件名与 JSON
 /// 时间戳都用 <see cref="TimeZoneInfo.Local"/>；每个新日志文件开头写一行时区说明，方便用户对照

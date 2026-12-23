@@ -22,7 +22,7 @@ namespace Pineglow.Launcher.Services;
 ///   * 生产默认：Windows → <see cref="WindowsCredentialSecretBackend"/>；
 ///     非 Windows → <see cref="RestrictedFileSecretBackend"/>（行为与修复前完全一致）；
 ///   * 测试：<see cref="InMemorySecretStoreBackend"/> 或任何注入实现；
-///   * **命名、目标前缀（<c>MCMiniLauncher/</c>）、迁移策略一律不变** ——
+///   * 新前缀 <c>PineglowLauncher/</c>；旧前缀 <c>MCMiniLauncher/</c> 只作回退读取，
 ///     用户机器上已保存的凭据不会变成孤儿。
 ///
 /// 所有后端都是 <c>internal</c>：<see cref="SecretStore"/> 的公开 API 不变。
@@ -31,6 +31,9 @@ internal interface ISecretStoreBackend
 {
 	/// <summary>读取；不存在时返回 <c>null</c>（<see cref="SecretStore.Load"/> 会归一化为空串）。</summary>
 	string? Read(string name);
+
+	/// <summary>旧品牌命名空间回退读取；默认无旧值。</summary>
+	string? ReadLegacy(string name) => null;
 
 	/// <summary>写入一个非空值。</summary>
 	void Write(string name, string value);
@@ -41,7 +44,8 @@ internal interface ISecretStoreBackend
 
 /// <summary>
 /// Windows 原生凭据管理器后端 —— 生产默认实现，行为与修复前 <see cref="SecretStore"/> 内联代码逐行等价：
-///   目标名 <c>MCMiniLauncher/{name}</c>、类型 Generic（1）、持久化 LocalMachine（2）、
+///   新目标名 <c>PineglowLauncher/{name}</c>，旧名 <c>MCMiniLauncher/{name}</c> 仅回退读取；
+///   类型 Generic（1）、持久化 LocalMachine（2）、
 ///   不存在（1168）不抛异常、其他 Win32 错误抛 <see cref="Win32Exception"/>。
 /// </summary>
 internal sealed class WindowsCredentialSecretBackend : ISecretStoreBackend
@@ -74,7 +78,8 @@ internal sealed class WindowsCredentialSecretBackend : ISecretStoreBackend
 		public string UserName;
 	}
 
-	private const string TargetPrefix = "MCMiniLauncher/";
+	private const string TargetPrefix = "PineglowLauncher/";
+	internal const string LegacyTargetPrefix = "MCMiniLauncher/";
 
 	private const uint CredentialTypeGeneric = 1u;
 
@@ -85,7 +90,17 @@ internal sealed class WindowsCredentialSecretBackend : ISecretStoreBackend
 	public string? Read(string name)
 	{
 		SecretStore.CountProductionBackendCall();
-		string target = TargetPrefix + name;
+		return ReadWithPrefix(TargetPrefix + name);
+	}
+
+	public string? ReadLegacy(string name)
+	{
+		SecretStore.CountProductionBackendCall();
+		return ReadWithPrefix(LegacyTargetPrefix + name);
+	}
+
+	private static string? ReadWithPrefix(string target)
+	{
 		if (!CredReadW(target, CredentialTypeGeneric, 0u, out var credentialPointer))
 		{
 			int lastWin32Error = Marshal.GetLastWin32Error();
@@ -179,16 +194,27 @@ internal sealed class WindowsCredentialSecretBackend : ISecretStoreBackend
 }
 
 /// <summary>
-/// 非 Windows 的受限文件后端（<c>%APPDATA%/MCMiniLauncher/secrets.json</c>）——
+/// 非 Windows 的受限文件后端（<c>%APPDATA%/PineglowLauncher/secrets.json</c>；旧文件
+/// <c>%APPDATA%/MCMiniLauncher/secrets.json</c> 仅回退读取）——
 /// 行为与修复前 <c>LoadRestrictedFile</c>/<c>SaveRestrictedFile</c> 逐行等价，
-/// 键名就是 <paramref name="name"/>（**不加** <c>MCMiniLauncher/</c> 前缀，保持落盘兼容）。
+/// 键名就是 <paramref name="name"/>（不加命名空间前缀；旧文件只读兼容）。
 /// </summary>
 internal sealed class RestrictedFileSecretBackend : ISecretStoreBackend
 {
 	public string? Read(string name)
 	{
 		SecretStore.CountProductionBackendCall();
-		string restrictedFilePath = GetRestrictedFilePath();
+		return ReadFrom(GetRestrictedFilePath(), name);
+	}
+
+	public string? ReadLegacy(string name)
+	{
+		SecretStore.CountProductionBackendCall();
+		return ReadFrom(Path.Combine(PlatformPaths.GetLegacyConfigDirectory(), "secrets.json"), name);
+	}
+
+	private static string? ReadFrom(string restrictedFilePath, string name)
+	{
 		if (!File.Exists(restrictedFilePath))
 		{
 			return null;

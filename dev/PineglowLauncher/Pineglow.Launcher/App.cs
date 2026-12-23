@@ -22,8 +22,17 @@ public sealed class App : Application
 
 	public override void OnFrameworkInitializationCompleted()
 	{
+		DataMigrationService.DataMigrationReport migration = DataMigrationService.MigrateOnStartup();
 		LauncherLog.Init();
 		LauncherLog.Info("=== Pineglow Launcher 启动 v" + LauncherService.LauncherVersion + " ===");
+		if (migration.Migrated)
+		{
+			LauncherLog.Info("[data-migration] 已从旧目录迁移到新目录；旧目录保留可回滚：" + migration.Source + "；新目录：" + migration.Target + "；复制文件 " + migration.FilesCopied + " 个。旧目录可在确认后由后续清理入口删除。");
+		}
+		else if (!string.IsNullOrWhiteSpace(migration.Error))
+		{
+			LauncherLog.Warn("[data-migration] 迁移未完成：" + migration.Error + "；旧目录仍可用：" + migration.Source);
+		}
 
 		if (Environment.GetCommandLineArgs().Contains("--no-api"))
 		{
