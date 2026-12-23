@@ -387,8 +387,6 @@ public static partial class LocalApiService
 			config.BackupRetentionMaxBytes = (long)Math.Round(gb * 1024d * 1024d * 1024d);
 		}
 
-		// v1.6.5：整合包导入上限（字节，1 MiB–16 GiB）。实现放在 ImportLimits 域文件里，
-		// 这里只留一行接线，避免本文件越过 600 行拆分上限。
 		ApplyImportMaxBytesPatch(config, root);
 
 		string playerName = JsonUtil.GetString(root, "playerName");
@@ -528,7 +526,6 @@ public static partial class LocalApiService
 		if (transKey != null && (!string.IsNullOrEmpty(transKey) || (root.TryGetProperty("clearTranslationApiKey", out JsonElement clr) && clr.ValueKind == JsonValueKind.True)))
 			SecretStore.Save(TranslationService.SecretKeyName, transKey.Trim());
 
-		// v1.6.5：外观（深浅 + 强调色）随既有 updateConfig 补丁落盘，不新增端点。
 		PatchAppearance(config, root);
 	}
 
