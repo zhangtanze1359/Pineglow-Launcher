@@ -116,7 +116,7 @@
         { "click": "[data-v2-nav='settings']" },
         { "waitFor": "#v2SettingsView" },
         { "assertText": { "selector": "#v2CrumbCurrent", "includes": "全局设置" } },
-        { "assertCount": { "selector": ".v2-set-dir-item", "equals": 7 } },
+        { "assertCount": { "selector": ".v2-set-dir-item", "equals": 8 }, "_comment": "t70 新增「存储与清理」分组后设置分组由 7 变 8；精确 8，勿改为 >= 放宽。" },
         { "assertText": { "selector": ".v2-set-dir-item", "equals": "外观" } },
         { "assertAttr": { "selector": "[data-set-group-key='appearance']", "name": "aria-current", "equals": "true" } },
         { "eval": "document.documentElement.scrollWidth <= window.innerWidth && document.querySelector('#v2App').scrollWidth <= window.innerWidth", "expect": true },
@@ -221,7 +221,7 @@
 
         { "click": "[data-v2-nav='settings']" },
         { "waitFor": "#v2SettingsView" },
-        { "assertCount": { "selector": ".v2-set-dir-item", "equals": 7 } },
+        { "assertCount": { "selector": ".v2-set-dir-item", "equals": 8 }, "_comment": "t70 新增「存储与清理」分组后设置分组由 7 变 8；精确 8，勿改为 >= 放宽。" },
         { "click": "[data-set-group-key='about']" },
         { "waitFor": "[data-set-group-body='about']" },
         { "assertText": { "selector": "[data-set-group-body='about']", "includes": "浏览器预览" } },
