@@ -879,3 +879,58 @@ test('CONTEXT-40: 自定义右键菜单 Esc 可关闭', () => {
 	assert.match(shell, /event\.key === 'Escape' && menu && !menu\.hidden/, '必须有 Esc 关闭自定义菜单的捕获监听');
 	assert.match(shell, /event\.stopImmediatePropagation\(\);[\s\S]*?closeMenu\(\);/, 'Esc 关闭后不得继续触发其它 Escape 逻辑');
 });
+
+/* ========================================================================================
+ * t91 · 拖入 = 本地导入（阻断 WebView2 默认行为 + 分流 + 进度 + 取消）
+ * ======================================================================================== */
+
+test('DROP-41: 全窗口 dragover/drop 都阻断默认行为，并有独立的拖入提示遮罩', () => {
+	const setup = fnBlock('setupDropZone');
+	for (const evt of ['dragenter', 'dragover', 'dragleave', 'drop']) {
+		const mark = "addEventListener('" + evt + "'";
+		const at = setup.indexOf(mark);
+		assert.ok(at > 0, '必须监听 ' + evt);
+		const seg = setup.slice(at, at + 400);
+		assert.ok(seg.includes('e.preventDefault()'), evt + ' 必须 preventDefault（否则 WebView2 会当下载/导航）');
+	}
+	const dropAt = setup.indexOf("addEventListener('drop'");
+	const dropSeg = setup.slice(dropAt, dropAt + 700);
+	assert.ok(dropSeg.includes('stopPropagation'), 'drop 还要 stopPropagation，避免冒泡到宿主');
+	assert.ok(shell.includes("el.id = 'v2DropOverlay'"), '遮罩必须是独立节点 #v2DropOverlay（不复用右键菜单 #v2Menu）');
+	assert.ok(shell.includes('core.dropFilesLabel'), '拖入时必须显示「松开以导入：…」文案');
+});
+
+test('DROP-42: 按扩展名分流：.zip→整合包、.jar→模组、其它→中文拒绝', () => {
+	assert.deepEqual(core.classifyDroppedFile('A.zip').kind, 'bundle');
+	assert.deepEqual(core.classifyDroppedFile('b.JAR').kind, 'mod');
+	const bad = core.classifyDroppedFile('c.txt');
+	assert.equal(bad.kind, 'unsupported');
+	assert.ok(/仅支持 \.zip/.test(bad.message) && /\.jar/.test(bad.message), '拒绝文案要列出支持类型');
+	const fn = fnBlock('handleDroppedFiles');
+	assert.ok(fn.includes("item.kind.kind === 'unsupported'"), '不支持的类型必须在队列里标失败');
+	assert.ok(fn.includes("item.kind.kind === 'bundle'"), 'zip 走整合包导入');
+});
+
+test('DROP-43: 整合包走分块上传，多文件串行排队并渲染进度/失败计数', () => {
+	const bundle = fnBlock('importDroppedBundle');
+	assert.ok(bundle.includes('importInstanceChunked'), '必须走 begin→chunk→finish 分块上传，不用单次 base64');
+	assert.equal(/importInstance\(/.test(bundle), false, '不得调用旧的单次 base64 导入');
+	assert.ok(fnBlock('handleDroppedFiles').includes('for (const item of dropState.queue)'), '逐个排队导入');
+	const prog = core.dropProgress([{ status: 'done' }, { status: 'failed' }, { status: 'running' }]);
+	assert.equal(prog.total, 3);
+	assert.equal(prog.done, 1);
+	assert.equal(prog.failed, 1);
+	assert.ok(/已完成 1\/3/.test(prog.text) && /失败 1/.test(prog.text), '必须显示 已完成/总数 与 失败数');
+	assert.ok(shell.includes('data-drop-progress'), '进度要渲染到遮罩里');
+});
+
+test('DROP-44: 无实例时给中文引导；导入中可取消（走既有 cancel 路由）', () => {
+	const mod = fnBlock('importDroppedMod');
+	assert.ok(mod.includes('const inst = currentInstance();'), '先取当前实例');
+	assert.ok(mod.includes('if (!inst)'), '无实例必须单独分支');
+	assert.ok(mod.includes('请先选择或新建一个实例'), '无实例要给中文引导，不得静默失败');
+	assert.ok(mod.includes('importLocalMod'), '.jar 走 mod 导入路由');
+	const cancel = fnBlock('cancelDroppedImport');
+	assert.ok(cancel.includes('cancelImport'), '取消必须调既有 /api/instances/import/cancel');
+	assert.ok(shell.includes('id="v2DropCancel"'), '导入中要有取消按钮');
+});

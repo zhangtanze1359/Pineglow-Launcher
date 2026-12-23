@@ -1609,7 +1609,8 @@ SG.api = (() => {
 				if (onProgress) { try { onProgress(r.received, sizeBytes); } catch { /* 进度回调失败不影响上传 */ } }
 			}
 
-			const fin = await _post('/api/instances/import/upload-finish', { uploadId });
+			// t91：finish 阶段服务端要解压整包并建实例，可能远超默认 15s；这里关闭前端超时。
+			const fin = await _post('/api/instances/import/upload-finish', { uploadId }, { timeoutMs: 0 });
 			if (!fin || !fin.ok) {
 				const err = new Error((fin && fin.error) || '导入失败');
 				err.cancelled = !!(fin && fin.cancelled);

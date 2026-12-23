@@ -519,6 +519,53 @@
 		return /[A-Za-z]/.test(title) ? title + ' (' + original + ')' : title;
 	}
 
+	/* ---------------- t91：拖入文件的分流与进度（纯函数，便于断言） ---------------- */
+
+	/** 拖入支持的扩展名文案（拒绝时原样展示给用户）。 */
+	const DROP_SUPPORTED_TEXT = '仅支持 .zip（整合包 / 资源包）与 .jar（模组）';
+
+	/**
+	 * 按扩展名分流：
+	 *   .zip → bundle（先按整合包导入；服务端判定不是整合包时由调用方回退到资源包导入）
+	 *   .jar → mod（导入到当前实例的 mods 目录）
+	 *   其它 → unsupported（给中文提示，列出支持类型）
+	 * 只依据文件名后缀，不读内容（读内容交给服务端判定，避免大文件进内存）。
+	 */
+	function classifyDroppedFile(name) {
+		const raw = String(name == null ? '' : name).trim();
+		const lower = raw.toLowerCase();
+		if (lower.endsWith('.zip')) return { kind: 'bundle', label: '整合包', name: raw };
+		if (lower.endsWith('.jar')) return { kind: 'mod', label: '模组', name: raw };
+		return {
+			kind: 'unsupported',
+			label: '不支持的文件',
+			name: raw,
+			message: DROP_SUPPORTED_TEXT,
+		};
+	}
+
+	/** 拖入提示文案：松开以导入：a.zip、b.jar（2 个） */
+	function dropFilesLabel(files) {
+		const list = (Array.isArray(files) ? files : []).map(f => String((f && f.name) || f || '').trim()).filter(Boolean);
+		if (!list.length) return '松开以导入';
+		const shown = list.slice(0, 3).join('、');
+		const more = list.length > 3 ? ' 等 ' + list.length + ' 个' : '';
+		return '松开以导入：' + shown + (list.length > 3 ? more : '（' + list.length + ' 个）');
+	}
+
+	/** 队列进度：{ total, done, failed, running, text }（已完成/总数/失败）。 */
+	function dropProgress(items) {
+		const list = Array.isArray(items) ? items : [];
+		const total = list.length;
+		const done = list.filter(i => i && i.status === 'done').length;
+		const failed = list.filter(i => i && i.status === 'failed').length;
+		const running = list.some(i => i && i.status === 'running');
+		let text = '已完成 ' + done + '/' + total;
+		if (failed > 0) text += ' · 失败 ' + failed;
+		if (running) text += ' · 导入中…';
+		return { total, done, failed, running, text };
+	}
+
 	const VERSION_TYPES = Object.freeze(['release', 'snapshot', 'all']);
 
 	/** 版本列表筛选：正式/快照 + 隐藏已安装 + 关键词。 */
@@ -1030,6 +1077,10 @@
 		truncateText,
 		resolveLocalizedContent,
 		joinTitleWithOrig,
+		classifyDroppedFile,
+		dropFilesLabel,
+		dropProgress,
+		DROP_SUPPORTED_TEXT,
 		filterVersions,
 		versionTypeLabel,
 		downloadNeedsPolling,

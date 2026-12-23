@@ -4812,6 +4812,250 @@
 		menu.style.top = top + 'px';
 	}
 
+	/* ================= 拖入导入（t91） ================= */
+	/*
+	 * 拖入 = 本地导入，不是下载：document 上 dragover/drop 全部 preventDefault，
+	 * 阻断 WebView2 的默认拖放（否则它会导航/下载该文件）。
+	 * 分流：.zip → 分块导入整合包（自动建实例）；.jar → 当前实例 mods；其它 → 中文拒绝。
+	 * 遮罩是独立节点 #v2DropOverlay（与右键菜单 #v2Menu 无关，也不抢 Esc）。
+	 */
+
+	const DROP_MOD_BASE64_LIMIT = 256 * 1024 * 1024; // jar 只能走 base64 单次上传，超过就明确拒绝
+	const dropState = { depth: 0, queue: [], running: false, operationId: '', cancelled: false, hideTimer: 0 };
+
+	function ensureDropOverlay() {
+		let el = $('#v2DropOverlay');
+		if (el) return el;
+		el = document.createElement('div');
+		el.id = 'v2DropOverlay';
+		el.setAttribute('role', 'status');
+		el.hidden = true;
+		// 用既有 .v2-menu 的表面样式，位置用内联（不新增 CSS、不动 CSS 预算）
+		el.className = 'v2-menu';
+		el.style.cssText = 'position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:calc(var(--v2-z-popover) + 10);min-width:280px;max-width:min(640px,86vw);padding:10px 12px;display:flex;flex-direction:column;gap:6px;';
+		const toast = $('#v2Toast');
+		document.body.insertBefore(el, toast || null);
+		return el;
+	}
+
+	function showDropOverlay(files) {
+		const el = ensureDropOverlay();
+		setTimeout(() => { if (!dropState.hovering) return; });
+		dropState.hovering = true;
+		clearTimeout(dropState.hideTimer);
+		el.innerHTML = `<div class="v2-cell-muted" data-drop-hint>${esc(core.dropFilesLabel(files))}</div>`;
+		el.hidden = false;
+	}
+
+	function hideDropOverlay() {
+		dropState.hovering = false;
+		const el = $('#v2DropOverlay');
+		if (el) {
+			el.hidden = true;
+			el.innerHTML = '';
+		}
+	}
+
+	/** 进度面板：已完成/总数/失败 + 取消（取消调既有 /api/instances/import/cancel）。 */
+	function renderDropProgress() {
+		const el = ensureDropOverlay();
+		const p = core.dropProgress(dropState.queue);
+		dropState.hovering = false;
+		dropState.hideTimer = 0;
+		clearTimeout(dropState.hideTimer);
+		el.hidden = false;
+		el.innerHTML = `
+			<div class="v2-cell-muted" data-drop-progress="${esc(p.text)}">${esc(p.text)}</div>
+			<div class="v2-cell-muted v2-mono" style="font-size:var(--v2-text-xs)">${dropState.queue.map(i => esc(i.name) + ' · ' + esc(dropStatusLabel(i.status)) + (i.message ? '：' + esc(i.message) : '')).join('<br>')}</div>
+			<div class="v2-view-head-actions">
+				${p.running ? '<button class="v2-btn v2-btn-ghost v2-btn-sm" type="button" id="v2DropCancel">取消导入</button>' : ''}
+			</div>`;
+		if (!p.running) {
+			dropState.hideTimer = setTimeout(() => hideDropOverlay(), 4000);
+		}
+	}
+
+	function dropStatusLabel(status) {
+		if (status === 'done') return '已完成';
+		if (status === 'failed') return '失败';
+		if (status === 'running') return '导入中';
+		if (status === 'cancelled') return '已取消';
+		if (status === 'skipped') return '已跳过';
+		return '排队中';
+	}
+
+	/** 拖入入口：分流 + 串行排队。 */
+	async function handleDroppedFiles(fileList) {
+		const files = Array.from(fileList || []).filter(Boolean);
+		if (!files.length) return;
+		if (dropState.running) {
+			toast('上一次导入还在进行，请等它完成或先取消');
+			return;
+		}
+		dropState.queue = files.map(f => ({
+			name: f.name,
+			file: f,
+			kind: core.classifyDroppedFile(f.name),
+			status: 'pending',
+			message: '',
+		}));
+		dropState.running = true;
+		dropState.cancelled = false;
+		dropState.operationId = '';
+		renderDropProgress();
+		let failed = 0;
+		for (const item of dropState.queue) {
+			if (dropState.cancelled) {
+				item.status = 'cancelled';
+				continue;
+			}
+			if (item.kind.kind === 'unsupported') {
+				item.status = 'failed';
+				item.message = item.kind.message;
+				failed++;
+				renderDropProgress();
+				continue;
+			}
+			item.status = 'running';
+			renderDropProgress();
+			try {
+				if (item.kind.kind === 'bundle') {
+					await importDroppedBundle(item);
+				} else {
+					await importDroppedMod(item);
+				}
+				item.status = 'done';
+			} catch (err) {
+				if ((err && err.cancelled) || dropState.cancelled) {
+					item.status = 'cancelled';
+				} else {
+					item.status = 'failed';
+					item.message = errText(err, '导入失败');
+					failed++;
+				}
+			}
+			renderDropProgress();
+		}
+		dropState.running = false;
+		dropState.operationId = '';
+		renderDropProgress();
+		const p = core.dropProgress(dropState.queue);
+		if (p.failed) toast('导入结束：' + p.done + ' 成功 · ' + p.failed + ' 失败');
+		else toast('导入完成：' + p.done + ' 个文件');
+		failed = failed;
+	}
+
+	/**
+	 * .zip：先按整合包做分块上传（begin → chunk → finish）。
+	 * 服务端判定「这不是可用的整合包」时（缺少 dependencies / 没有 modrinth.index.json 等结构类错误）
+	 * 回退成资源包导入并把判定依据写进提示 —— 判定依据是**服务端返回的错误类型**（结构错误）而不是文件后缀。
+	 * 网络超时/取消不触发回退（那是环境/用户行为，不是文件类型）。
+	 */
+	async function importDroppedBundle(item) {
+		const opId = 'drop-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+		dropState.operationId = opId;
+		let res;
+		try {
+			res = await window.SG.api.importInstanceChunked(item.file, opId, () => {
+				if (dropState.queue.length) renderDropProgress();
+			});
+		} catch (err) {
+			const message = errText(err, '');
+			const structural = /整合包|dependencies|modrinth|manifest|结构|格式|缺少|不是|无效|unsupported/i.test(message)
+				&& !/超时|timeout|取消|cancel/i.test(message);
+			const inst = currentInstance();
+			if (structural && inst) {
+				const base64 = await fileToBase64(item.file);
+				const packed = await window.SG.api.importPack(inst.id, 'resource', item.file.name, base64);
+				await loadInstancePacks(inst);
+				parseStage();
+				toast('已按资源包导入（服务端判定这不是可用的整合包：' + message + '）：' + (packed.fileName || item.file.name));
+				return;
+			}
+			throw err;
+		}
+		const list = await window.SG.api.getInstances();
+		STATE.instances = Array.isArray(list) ? list : STATE.instances;
+		const createdId = (res && res.instanceId) || '';
+		const created = STATE.instances.find(i => i.id === createdId) || STATE.instances.find(i => i.name === (res && res.name)) || null;
+		if (created) {
+			goToView('instance');
+			await selectInstance(created.id, { keepView: true });
+			toast('已导入整合包并创建实例：' + created.name);
+		} else {
+			parseStage();
+		}
+	}
+
+	/** .jar 模组：导入到当前实例 mods；没有实例时给明确引导（不静默失败）。 */
+	async function importDroppedMod(item) {
+		const inst = currentInstance();
+		if (!inst) {
+			throw new Error('请先选择或新建一个实例，再把 .jar 模组拖进来（.zip 整合包可以直接拖入，会自动建实例）');
+		}
+		if (item.file.size > DROP_MOD_BASE64_LIMIT) {
+			throw new Error('这个 .jar 超过 256 MB，暂不支持通过拖入导入');
+		}
+		const base64 = await fileToBase64(item.file);
+		await window.SG.api.importLocalMod(inst.id, item.file.name, base64);
+		await loadInstanceMods(inst);
+		parseStage();
+		toast('已导入模组：' + item.file.name);
+	}
+
+	function fileToBase64(file) {
+		return new Promise((resolve, reject) => {
+			const reader = new FileReader();
+			reader.onload = () => {
+				const out = String(reader.result || '');
+				const comma = out.indexOf(',');
+				resolve(comma >= 0 ? out.slice(comma + 1) : out);
+			};
+			reader.onerror = () => reject(reader.error || new Error('读取文件失败'));
+			reader.readAsDataURL(file);
+		});
+	}
+
+	async function cancelDroppedImport() {
+		const opId = dropState.operationId;
+		dropState.cancelled = true;
+		if (opId && window.SG.api.cancelImport) {
+			try { await window.SG.api.cancelImport(opId); } catch { }
+		}
+		toast('已取消导入');
+		renderDropProgress();
+	}
+
+	/** 全窗口拦截：任何 dragover/drop 都不交给 WebView2 默认处理。 */
+	function setupDropZone() {
+		document.addEventListener('dragenter', e => {
+			e.preventDefault();
+			dropState.depth++;
+			const dt = e.dataTransfer;
+			const files = dt && dt.files && dt.files.length ? Array.from(dt.files) : [];
+			showDropOverlay(files.length ? files : []);
+		}, true);
+		document.addEventListener('dragover', e => {
+			e.preventDefault();
+			if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+		}, true);
+		document.addEventListener('dragleave', e => {
+			e.preventDefault();
+			dropState.depth = Math.max(0, dropState.depth - 1);
+			if (dropState.depth === 0 && !dropState.running) hideDropOverlay();
+		}, true);
+		document.addEventListener('drop', e => {
+			// 必须 preventDefault：否则 WebView2 会把文件当下载/导航处理。
+			e.preventDefault();
+			e.stopPropagation();
+			dropState.depth = 0;
+			if (!dropState.running) hideDropOverlay();
+			const dt = e.dataTransfer;
+			const files = dt && dt.files ? Array.from(dt.files) : [];
+			if (files.length) void handleDroppedFiles(files);
+		}, true);
+	}
+
 	/* ================= 新建 / 导入实例（t89） ================= */
 
 	/**
@@ -5044,6 +5288,12 @@
 		}, true);
 		// 窗口控制与原生拖拽
 		// t89：实例「+」原本是死按钮（v2.html 有这个 id，但 shell 里 0 处绑定）。
+		setupDropZone();
+		document.addEventListener('click', e => {
+			if (e.target.closest('#v2DropCancel')) {
+				void cancelDroppedImport();
+			}
+		});
 		const addInstanceBtn = $('#v2BtnAddInstance');
 		if (addInstanceBtn) {
 			addInstanceBtn.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); openAddInstanceMenu(); });
