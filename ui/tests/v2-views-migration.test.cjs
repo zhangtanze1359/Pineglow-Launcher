@@ -327,6 +327,31 @@ test('V2-13: 每个视图都有 loading / empty / error 三态骨架', () => {
 	}
 });
 
+/*
+ * t97（v1.6.5）：更新分组的回退口径。
+ * 原始故障：主源清单停在 1.5.3、v1.6.4 已发布，界面却永远说「当前已是最新版本」。
+ * 契约：主源不可靠时只剩「已改用 GitHub 发布页」，并且有可用版本时给出发布页入口。
+ */
+test('V2-13b: 更新分组在主源不可靠时不得再说「当前已是最新版本」', () => {
+	const block = fnBlock('renderUpdateGroup');
+	assert.ok(block.includes('chk.sourceUnreliable'), '更新分组必须读 /api/update/check 的 sourceUnreliable');
+	assert.ok(block.includes('更新源不可靠，已改用 GitHub 发布页'), '主源不可靠时必须给出回退提示原文');
+	assert.ok(block.includes('data-update-source-warning'), '回退提示必须有稳定选择器可断言');
+	assert.ok(block.includes('data-update-github-link'), '有可用版本时必须给出「打开 GitHub 发布页」入口');
+	assert.match(block, /<a[^>]*data-update-github-link[^>]*target="_blank"/, '发布页入口必须是 target=_blank 的锚点');
+	assert.match(block, /href="\$\{esc\(fallbackPage\)\}"/, '发布页地址必须经 esc 转义');
+	// 注释里可以提这句话；可渲染的文案只允许一处，且必须被 unreliable 三元挡住。
+	assert.equal((block.match(/当前已是最新版本<\/p>/g) || []).length, 1, '可渲染的「已是最新」只允许一处');
+	assert.match(block, /\(unreliable \? '' : '<p[^>]*data-update-uptodate[^>]*>当前已是最新版本<\/p>'\)/,
+		'「已是最新」必须被 unreliable 三元挡在不可靠分支之外');
+
+	const check = fnBlock('checkUpdateNow');
+	assert.ok(check.includes('STATE.updateCheck = res'), '检查结果必须落进 STATE 供分组渲染');
+	assert.ok(check.includes('res.sourceUnreliable'), 'toast 必须识别 sourceUnreliable');
+	assert.ok(check.indexOf('当前已是最新版本（检查结果来自发布源）') > check.indexOf('res.sourceUnreliable'),
+		'「已是最新」toast 只能排在 sourceUnreliable 分支之后当兜底');
+});
+
 
 test('V2-14: 视图状态复位与实例切换不串数据', () => {
 	// 视图数据是全局的：切实例不清内容/统计；但安装目标始终取当前实例

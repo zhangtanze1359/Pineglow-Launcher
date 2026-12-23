@@ -225,35 +225,35 @@ public static partial class LocalApiService
 			// R03：主源失败（404 / 超时 / 坏 JSON / 字段非法）时按链降级到备用源，
 			// 并把每个源的真实结果回给界面，避免只给一句"检查失败"。
 			UpdateService.ManifestFetchResult fetch = await FetchManifestInvokerForTest(chain, CancellationToken.None);
+			// v1.6.5 t97：主源给不出更高版本（或整个链都失败）时用 GitHub Releases 兜底（探测失败静默降级）。
+			UpdateService.UpdateChannelAssessment assess = await UpdateService.AssessChannelAsync(Outbound.Api, fetch, chain, LauncherService.LauncherVersion, CancellationToken.None);
 			if (!fetch.Ok || fetch.Manifest == null || string.IsNullOrWhiteSpace(fetch.Manifest.Version))
 			{
 				LauncherLog.Error("[update] 检查更新失败: " + fetch.FailureSummary);
 				await SafeWriteJsonAsync(response, 200, new
 				{
-					enabled = true,
-					currentVersion = LauncherService.LauncherVersion,
-					error = fetch.FailureSummary,
+					enabled = true, currentVersion = LauncherService.LauncherVersion, error = fetch.FailureSummary,
+					// 全源失败时仍把 GitHub 的结论回给界面：用户至少知道「发布页上有更高版本」。
+					updateAvailable = assess.UpdateAvailable, latestVersion = assess.LatestVersion, fallbackVersion = assess.FallbackVersion,
+					fallbackUrl = assess.FallbackUrl, fallbackReleasePageUrl = assess.FallbackReleasePageUrl,
+					sourceUnreliable = assess.SourceUnreliable, sourceUnreliableReason = assess.SourceUnreliableReason,
 					manifestSources = fetch.Attempts.Select(a => new { url = UpdateService.Redact(a.Url), ok = a.Ok, reason = a.Reason }).ToArray()
 				});
 				return;
 			}
 			UpdateManifest manifest = fetch.Manifest;
-			bool available = UpdateService.IsNewerVersion(manifest.Version, LauncherService.LauncherVersion);
-			LauncherLog.Info("[update] 检查更新：current=" + LauncherService.LauncherVersion + " latest=" + manifest.Version
-				+ " available=" + available + " source=" + UpdateService.Redact(fetch.SourceUrl) + " fallback=" + fetch.UsedFallback);
+			bool available = assess.UpdateAvailable;
+			LauncherLog.Info("[update] 检查更新：current=" + LauncherService.LauncherVersion + " latest=" + manifest.Version + " available=" + available
+				+ " source=" + UpdateService.Redact(fetch.SourceUrl) + " fallback=" + fetch.UsedFallback + " github=" + (string.IsNullOrEmpty(assess.FallbackVersion) ? "-" : assess.FallbackVersion) + " unreliable=" + assess.SourceUnreliable);
 			await SafeWriteJsonAsync(response, 200, new
 			{
-				enabled = true,
-				currentVersion = LauncherService.LauncherVersion,
-				updateAvailable = available,
-				latestVersion = manifest.Version,
-				notes = manifest.Notes,
-				publishedAt = manifest.PublishedAt,
-				releaseNotesUrl = manifest.ReleaseNotesUrl,
-				mandatory = manifest.Mandatory,
-				downloadUrl = manifest.Url,
-				manifestSource = UpdateService.Redact(fetch.SourceUrl),
-				usedFallback = fetch.UsedFallback
+				enabled = true, currentVersion = LauncherService.LauncherVersion, updateAvailable = available,
+				latestVersion = assess.LatestVersion, notes = assess.Notes, publishedAt = manifest.PublishedAt,
+				releaseNotesUrl = manifest.ReleaseNotesUrl, mandatory = manifest.Mandatory, downloadUrl = assess.DownloadUrl,
+				manifestSource = UpdateService.Redact(fetch.SourceUrl), usedFallback = fetch.UsedFallback,
+				// 以下为 v1.6.5 t97 新增字段（只增不改：既有键的名字与语义保持原样）。
+				manifestVersion = manifest.Version, fallbackVersion = assess.FallbackVersion, fallbackUrl = assess.FallbackUrl,
+				fallbackReleasePageUrl = assess.FallbackReleasePageUrl, sourceUnreliable = assess.SourceUnreliable, sourceUnreliableReason = assess.SourceUnreliableReason
 			});
 		}
 		catch (Exception ex)

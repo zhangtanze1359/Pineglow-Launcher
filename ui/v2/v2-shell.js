@@ -233,6 +233,7 @@
 		news: { items: [], meta: null, loading: false, error: null, selectedId: null, notice: '' },
 		sources: null, sourcesLoading: false, sourcesError: null,
 		updateStatus: null, updateStatusLoading: false, updateStatusError: null,
+		updateCheck: null,             // 最近一次 /api/update/check 的原始结果（含 GitHub 回退字段）
 		settingsGroup: 'appearance',
 		storageCleanup: null,          // 存储与清理预览（GET /api/storage）
 		storageCleanupLoading: false,
@@ -3630,6 +3631,30 @@
 
 	function renderUpdateGroup() {
 		const u = STATE.updateStatus;
+		const chk = STATE.updateCheck || null;
+		const fallbackVersion = chk ? String(chk.fallbackVersion || '') : '';
+		const fallbackPage = chk ? String(chk.fallbackReleasePageUrl || chk.fallbackUrl || '') : '';
+		const availableVersion = (chk && chk.updateAvailable)
+			? String(chk.latestVersion || fallbackVersion || '')
+			: '';
+		// t97：主源不可靠时**不得**再说「当前已是最新版本」—— 那正是 v1.6.3 把用户锁死的原始故障表现。
+		const unreliable = !!(chk && chk.sourceUnreliable);
+		const unreliableText = unreliable
+			? '更新源不可靠，已改用 GitHub 发布页'
+				+ (chk.sourceUnreliableReason ? '（' + String(chk.sourceUnreliableReason) + '）' : '')
+			: '';
+		const channelRow = !chk ? '' : `
+			<div class="v2-set-row is-stacked" data-update-channel="true">
+				<div>
+					<div class="v2-set-row-title">最近一次检查</div>
+					<div class="v2-set-row-desc">来自本机 /api/update/check；主源给不出更高版本时自动回退到 GitHub Releases。</div>
+				</div>
+				${unreliable ? `<p class="v2-form-alert" data-update-source-warning="true" role="status">${esc(unreliableText)}</p>` : ''}
+				${availableVersion ? `<div class="v2-set-control" data-update-available="${esc(availableVersion)}">
+					<span class="v2-mono v2-field-value">可用版本 ${esc(availableVersion)}</span>
+					${fallbackPage ? `<a class="v2-btn v2-btn-secondary v2-btn-sm" data-update-github-link="true" href="${esc(fallbackPage)}" target="_blank" rel="noopener noreferrer">打开 GitHub 发布页</a>` : ''}
+				</div>` : (unreliable ? '' : '<p class="v2-field-hint" data-update-uptodate="true">当前已是最新版本</p>')}
+			</div>`;
 		const body = (STATE.updateStatusLoading || STATE.updateStatusError || !u)
 			? stateBlock({
 				compact: true,
@@ -3660,6 +3685,7 @@
 					</div>
 					${body}
 				</div>
+				${channelRow}
 				<div class="v2-set-row">
 					<div>
 						<div class="v2-set-row-title">检查更新</div>
@@ -3834,7 +3860,17 @@
 				throw new Error('当前构建未提供更新检查接口');
 			}
 			const res = await window.SG.api.checkUpdate();
-			toast(res && res.hasUpdate ? '发现新版本：' + (res.latestVersion || '') : '当前已是最新版本（检查结果来自发布源）');
+			STATE.updateCheck = res || null;
+			// t97：主源不可靠时提示改走 GitHub 发布页，**不得**再宣称「当前已是最新版本」。
+			if (res && res.updateAvailable) {
+				toast('发现新版本：' + (res.latestVersion || res.fallbackVersion || ''));
+			} else if (res && res.sourceUnreliable) {
+				toast('更新源不可靠，已改用 GitHub 发布页' + (res.fallbackVersion ? '：' + res.fallbackVersion : ''));
+			} else if (res && res.error) {
+				toast('检查更新失败：' + String(res.error));
+			} else {
+				toast('当前已是最新版本（检查结果来自发布源）');
+			}
 			await loadUpdateStatus();
 			renderStage();
 		} catch (err) {
