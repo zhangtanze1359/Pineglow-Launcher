@@ -585,6 +585,40 @@
 		};
 	}
 
+	/**
+	 * 实例「最近动态」= 真实历史会话（Issue #7 #12）。
+	 * 数据源：实例自身的 totalPlaySeconds / lastPlayedTs（lastLaunchTime）＋统计接口 sessions（按 instanceId 过滤）。
+	 * 从未启动过的实例 hasHistory=false：界面显示空态，**绝不**把「当前选中实例」伪装成「上次游玩」。
+	 * now 只用于「本周」窗口（周一 00:00 起，本地时区），便于离线断言。
+	 */
+	function instanceHistory(inst, sessions, now) {
+		const i = inst || {};
+		const totalSeconds = Math.max(0, Math.floor(Number(i.totalPlaySeconds) || 0));
+		const lastPlayedTs = normalizeTimestamp(i.lastPlayedTs != null ? i.lastPlayedTs : i.lastLaunchTime);
+		const list = (Array.isArray(sessions) ? sessions : [])
+			.filter(x => x && String(x.instanceId || '') === String(i.id || ''))
+			.map(x => ({
+				instanceId: String(x.instanceId || ''),
+				instanceName: String(x.instanceName || ''),
+				startedAt: String(x.startedAt || ''),
+				seconds: sessionSeconds(x),
+			}))
+			.filter(x => Number.isFinite(Date.parse(x.startedAt)))
+			.sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
+		const ref = now == null ? new Date() : new Date(now);
+		const weekStart = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() - ((ref.getDay() + 6) % 7));
+		const inWeek = list.filter(x => Date.parse(x.startedAt) >= weekStart.getTime());
+		return {
+			hasHistory: lastPlayedTs > 0 || totalSeconds > 0 || list.length > 0,
+			totalSeconds,
+			lastPlayedTs,
+			weekSeconds: inWeek.reduce((n, x) => n + x.seconds, 0),
+			weekSessions: inWeek.length,
+			sessionCount: list.length,
+			recent: list.slice(0, 3),
+		};
+	}
+
 	const SETTINGS_GROUPS = Object.freeze([
 		{ key: 'appearance', label: '外观', desc: '明暗模式、强调色与跟随系统' },
 		{ key: 'account', label: '账号', desc: '玩家名与登录账户' },
@@ -770,6 +804,7 @@
 		serverLatencyText,
 		formatBytes,
 		normalizeTimestamp,
+		instanceHistory,
 		createViewRegistry,
 		isJoinedServer,
 		memoryRange,

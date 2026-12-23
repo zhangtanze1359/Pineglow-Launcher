@@ -855,3 +855,70 @@ test('PREFLIGHT-2: 修复按钮带进度，启动路径先调用 prelaunchCheck�
 	assert.match(shell, /allowLaunchWithMissingAssets/, '实例设置必须可保存“缺少资源仍要启动”');
 	assert.match(shell, /repair && repair\.running \? 'disabled'/, '修复进行中按钮禁用');
 });
+
+/* ===========================================================================================
+ * t59 · 最近动态 = 真实历史 + 退出后四处同源刷新（Issue #7 #12/#13）
+ * 这组断言要能抓住旧行为：① 拿「当前选中实例」冒充上次游玩；② 退出后只刷一处（renderStage）。
+ * =========================================================================================== */
+
+test('t59 · 最近动态：从未启动过的实例 hasHistory=false，不产生任何伪记录', () => {
+	const now = Date.parse('2026-12-23T10:00:00+08:00');
+	const hist = core.instanceHistory({ id: 'a', name: 'A', totalPlaySeconds: 0, lastPlayedTs: 0 }, [], now);
+	assert.equal(hist.hasHistory, false, '没启动过就不该有历史');
+	assert.deepEqual(hist.recent, [], '不得凭空造出会话行');
+	assert.equal(hist.totalSeconds, 0);
+	assert.equal(hist.weekSeconds, 0);
+	assert.equal(hist.lastPlayedTs, 0, '上次游玩只能是后端真值，不能拿当前时间冒充');
+});
+
+test('t59 · 最近动态：只统计本实例的会话，本周从周一 00:00 起算', () => {
+	const now = Date.parse('2026-12-23T10:00:00+08:00'); // 周三
+	const sessions = [
+		{ instanceId: 'a', instanceName: 'A', startedAt: '2026-12-22T20:00:00+08:00', endedAt: '2026-12-22T21:00:00+08:00' },
+		{ instanceId: 'b', instanceName: 'B', startedAt: '2026-12-20T09:00:00+08:00', endedAt: '2026-12-20T12:00:00+08:00' },
+		{ instanceId: 'a', instanceName: 'A', startedAt: '2026-12-20T20:00:00+08:00', endedAt: '2026-12-20T20:30:00+08:00' },
+	];
+	const a = core.instanceHistory({ id: 'a', totalPlaySeconds: 5400 }, sessions, now);
+	assert.equal(a.sessionCount, 2, 'B 的会话不能算到 A 头上');
+	assert.deepEqual(a.recent.map(x => x.instanceId), ['a', 'a']);
+	assert.equal(a.weekSeconds, 3600, '本周只算周一之后的 1 小时');
+	const b = core.instanceHistory({ id: 'b' }, sessions, now);
+	assert.equal(b.weekSeconds, 0, '12-20 是上一周，不能算进本周');
+	assert.equal(b.sessionCount, 1);
+});
+
+test('t59 · 最近动态：切换选中实例不会把历史替换成镜像（各实例各自的历史）', () => {
+	const now = Date.parse('2026-12-23T10:00:00+08:00');
+	const sessions = [
+		{ instanceId: 'a', startedAt: '2026-12-22T20:00:00+08:00', endedAt: '2026-12-22T21:00:00+08:00' },
+		{ instanceId: 'b', startedAt: '2026-12-21T20:00:00+08:00', endedAt: '2026-12-21T20:10:00+08:00' },
+	];
+	const a = core.instanceHistory({ id: 'a', totalPlaySeconds: 3600, lastPlayedTs: '2026-12-22T21:00:00+08:00' }, sessions, now);
+	const b = core.instanceHistory({ id: 'b', totalPlaySeconds: 600, lastPlayedTs: '2026-12-21T20:10:00+08:00' }, sessions, now);
+	assert.notEqual(a.totalSeconds, b.totalSeconds, '两个实例的累计时长必须来自各自后端字段');
+	assert.notEqual(a.lastPlayedTs, b.lastPlayedTs);
+	assert.equal(a.recent[0].instanceId, 'a');
+	assert.equal(b.recent[0].instanceId, 'b');
+	assert.notEqual(a.recent[0].seconds, b.recent[0].seconds, '历史行不能是同一份镜像');
+});
+
+test('t59 · 实例页最近动态来自会话记录 + 空态，而不是「上次游玩 · 当前选中实例」', () => {
+	assert.ok(shell.includes('core.instanceHistory('), '最近动态必须由 core.instanceHistory 计算（会话记录同源）');
+	assert.ok(shell.includes('data-recent-total') && shell.includes('data-recent-last') && shell.includes('data-recent-week'),
+		'三个数值面（累计游玩 / 上次游玩 / 本周）都要有稳定选择器');
+	assert.ok(shell.includes('data-recent-empty'), '未启动过要有空态');
+	assert.ok(shell.includes('data-recent-status'), '顶部状态位要有可断言的标记');
+	assert.equal(/上次游玩[^\n]{0,12}当前选中实例/.test(shell), false, '不得再出现「上次游玩 · 当前选中实例」镜像文案');
+});
+
+test('t59 · 退出后四处同源刷新：自然退出与手动结束都走 refreshPlaySurfaces', () => {
+	const calls = shell.match(/await refreshPlaySurfaces\(\);/g) || [];
+	assert.equal(calls.length, 2, '轮询发现退出 + 手动结束两条路径都要刷新（只有一处=旧行为的「只刷一处」）');
+	assert.ok(shell.includes('async function refreshPlaySurfaces()'), '统一刷新函数存在');
+	const idx = shell.indexOf('async function refreshPlaySurfaces()');
+	const body = shell.slice(idx, shell.indexOf('\n\t}\n', idx) + 4);
+	assert.ok(body.includes('refreshInstanceFromBackend('), '要刷新实例的累计时长/上次启动');
+	assert.ok(body.includes('getStats('), '要刷新统计会话（本周游玩与最近动态同源）');
+	assert.ok(body.includes('syncStatusDock()') && body.includes('renderStage()'), '顶部状态与页面要跟着重绘');
+	assert.ok(body.includes('renderSidebarInstances()'), '侧栏实例行的上次游玩也要跟着刷新');
+});

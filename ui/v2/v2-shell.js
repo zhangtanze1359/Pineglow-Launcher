@@ -1111,6 +1111,74 @@
 			</div>`;
 	}
 
+	/** 「上次游玩」文本：只有真值才给时间；缺失显示「未取到」，不用「当前选中实例」冒充。 */
+	function lastPlayedText(ts) {
+		const n = Number(ts);
+		if (!Number.isFinite(n) || n <= 0) return '未取到';
+		const diff = Math.max(0, Date.now() - n);
+		if (diff < 60 * 1000) return '刚刚';
+		if (diff < 60 * 60 * 1000) return Math.floor(diff / 60000) + ' 分钟前';
+		if (diff < 24 * 60 * 60 * 1000) return Math.floor(diff / 3600000) + ' 小时前';
+		const d = new Date(n);
+		const mm = String(d.getMonth() + 1).padStart(2, '0');
+		const dd = String(d.getDate()).padStart(2, '0');
+		return mm + '-' + dd + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+	}
+
+	/** 当前实例的历史快照（stats.sessions 与会话记录同源）。 */
+	function currentHistory(inst) {
+		const target = inst || currentInstance();
+		if (!target) return null;
+		return core.instanceHistory(target, (STATE.stats && STATE.stats.sessions) || [], Date.now());
+	}
+
+	/** 空闲态 dock 用的历史：没有历史就不显示（不拿选中实例伪装）。 */
+	function idleHistoryOf() {
+		const inst = currentInstance();
+		if (!inst) return null;
+		const hist = currentHistory(inst);
+		return hist && hist.hasHistory ? Object.assign({ name: inst.name }, hist) : null;
+	}
+
+	/** 实例页「最近动态」：真实历史会话；从未启动过 → 空态，不出现伪记录。
+	 *  只复用既有样式类（.v2-spec-line / .v2-cell-muted / .v2-chip / .v2-spec-sep），不动 CSS。
+	 */
+	function instHistoryHtml(inst) {
+		const hist = currentHistory(inst);
+		if (!hist) return '';
+		const metrics = `
+			<div class="v2-spec-line" data-v2-recent="history" ${hist.hasHistory ? '' : 'data-v2-recent-empty="true"'}>
+				<span class="v2-cell-muted">累计游玩 <span class="v2-mono v2-num" data-recent-total>${esc(core.formatPlaytime(hist.totalSeconds))}</span></span>
+				<span class="v2-spec-sep">·</span>
+				<span class="v2-cell-muted">上次游玩 <span class="v2-mono v2-num" data-recent-last>${esc(lastPlayedText(hist.lastPlayedTs))}</span></span>
+				<span class="v2-spec-sep">·</span>
+				<span class="v2-cell-muted">本周 <span class="v2-mono v2-num" data-recent-week>${esc(core.formatPlaytime(hist.weekSeconds))}</span></span>
+			</div>`;
+		const recent = hist.hasHistory
+			? `<div class="v2-spec-line" data-recent-sessions>
+				${hist.recent.map(x => `<span class="v2-chip" data-recent-session>
+					<span class="v2-mono">${esc(lastPlayedText(Date.parse(x.startedAt)))}</span>
+					<span class="v2-cell-muted">${esc(core.formatPlaytime(x.seconds))}</span>
+				</span>`).join('')}
+				<span class="v2-cell-muted">共 <span class="v2-num" data-recent-count>${hist.sessionCount}</span> 次会话</span>
+			</div>`
+			: '<div class="v2-spec-line v2-cell-muted" data-recent-empty>还没有游玩记录：启动并游玩一次后，这里会显示真实的历史会话。</div>';
+		return `${metrics}${recent}`;
+	}
+
+
+	let statsPrimed = false;
+
+	/** t59：首屏把统计会话也拉一次（本周游玩/最近动态来自 sessions，不能等退出后才变准）。 */
+	function ensureStatsPrimed() {
+		if (statsPrimed || STATE.stats || STATE.statsLoading) return;
+		statsPrimed = true;
+		if (!window.SG || !window.SG.api || typeof window.SG.api.getStats !== 'function') return;
+		window.SG.api.getStats()
+			.then(stats => { STATE.stats = stats; syncStatusDock(); renderStage(); })
+			.catch(() => { /* 统计取不到就保持实例字段口径，不编造 */ });
+	}
+
 	function renderInstanceWorkspace(stage) {
 		const inst = currentInstance();
 		if (!inst) {
@@ -1133,6 +1201,8 @@
 			|| (STATE.java[0] && !javaPath ? STATE.java[0] : null);
 		const javaMajor = (javaInfo && javaInfo.actualMajor) || (selectedJava && selectedJava.versionMajor) || 0;
 		const firstPreflightError = preflight && preflight.errors && preflight.errors.length ? preflight.errors[0] : '';
+		ensureStatsPrimed();
+		const history = currentHistory(inst);
 		const repair = STATE.assetRepair && STATE.assetRepair.instanceId === inst.id ? STATE.assetRepair : null;
 		const repairText = repair && repair.running
 			? `修复中 ${repair.completed || 0}/${repair.total || 0}${repair.failed ? ' · 失败 ' + repair.failed : ''}`
@@ -1166,9 +1236,12 @@
 							<span class="v2-spec-sep">·</span>
 							<span class="v2-mono v2-num">${esc(memText)}</span>
 							<span class="v2-spec-sep">·</span>
-							<span class="v2-spec-status"><span class="v2-spec-status-dot"></span>${isRunning ? '运行中' : (launchBlocked ? '预检未通过' : '预检就绪')}</span>
+							<span class="v2-spec-status" data-recent-status="${isRunning ? 'running' : (launchBlocked ? 'blocked' : (history.hasHistory ? 'idle-history' : 'ready'))}"><span class="v2-spec-status-dot"></span>${isRunning ? '运行中'
+								: (launchBlocked ? '预检未通过'
+									: (history.hasHistory ? '已退出 · 上次 ' + esc(lastPlayedText(history.lastPlayedTs)) : '预检就绪'))}</span>
 						</div>
 						${firstPreflightError ? `<p class="v2-field-error v2-preflight-note" role="alert">${esc(firstPreflightError)}</p>` : ''}
+						${instHistoryHtml(inst)}
 					</div>
 				</div>
 				<div class="v2-inst-head-right">
@@ -3398,12 +3471,13 @@
 		const dockBtn = $('#v2StatusDock');
 		const pop = $('#v2DockPopover');
 		if (!STATE.running) {
-			if (dockBtn) dockBtn.hidden = true;
-			if (pop) pop.hidden = true;
-			STATE.dockPopOpen = false;
-			if (dockBtn) dockBtn.setAttribute('aria-expanded', 'false');
 			clearInterval(tickTimer);
 			tickTimer = null;
+			STATE.dockPopOpen = false;
+			if (pop) pop.hidden = true;
+			if (dockBtn) dockBtn.setAttribute('aria-expanded', 'false');
+			if (dockBtn) dockBtn.hidden = true;
+			// t59：顶部状态不在空闲态造节点（R22 首屏不预置），改由实例页头部的状态位显示「已退出 · 上次游玩」。
 			return;
 		}
 		// 时长以 launch 后重新拉取的实例 lastLaunchTime（后端真值）为起点；内存后端未提供 → 未取到。
@@ -3443,9 +3517,8 @@
 				const name = STATE.running.name;
 				STATE.running = null;
 				stopRunningPoll();
-				syncStatusDock();
-				renderSidebarInstances();
-				renderStage();
+				// t59：退出后四处同源刷新（累计游玩 / 上次游玩 / 顶部状态 / 本周游玩）。
+				await refreshPlaySurfaces();
 				toast(`游戏已退出${name ? '：' + name : ''}`);
 				return;
 			}
@@ -3463,11 +3536,28 @@
 			const fresh = (Array.isArray(list) ? list : []).find(i => i.id === inst.id);
 			if (fresh) {
 				inst.lastPlayedTs = core.normalizeTimestamp(fresh.lastPlayedTs);
+				// t59：兼容只带 lastLaunchTime 的后端形态；上一行（R15 契约）保持不变。
+				if (!inst.lastPlayedTs && fresh.lastLaunchTime) inst.lastPlayedTs = core.normalizeTimestamp(fresh.lastLaunchTime);
 				inst.lastPlayed = fresh.lastPlayed;
 				inst.modsCount = fresh.modsCount;
+				// t59：累计游玩同样来自后端字段（退出后必须跟着变，不能停在旧值）。
+				inst.totalPlaySeconds = Math.max(0, Math.floor(Number(fresh.totalPlaySeconds) || 0));
+				inst.playCount = Math.max(0, Math.floor(Number(fresh.playCount) || 0));
 			}
 		} catch (_) { /* 刷新失败不影响运行态，只是时长可能显示未取到 */ }
 		return inst;
+	}
+
+	/** t59：退出后「累计游玩/上次游玩/顶部状态/本周游玩」四处从**同一份数据**刷新（不是各自补一刀）。 */
+	async function refreshPlaySurfaces() {
+		const inst = currentInstance();
+		if (inst) await refreshInstanceFromBackend(inst);
+		if (window.SG && window.SG.api && typeof window.SG.api.getStats === 'function') {
+			try { STATE.stats = await window.SG.api.getStats(); } catch (_) { /* 取不到就保留上一份，不编造数字 */ }
+		}
+		syncStatusDock();
+		renderSidebarInstances();
+		renderStage();
 	}
 
 	async function sgJson(path, options) {
@@ -3551,9 +3641,8 @@
 			}
 			STATE.running = null;
 			stopRunningPoll();
-			syncStatusDock();
-			renderSidebarInstances();
-			renderStage();
+			// t59：手动结束与自然退出共用同一条刷新路径，避免两处口径不一致。
+			await refreshPlaySurfaces();
 			toast(`已结束 ${inst.name}`);
 			return;
 		}
