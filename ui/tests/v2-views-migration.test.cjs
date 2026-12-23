@@ -382,3 +382,123 @@ test('V2-15: 队列摘要与队列行同源——摘要合计恒等于行数（F
 	assert.equal(shell.includes('core.queueSummary(STATE.downloads)'), false, 'shell 内不得残留旧口径调用');
 	assert.ok(shell.includes('core.queueTasksOf(STATE.downloads, STATE.contentTasks)'), '轮询判定与行、摘要共用同一聚合');
 });
+
+/* ============================ 5. v1.6.2 模组本地化（t63） ============================ */
+
+test('V2-16: 模组搜索默认中文优先显示，保留原文展开与机翻可见标记', () => {
+	const item = {
+		id: 'mod-1',
+		title: 'Sodium',
+		desc: 'A modern rendering engine for Minecraft which greatly improves performance and reduces micro-stutter across chunks.',
+	};
+	const glossaryMap = {
+		Sodium: { text: 'Sodium', translated: '钠（渲染优化）', source: 'glossary', machineTranslated: false },
+		[item.desc]: { text: item.desc, translated: '现代 Minecraft 渲染引擎，显著提升性能。', source: 'glossary', machineTranslated: false },
+	};
+	const zh = core.resolveLocalizedContent(item, glossaryMap, 'zh');
+	assert.equal(zh.displayTitle, '钠（渲染优化）', '默认中文模式优先显示中文名');
+	assert.equal(zh.originalTitle, 'Sodium', '中文名与原文不同时保留原文副标题');
+	assert.equal(zh.displayDesc, '现代 Minecraft 渲染引擎，显著提升性能。');
+	assert.equal(zh.originalDesc, item.desc, '详情可展开查看英文原文简介');
+	assert.equal(zh.isMachine, false, '词典命中不得误标机翻');
+	assert.equal(zh.missingZh, false);
+
+	// 机翻命中（含来自机翻的缓存）必须标出可见机翻标记
+	const mtMap = {
+		'Obscure Mod': { text: 'Obscure Mod', translated: '冷门模组', source: 'baidu', machineTranslated: true },
+	};
+	const mt = core.resolveLocalizedContent({ id: 'mod-2', title: 'Obscure Mod', desc: '' }, mtMap, 'zh');
+	assert.equal(mt.displayTitle, '冷门模组');
+	assert.equal(mt.isMachine, true, '在线机器翻译结果必须标出 isMachine=true');
+
+	// 长简介支持截断与展开
+	const longText = '这是一段很长的中文模组简介'.repeat(12);
+	const trunc = core.truncateText(longText, 40);
+	assert.equal(trunc.truncated, true);
+	assert.ok(trunc.text.endsWith('…'));
+
+	const listBlock = fnBlock('renderContentView');
+	const detailBlock = fnBlock('renderContentDetail');
+	assert.ok(listBlock.includes('data-content-badge="machine"') && listBlock.includes('机翻'), '列表必须有可见机翻标记');
+	assert.ok(detailBlock.includes('data-content-badge="machine"') && detailBlock.includes('data-content-toggle-orig='), '详情必须支持机翻标记与展开原文');
+	assert.ok(detailBlock.includes('data-content-toggle-desc='), '详情长简介必须支持截断/展开');
+});
+
+test('V2-17: 顶部中文/原文切换可切回原文，且翻译失败不清空搜索列表、UI 不硬编码中文模组词典', () => {
+	const item = { id: 'mod-1', title: 'Sodium', desc: 'Fast renderer' };
+	const map = {
+		Sodium: { text: 'Sodium', translated: '钠（渲染优化）', source: 'glossary', machineTranslated: false },
+		'Fast renderer': { text: 'Fast renderer', translated: '高速渲染器', source: 'baidu', machineTranslated: true },
+	};
+	const orig = core.resolveLocalizedContent(item, map, 'orig');
+	assert.equal(orig.displayTitle, 'Sodium', '原文模式必须显示原始英文标题');
+	assert.equal(orig.originalTitle, '', '原文模式不再重复副标题');
+	assert.equal(orig.displayDesc, 'Fast renderer', '原文模式必须显示原始英文简介');
+	assert.equal(orig.isMachine, false, '原文模式不显示机翻标记');
+	assert.equal(orig.missingZh, false, '原文模式不显示暂无中文');
+
+	const viewBlock = fnBlock('renderContentView');
+	assert.ok(viewBlock.includes('id="v2ContentLangToggle"'), '发现资源顶部必须有中文/原文切换控件');
+	assert.ok(viewBlock.includes('data-content-lang="zh"') && viewBlock.includes('data-content-lang="orig"'), '切换控件必须含 zh/orig 两档');
+	assert.match(shell, /STATE\.content\.langMode = core\.normalizeContentLangMode\(/, '点击切换必须更新 langMode');
+
+	// 翻译走后端 POST /api/translate，且失败只置 translateDegraded、绝不把 items 置空
+	const transFn = fnBlock('queueContentTranslation');
+	assert.ok(transFn.includes("sgJson('/api/translate'"), '翻译必须调用后端 POST /api/translate');
+	assert.equal(transFn.includes('STATE.content.items = []'), false, '翻译失败不得清空搜索结果');
+
+	// 约束：中文模组名不得硬编码在 UI（走后端数据文件）
+	const coreSrc = read('ui/v2/v2-workspace-core.js');
+	assert.equal(coreSrc.includes('钠（渲染优化）') || shell.includes('钠（渲染优化）'), false, '中文模组名不得硬编码在 UI 源码中');
+	assert.equal(coreSrc.includes('机械动力') || shell.includes('机械动力'), false, '中文模组名不得硬编码在 UI 源码中');
+});
+
+test('V2-18: 未命中词典且无在线译文时显示「暂无中文」标记', () => {
+	const missItem = { id: 'mod-miss', title: 'Quantum Flux X999', desc: 'Experimental gadget' };
+	const missMap = {
+		'Quantum Flux X999': { text: 'Quantum Flux X999', translated: '', source: 'none', machineTranslated: false },
+		'Experimental gadget': { text: 'Experimental gadget', translated: '', source: 'none', machineTranslated: false },
+	};
+	const res = core.resolveLocalizedContent(missItem, missMap, 'zh');
+	assert.equal(res.displayTitle, 'Quantum Flux X999', '未命中时保留英文标题不留空');
+	assert.equal(res.missingZh, true, '未命中词典且无译文时必须标出 missingZh=true');
+
+	// 原文已是中文时不得误标「暂无中文」
+	const alreadyZh = core.resolveLocalizedContent(
+		{ id: 'mod-zh', title: '松光示例模组', desc: '自带中文简介' },
+		{ 松光示例模组: { text: '松光示例模组', translated: '松光示例模组', source: 'original', machineTranslated: false } },
+		'zh'
+	);
+	assert.equal(alreadyZh.missingZh, false, '原本就是中文的项目不得误标暂无中文');
+
+	assert.ok(fnBlock('renderContentView').includes('data-content-badge="missing-zh"') && fnBlock('renderContentView').includes('暂无中文'), '列表必须渲染暂无中文标记');
+	assert.ok(fnBlock('renderContentDetail').includes('data-content-badge="missing-zh"') && fnBlock('renderContentDetail').includes('暂无中文'), '详情必须渲染暂无中文标记');
+});
+
+test('V2-19: 设置页翻译区块含开关/服务商/密钥/测试连接/仅词典说明，密钥不滞留前端状态', () => {
+	const netBlock = fnBlock('renderNetworkGroup');
+	for (const needle of [
+		'data-settings-section="translation"',
+		'data-global-field="translationEnabled"',
+		'id="v2SetTranslationProvider"',
+		'id="v2SetTranslationAppId"',
+		'id="v2SetTranslationApiKey"',
+		'type="password"',
+		'id="v2BtnTestTranslation"',
+		'仅离线词典',
+	]) {
+		assert.ok(netBlock.includes(needle), `设置页翻译区块缺少 ${needle}`);
+	}
+	assert.ok(fnBlock('testTranslationConnection').includes("sgJson('/api/translate/test'"), '测试连接必须调用 POST /api/translate/test');
+
+	// 留空密钥时不覆盖后端已有密钥
+	const patchNoKey = core.settingsPatchFor('network', { translationEnabled: true, translationProvider: 'baidu', translationAppId: '123', translationApiKey: '' });
+	assert.equal(patchNoKey.translationEnabled, true);
+	assert.equal(patchNoKey.translationProvider, 'baidu');
+	assert.equal(patchNoKey.translationAppId, '123');
+	assert.equal('translationApiKey' in patchNoKey, false, '留空密钥不得写入补丁覆盖已有密钥');
+
+	const patchWithKey = core.settingsPatchFor('network', { translationEnabled: true, translationProvider: 'baidu', translationAppId: '123', translationApiKey: '  sec  ' });
+	assert.equal(patchWithKey.translationApiKey, 'sec');
+	assert.ok(fnBlock('saveGlobalSettings').includes('delete nextCfg.translationApiKey'), '保存后不得把明文密钥留在 STATE.config');
+});

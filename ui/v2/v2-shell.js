@@ -220,6 +220,8 @@
 		content: {
 			items: [], loading: false, error: null, selectedId: null,
 			installPending: false, installed: {}, notice: '', installError: '',
+			langMode: 'zh', translations: {}, translating: false, translateDegraded: false,
+			expandedOrig: {}, expandedDesc: {},
 		},
 		contentFilters: { source: 'modrinth', category: 'mod', loader: 'all', q: '' },
 		versions: [], versionsLoading: false, versionsError: null,
@@ -233,6 +235,8 @@
 		updateStatus: null, updateStatusLoading: false, updateStatusError: null,
 		settingsGroup: 'appearance',
 		settingsSaving: false, settingsAlert: '', settingsSaved: '',
+		translationConfigLoaded: false, translationApiReady: false,
+		translationTesting: false, translationTestStatus: '', translationTestOk: null,
 		skins: { accountId: null, skinId: null, model: 'classic', modelTouched: false, capeId: null, three: 'idle', error: null, note: '' },
 		skinViewer: null,
 		// 主题：默认严格跟随系统，并允许用户在外观页覆盖用于测试
@@ -656,6 +660,7 @@
 				STATE.content.selectedId = STATE.content.items.length ? STATE.content.items[0].id : null;
 			}
 			STATE.content.notice = '';
+			queueContentTranslation(STATE.content.items);
 		} catch (err) {
 			STATE.content.items = [];
 			STATE.content.selectedId = null;
@@ -665,6 +670,83 @@
 			markViewReady('content');
 			renderStage();
 		}
+	}
+
+	let contentTranslateSeq = 0;
+
+	/** 从真实 /api/state 补读翻译配置（绕过 ui/js/api.js getState 字段白名单，不增加首屏请求）。 */
+	async function ensureTranslationConfig() {
+		if (STATE.translationConfigLoaded) return STATE.translationApiReady;
+		STATE.translationConfigLoaded = true;
+		try {
+			const raw = await sgJson('/api/state');
+			const rc = (raw && raw.config) || {};
+			if (typeof rc.translationEnabled === 'boolean') {
+				STATE.translationApiReady = true;
+				STATE.config = Object.assign({}, STATE.config || {}, {
+					translationEnabled: rc.translationEnabled,
+					translationProvider: rc.translationProvider || 'glossary',
+					translationAppId: rc.translationAppId || '',
+					translationApiKeyConfigured: !!rc.translationApiKeyConfigured,
+				});
+			}
+		} catch (_) {
+			STATE.translationApiReady = false;
+		}
+		return STATE.translationApiReady;
+	}
+
+	/** 批量本地化当前搜索结果：词典/缓存/可选在线均由后端 POST /api/translate 处理；失败降级不清空列表。 */
+	function queueContentTranslation(items) {
+		if (!Array.isArray(items) || !items.length) return;
+		const seq = ++contentTranslateSeq;
+		(async () => {
+			const apiReady = await ensureTranslationConfig();
+			if (seq !== contentTranslateSeq) return;
+			const cfg = STATE.config || {};
+			if (!apiReady || cfg.translationEnabled === false) return;
+			const unique = [];
+			const seen = new Set();
+			for (const it of items) {
+				for (const raw of [it && it.title, it && it.desc]) {
+					const s = String(raw || '').trim();
+					if (!s || seen.has(s) || STATE.content.translations[s]) continue;
+					seen.add(s);
+					unique.push(s);
+				}
+			}
+			if (!unique.length) return;
+			STATE.content.translating = true;
+			STATE.content.translateDegraded = false;
+			try {
+				for (let offset = 0; offset < unique.length; offset += 50) {
+					const chunk = unique.slice(offset, offset + 50);
+					const res = await sgJson('/api/translate', {
+						method: 'POST',
+						body: JSON.stringify({ texts: chunk, targetLang: 'zh-CN' }),
+					});
+					if (seq !== contentTranslateSeq) return;
+					if (res && res.degraded) STATE.content.translateDegraded = true;
+					const list = (res && Array.isArray(res.items)) ? res.items : [];
+					list.forEach(entry => {
+						if (!entry || typeof entry.text !== 'string') return;
+						STATE.content.translations[entry.text.trim()] = {
+							text: entry.text,
+							translated: String(entry.translated || ''),
+							source: String(entry.source || 'none'),
+							machineTranslated: !!entry.machineTranslated,
+						};
+					});
+				}
+			} catch (_) {
+				if (seq === contentTranslateSeq) STATE.content.translateDegraded = true;
+			} finally {
+				if (seq === contentTranslateSeq) {
+					STATE.content.translating = false;
+					if (STATE.activeView === 'content') renderStage();
+				}
+			}
+		})();
 	}
 
 	/** 版本下载：远程版本列表；远程拿不到时只留本地已安装版本，并明说来源。 */
@@ -896,6 +978,7 @@
 			return;
 		}
 		if (v === 'settings') {
+			await ensureTranslationConfig();
 			await loadSources();
 			await loadUpdateStatus();
 			return;
@@ -2041,18 +2124,32 @@
 		const deps = core.contentDependencyLines(item);
 		const installed = !!STATE.content.installed[item.id];
 		const installing = STATE.content.installPending;
+		const loc = core.resolveLocalizedContent(item, STATE.content.translations, STATE.content.langMode);
+		const descFull = !!STATE.content.expandedDesc[item.id];
+		const origOpen = !!STATE.content.expandedOrig[item.id];
+		const descTrunc = core.truncateText(loc.displayDesc, 140);
+		const shownDesc = descFull ? loc.displayDesc : descTrunc.text;
 		return `
 			<aside class="v2-content-detail" id="v2ContentDetail" aria-label="资源详情">
 				<div class="v2-content-detail-head">
-					<h2 class="v2-content-detail-title">${esc(item.title)}</h2>
+					<h2 class="v2-content-detail-title">${esc(loc.displayTitle)}</h2>
+					${loc.originalTitle ? `<div class="v2-cell-muted" data-content-detail-orig-title>原文：${esc(loc.originalTitle)}</div>` : ''}
 					<div class="v2-content-chips">
 						<span class="v2-chip is-accent">${esc(core.contentSourceLabel(item.source))}</span>
 						<span class="v2-chip">${esc(core.contentCategoryLabel(item.category))}</span>
+						${loc.isMachine ? '<span class="v2-chip is-accent" data-content-badge="machine">机翻</span>' : ''}
+						${loc.missingZh ? '<span class="v2-chip" data-content-badge="missing-zh">暂无中文</span>' : ''}
 						${installed ? '<span class="v2-chip is-ok">已提交安装</span>' : ''}
 					</div>
 				</div>
 				<div class="v2-content-detail-body">
-					<p class="v2-insp-desc">${esc(item.desc)}</p>
+					<p class="v2-insp-desc">${esc(shownDesc)}</p>
+					${(descTrunc.truncated || loc.originalDesc) ? `
+						<div class="v2-view-head-actions">
+							${descTrunc.truncated ? `<button class="v2-btn v2-btn-ghost v2-btn-sm" type="button" data-content-toggle-desc="${esc(item.id)}">${descFull ? '收起简介' : '展开简介'}</button>` : ''}
+							${loc.originalDesc ? `<button class="v2-btn v2-btn-ghost v2-btn-sm" type="button" data-content-toggle-orig="${esc(item.id)}">${origOpen ? '收起原文' : '展开原文'}</button>` : ''}
+						</div>` : ''}
+					${(loc.originalDesc && origOpen) ? `<p class="v2-cell-muted" data-content-orig-desc>${esc(loc.originalDesc)}</p>` : ''}
 					<dl class="v2-kv-list">
 						<div class="v2-kv-row"><dt>作者</dt><dd>${esc(item.author)}</dd></div>
 						<div class="v2-kv-row"><dt>下载量</dt><dd class="v2-mono v2-num">${esc(item.downloads)}</dd></div>
@@ -2106,13 +2203,17 @@
 
 		const rows = list.map(it => {
 			const on = selected && selected.id === it.id;
+			const loc = core.resolveLocalizedContent(it, c.translations, c.langMode);
+			const shortDesc = core.truncateText(loc.displayDesc, 56).text;
 			return `
 				<button class="v2-content-row${on ? ' is-selected' : ''}" type="button" role="option"
 					aria-selected="${on ? 'true' : 'false'}" data-content-id="${esc(it.id)}">
 					<span class="v2-content-row-main">
-						<span class="v2-content-row-title">${esc(it.title)}</span>
-						<span class="v2-content-row-sub">${esc(it.author)} · <span class="v2-num">${esc(it.downloads)}</span> 次下载</span>
+						<span class="v2-content-row-title">${esc(loc.displayTitle)}${loc.originalTitle ? ` <span class="v2-cell-muted" data-content-orig-title>(${esc(loc.originalTitle)})</span>` : ''}</span>
+						<span class="v2-content-row-sub">${esc(it.author)} · <span class="v2-num">${esc(it.downloads)}</span> 次下载${shortDesc ? ' · ' + esc(shortDesc) : ''}</span>
 					</span>
+					${loc.isMachine ? '<span class="v2-chip is-accent" data-content-badge="machine">机翻</span>' : ''}
+					${loc.missingZh ? '<span class="v2-chip" data-content-badge="missing-zh">暂无中文</span>' : ''}
 					<span class="v2-chip">${esc(core.contentCategoryLabel(it.category))}</span>
 					${c.installed[it.id] ? '<span class="v2-chip is-ok">已提交</span>' : ''}
 				</button>`;
@@ -2144,6 +2245,10 @@
 		stage.innerHTML = `
 			<section class="v2-view" id="v2ContentView" aria-label="发现资源">
 				${viewHead('发现资源', '左列表 + 右详情：按来源、类型、加载器筛选后可直接安装到当前实例。', `
+					<div class="v2-seg" id="v2ContentLangToggle" role="group" aria-label="显示语言">
+						<button type="button" data-content-lang="zh" aria-pressed="${c.langMode !== 'orig'}">中文</button>
+						<button type="button" data-content-lang="orig" aria-pressed="${c.langMode === 'orig'}">原文</button>
+					</div>
 					<button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2ContentRefresh" type="button">重新搜索</button>`)}
 				<div class="v2-filter-bar" role="group" aria-label="资源筛选">
 					<div class="v2-seg" role="group" aria-label="内容来源">
@@ -3197,6 +3302,37 @@
 					</div>
 					<button class="v2-switch" type="button" role="switch" data-global-switch data-global-field="newsFakeIpCompat" aria-checked="${cfg.newsFakeIpCompat ? 'true' : 'false'}" aria-label="资讯图片 fake-ip 兼容"></button>
 				</div>
+				<div class="v2-set-row" data-settings-section="translation">
+					<div>
+						<div class="v2-set-row-title">启用模组中文化</div>
+						<div class="v2-set-row-desc">优先命中内置离线词典（零网络）；未配置在线密钥时自动降级为仅词典模式，不会报错。</div>
+					</div>
+					<button class="v2-switch" type="button" role="switch" data-global-switch data-global-field="translationEnabled" aria-checked="${cfg.translationEnabled !== false ? 'true' : 'false'}" aria-label="启用模组中文化"></button>
+				</div>
+				<div class="v2-set-row">
+					<div>
+						<div class="v2-set-row-title">在线翻译服务商</div>
+						<div class="v2-set-row-desc">选择「仅离线词典」时不发起任何翻译网络请求；启用百度翻译需填写 AppID 与密钥。</div>
+					</div>
+					<div class="v2-set-control">
+						<select class="v2-select v2-select-sm" id="v2SetTranslationProvider" data-global-field="translationProvider" aria-label="在线翻译服务商">
+							<option value="glossary"${(cfg.translationProvider || 'glossary') !== 'baidu' ? ' selected' : ''}>仅离线词典</option>
+							<option value="baidu"${cfg.translationProvider === 'baidu' ? ' selected' : ''}>百度翻译 OPEN API</option>
+						</select>
+					</div>
+				</div>
+				<div class="v2-set-row is-stacked">
+					<div>
+						<div class="v2-set-row-title">百度翻译凭据（可选）</div>
+						<div class="v2-set-row-desc">密钥仅存入本机安全凭据存储，不写入日志与配置文件；留空则仅使用离线词典。</div>
+					</div>
+					<div class="v2-set-control">
+						<input class="v2-input" id="v2SetTranslationAppId" data-global-field="translationAppId" type="text" value="${esc(cfg.translationAppId || '')}" placeholder="百度翻译 AppID" aria-label="百度翻译 AppID">
+						<input class="v2-input" id="v2SetTranslationApiKey" data-global-field="translationApiKey" type="password" value="" placeholder="${cfg.translationApiKeyConfigured ? '已配置密钥（留空保持不变）' : '百度翻译密钥（SecretKey）'}" aria-label="百度翻译密钥">
+						<button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2BtnTestTranslation" type="button" ${STATE.translationTesting ? 'disabled' : ''}>${STATE.translationTesting ? '测试中…' : '测试连接'}</button>
+					</div>
+					${STATE.translationTestStatus ? `<p class="${STATE.translationTestOk === false ? 'v2-form-alert' : 'v2-field-hint'}" id="v2TranslationTestStatus" role="status">${esc(STATE.translationTestStatus)}</p>` : ''}
+				</div>
 			</div>`;
 	}
 
@@ -3295,9 +3431,14 @@
 		renderStage();
 		try {
 			const res = await window.SG.api.updateConfig(patch);
-			STATE.config = (res && res.config) ? res.config : Object.assign({}, STATE.config || {}, patch);
+			const nextCfg = (res && res.config) ? res.config : Object.assign({}, STATE.config || {}, patch);
+			if (patch.translationApiKey) {
+				nextCfg.translationApiKeyConfigured = true;
+				delete nextCfg.translationApiKey;
+			}
+			STATE.config = nextCfg;
 			STATE.settingsSaving = false;
-			STATE.settingsSaved = '已保存并生效：' + Object.keys(patch).join('、');
+			STATE.settingsSaved = '已保存并生效：' + Object.keys(patch).filter(k => k !== 'translationApiKey').concat(patch.translationApiKey ? ['translationApiKey(已加密存储)'] : []).join('、');
 			renderAccount();
 			renderStage();
 			toast('全局设置已保存');
@@ -3306,6 +3447,33 @@
 			STATE.settingsAlert = '保存失败：' + errText(err, '配置接口拒绝了本次写入');
 			renderStage();
 			toast('保存失败：' + errText(err));
+		}
+	}
+
+	async function testTranslationConnection() {
+		if (STATE.translationTesting) return;
+		const draft = readGlobalDraft();
+		STATE.translationTesting = true;
+		STATE.translationTestStatus = '正在测试翻译连接…';
+		STATE.translationTestOk = null;
+		renderStage();
+		try {
+			const res = await sgJson('/api/translate/test', {
+				method: 'POST',
+				body: JSON.stringify({
+					provider: draft.translationProvider || 'glossary',
+					appId: String(draft.translationAppId || '').trim(),
+					apiKey: String(draft.translationApiKey || '').trim(),
+				}),
+			});
+			STATE.translationTestOk = !!(res && res.ok);
+			STATE.translationTestStatus = (res && res.message) || (STATE.translationTestOk ? '连接成功' : '未配置在线密钥，仅词典模式可用');
+		} catch (err) {
+			STATE.translationTestOk = false;
+			STATE.translationTestStatus = '测试失败：' + errText(err, '无法连接翻译服务');
+		} finally {
+			STATE.translationTesting = false;
+			renderStage();
 		}
 	}
 
@@ -4464,6 +4632,10 @@
 				await saveGlobalSettings();
 				return;
 			}
+			if (e.target.closest('#v2BtnTestTranslation')) {
+				await testTranslationConnection();
+				return;
+			}
 			const sourceBtn = e.target.closest('[data-source-select]');
 			if (sourceBtn) {
 				await selectDownloadSource(sourceBtn.getAttribute('data-source-select'));
@@ -4479,6 +4651,26 @@
 			}
 
 			// ---- 发现资源 ----
+			const contentLang = e.target.closest('[data-content-lang]');
+			if (contentLang) {
+				STATE.content.langMode = core.normalizeContentLangMode(contentLang.getAttribute('data-content-lang'));
+				renderStage();
+				return;
+			}
+			const toggleOrig = e.target.closest('[data-content-toggle-orig]');
+			if (toggleOrig) {
+				const id = toggleOrig.getAttribute('data-content-toggle-orig');
+				STATE.content.expandedOrig[id] = !STATE.content.expandedOrig[id];
+				renderStage();
+				return;
+			}
+			const toggleDesc = e.target.closest('[data-content-toggle-desc]');
+			if (toggleDesc) {
+				const id = toggleDesc.getAttribute('data-content-toggle-desc');
+				STATE.content.expandedDesc[id] = !STATE.content.expandedDesc[id];
+				renderStage();
+				return;
+			}
 			if (e.target.closest('#v2ContentRefresh')) {
 				await loadContent();
 				return;

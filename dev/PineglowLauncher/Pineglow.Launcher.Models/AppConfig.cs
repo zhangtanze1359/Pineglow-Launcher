@@ -147,4 +147,13 @@ public sealed class AppConfig
 	/// </summary>
 	[JsonPropertyName("newsFakeIpCompat")]
 	public bool NewsFakeIpCompat { get; set; }
+
+	/// <summary>v1.6.2：模组搜索本地化开关（默认 true；未配置在线密钥时自动仅用离线词典）。</summary>
+	public bool TranslationEnabled { get; set; } = true;
+
+	/// <summary>v1.6.2：翻译服务商（"glossary"=仅离线词典，"baidu"=百度翻译 OPEN API）。</summary>
+	public string TranslationProvider { get; set; } = "glossary";
+
+	/// <summary>v1.6.2：百度翻译 OPEN API AppID（非敏感标识；SecretKey 单独存 SecretStore，不落 config.json）。</summary>
+	public string TranslationAppId { get; set; } = string.Empty;
 }

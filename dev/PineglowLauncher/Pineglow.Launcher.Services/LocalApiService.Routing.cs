@@ -249,6 +249,8 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("GET", 3, "内容安装任务", (ctx, _) => HandleListContentTasksAsync(ctx.Response), (1, "content"), (2, "tasks")));
 		r.Add(ApiRoute.Exact("GET", 3, "内容图标", (ctx, _) => HandleContentIconAsync(ctx.Request, ctx.Response), (1, "content"), (2, "icon")));
 		r.Add(ApiRoute.Exact("POST", 3, "安装内容", (ctx, _) => HandleContentInstallAsync(ctx.Request, ctx.Response), (1, "content"), (2, "install")));
+		r.Add(ApiRoute.Exact("POST", 2, "批量翻译模组文本", (ctx, _) => HandleTranslateAsync(ctx.Request, ctx.Response), (1, "translate")));
+		r.Add(ApiRoute.Exact("POST", 3, "测试翻译引擎连接", (ctx, _) => HandleTestTranslationAsync(ctx.Request, ctx.Response), (1, "translate"), (2, "test")));
 
 		/* ---------- 环境 / 统计 / 下载源 / 服务器 ---------- */
 

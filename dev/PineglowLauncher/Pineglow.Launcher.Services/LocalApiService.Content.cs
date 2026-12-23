@@ -533,4 +533,66 @@ public static partial class LocalApiService
 			ModrinthModpackService.DeleteDownload(zipPath);
 		}
 	}
+
+	private static async Task HandleTranslateAsync(HttpListenerRequest request, HttpListenerResponse response)
+	{
+		using JsonDocument body = await ReadBodyAsync(request);
+		JsonElement root = body.RootElement;
+		List<string> texts = new List<string>();
+		if (root.TryGetProperty("texts", out JsonElement arr) && arr.ValueKind == JsonValueKind.Array)
+		{
+			foreach (JsonElement el in arr.EnumerateArray())
+			{
+				texts.Add(el.ValueKind == JsonValueKind.String ? (el.GetString() ?? string.Empty) : el.ToString());
+			}
+		}
+		if (texts.Count > TranslationService.MaxBatchSize)
+		{
+			await WriteJsonAsync(response, 400, new
+			{
+				ok = false,
+				error = $"单次最多翻译 {TranslationService.MaxBatchSize} 条文本。",
+				maxBatchSize = TranslationService.MaxBatchSize
+			});
+			return;
+		}
+		string targetLang = JsonUtil.GetString(root, "targetLang") ?? "zh-CN";
+		AppConfig config = LoadConfig();
+		ITranslationProvider? provider = config.TranslationEnabled
+			? BaiduTranslationProvider.CreateFromConfig(config.TranslationProvider, config.TranslationAppId, null, Outbound.Api)
+			: null;
+		TranslationService.TranslationBatchResult result = await TranslationService.Default
+			.TranslateBatchAsync(texts, targetLang, provider, allowOnline: config.TranslationEnabled && provider != null);
+		await WriteJsonAsync(response, 200, result);
+	}
+
+	private static async Task HandleTestTranslationAsync(HttpListenerRequest request, HttpListenerResponse response)
+	{
+		using JsonDocument body = await ReadBodyAsync(request);
+		JsonElement root = body.RootElement;
+		AppConfig config = LoadConfig();
+		string providerName = (JsonUtil.GetString(root, "provider") ?? config.TranslationProvider ?? "glossary").Trim().ToLowerInvariant();
+		string appId = (JsonUtil.GetString(root, "appId") ?? config.TranslationAppId ?? string.Empty).Trim();
+		string secret = JsonUtil.GetString(root, "apiKey") ?? string.Empty;
+		if (providerName != "baidu")
+		{
+			await WriteJsonAsync(response, 200, new
+			{
+				ok = true,
+				mode = "glossary-only",
+				glossaryCount = TranslationService.Default.GlossaryEntryCount,
+				message = $"当前为仅离线词典模式（内置 {TranslationService.Default.GlossaryEntryCount} 条词条，无需联网）。"
+			});
+			return;
+		}
+		ITranslationProvider? provider = BaiduTranslationProvider.CreateFromConfig(providerName, appId, secret, Outbound.Api);
+		if (provider == null)
+		{
+			await WriteJsonAsync(response, 200, new { ok = false, mode = "glossary-only", message = "未配置百度翻译 AppID 或密钥，已自动降级为仅离线词典模式。" });
+			return;
+		}
+		using CancellationTokenSource cts = new CancellationTokenSource(TranslationService.DefaultOnlineTimeout);
+		(bool ok, string msg) = await provider.TestConnectionAsync(cts.Token);
+		await WriteJsonAsync(response, 200, new { ok, mode = provider.ProviderId, message = msg });
+	}
 }

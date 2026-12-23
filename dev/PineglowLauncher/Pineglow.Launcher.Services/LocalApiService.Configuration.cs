@@ -510,6 +510,19 @@ public static partial class LocalApiService
 		{
 			config.NewsFakeIpCompat = false;
 		}
+
+		// v1.6.2：模组本地化配置（密钥经 SecretStore 单独存储，不写入 config.json 且不进日志）
+		if (root.TryGetProperty("translationEnabled", out JsonElement transEn)
+			&& (transEn.ValueKind == JsonValueKind.True || transEn.ValueKind == JsonValueKind.False))
+			config.TranslationEnabled = transEn.GetBoolean();
+		string? transProvider = JsonUtil.GetString(root, "translationProvider");
+		if (transProvider != null)
+			config.TranslationProvider = transProvider.Trim().Equals("baidu", StringComparison.OrdinalIgnoreCase) ? "baidu" : "glossary";
+		string? transAppId = JsonUtil.GetString(root, "translationAppId");
+		if (transAppId != null) config.TranslationAppId = transAppId.Trim();
+		string? transKey = JsonUtil.GetString(root, "translationApiKey");
+		if (transKey != null && (!string.IsNullOrEmpty(transKey) || (root.TryGetProperty("clearTranslationApiKey", out JsonElement clr) && clr.ValueKind == JsonValueKind.True)))
+			SecretStore.Save(TranslationService.SecretKeyName, transKey.Trim());
 	}
 
 	/// <summary>

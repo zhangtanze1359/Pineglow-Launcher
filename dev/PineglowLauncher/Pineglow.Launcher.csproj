@@ -65,6 +65,8 @@
   <ItemGroup>
     <!-- R01：UI 静态资源嵌入程序集，单文件发行时由 UiBundle 按内容指纹解包后提供服务。 -->
     <EmbeddedResource Include="..\..\ui\**\*" Exclude="..\..\ui\tests\**\*" LogicalName="Pineglow.Launcher.Ui.%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- v1.6.2 模组本地化离线词典（随程序集打包，目录包与单文件 EXE 均可零网络读取）。 -->
+    <EmbeddedResource Include="Data\mod-glossary-zh.json" LogicalName="Pineglow.Launcher.Data.mod-glossary-zh.json" WithCulture="false" />
   </ItemGroup>
   <ItemGroup>
     <!-- 目录包 / 开发树：仍把 UI 复制到输出目录（单文件发行时由嵌入资源取代，避免发布目录里

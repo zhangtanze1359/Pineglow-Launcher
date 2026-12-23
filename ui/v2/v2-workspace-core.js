@@ -415,6 +415,83 @@
 		};
 	}
 
+	const CONTENT_LANG_MODES = Object.freeze(['zh', 'orig']);
+	const CONTENT_DESC_TRUNCATE_LEN = 88;
+
+	function normalizeContentLangMode(mode) {
+		return String(mode || '').toLowerCase() === 'orig' ? 'orig' : 'zh';
+	}
+
+	function truncateText(text, maxLen) {
+		const raw = String(text == null ? '' : text).trim();
+		const limit = Math.max(12, Number(maxLen) || CONTENT_DESC_TRUNCATE_LEN);
+		if (raw.length <= limit) return { text: raw, truncated: false };
+		return { text: raw.slice(0, limit).trimEnd() + '…', truncated: true };
+	}
+
+	function hasChineseChars(text) {
+		return /[\u4e00-\u9fff]/.test(String(text == null ? '' : text));
+	}
+
+	/**
+	 * 模组本地化视图模型（纯函数，不硬编码任何中文模组名）。
+	 * 数据来自后端 `POST /api/translate` 返回的 `{ text, translated, source, machineTranslated }` 映射。
+	 */
+	function resolveLocalizedContent(item, translations, langMode) {
+		const c = item || {};
+		const mode = normalizeContentLangMode(langMode);
+		const map = translations && typeof translations === 'object' ? translations : {};
+		const rawTitle = String(c.title || '未命名项目');
+		const rawDesc = String(c.desc || '');
+
+		if (mode === 'orig') {
+			return {
+				mode: 'orig',
+				displayTitle: rawTitle,
+				originalTitle: '',
+				displayDesc: rawDesc || '该项目没有返回简介。',
+				originalDesc: '',
+				titleSource: 'original',
+				descSource: 'original',
+				isMachine: false,
+				missingZh: false,
+			};
+		}
+
+		const tEntry = map[rawTitle] || null;
+		const dEntry = rawDesc ? (map[rawDesc] || null) : null;
+
+		const hasTitleZh = !!(tEntry && tEntry.translated && tEntry.source !== 'none');
+		const hasDescZh = !!(dEntry && dEntry.translated && dEntry.source !== 'none');
+
+		const displayTitle = hasTitleZh ? String(tEntry.translated) : rawTitle;
+		const originalTitle = (hasTitleZh && displayTitle !== rawTitle) ? rawTitle : '';
+
+		const displayDesc = hasDescZh ? String(dEntry.translated) : (rawDesc || '该项目没有返回简介。');
+		const originalDesc = (hasDescZh && displayDesc !== rawDesc) ? rawDesc : '';
+
+		const isMachineEntry = e => !!(e && (e.machineTranslated || e.source === 'baidu' || e.source === 'machine'));
+		const isMachine = isMachineEntry(tEntry) || isMachineEntry(dEntry);
+
+		const titleAlreadyZh = hasChineseChars(rawTitle);
+		const descAlreadyZh = hasChineseChars(rawDesc);
+		const titleMissed = !hasTitleZh && !titleAlreadyZh;
+		const descMissed = !rawDesc || (!hasDescZh && !descAlreadyZh);
+		const missingZh = titleMissed && descMissed && (!!tEntry || !!dEntry);
+
+		return {
+			mode: 'zh',
+			displayTitle,
+			originalTitle,
+			displayDesc,
+			originalDesc,
+			titleSource: (tEntry && tEntry.source) || (titleAlreadyZh ? 'original' : 'none'),
+			descSource: (dEntry && dEntry.source) || (descAlreadyZh ? 'original' : 'none'),
+			isMachine,
+			missingZh,
+		};
+	}
+
 	const VERSION_TYPES = Object.freeze(['release', 'snapshot', 'all']);
 
 	/** 版本列表筛选：正式/快照 + 隐藏已安装 + 关键词。 */
@@ -669,12 +746,21 @@
 			return patch;
 		}
 		if (group === 'network') {
-			return {
+			const provider = String(d.translationProvider == null ? (c.translationProvider || 'glossary') : d.translationProvider).trim().toLowerCase() === 'baidu'
+				? 'baidu'
+				: 'glossary';
+			const patch = {
 				proxyEnabled: d.proxyEnabled == null ? !!c.proxyEnabled : !!d.proxyEnabled,
 				proxyHost: String(d.proxyHost == null ? (c.proxyHost || '') : d.proxyHost).trim(),
 				proxyPort: Math.max(0, Math.min(65535, Math.round(Number(d.proxyPort == null ? c.proxyPort : d.proxyPort) || 0))),
 				newsFakeIpCompat: d.newsFakeIpCompat == null ? !!c.newsFakeIpCompat : !!d.newsFakeIpCompat,
+				translationEnabled: d.translationEnabled == null ? (c.translationEnabled !== false) : !!d.translationEnabled,
+				translationProvider: provider,
+				translationAppId: String(d.translationAppId == null ? (c.translationAppId || '') : d.translationAppId).trim(),
 			};
+			const apiKey = typeof d.translationApiKey === 'string' ? d.translationApiKey.trim() : '';
+			if (apiKey) patch.translationApiKey = apiKey;
+			return patch;
 		}
 		if (group === 'update') {
 			return { minimizeOnLaunch: d.minimizeOnLaunch == null ? !!c.minimizeOnLaunch : !!d.minimizeOnLaunch };
@@ -837,6 +923,11 @@
 		contentDetail,
 		contentDependencyLines,
 		contentInstallBody,
+		CONTENT_LANG_MODES,
+		CONTENT_DESC_TRUNCATE_LEN,
+		normalizeContentLangMode,
+		truncateText,
+		resolveLocalizedContent,
 		filterVersions,
 		versionTypeLabel,
 		downloadNeedsPolling,

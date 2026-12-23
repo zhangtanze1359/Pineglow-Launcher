@@ -192,4 +192,28 @@ public class OutboundEndpointPolicyTests
 			"现状是 **Modrinth 侧完全没有策略**（CurseForge 有），已登记为缺口 A18。\n" +
 			"确认后请更新本用例里的记录值。\n实际出口：" + string.Join(", ", sites));
 	}
+
+	/* ===================== 6. 翻译出口：必须过 TranslationEndpointPolicy ===================== */
+
+	[Fact]
+	public void TranslationEndpoints_AreGatedByTranslationEndpointPolicy()
+	{
+		string text = ReadService("MachineTranslationService.cs");
+		Assert.True(text.Contains("TranslationEndpointPolicy.Evaluate(", StringComparison.Ordinal),
+			"在线翻译发送请求前必须经 TranslationEndpointPolicy.Evaluate 校验白名单");
+		Assert.True(text.Contains("https://fanyi-api.baidu.com/api/trans/vip/translate", StringComparison.Ordinal),
+			"TranslationEndpointPolicy 应声明允许的百度翻译官方 HTTPS 端点");
+
+		Assert.Equal(Pineglow.Launcher.Services.TranslationEndpointPolicy.Decision.Allow,
+			Pineglow.Launcher.Services.TranslationEndpointPolicy.Evaluate("https://fanyi-api.baidu.com/api/trans/vip/translate").Decision);
+		Assert.Equal(Pineglow.Launcher.Services.TranslationEndpointPolicy.Decision.Reject,
+			Pineglow.Launcher.Services.TranslationEndpointPolicy.Evaluate("http://fanyi-api.baidu.com/api/trans/vip/translate").Decision);
+		Assert.Equal(Pineglow.Launcher.Services.TranslationEndpointPolicy.Decision.Reject,
+			Pineglow.Launcher.Services.TranslationEndpointPolicy.Evaluate("https://fanyi-api.baidu.com.evil.com/api/trans/vip/translate").Decision);
+		Assert.Equal(Pineglow.Launcher.Services.TranslationEndpointPolicy.Decision.Reject,
+			Pineglow.Launcher.Services.TranslationEndpointPolicy.Evaluate("https://127.0.0.1/api/trans/vip/translate").Decision);
+		Assert.Equal(Pineglow.Launcher.Services.TranslationEndpointPolicy.Decision.Reject,
+			Pineglow.Launcher.Services.TranslationEndpointPolicy.Evaluate("https://example.com/translate").Decision);
+		_out.WriteLine("[A8] 在线翻译端点（fanyi-api.baidu.com）已纳入 TranslationEndpointPolicy 白名单并拦截非法目标");
+	}
 }
