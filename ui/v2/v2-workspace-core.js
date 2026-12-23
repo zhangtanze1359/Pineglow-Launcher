@@ -836,6 +836,12 @@
 			if (apiKey) patch.translationApiKey = apiKey;
 			return patch;
 		}
+		if (group === 'appearance') {
+			// v1.6.5：草稿里没有主题态（空对象调用）时不写配置 —— 「只带本组真实拥有的字段」这条契约不变；
+			// 真正的保存路径由 saveGlobalSettings 先把 STATE.themeOverride 并入草稿再进来。
+			if (!d.appearance || typeof d.appearance !== 'object') return {};
+			return { appearance: appearancePatchFromOverride(d.appearance) };
+		}
 		if (group === 'update') {
 			return { minimizeOnLaunch: d.minimizeOnLaunch == null ? !!c.minimizeOnLaunch : !!d.minimizeOnLaunch };
 		}
@@ -848,6 +854,59 @@
 		const isSystem = String(o.mode || 'system') !== 'custom';
 		const variant = isSystem ? null : (o.variant === 'light' ? 'light' : 'dark');
 		return { system: isSystem, variant, accent: (o.accent && String(o.accent)) || null };
+	}
+
+	const APPEARANCE_MODES = ['system', 'light', 'dark'];
+
+	/** 强调色归一：非法值返回 null（读配置时按「无强调色」处理，绝不抛异常）。 */
+	function appearanceAccent(value) {
+		const raw = String(value == null ? '' : value).trim();
+		const hex = raw.charAt(0) === '#' ? raw.slice(1) : raw;
+		return /^[0-9a-fA-F]{6}$/.test(hex) ? '#' + hex.toUpperCase() : null;
+	}
+
+	/**
+	 * 配置里的 appearance → 主题覆盖态（v1.6.5 冷启动恢复的唯一入口）。
+	 *
+	 * 缺字段（旧 config.json）、appearance 为 null / 非对象、mode 非法、accent 非法 —— 一律回落
+	 * 「跟随系统 + 无强调色」且不抛错：配置脏只能让外观回默认，不许让首屏白屏。
+	 */
+	function appearanceOverrideFromConfig(config) {
+		const cfg = config && typeof config === 'object' ? config : {};
+		const appearance = cfg.appearance && typeof cfg.appearance === 'object' ? cfg.appearance : {};
+		const rawMode = String(appearance.mode == null ? '' : appearance.mode).trim().toLowerCase();
+		const mode = APPEARANCE_MODES.indexOf(rawMode) >= 0 ? rawMode : 'system';
+		if (mode === 'system') return { mode: 'system', variant: null, accent: null };
+		return { mode: 'custom', variant: mode, accent: appearanceAccent(appearance.accent) };
+	}
+
+	/** 主题覆盖态 → 写回配置的 appearance（跟随系统时不带 variant、也不带强调色）。 */
+	function appearancePatchFromOverride(override) {
+		const state = themeModeState(override);
+		if (state.system) return { mode: 'system', accent: null };
+		return { mode: state.variant, accent: appearanceAccent(state.accent) };
+	}
+
+	/** 当前覆盖态是否已经落盘（决定胶囊文案是「自定义预览」还是「外观：…（已保存）」）。 */
+	function appearanceMatchesConfig(override, config) {
+		const current = themeModeState(override);
+		const saved = themeModeState(appearanceOverrideFromConfig(config));
+		return saved.system === current.system
+			&& saved.variant === current.variant
+			&& appearanceAccent(saved.accent) === appearanceAccent(current.accent);
+	}
+
+	/**
+	 * 主题胶囊文案（v1.6.5）：跟随系统 = 「跟随系统」；锁定深浅但未落盘 = 「自定义预览 · 浅色」；
+	 * 已随配置落盘 = 「外观：浅色（已保存）」。三种状态必须彼此可区分，否则用户分不清「看到的是预览还是已保存」。
+	 */
+	function themePillLabel(override, config) {
+		const current = themeModeState(override);
+		if (current.system) return '跟随系统';
+		const variantLabel = current.variant === 'light' ? '浅色' : '深色';
+		return appearanceMatchesConfig(override, config)
+			? '外观：' + variantLabel + '（已保存）'
+			: '自定义预览 · ' + variantLabel;
 	}
 
 	/** 皮肤颜色板归一（接口/账户缺字段时给中性兜底色，不编造具体皮肤配色）。 */
@@ -1097,6 +1156,10 @@
 		settingsGroupLabel,
 		settingsPatchFor,
 		themeModeState,
+		appearanceOverrideFromConfig,
+		appearancePatchFromOverride,
+		appearanceMatchesConfig,
+		themePillLabel,
 		skinPaletteColors,
 		skinModelNormalize,
 		newsMetaText,

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Pineglow.Launcher.Models;
@@ -154,6 +155,231 @@ public sealed class AppConfig
 	/// <summary>v1.6.2：翻译服务商（"glossary"=仅离线词典，"baidu"=百度翻译 OPEN API）。</summary>
 	public string TranslationProvider { get; set; } = "glossary";
 
+
+	/// <summary>
+	/// v1.6.5：界面外观（深浅模式 + 强调色）。
+	/// <para>
+	/// 此前外观只存在于前端内存（<c>v2-shell.js</c> 的 <c>STATE.themeOverride</c>），
+	/// 关掉应用再打开就回「跟随系统」，用户在外观页设过的深浅与强调色全部丢失。
+	/// 现在随 <c>POST /api/config</c> 的既有补丁落盘，由 <c>/api/state</c> 回给前端做冷启动恢复。
+	/// </para>
+	/// <para>旧 config.json 没有该字段时反序列化保持默认值（system + null），无需迁移。</para>
+	/// </summary>
+	[JsonPropertyName("appearance")]
+	[JsonConverter(typeof(LenientAppearanceConverter))]
+	public AppearanceConfig Appearance { get; set; } = new AppearanceConfig();
+
 	/// <summary>v1.6.2：百度翻译 OPEN API AppID（非敏感标识；SecretKey 单独存 SecretStore，不落 config.json）。</summary>
 	public string TranslationAppId { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// appearance 的反序列化兜底：null / 非对象（"light"、42、[]）一律读成默认（system, null）；
+/// 对象里 mode / accent 是数字或布尔时也按文本收下，交给 <see cref="AppearanceConfig.Normalize"/> 回落。
+/// <para>
+/// 为什么值得一个转换器：config.json 是用户盘上的单点文件，一个形状不对的外观字段会让
+/// 整份配置反序列化失败、只能回退默认值 —— 用户其它设置跟着一起丢。
+/// 这里把损失收窄到「外观回落跟随系统」，与「缺字段默认 system，不得白屏」同一口径。
+/// </para>
+/// </summary>
+public sealed class LenientAppearanceConverter : JsonConverter<AppearanceConfig>
+{
+	/// <summary>JSON null 也走 <see cref="Read"/>（默认实现会把 null 直接写成 null 引用）。</summary>
+	public override bool HandleNull => true;
+
+	public override AppearanceConfig Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+	{
+		if (reader.TokenType != JsonTokenType.StartObject)
+		{
+			// 吃掉整段值（字符串/数字/数组/null），返回默认：外观只是回落，不是解析失败
+			using JsonDocument _ = JsonDocument.ParseValue(ref reader);
+			return new AppearanceConfig();
+		}
+
+		using JsonDocument document = JsonDocument.ParseValue(ref reader);
+		AppearanceConfig parsed = new AppearanceConfig();
+		foreach (JsonProperty property in document.RootElement.EnumerateObject())
+		{
+			if (string.Equals(property.Name, "mode", StringComparison.OrdinalIgnoreCase))
+			{
+				parsed.Mode = TokenText(property.Value) ?? string.Empty;
+			}
+			else if (string.Equals(property.Name, "accent", StringComparison.OrdinalIgnoreCase))
+			{
+				parsed.Accent = TokenText(property.Value);
+			}
+		}
+
+		return AppearanceConfig.Normalize(parsed);
+	}
+
+	public override void Write(Utf8JsonWriter writer, AppearanceConfig value, JsonSerializerOptions options)
+	{
+		AppearanceConfig normalized = AppearanceConfig.Normalize(value);
+		writer.WriteStartObject();
+		writer.WriteString("mode", normalized.Mode);
+		if (normalized.Accent == null)
+		{
+			writer.WriteNull("accent");
+		}
+		else
+		{
+			writer.WriteString("accent", normalized.Accent);
+		}
+		writer.WriteEndObject();
+	}
+
+	private static string? TokenText(JsonElement value)
+	{
+		switch (value.ValueKind)
+		{
+			case JsonValueKind.String:
+				return value.GetString();
+			case JsonValueKind.Number:
+			case JsonValueKind.True:
+			case JsonValueKind.False:
+				return value.GetRawText();
+			default:
+				return null;
+		}
+	}
+}
+
+/// <summary>
+/// v1.6.5：界面外观的持久化形状。
+/// <para>
+/// 形状：<c>mode</c> ∈ <c>system | light | dark</c>；<c>accent</c> ∈ <c>#RRGGBB</c> 或 null（null = 用系统强调色）。
+/// 「跟随系统」是默认值，也是读路径的回落值：<b>读</b>永远宽松（脏数据不抛异常、不白屏），
+/// <b>写</b>永远严格（前端发来非法值直接拒绝，不静默改写用户意图）。
+/// </para>
+/// </summary>
+public sealed class AppearanceConfig
+{
+	public const string ModeSystem = "system";
+
+	public const string ModeLight = "light";
+
+	public const string ModeDark = "dark";
+
+	/// <summary>system（默认，跟随 Windows） | light | dark。</summary>
+	[JsonPropertyName("mode")]
+	public string Mode { get; set; } = ModeSystem;
+
+	/// <summary>强调色 #RRGGBB（大写归一）；null = 使用系统强调色。</summary>
+	[JsonPropertyName("accent")]
+	public string? Accent { get; set; }
+
+	/// <summary>
+	/// 读路径归一：null / 非法 mode / 非法 accent 一律回落（system, null），绝不抛异常。
+	/// 冷启动时配置可能来自旧版本或半写入的文件，这里不允许让界面白屏。
+	/// </summary>
+	public static AppearanceConfig Normalize(AppearanceConfig? value)
+	{
+		return new AppearanceConfig
+		{
+			Mode = NormalizedMode(value == null ? null : value.Mode, throwOnInvalid: false) ?? ModeSystem,
+			Accent = LenientAccent(value == null ? null : value.Accent)
+		};
+	}
+
+	/// <summary>
+	/// <c>/api/state</c> 的对外形状：键名小写，与前端 <c>STATE.config.appearance</c> 逐字段对齐。
+	/// 返回匿名对象（不是 AppConfig 的整包），避免把这条配置顺手扩成「全量回显」。
+	/// </summary>
+	public static object ToApiState(AppearanceConfig? value)
+	{
+		AppearanceConfig normalized = Normalize(value);
+		return new { mode = normalized.Mode, accent = normalized.Accent };
+	}
+
+	/// <summary>
+	/// 写路径：把 <c>POST /api/config</c> 里的 appearance 子对象并进现有配置。
+	/// <para>
+	/// 子字段缺失 = 保持原值（与 PatchConfig 其余字段同一语义：只改请求里真的出现的键）；
+	/// 值非法 = <see cref="InvalidOperationException"/>（走既有 HTTP 400 映射），且因为抛出发生在
+	/// <c>SaveConfig</c> 之前，盘上的旧值保持不动。
+	/// </para>
+	/// </summary>
+	public static AppearanceConfig ApplyPatch(AppearanceConfig? current, JsonElement patch)
+	{
+		if (patch.ValueKind != JsonValueKind.Object)
+		{
+			throw new InvalidOperationException("appearance 必须是对象（含 mode 与 accent 的 JSON 对象）。");
+		}
+
+		AppearanceConfig normalized = Normalize(current);
+		string mode = normalized.Mode;
+		string? accent = normalized.Accent;
+
+		if (patch.TryGetProperty("mode", out JsonElement modeElement))
+		{
+			if (modeElement.ValueKind != JsonValueKind.String)
+			{
+				throw new InvalidOperationException("appearance.mode 必须是字符串（system / light / dark）。");
+			}
+			mode = NormalizedMode(modeElement.GetString(), throwOnInvalid: true)!;
+		}
+
+		if (patch.TryGetProperty("accent", out JsonElement accentElement))
+		{
+			if (accentElement.ValueKind == JsonValueKind.Null)
+			{
+				accent = null;
+			}
+			else if (accentElement.ValueKind == JsonValueKind.String)
+			{
+				accent = StrictAccent(accentElement.GetString());
+			}
+			else
+			{
+				throw new InvalidOperationException("appearance.accent 必须是 #RRGGBB 字符串，或 null 表示跟随系统强调色。");
+			}
+		}
+
+		return new AppearanceConfig { Mode = mode, Accent = accent };
+	}
+
+	private static string? NormalizedMode(string? raw, bool throwOnInvalid)
+	{
+		string text = (raw ?? string.Empty).Trim().ToLowerInvariant();
+		if (text.Length == 0)
+		{
+			if (throwOnInvalid) throw new InvalidOperationException("appearance.mode 不能为空（system / light / dark）。");
+			return null;
+		}
+		if (text == ModeSystem || text == ModeLight || text == ModeDark) return text;
+		if (throwOnInvalid) throw new InvalidOperationException($"appearance.mode 只能是 system、light 或 dark，收到：{raw}。");
+		return null;
+	}
+
+	private static string? LenientAccent(string? raw)
+	{
+		string? hex = HexDigits(raw);
+		return hex == null ? null : "#" + hex;
+	}
+
+	private static string? StrictAccent(string? raw)
+	{
+		string text = (raw ?? string.Empty).Trim();
+		if (text.Length == 0) return null;
+		string? hex = HexDigits(text);
+		if (hex == null) throw new InvalidOperationException($"appearance.accent 必须是 #RRGGBB 十六进制颜色，收到：{raw}。");
+		return "#" + hex;
+	}
+
+	/// <summary>拆出 6 位十六进制数字（大小写皆可、允许带 #）；不是合法 6 位则返回 null。</summary>
+	private static string? HexDigits(string? raw)
+	{
+		string text = (raw ?? string.Empty).Trim();
+		if (text.StartsWith("#", StringComparison.Ordinal)) text = text.Substring(1);
+		if (text.Length != 6) return null;
+		foreach (char ch in text)
+		{
+			bool isHex = (ch >= '0' && ch <= '9')
+				|| (ch >= 'a' && ch <= 'f')
+				|| (ch >= 'A' && ch <= 'F');
+			if (!isHex) return null;
+		}
+		return text.ToUpperInvariant();
+	}
 }

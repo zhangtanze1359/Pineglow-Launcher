@@ -523,6 +523,9 @@ public static partial class LocalApiService
 		string? transKey = JsonUtil.GetString(root, "translationApiKey");
 		if (transKey != null && (!string.IsNullOrEmpty(transKey) || (root.TryGetProperty("clearTranslationApiKey", out JsonElement clr) && clr.ValueKind == JsonValueKind.True)))
 			SecretStore.Save(TranslationService.SecretKeyName, transKey.Trim());
+
+		// v1.6.5：外观（深浅 + 强调色）随既有 updateConfig 补丁落盘，不新增端点。
+		PatchAppearance(config, root);
 	}
 
 	/// <summary>

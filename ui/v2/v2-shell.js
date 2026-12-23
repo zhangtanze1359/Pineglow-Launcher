@@ -243,9 +243,11 @@
 		translationTesting: false, translationTestStatus: '', translationTestOk: null,
 		skins: { accountId: null, skinId: null, model: 'classic', modelTouched: false, capeId: null, three: 'idle', error: null, note: '' },
 		skinViewer: null,
-		// 主题：默认严格跟随系统，并允许用户在外观页覆盖用于测试
+		// 主题：默认严格跟随系统；启动后由 STATE.config.appearance 恢复用户选择（v1.6.5），
+		// URL 上的 ?theme=/?accent=（测试用）优先于配置。
 		osSystemTheme: null,
 		themeOverride: { mode: 'system', variant: null, accent: null }, // mode: 'system' | 'custom'
+		themeFromUrl: false,           // ?theme=/?accent= 覆盖过：冷启动不再用配置回填
 		paletteOpen: false,
 		paletteQuery: '',
 		paletteIdx: 0,
@@ -323,9 +325,9 @@
 		const derived = window.PGSystemTheme.applyToDocument(document, input);
 		const pillText = $('#v2ThemePillText');
 		if (pillText && derived) {
-			const modeLabel = STATE.themeOverride.mode === 'system' ? '跟随系统' : '自定义预览';
-			const variantLabel = derived.variant === 'light' ? '浅色' : '深色';
-			pillText.textContent = `${modeLabel} · ${variantLabel}`;
+			// v1.6.5：已落盘的覆盖显示「外观：浅色（已保存）」，未落盘才是「自定义预览 · 浅色」，
+			// 跟随系统时不带深/浅后缀 —— 三种状态必须彼此可区分。
+			pillText.textContent = core.themePillLabel(STATE.themeOverride, STATE.config);
 		}
 		if (STATE.activeView === 'settings') {
 			renderStage();
@@ -351,6 +353,7 @@
 		STATE.osSystemTheme = window.PGSystemTheme.detectBrowserFallback();
 
 		if (urlTheme === 'dark' || urlTheme === 'light' || urlAccent) {
+			STATE.themeFromUrl = true;
 			STATE.themeOverride = {
 				mode: 'custom',
 				variant: (urlTheme === 'dark' || urlTheme === 'light') ? urlTheme : null,
@@ -383,6 +386,13 @@
 			const data = await window.SG.api.getState();
 			STATE.version = data.version || '';
 			STATE.config = data.config || {};
+			// v1.6.5：外观（深浅 + 强调色）从配置恢复，重启不再回「跟随系统」；
+			// 缺字段 = 旧配置 → 纯函数侧回落 system，不抛错。URL 测试覆盖优先。
+			// 这里立刻 applyThemeNow：即使 /api/state 没带 systemTheme，恢复值也必须马上生效。
+			if (!STATE.themeFromUrl) {
+				STATE.themeOverride = core.appearanceOverrideFromConfig(STATE.config);
+				applyThemeNow();
+			}
 			STATE.instances = Array.isArray(data.instances) ? data.instances : [];
 			STATE.accounts = Array.isArray(data.accounts) ? data.accounts : [];
 			STATE.java = Array.isArray(data.java) ? data.java : [];
@@ -3709,6 +3719,9 @@
 	async function saveGlobalSettings() {
 		const key = STATE.settingsGroup;
 		const draft = readGlobalDraft();
+		// 外观分组没有 DOM 字段承载主题覆盖（外观页直接改内存态），把内存态并入草稿，
+		// 由纯函数归一成 appearance 补丁；仍然复用既有 saveGlobalSettings/updateConfig 路径。
+		draft.appearance = STATE.themeOverride;
 		const patch = core.settingsPatchFor(key, draft, STATE.config || {});
 		if (!Object.keys(patch).length) {
 			toast('这一组没有可保存的字段');
@@ -3730,6 +3743,8 @@
 			STATE.settingsSaved = '已保存并生效：' + Object.keys(patch).filter(k => k !== 'translationApiKey').concat(patch.translationApiKey ? ['translationApiKey(已加密存储)'] : []).join('、');
 			renderAccount();
 			renderStage();
+			// 保存成功后胶囊从「自定义预览」变为「外观：…（已保存）」
+			applyThemeNow();
 			toast('全局设置已保存');
 		} catch (err) {
 			STATE.settingsSaving = false;

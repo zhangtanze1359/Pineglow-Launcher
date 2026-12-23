@@ -67,6 +67,7 @@ node ui/tests/skin3d-core.test.cjs
 node ui/tests/update-recovery.test.cjs
 node ui/tests/update-monitor.test.cjs
 node ui/tests/v153-open13-poll-recovery.test.cjs
+node ui/tests/v2-appearance.test.cjs
 node ui/tests/v2-system-theme.test.cjs
 node ui/tests/v2-workspace-tabs.test.cjs
 node ui/tests/v2-views-migration.test.cjs

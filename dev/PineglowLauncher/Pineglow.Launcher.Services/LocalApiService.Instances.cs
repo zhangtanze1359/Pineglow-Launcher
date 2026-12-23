@@ -56,6 +56,7 @@ public static partial class LocalApiService
 				// R2-02：新闻图片 fake-ip 兼容开关（默认 false，fail closed）
 				config.NewsFakeIpCompat,
 				config.TranslationEnabled,
+				appearance = AppearanceConfig.ToApiState(config.Appearance),
 				translationProvider = string.IsNullOrWhiteSpace(config.TranslationProvider) ? "glossary" : config.TranslationProvider,
 				config.TranslationAppId,
 				translationApiKeyConfigured = TranslationService.IsApiKeyConfigured(),
