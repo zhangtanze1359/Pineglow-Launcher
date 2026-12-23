@@ -69,7 +69,7 @@ dotnet build dev/PineglowLauncher/Pineglow.Launcher.csproj -c Release
 - 内置模组中文词典：`mods` 2477 条（分类 35、加载器 15、短语 41，合计 2568 条）；既有 194 条人工词典保留。
 - 来源：**MC百科（mcmod.cn）分类页** `https://www.mcmod.cn/class/category/1-1.html` 等 35 个分类，抓取日期 **2026-12-23**。
 - 许可：MC百科开放公共编辑内容使用 **CC BY-NC-SA 3.0**（`http://creativecommons.org/licenses/by-nc-sa/3.0/`）；词典新增部分按同一许可共享，设置页「关于」已署名来源/许可/日期。
-- 可回溯：`dev/PineglowLauncher/Data/mod-glossary-zh.provenance.json` 为每条新增映射记录模组页 URL、分类页 URL、原始锚文本与抓取时间；`docs/evidence/v1.6.3-i18n/provenance.md` 给出抽取规则、20 组抽样与 10 条出处。
+- 可回溯：`docs/evidence/v1.6.3-i18n/provenance.json` 为每条新增映射记录模组页 URL、分类页 URL、原始锚文本与抓取时间；`docs/evidence/v1.6.3-i18n/provenance.md` 给出抽取规则、20 组抽样与 10 条出处。provenance 属**证据文件**，只用于来源复核，**不随程序打包**。
 - 数据源边界：只抓取分类页 320 页，是 MC百科收录的子集；冷门/新模组或未被分类页覆盖的条目仍显示「暂无中文」，不会用机器翻译填充。
 - 许可风险：非商业使用符合 CC BY-NC-SA 3.0；若商业发行或需要闭源再分发，应替换该数据或另行取得授权，并保留署名与同许可证。
 
