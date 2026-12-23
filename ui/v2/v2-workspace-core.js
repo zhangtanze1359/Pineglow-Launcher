@@ -895,6 +895,80 @@
 		};
 	}
 
+	/* ---------------- t80：列表选中原地更新 + 必须重建时的滚动位置保存与恢复 ---------------- */
+
+	/** 重建舞台时需要保存/恢复滚动位置的稳定容器清单（禁止用 scrollIntoView 掩盖）。 */
+	const SCROLL_PRESERVE_SELECTORS = Object.freeze([
+		'#v2ContentList',
+		'#v2ContentDetail',
+		'.v2-content-detail-body',
+		'.v2-table-wrap',
+		'.v2-skin-controls',
+		'#v2SkinList',
+		'#v2SkinCapes',
+		'.v2-set-detail',
+		'.v2-log-box',
+		'.v2-tab-body',
+	]);
+
+	/** 原地同步列表行的选中类与 aria-selected，不重建 DOM、不动 scrollTop。 */
+	function syncRowSelection(rows, isSelected) {
+		const list = Array.isArray(rows) ? rows : Array.from(rows || []);
+		let matched = 0;
+		for (let i = 0; i < list.length; i++) {
+			const el = list[i];
+			if (!el) continue;
+			const on = !!isSelected(el, i);
+			if (on) matched++;
+			if (el.classList && typeof el.classList.toggle === 'function') {
+				el.classList.toggle('is-selected', on);
+			}
+			if (typeof el.setAttribute === 'function') {
+				el.setAttribute('aria-selected', on ? 'true' : 'false');
+			}
+		}
+		return matched;
+	}
+
+	/** 重建前快照容器内各滚动区域的 scrollTop/scrollLeft（按 selector + 同类序号定位）。 */
+	function captureScrollMap(root, selectors) {
+		const snap = { rootTop: 0, rootLeft: 0, entries: [] };
+		if (!root) return snap;
+		snap.rootTop = Number(root.scrollTop) || 0;
+		snap.rootLeft = Number(root.scrollLeft) || 0;
+		const list = Array.isArray(selectors) && selectors.length ? selectors : SCROLL_PRESERVE_SELECTORS;
+		if (typeof root.querySelectorAll !== 'function') return snap;
+		for (const sel of list) {
+			const nodes = Array.from(root.querySelectorAll(sel));
+			for (let idx = 0; idx < nodes.length; idx++) {
+				const top = Number(nodes[idx].scrollTop) || 0;
+				const left = Number(nodes[idx].scrollLeft) || 0;
+				if (top > 0 || left > 0) {
+					snap.entries.push({ sel, idx, top, left });
+				}
+			}
+		}
+		return snap;
+	}
+
+	/** 重建后原像素恢复各滚动区域的 scrollTop/scrollLeft（绝不调用 scrollIntoView）。 */
+	function restoreScrollMap(root, snap) {
+		if (!root || !snap) return 0;
+		let restored = 0;
+		if (snap.rootTop > 0) { root.scrollTop = snap.rootTop; restored++; }
+		if (snap.rootLeft > 0) { root.scrollLeft = snap.rootLeft; }
+		if (!Array.isArray(snap.entries) || typeof root.querySelectorAll !== 'function') return restored;
+		for (const entry of snap.entries) {
+			const nodes = root.querySelectorAll(entry.sel);
+			const node = nodes && nodes[entry.idx];
+			if (!node) continue;
+			node.scrollTop = entry.top;
+			if (entry.left > 0) node.scrollLeft = entry.left;
+			restored++;
+		}
+		return restored;
+	}
+
 	return {
 		DISABLED_SUFFIX,
 		DEFAULT_PORT,
@@ -976,5 +1050,9 @@
 		skinModelNormalize,
 		newsMetaText,
 		newsSummary,
+		SCROLL_PRESERVE_SELECTORS,
+		syncRowSelection,
+		captureScrollMap,
+		restoreScrollMap,
 	};
 });

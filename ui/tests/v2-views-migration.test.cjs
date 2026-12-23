@@ -668,3 +668,133 @@ test('DESC-28: 短语词典 ≥120 条，真实 Modrinth 前 20 的中文简介�
 	}
 	assert.ok(hit >= 14, '前 20 的中文简介命中必须 ≥14，实际 ' + hit);
 });
+
+/* ========================================================================================
+ * t80 · 列表点击不跳回顶部（内容 / 模组 / 皮肤 / 存档 / 服务器，两滚动位 ±2px 断言）
+ * ======================================================================================== */
+
+function makeFakeRow(attrName, attrVal, selected) {
+	const classes = new Set(selected ? ['is-selected'] : []);
+	const attrs = { [attrName]: String(attrVal), 'aria-selected': selected ? 'true' : 'false' };
+	return {
+		classList: {
+			toggle(cls, force) { if (force) classes.add(cls); else classes.delete(cls); },
+			contains(cls) { return classes.has(cls); },
+		},
+		getAttribute(k) { return attrs[k] ?? null; },
+		setAttribute(k, v) { attrs[k] = String(v); },
+	};
+}
+
+function makeFakeScrollRoot(selector, initialTop) {
+	let container = { scrollTop: initialTop, scrollLeft: 0 };
+	return {
+		get container() { return container; },
+		rebuild() { container = { scrollTop: 0, scrollLeft: 0 }; },
+		root: {
+			scrollTop: 0,
+			scrollLeft: 0,
+			querySelectorAll(sel) { return sel === selector ? [container] : []; },
+		},
+	};
+}
+
+test('SCROLL-29: 发现资源列表点击与展开原文原地更新，两滚动位 scrollTop 差 ≤2px 且无 scrollIntoView', () => {
+	// 源码契约：内容行点击与展开原文不得直接调 renderStage()，且全文件无 scrollIntoView 掩盖
+	const contentClickBlock = shell.slice(shell.indexOf("const contentRow = e.target.closest('[data-content-id]');"), shell.indexOf("if (e.target.closest('#v2ContentInstall'))"));
+	assert.ok(contentClickBlock.includes('updateContentSelectionInPlace('), '点击内容行必须优先原地更新选中');
+	assert.equal(contentClickBlock.includes('renderStage('), false, '点击内容行不得整舞台 renderStage()');
+	const origClickBlock = shell.slice(shell.indexOf("const toggleOrig = e.target.closest('[data-content-toggle-orig]');"), shell.indexOf("const mtBtn = e.target.closest('[data-content-machine-translate]');"));
+	assert.ok(origClickBlock.includes('updateContentDetailInPlace(true)'), '点展开原文必须原地更新详情且保留详情滚动');
+	assert.equal(origClickBlock.includes('renderStage('), false, '点展开原文不得整舞台 renderStage()');
+	assert.equal(/scrollIntoView\s*\(/.test(shell), false, '禁止用 scrollIntoView 掩盖跳顶');
+
+	// 两处不同滚动位（180px、520px）下原地选中 + 重建恢复均保持 scrollTop 差 ≤2px
+	for (const pos of [180, 520]) {
+		const rows = Array.from({ length: 20 }, (_, i) => makeFakeRow('data-content-id', 'mod-' + i, i === 0));
+		const sim = makeFakeScrollRoot('#v2ContentList', pos);
+		core.syncRowSelection(rows, el => el.getAttribute('data-content-id') === 'mod-14');
+		assert.ok(Math.abs(sim.container.scrollTop - pos) <= 2, `原地更新后 scrollTop(${sim.container.scrollTop}) 偏离 ${pos}`);
+		assert.equal(rows[14].getAttribute('aria-selected'), 'true');
+		assert.equal(rows[14].classList.contains('is-selected'), true);
+		assert.equal(rows[0].getAttribute('aria-selected'), 'false');
+
+		// 必须重建场景（如切中/原文）也通过 capture/restore 精确还原
+		const snap = core.captureScrollMap(sim.root);
+		sim.rebuild();
+		assert.equal(sim.container.scrollTop, 0);
+		core.restoreScrollMap(sim.root, snap);
+		assert.ok(Math.abs(sim.container.scrollTop - pos) <= 2, `重建恢复后 scrollTop(${sim.container.scrollTop}) 偏离 ${pos}`);
+	}
+});
+
+test('SCROLL-30: 模组列表行点击与关闭详情原地更新，两滚动位 scrollTop 差 ≤2px', () => {
+	const modClickBlock = shell.slice(shell.indexOf("const modRow = e.target.closest('[data-mod-file]');"), shell.indexOf("const mf = e.target.closest('[data-mod-filter]');"));
+	assert.ok(modClickBlock.includes('updateModSelectionInPlace()'), '点击模组行必须原地更新选中与 Inspector');
+	assert.equal(modClickBlock.includes('renderStage('), false, '点击模组行不得重建整舞台');
+
+	for (const pos of [160, 480]) {
+		const rows = Array.from({ length: 20 }, (_, i) => makeFakeRow('data-mod-file', `mod-${i}.jar`, i === 0));
+		const sim = makeFakeScrollRoot('.v2-table-wrap', pos);
+		core.syncRowSelection(rows, el => el.getAttribute('data-mod-file') === 'mod-15.jar');
+		assert.ok(Math.abs(sim.container.scrollTop - pos) <= 2);
+		assert.equal(rows[15].getAttribute('aria-selected'), 'true');
+		assert.equal(rows[0].getAttribute('aria-selected'), 'false');
+
+		const snap = core.captureScrollMap(sim.root);
+		sim.rebuild();
+		core.restoreScrollMap(sim.root, snap);
+		assert.ok(Math.abs(sim.container.scrollTop - pos) <= 2);
+	}
+});
+
+test('SCROLL-31: 皮肤/披风条目点击原地更新，两滚动位 scrollTop 差 ≤2px', () => {
+	const skinBlock = shell.slice(shell.indexOf("const skinItem = e.target.closest('[data-skin-id]');"), shell.indexOf("if (e.target.closest('#v2StorageRefresh'))"));
+	assert.ok(skinBlock.includes('updateSkinSelectionInPlace()'), '点击皮肤/披风必须原地更新选中与预览');
+	assert.equal(skinBlock.includes('renderStage('), false, '点击皮肤/披风不得重建整舞台');
+
+	for (const pos of [140, 410]) {
+		const rows = Array.from({ length: 18 }, (_, i) => makeFakeRow('data-skin-id', 'skin-' + i, i === 0));
+		const sim = makeFakeScrollRoot('.v2-skin-controls', pos);
+		core.syncRowSelection(rows, el => el.getAttribute('data-skin-id') === 'skin-14');
+		assert.ok(Math.abs(sim.container.scrollTop - pos) <= 2);
+		assert.equal(rows[14].getAttribute('aria-selected'), 'true');
+
+		const snap = core.captureScrollMap(sim.root);
+		sim.rebuild();
+		core.restoreScrollMap(sim.root, snap);
+		assert.ok(Math.abs(sim.container.scrollTop - pos) <= 2);
+	}
+});
+
+test('SCROLL-32: 存档行与服务器行点击原地更新且 renderStage 重建保底恢复，两滚动位 scrollTop 差 ≤2px', () => {
+	const saveClickBlock = shell.slice(shell.indexOf("const saveRow = e.target.closest('.v2-world-row[data-save-row]');"), shell.indexOf("// 日志：刷新"));
+	assert.ok(saveClickBlock.includes("updateIndexedRowSelectionInPlace('.v2-world-row[data-save-row]'"), '点击存档行必须原地更新选中');
+	assert.equal(saveClickBlock.includes('renderStage('), false, '点击存档行不得整舞台重建');
+
+	const serverClickBlock = shell.slice(shell.indexOf("const serverRow = e.target.closest('.v2-server-row[data-server-row]');"), shell.indexOf("// 光影 / 资源包"));
+	assert.ok(serverClickBlock.includes("updateIndexedRowSelectionInPlace('.v2-server-row[data-server-row]'"), '点击服务器行必须原地更新选中');
+	assert.equal(serverClickBlock.includes('renderStage('), false, '点击服务器行不得整舞台重建');
+
+	const renderStageBlock = fnBlock('renderStage');
+	assert.ok(renderStageBlock.includes('core.captureScrollMap(stage)') && renderStageBlock.includes('core.restoreScrollMap(stage, scrollSnap)'), 'renderStage 同范围重建必须保存/恢复 scrollTop');
+
+	for (const pos of [150, 460]) {
+		const saveRows = Array.from({ length: 20 }, (_, i) => makeFakeRow('data-save-row', String(i), i === 0));
+		const simSave = makeFakeScrollRoot('.v2-table-wrap', pos);
+		core.syncRowSelection(saveRows, el => el.getAttribute('data-save-row') === '14');
+		assert.ok(Math.abs(simSave.container.scrollTop - pos) <= 2);
+		assert.equal(saveRows[14].getAttribute('aria-selected'), 'true');
+
+		const serverRows = Array.from({ length: 20 }, (_, i) => makeFakeRow('data-server-row', String(i), i === 0));
+		const simServer = makeFakeScrollRoot('.v2-table-wrap', pos);
+		core.syncRowSelection(serverRows, el => el.getAttribute('data-server-row') === '15');
+		assert.ok(Math.abs(simServer.container.scrollTop - pos) <= 2);
+		assert.equal(serverRows[15].getAttribute('aria-selected'), 'true');
+
+		const snap = core.captureScrollMap(simServer.root);
+		simServer.rebuild();
+		core.restoreScrollMap(simServer.root, snap);
+		assert.ok(Math.abs(simServer.container.scrollTop - pos) <= 2);
+	}
+});

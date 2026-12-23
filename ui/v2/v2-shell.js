@@ -1208,17 +1208,29 @@
 		return el;
 	}
 
+	let lastRenderScope = { view: null, tab: null, instanceId: null };
+
 	function renderStage() {
 		const stage = showViewElement(STATE.activeView);
+		const sameScope = lastRenderScope.view === STATE.activeView
+			&& (STATE.activeView !== 'instance'
+				|| (lastRenderScope.tab === STATE.activeTab && lastRenderScope.instanceId === STATE.selectedInstanceId));
+		const scrollSnap = sameScope ? core.captureScrollMap(stage) : null;
+
 		if (STATE.activeView === 'instance') {
 			renderInstanceWorkspace(stage);
-			return;
-		}
-		if (STATE.activeView === 'settings') {
+		} else if (STATE.activeView === 'settings') {
 			renderSettingsView(stage);
-			return;
+		} else {
+			renderView(STATE.activeView, stage);
 		}
-		renderView(STATE.activeView, stage);
+
+		lastRenderScope = {
+			view: STATE.activeView,
+			tab: STATE.activeTab,
+			instanceId: STATE.selectedInstanceId,
+		};
+		if (scrollSnap) core.restoreScrollMap(stage, scrollSnap);
 	}
 
 	/** 六个 Phase 2 视图的分发：每个视图都有独立渲染函数与稳定选择器。 */
@@ -1496,7 +1508,7 @@
 				const joined = core.isJoinedServer(inst, server);
 				return renderListRow({
 					rowClass: 'v2-server-row',
-					attrs: `data-server-row="${idx}" data-server-id="${esc(server.id)}"`,
+					attrs: `data-server-row="${idx}" data-server-id="${esc(server.id)}" aria-selected="${idx === STATE.listIndex.servers ? 'true' : 'false'}"`,
 					selected: idx === STATE.listIndex.servers,
 					name: esc(server.name || '未命名服务器'),
 					sub: esc(core.serverAddressText(server)),
@@ -1794,6 +1806,69 @@
 			</div>`;
 	}
 
+	function renderModInspectorInner(selected) {
+		return STATE.inspectorOpen && selected ? `
+					<div class="v2-insp-head">
+						<h2 class="v2-insp-title">${esc(selected.displayName)}</h2>
+						<button class="v2-icon-btn" id="v2InspClose" type="button" aria-label="关闭详情面板">
+							${ico('x', true)}
+						</button>
+					</div>
+					<div class="v2-insp-body">
+						<p class="v2-insp-desc">${esc(selected.summary)}</p>
+
+						<dl class="v2-kv-list">
+							<div class="v2-kv-row"><dt>状态</dt><dd>${selected.enabled ? '已启用' : '已禁用'}</dd></div>
+							<div class="v2-kv-row"><dt>当前版本</dt><dd class="v2-mono">${esc(selected.version)}</dd></div>
+							${selected.hasUpdate && selected.latestVersion ? `<div class="v2-kv-row"><dt>可用更新</dt><dd class="v2-mono" style="color:var(--v2-accent-text)">${esc(selected.latestVersion)}</dd></div>` : ''}
+							<div class="v2-kv-row"><dt>来源</dt><dd>${esc(selected.onlineSource)}</dd></div>
+							<div class="v2-kv-row"><dt>文件体积</dt><dd class="v2-mono">${esc(selected.sizeText)}</dd></div>
+							<div class="v2-kv-row"><dt>文件名</dt><dd class="v2-mono" title="${esc(selected.fileName)}">${esc(selected.fileName)}</dd></div>
+						</dl>
+
+						<div>
+							<h3 class="v2-insp-sec-title">依赖关系</h3>
+							<div class="v2-dep-list">
+								${selected.dependencies && selected.dependencies.length
+									? selected.dependencies.map(d => `<span class="v2-chip v2-mono">${esc(d.modId)} ${esc(d.versionRange || '')}</span>`).join('')
+									: '<span class="v2-chip">无额外依赖</span>'}
+							</div>
+						</div>
+					</div>
+					<div class="v2-insp-foot">
+						<button class="v2-btn v2-btn-danger-ghost v2-btn-sm" id="v2InspDelete" type="button">
+							${ico('trash-2', true)}${STATE.modDeleteArm === selected.fileName ? '确认删除' : '删除'}
+						</button>
+						<button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2InspCopyFile" type="button">${ico('file-text', true)}复制文件名</button>
+					</div>` : '';
+	}
+
+	/** 原地更新模组选中态与右侧 Inspector，不重建模组列表 DOM，保持 scrollTop 不变。 */
+	function updateModSelectionInPlace() {
+		const rows = $$('.v2-mod-row[data-mod-file]');
+		const inspector = $('#v2Inspector');
+		if (!rows.length || !inspector) {
+			renderStage();
+			return;
+		}
+		core.syncRowSelection(rows, el => el.getAttribute('data-mod-file') === STATE.selectedModFile);
+		const selected = STATE.mods.find(m => m.fileName === STATE.selectedModFile) || null;
+		const open = !!(STATE.inspectorOpen && selected);
+		inspector.hidden = !open;
+		inspector.innerHTML = open ? renderModInspectorInner(selected) : '';
+	}
+
+	/** 原地更新按序号选中的行（存档/服务器等），只改 .is-selected 与 aria-selected。 */
+	function updateIndexedRowSelectionInPlace(selector, attrName, index) {
+		const rows = $$(selector);
+		if (!rows.length) {
+			renderStage();
+			return;
+		}
+		const target = String(index);
+		core.syncRowSelection(rows, el => el.getAttribute(attrName) === target);
+	}
+
 	function renderModsTab(container) {
 		const list = filteredMods();
 		const selected = STATE.mods.find(m => m.fileName === STATE.selectedModFile) || null;
@@ -1918,41 +1993,7 @@
 			</div>
 
 			<aside class="v2-inspector" id="v2Inspector" aria-label="模组详情" ${(!STATE.inspectorOpen || !selected) ? 'hidden' : ''}>
-				${STATE.inspectorOpen && selected ? `
-					<div class="v2-insp-head">
-						<h2 class="v2-insp-title">${esc(selected.displayName)}</h2>
-						<button class="v2-icon-btn" id="v2InspClose" type="button" aria-label="关闭详情面板">
-							${ico('x', true)}
-						</button>
-					</div>
-					<div class="v2-insp-body">
-						<p class="v2-insp-desc">${esc(selected.summary)}</p>
-
-						<dl class="v2-kv-list">
-							<div class="v2-kv-row"><dt>状态</dt><dd>${selected.enabled ? '已启用' : '已禁用'}</dd></div>
-							<div class="v2-kv-row"><dt>当前版本</dt><dd class="v2-mono">${esc(selected.version)}</dd></div>
-							${selected.hasUpdate && selected.latestVersion ? `<div class="v2-kv-row"><dt>可用更新</dt><dd class="v2-mono" style="color:var(--v2-accent-text)">${esc(selected.latestVersion)}</dd></div>` : ''}
-							<div class="v2-kv-row"><dt>来源</dt><dd>${esc(selected.onlineSource)}</dd></div>
-							<div class="v2-kv-row"><dt>文件体积</dt><dd class="v2-mono">${esc(selected.sizeText)}</dd></div>
-							<div class="v2-kv-row"><dt>文件名</dt><dd class="v2-mono" title="${esc(selected.fileName)}">${esc(selected.fileName)}</dd></div>
-						</dl>
-
-						<div>
-							<h3 class="v2-insp-sec-title">依赖关系</h3>
-							<div class="v2-dep-list">
-								${selected.dependencies && selected.dependencies.length
-									? selected.dependencies.map(d => `<span class="v2-chip v2-mono">${esc(d.modId)} ${esc(d.versionRange || '')}</span>`).join('')
-									: '<span class="v2-chip">无额外依赖</span>'}
-							</div>
-						</div>
-					</div>
-					<div class="v2-insp-foot">
-						<button class="v2-btn v2-btn-danger-ghost v2-btn-sm" id="v2InspDelete" type="button">
-							${ico('trash-2', true)}${STATE.modDeleteArm === selected.fileName ? '确认删除' : '删除'}
-						</button>
-						<button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2InspCopyFile" type="button">${ico('file-text', true)}复制文件名</button>
-					</div>
-				` : ''}
+				${renderModInspectorInner(selected)}
 			</aside>
 		`;
 	}
@@ -1969,7 +2010,7 @@
 			const folderName = String(w.folderName || w.name || '');
 			return renderListRow({
 				rowClass: 'v2-world-row',
-				attrs: `data-save-row="${idx}"`,
+				attrs: `data-save-row="${idx}" aria-selected="${idx === STATE.listIndex.saves ? 'true' : 'false'}"`,
 				selected: idx === STATE.listIndex.saves,
 				name: esc(w.name || folderName),
 				cells: [
@@ -2236,6 +2277,54 @@
 					</div>
 				</div>
 			</aside>`;
+	}
+
+	/** 原地更新右侧资源详情（不重建左侧 #v2ContentList，确保列表 scrollTop 严格不变）。 */
+	function updateContentDetailInPlace(preserveDetailScroll) {
+		const oldDetail = $('#v2ContentDetail');
+		if (!oldDetail) {
+			renderStage();
+			return;
+		}
+		const c = STATE.content;
+		const f = STATE.contentFilters;
+		const list = core.filterContentItems(c.items, Object.assign({}, f, { q: '' }));
+		const selected = list.find(it => it.id === c.selectedId) || list[0] || null;
+		const inst = currentInstance();
+		const bodyBefore = preserveDetailScroll ? oldDetail.querySelector('.v2-content-detail-body') : null;
+		const detailScrollTop = bodyBefore ? bodyBefore.scrollTop : 0;
+		const outerScrollTop = preserveDetailScroll ? oldDetail.scrollTop : 0;
+
+		const html = selected
+			? renderContentDetail(selected, inst)
+			: `<div class="v2-content-detail" id="v2ContentDetail">
+				${stateBlock({ compact: true, count: 0, emptyIcon: 'compass', emptyTitle: '选一个项目查看详情', emptyDesc: '左侧点任意一行，这里会显示简介、可用版本、下载量与依赖口径。' })}
+			</div>`;
+		const host = document.createElement('div');
+		host.innerHTML = html.trim();
+		const nextDetail = host.firstElementChild;
+		if (!nextDetail) {
+			renderStage();
+			return;
+		}
+		oldDetail.replaceWith(nextDetail);
+		if (preserveDetailScroll) {
+			if (outerScrollTop > 0) nextDetail.scrollTop = outerScrollTop;
+			const bodyAfter = nextDetail.querySelector('.v2-content-detail-body');
+			if (bodyAfter && detailScrollTop > 0) bodyAfter.scrollTop = detailScrollTop;
+		}
+	}
+
+	/** 原地更新发现资源选中行（只改 .is-selected / aria-selected + 局部替换右详情）。 */
+	function updateContentSelectionInPlace(contentId) {
+		const rows = $$('#v2ContentList [data-content-id]');
+		const detail = $('#v2ContentDetail');
+		if (!rows.length || !detail) {
+			renderStage();
+			return;
+		}
+		core.syncRowSelection(rows, el => el.getAttribute('data-content-id') === contentId);
+		updateContentDetailInPlace(false);
 	}
 
 	function renderContentView(stage) {
@@ -2896,6 +2985,30 @@
 			</section>`;
 
 		// 先画 2D（任何情况下都不白屏），再挂已经就绪的 3D。
+		paintSkin2d();
+		mountSkin3dIfReady();
+	}
+
+	/** 原地更新皮肤/披风/模型选中态与画布预览，不重建 .v2-skin-controls 与列表 DOM。 */
+	function updateSkinSelectionInPlace() {
+		const view = $('#v2SkinsView');
+		if (!view) {
+			renderStage();
+			return;
+		}
+		const s = STATE.skins;
+		core.syncRowSelection($$('#v2SkinList [data-skin-id]'), el => el.getAttribute('data-skin-id') === s.skinId);
+		core.syncRowSelection($$('#v2SkinCapes [data-cape-id], #v2SkinCapes [data-cape-none]'), el => {
+			if (el.hasAttribute('data-cape-none')) return !s.capeId;
+			return el.getAttribute('data-cape-id') === s.capeId;
+		});
+		$$('[data-skin-model]').forEach(btn => {
+			btn.setAttribute('aria-pressed', btn.getAttribute('data-skin-model') === s.model ? 'true' : 'false');
+		});
+		const noteEl = $('#v2SkinNote');
+		if (noteEl) {
+			noteEl.textContent = s.note || '披风只有拿到真实纹理才会挂到模型上；纹理取不到时明确提示，不用纯色块冒充。';
+		}
 		paintSkin2d();
 		mountSkin3dIfReady();
 	}
@@ -4465,7 +4578,16 @@
 		const total = activeRowCount();
 		if (!total) return false;
 		const current = Number(STATE.listIndex[STATE.activeTab]) || 0;
-		STATE.listIndex[STATE.activeTab] = Math.max(0, Math.min(total - 1, current + delta));
+		const next = Math.max(0, Math.min(total - 1, current + delta));
+		STATE.listIndex[STATE.activeTab] = next;
+		if (STATE.activeTab === 'servers') {
+			updateIndexedRowSelectionInPlace('.v2-server-row[data-server-row]', 'data-server-row', next);
+			return true;
+		}
+		if (STATE.activeTab === 'saves') {
+			updateIndexedRowSelectionInPlace('.v2-world-row[data-save-row]', 'data-save-row', next);
+			return true;
+		}
 		renderStage();
 		return true;
 	}
@@ -4838,7 +4960,7 @@
 			if (toggleOrig) {
 				const id = toggleOrig.getAttribute('data-content-toggle-orig');
 				STATE.content.expandedOrig[id] = !STATE.content.expandedOrig[id];
-				renderStage();
+				updateContentDetailInPlace(true);
 				return;
 			}
 			const mtBtn = e.target.closest('[data-content-machine-translate]');
@@ -4850,7 +4972,7 @@
 			if (toggleDesc) {
 				const id = toggleDesc.getAttribute('data-content-toggle-desc');
 				STATE.content.expandedDesc[id] = !STATE.content.expandedDesc[id];
-				renderStage();
+				updateContentDetailInPlace(true);
 				return;
 			}
 			if (e.target.closest('#v2ContentRefresh')) {
@@ -4867,10 +4989,11 @@
 			}
 			const contentRow = e.target.closest('[data-content-id]');
 			if (contentRow) {
-				STATE.content.selectedId = contentRow.getAttribute('data-content-id');
-				const rows = $$('[data-content-id]');
+				const id = contentRow.getAttribute('data-content-id');
+				STATE.content.selectedId = id;
+				const rows = $$('#v2ContentList [data-content-id]');
 				STATE.listIndex.content = Math.max(0, rows.indexOf(contentRow));
-				renderStage();
+				updateContentSelectionInPlace(id);
 				return;
 			}
 			if (e.target.closest('#v2ContentInstall')) {
@@ -4937,14 +5060,14 @@
 				STATE.skins.modelTouched = false;
 				const skin = currentSkin();
 				if (skin) STATE.skins.model = core.skinModelNormalize(skin.model || STATE.skins.model);
-				renderStage();
+				updateSkinSelectionInPlace();
 				return;
 			}
 			const skinModel = e.target.closest('[data-skin-model]');
 			if (skinModel) {
 				STATE.skins.modelTouched = true;
 				STATE.skins.model = core.skinModelNormalize(skinModel.getAttribute('data-skin-model'));
-				renderStage();
+				updateSkinSelectionInPlace();
 				return;
 			}
 			const capeItem = e.target.closest('[data-cape-id]');
@@ -4954,13 +5077,13 @@
 				STATE.skins.note = (cape && cape.url)
 					? '披风纹理需由本机账户代理取图；取不到时会明确提示。'
 					: '该披风没有可用纹理地址，预览保持无披风（不伪造形状）。';
-				renderStage();
+				updateSkinSelectionInPlace();
 				return;
 			}
 			if (e.target.closest('[data-cape-none]')) {
 				STATE.skins.capeId = null;
 				STATE.skins.note = '';
-				renderStage();
+				updateSkinSelectionInPlace();
 				return;
 			}
 
@@ -5021,13 +5144,13 @@
 				return;
 			}
 
-			// 点击模组行选中并展开 Inspector
+			// 点击模组行选中并展开 Inspector（原地更新选中与详情，不重建模组列表）
 			const modRow = e.target.closest('[data-mod-file]');
 			if (modRow) {
 				STATE.selectedModFile = modRow.getAttribute('data-mod-file');
 				STATE.modDeleteArm = null;
 				STATE.inspectorOpen = true;
-				renderStage();
+				updateModSelectionInPlace();
 				return;
 			}
 
@@ -5042,7 +5165,7 @@
 			// Inspector 按钮
 			if (e.target.closest('#v2InspClose')) {
 				STATE.inspectorOpen = false;
-				renderStage();
+				updateModSelectionInPlace();
 				return;
 			}
 			if (e.target.closest('#v2InspCopyFile')) {
@@ -5056,7 +5179,7 @@
 				if (!mod) return;
 				if (STATE.modDeleteArm !== mod.fileName) {
 					STATE.modDeleteArm = mod.fileName;
-					renderStage();
+					updateModSelectionInPlace();
 					toast(`再次点击「确认删除」才会删除 ${mod.displayName}`);
 					return;
 				}
@@ -5096,6 +5219,15 @@
 			if (e.target.closest('#v2BtnRefreshServers')) {
 				await loadInstanceServers();
 				renderStage();
+				return;
+			}
+			const serverRow = e.target.closest('.v2-server-row[data-server-row]');
+			if (serverRow) {
+				const idx = Number(serverRow.getAttribute('data-server-row'));
+				if (Number.isFinite(idx) && idx >= 0) {
+					STATE.listIndex.servers = idx;
+					updateIndexedRowSelectionInPlace('.v2-server-row[data-server-row]', 'data-server-row', idx);
+				}
 				return;
 			}
 
@@ -5183,6 +5315,15 @@
 			if (e.target.closest('#v2BtnRefreshSaves')) {
 				await loadInstanceSaves(currentInstance());
 				renderStage();
+				return;
+			}
+			const saveRow = e.target.closest('.v2-world-row[data-save-row]');
+			if (saveRow) {
+				const idx = Number(saveRow.getAttribute('data-save-row'));
+				if (Number.isFinite(idx) && idx >= 0) {
+					STATE.listIndex.saves = idx;
+					updateIndexedRowSelectionInPlace('.v2-world-row[data-save-row]', 'data-save-row', idx);
+				}
 				return;
 			}
 
