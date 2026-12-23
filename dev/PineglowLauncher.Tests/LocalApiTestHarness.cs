@@ -129,9 +129,16 @@ internal sealed class LocalApiTestHarness : IAsyncDisposable
 	private readonly StorageRoots _roots;
 
 	private readonly RealConfigGuard _pre;
+	/// <summary>t97：进入夹具前的 GitHub 回退探测缝，释放时还原（夹具期间用受控桩，不打真实外网）。</summary>
+	private readonly Func<HttpClient, CancellationToken, Task<UpdateService.GitHubReleaseInfo?>>? _previousGitHubProbe;
 	private bool _disposed;
 
-	private LocalApiTestHarness(int port, IDisposable hostScope, StorageRoots roots, RealConfigGuard pre)
+	private LocalApiTestHarness(
+		int port,
+		IDisposable hostScope,
+		StorageRoots roots,
+		RealConfigGuard pre,
+		Func<HttpClient, CancellationToken, Task<UpdateService.GitHubReleaseInfo?>>? previousGitHubProbe)
 	{
 		Port = port;
 		_hostScope = hostScope;
@@ -140,6 +147,7 @@ internal sealed class LocalApiTestHarness : IAsyncDisposable
 		BisectStoreRoot = roots.Bisect;
 		DiagnosticStoreRoot = roots.Diagnostics;
 		_pre = pre;
+		_previousGitHubProbe = previousGitHubProbe;
 		Client = new HttpClient
 		{
 			BaseAddress = new Uri($"http://127.0.0.1:{port}/"),
@@ -178,6 +186,13 @@ internal sealed class LocalApiTestHarness : IAsyncDisposable
 		Func<HostDependencies, HostDependencies>? mutateHostDependencies)
 	{
 		RealConfigGuard pre = RealConfigGuard.Capture();
+
+		// t97：/api/update/check 现在会探测 GitHub Releases 作回退。路由级用例必须离线可复现，
+		// 所以夹具期间把探测缝换成「没有可用发布」的受控实现，释放时还原。
+		// 这里**不改任何断言**：只保证这些用例不会因为访问 api.github.com 而变慢或结果漂移。
+		Func<HttpClient, CancellationToken, Task<UpdateService.GitHubReleaseInfo?>>? previousGitHubProbe =
+			UpdateService.GitHubReleaseFetcherForTest;
+		UpdateService.GitHubReleaseFetcherForTest = (_, _) => Task.FromResult<UpdateService.GitHubReleaseInfo?>(null);
 
 		// 候选 ③ 第 2 步：四个重定向现在是一次替换。
 		// 拆成四个独立 override 的旧写法允许"只换了一个或两个"，漏掉的根会写真实 %APPDATA%
@@ -221,7 +236,7 @@ internal sealed class LocalApiTestHarness : IAsyncDisposable
 			throw;
 		}
 
-		return new LocalApiTestHarness(port, scope, roots, pre);
+		return new LocalApiTestHarness(port, scope, roots, pre, previousGitHubProbe);
 	}
 
 	/// <summary>发一次真实 HTTP 请求，返回 (状态码, 响应体)。</summary>
@@ -254,6 +269,7 @@ internal sealed class LocalApiTestHarness : IAsyncDisposable
 		try { if (Directory.Exists(_roots.Diagnostics)) Directory.Delete(_roots.Diagnostics, true); } catch { }
 		try { if (!string.IsNullOrWhiteSpace(_roots.Themes) && Directory.Exists(_roots.Themes)) Directory.Delete(_roots.Themes, true); } catch { }
 		try { if (!string.IsNullOrWhiteSpace(_roots.NewsCache) && Directory.Exists(_roots.NewsCache)) Directory.Delete(_roots.NewsCache, true); } catch { }
+		try { UpdateService.GitHubReleaseFetcherForTest = _previousGitHubProbe; } catch { }
 
 		RealConfigGuard post = RealConfigGuard.Capture();
 		if (!_pre.Equals(post))

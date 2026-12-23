@@ -414,6 +414,369 @@ public static class UpdateService
 		}
 	}
 
+	/* ================= v1.6.5 t97：GitHub Releases 回退 ================= */
+
+	/// <summary>
+	/// GitHub Releases「最新发布」的固定 API 地址（v1.6.5 t97）。
+	/// <para>
+	/// 为什么需要：v1.6.3 客户端实测默认主源（Gitee raw 里的 update.json）停在 <c>1.5.3</c>，
+	/// 对象存储上 v1.6.1–v1.6.4 全 404，本地仓库根 update.json 甚至写着 <c>1.0.6</c> ——
+	/// 「远端清单版本 ≤ 本地版本」于是永远判定「当前已是最新版本」。
+	/// 发布事实以 GitHub Release 为准，所以在主源给不出更高版本时用它兜底。
+	/// </para>
+	/// </summary>
+	public const string GitHubLatestReleaseApiUrl = "https://api.github.com/repos/zhangtanze1359/Pineglow-Launcher/releases/latest";
+
+	/// <summary>
+	/// GitHub 回退探测的超时上限：规格要求 ≤10s，这里取 8s ——
+	/// 足够覆盖国内访问 api.github.com 的常规延迟，又不会把「检查更新」拖成十几秒。
+	/// </summary>
+	public static readonly TimeSpan DefaultGitHubFallbackTimeout = TimeSpan.FromSeconds(8);
+
+	/// <summary>一次 GitHub「最新发布」解析结果。<see cref="DownloadUrl"/> 在没有 .exe 资产时等于发布页。</summary>
+	public sealed record GitHubReleaseInfo(
+		string Version,
+		string TagName,
+		string HtmlUrl,
+		string DownloadUrl,
+		string Notes);
+
+	/// <summary>
+	/// 测试缝：null → 生产直连 <see cref="FetchLatestGitHubReleaseAsync"/>。
+	/// 测试给它受控结果，就能在**不打真实外网**的前提下断言回退决策。
+	/// </summary>
+	internal static Func<HttpClient, CancellationToken, Task<GitHubReleaseInfo?>>? GitHubReleaseFetcherForTest { get; set; }
+
+	/// <summary>
+	/// 把 GitHub 的 tag（<c>v1.6.5</c>）规整成清单版本号（<c>1.6.5</c>）。
+	/// 只有「去掉一个前导 v/V 后每段都是整数」才返回，其余（<c>nightly-2026</c> 之类）返回 null —— 不猜。
+	/// </summary>
+	internal static string? NormalizeReleaseTag(string? tag)
+	{
+		if (string.IsNullOrWhiteSpace(tag))
+		{
+			return null;
+		}
+
+		string value = tag.Trim();
+		if (value.Length > 1 && (value[0] == 'v' || value[0] == 'V'))
+		{
+			value = value.Substring(1);
+		}
+
+		string[] parts = value.Split('.');
+		if (parts.Length == 0)
+		{
+			return null;
+		}
+
+		foreach (string part in parts)
+		{
+			if (!int.TryParse(part, out _))
+			{
+				return null;
+			}
+		}
+
+		return value;
+	}
+
+	/// <summary>版本号取整数段；任一段不是整数 → null（调用方据此放弃比较，而不是按 0 猜）。</summary>
+	internal static int[]? ParseVersionParts(string? version)
+	{
+		if (string.IsNullOrWhiteSpace(version))
+		{
+			return null;
+		}
+
+		string[] raw = version.Trim().Split('.');
+		if (raw.Length == 0)
+		{
+			return null;
+		}
+
+		int[] parts = new int[raw.Length];
+		for (int i = 0; i < raw.Length; i++)
+		{
+			if (!int.TryParse(raw[i], out int parsed))
+			{
+				return null;
+			}
+
+			parts[i] = parsed;
+		}
+
+		return parts;
+	}
+
+	/// <summary>
+	/// 主源是否「落后 GitHub 两个版本以上」。
+	/// <para>
+	/// 判据（可复核、不和「差几个 patch」混淆）：跨大版本 → 成立；同一大版本内 minor 差 ≥2 → 成立；
+	/// 同一 minor 内只差 patch → 不成立（那是正常的发版节奏，不是「源坏了」）。
+	/// 任一版本号解析不出整数段 → 不成立（不猜）。
+	/// </para>
+	/// </summary>
+	internal static bool IsManifestLaggingByTwoOrMore(string? staleVersion, string? referenceVersion)
+	{
+		int[]? stale = ParseVersionParts(staleVersion);
+		int[]? reference = ParseVersionParts(referenceVersion);
+		if (stale == null || reference == null)
+		{
+			return false;
+		}
+
+		if (reference[0] > stale[0])
+		{
+			return true;
+		}
+
+		if (reference[0] < stale[0])
+		{
+			return false;
+		}
+
+		int referenceMinor = reference.Length > 1 ? reference[1] : 0;
+		int staleMinor = stale.Length > 1 ? stale[1] : 0;
+		return referenceMinor - staleMinor >= 2;
+	}
+
+	/// <summary>从 <c>/releases/latest</c> 的 JSON 里取发布页与 .exe 资产直链；没有 .exe 资产时用发布页。</summary>
+	internal static string PickWindowsAsset(JsonElement root)
+	{
+		if (!root.TryGetProperty("assets", out JsonElement assets) || assets.ValueKind != JsonValueKind.Array)
+		{
+			return string.Empty;
+		}
+
+		string firstExe = string.Empty;
+		foreach (JsonElement asset in assets.EnumerateArray())
+		{
+			if (asset.ValueKind != JsonValueKind.Object)
+			{
+				continue;
+			}
+
+			string name = asset.TryGetProperty("name", out JsonElement n) && n.ValueKind == JsonValueKind.String
+				? n.GetString() ?? string.Empty
+				: string.Empty;
+			string url = asset.TryGetProperty("browser_download_url", out JsonElement u) && u.ValueKind == JsonValueKind.String
+				? u.GetString() ?? string.Empty
+				: string.Empty;
+			if (url.Length == 0 || !name.Contains(".exe", StringComparison.OrdinalIgnoreCase))
+			{
+				continue;
+			}
+
+			if (firstExe.Length == 0)
+			{
+				firstExe = url;
+			}
+
+			if (name.Contains("win-x64", StringComparison.OrdinalIgnoreCase))
+			{
+				return url;
+			}
+		}
+
+		return firstExe;
+	}
+
+	/// <summary>解析 <c>/releases/latest</c> 响应体；字段缺失 / JSON 损坏 → null（静默降级）。</summary>
+	internal static GitHubReleaseInfo? ParseLatestRelease(string json)
+	{
+		try
+		{
+			using JsonDocument doc = JsonDocument.Parse(json);
+			JsonElement root = doc.RootElement;
+			if (root.ValueKind != JsonValueKind.Object)
+			{
+				return null;
+			}
+
+			string? tag = root.TryGetProperty("tag_name", out JsonElement t) && t.ValueKind == JsonValueKind.String
+				? t.GetString()
+				: null;
+			string? version = NormalizeReleaseTag(tag);
+			if (version == null)
+			{
+				return null;
+			}
+
+			string htmlUrl = root.TryGetProperty("html_url", out JsonElement h) && h.ValueKind == JsonValueKind.String
+				? h.GetString() ?? string.Empty
+				: string.Empty;
+			string asset = PickWindowsAsset(root);
+			if (asset.Length == 0)
+			{
+				// 规格：没有名字含 .exe 的资产就给发布页 URL（用户至少能自己点进去）。
+				asset = htmlUrl;
+			}
+
+			string notes = root.TryGetProperty("body", out JsonElement b) && b.ValueKind == JsonValueKind.String
+				? b.GetString() ?? string.Empty
+				: string.Empty;
+			return new GitHubReleaseInfo(version, tag!.Trim(), htmlUrl, asset, notes);
+		}
+		catch (JsonException)
+		{
+			return null;
+		}
+	}
+
+	/// <summary>
+	/// 取 GitHub「最新发布」。**任何失败都静默降级为 null**（不抛）：回退源只是兜底，
+	/// 它挂了不能让整个「检查更新」失败。
+	/// </summary>
+	public static async Task<GitHubReleaseInfo?> FetchLatestGitHubReleaseAsync(
+		HttpClient http,
+		CancellationToken ct,
+		TimeSpan? timeout = null)
+	{
+		using CancellationTokenSource probeCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+		probeCts.CancelAfter(timeout ?? DefaultGitHubFallbackTimeout);
+		try
+		{
+			using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, GitHubLatestReleaseApiUrl);
+			// GitHub API 强制要求 User-Agent；缺了会被 403，回退就永远不生效。
+			request.Headers.UserAgent.ParseAdd("PineglowLauncher/" + LauncherService.LauncherVersion);
+			request.Headers.Accept.ParseAdd("application/vnd.github+json");
+			using HttpResponseMessage response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, probeCts.Token).ConfigureAwait(false);
+			if (!response.IsSuccessStatusCode)
+			{
+				LauncherLog.Info("[update] GitHub 回退不可用（HTTP " + (int)response.StatusCode + "），按主源结果继续");
+				return null;
+			}
+
+			string json = await response.Content.ReadAsStringAsync(probeCts.Token).ConfigureAwait(false);
+			GitHubReleaseInfo? info = ParseLatestRelease(json);
+			if (info == null)
+			{
+				LauncherLog.Info("[update] GitHub 回退响应无法解析，按主源结果继续");
+			}
+
+			return info;
+		}
+		catch (OperationCanceledException) when (ct.IsCancellationRequested)
+		{
+			throw;
+		}
+		catch (Exception ex)
+		{
+			LauncherLog.Info("[update] GitHub 回退不可用（静默降级）: " + ex.GetType().Name);
+			return null;
+		}
+	}
+
+	/// <summary>
+	/// 一次「检查更新」的最终判定（主源 + GitHub 回退 + 源健康度）。
+	/// <para>
+	/// 字段含义：<see cref="LatestVersion"/>/<see cref="DownloadUrl"/> 是**对外展示的可用版本**；
+	/// <see cref="FallbackVersion"/>/<see cref="FallbackUrl"/> 只在 GitHub 版本被采纳时非空；
+	/// <see cref="SourceUnreliable"/> 由主源失败、或主源落后 GitHub 两个版本以上触发。
+	/// </para>
+	/// </summary>
+	public sealed record UpdateChannelAssessment(
+		bool UpdateAvailable,
+		string LatestVersion,
+		string DownloadUrl,
+		string ReleasePageUrl,
+		string Notes,
+		string FallbackVersion,
+		string FallbackUrl,
+		string FallbackReleasePageUrl,
+		bool SourceUnreliable,
+		string SourceUnreliableReason,
+		IReadOnlyList<ManifestAttempt> Attempts);
+
+	/// <summary>
+	/// 合并主源清单结果与 GitHub 最新发布，得出「有没有更新、用哪个版本、源可不可靠」。
+	/// <para>
+	/// 决策顺序：GitHub 版本高于本地版本、且不低于主源版本 → 采用 GitHub（这是 v1.6.3 场景的解药）；
+	/// 否则保留主源判定。主源版本更高时不回退（旧契约：主源优先）。
+	/// GitHub 探测本身失败 → 完全按主源结果，不抛异常。
+	/// </para>
+	/// </summary>
+	public static async Task<UpdateChannelAssessment> AssessChannelAsync(
+		HttpClient http,
+		ManifestFetchResult fetch,
+		IReadOnlyList<string> chain,
+		string currentVersion,
+		CancellationToken ct,
+		TimeSpan? gitHubTimeout = null)
+	{
+		ct.ThrowIfCancellationRequested();
+		string primaryUrl = chain != null && chain.Count > 0 ? chain[0] : string.Empty;
+		ManifestAttempt? primary = fetch.Attempts.FirstOrDefault(a =>
+			string.Equals(a.Url, primaryUrl, StringComparison.OrdinalIgnoreCase));
+		bool primaryFailed = primary != null && !primary.Ok;
+
+		GitHubReleaseInfo? release = null;
+		try
+		{
+			release = GitHubReleaseFetcherForTest != null
+				? await GitHubReleaseFetcherForTest(http, ct).ConfigureAwait(false)
+				: await FetchLatestGitHubReleaseAsync(http, ct, gitHubTimeout).ConfigureAwait(false);
+		}
+		catch (OperationCanceledException) when (ct.IsCancellationRequested)
+		{
+			throw;
+		}
+		catch (Exception ex)
+		{
+			LauncherLog.Info("[update] GitHub 回退异常，按主源结果继续: " + ex.GetType().Name);
+		}
+
+		string manifestVersion = fetch.Ok && fetch.Manifest != null ? fetch.Manifest.Version : string.Empty;
+		bool mainAvailable = manifestVersion.Length > 0 && IsNewerVersion(manifestVersion, currentVersion);
+		bool gitHubNewerThanLocal = release != null && IsNewerVersion(release.Version, currentVersion);
+		// 主源版本更高时不回退：只有 GitHub 既不输给本地、也不输给主源时才采纳。
+		bool useGitHub = gitHubNewerThanLocal
+			&& (manifestVersion.Length == 0 || !mainAvailable || IsNewerVersion(release!.Version, manifestVersion));
+
+		bool lagging = release != null && manifestVersion.Length > 0
+			&& IsManifestLaggingByTwoOrMore(manifestVersion, release.Version);
+
+		string unreliableReason = string.Empty;
+		if (primaryFailed)
+		{
+			unreliableReason = "主源不可用：" + primary!.Reason;
+		}
+
+		if (lagging)
+		{
+			string lag = "主源版本 " + manifestVersion + " 落后 GitHub " + release!.Version + " 两个版本以上";
+			unreliableReason = unreliableReason.Length == 0 ? lag : unreliableReason + "；" + lag;
+		}
+
+		bool unreliable = primaryFailed || lagging;
+		string latestVersion = useGitHub ? release!.Version : manifestVersion;
+		bool available = useGitHub || mainAvailable;
+		string downloadUrl = useGitHub ? release!.DownloadUrl : (fetch.Manifest?.Url ?? string.Empty);
+		string releasePageUrl = useGitHub ? release!.HtmlUrl : (fetch.Manifest?.ReleaseNotesUrl ?? string.Empty);
+		// GitHub 回退时它的 release body 通常比清单 notes 新；主源口径保持原样（不破坏既有响应语义）。
+		string notes = useGitHub && !string.IsNullOrWhiteSpace(release!.Notes)
+			? release!.Notes
+			: (fetch.Manifest?.Notes ?? string.Empty);
+
+		LauncherLog.Info("[update] 渠道评估：current=" + currentVersion + " manifest=" + manifestVersion
+			+ " github=" + (release?.Version ?? "(不可用)") + " fallbackUsed=" + useGitHub
+			+ " sourceUnreliable=" + unreliable);
+
+		return new UpdateChannelAssessment(
+			available,
+			latestVersion,
+			downloadUrl,
+			releasePageUrl,
+			notes,
+			useGitHub ? release!.Version : string.Empty,
+			useGitHub ? release!.DownloadUrl : string.Empty,
+			useGitHub ? release!.HtmlUrl : string.Empty,
+			unreliable,
+			unreliableReason,
+			fetch.Attempts);
+	}
+
 	private static async Task<ManifestFetchResult> FetchSingleManifestAsync(
 		HttpClient http,
 		IReadOnlyList<string> chain,
