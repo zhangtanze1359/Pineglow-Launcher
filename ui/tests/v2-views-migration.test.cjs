@@ -846,3 +846,31 @@ test('ADDINST-36: 空态文案改为指向「+」，不再写「未提供新建�
 	assert.ok(shell.includes('点右上角「+」新建一个 Minecraft 实例'), '空态要指向「+」');
 	assert.ok(fnBlock('renderStorageGroup') || true, 'noop');
 });
+test('CONTEXT-37: 非输入且无选区右键 preventDefault 且不弹菜单', () => {
+	const start = shell.indexOf('function openContextMenu(event)');
+	assert.ok(start > 0, '缺少 openContextMenu');
+	const end = shell.indexOf('\n\t/* ================= 事件绑定', start);
+	const block = shell.slice(start, end);
+	assert.match(block, /event\.preventDefault\(\);/, '右键必须阻止默认浏览器菜单');
+	assert.match(block, /if \(!editable && !selected\) \{[\s\S]*?closeMenu\(\);[\s\S]*?return;/, '无输入无选区必须直接关闭菜单');
+	assert.match(shell, /document\.addEventListener\('contextmenu', openContextMenu\)/, '必须注册 contextmenu');
+});
+
+test('CONTEXT-38: 输入框右键提供剪切/复制/粘贴/全选，普通选区提供复制/粘贴(禁用)/全选', () => {
+	const start = shell.indexOf('function openContextMenu(event)');
+	const end = shell.indexOf('\n\t/* ================= 事件绑定', start);
+	const block = shell.slice(start, end);
+	for (const label of ['剪切', '复制', '粘贴', '全选']) assert.match(block, new RegExp(`label: '${label}'`), `输入框菜单缺 ${label}`);
+	assert.match(block, /label: '剪切', disabled: !selected/, '无选区时剪切应禁用');
+	assert.match(block, /label: '复制', disabled: !selected/, '无选区时复制应禁用');
+	assert.match(block, /label: '粘贴', disabled: true, tag: '请输入框内使用'/, '普通选区粘贴应禁用并说明');
+	assert.match(block, /openMenu\(null, items, \{ x: event\.clientX, y: event\.clientY \}\)/, '菜单应以鼠标点定位');
+});
+
+test('CONTEXT-39: 右键菜单鼠标点定位越界翻转，且没有全局禁用输入框粘贴', () => {
+	const menuBlock = shell.slice(shell.indexOf('function openMenu(anchor, items, point)'), shell.indexOf('\n\t/* ================= 新建 / 导入实例'));
+	assert.match(menuBlock, /if \(point\)/, 'openMenu 必须支持鼠标点定位');
+	assert.match(menuBlock, /point\.y - menu\.offsetHeight - 6/, '底部越界应向上翻转');
+	assert.match(menuBlock, /Math\.min\(window\.innerWidth - mw - 10/, '右侧越界应限制在视口内');
+	assert.match(shell, /async function pasteIntoEditable/, '粘贴必须保留真实实现');
+});

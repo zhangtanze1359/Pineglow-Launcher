@@ -45,6 +45,184 @@ public static class WebViewUserData
 	}
 }
 
+/// <summary>
+/// WebView2 宿主设置抽象（t90 去网页感）：便于在不启动真实 WebView2 时验证硬化项均被设为 false。
+/// </summary>
+public interface IWebView2SettingsTarget
+{
+	bool AreDefaultContextMenusEnabled { get; set; }
+	bool AreBrowserAcceleratorKeysEnabled { get; set; }
+	bool AreDevToolsEnabled { get; set; }
+	bool IsStatusBarEnabled { get; set; }
+	bool IsZoomControlEnabled { get; set; }
+}
+
+/// <summary>
+/// WebView2 去网页感硬化：关闭默认网页右键菜单、浏览器加速键（F5/F12/Ctrl+S/Ctrl+P 等）、
+/// DevTools 快捷键面板、状态栏与缩放控制；单项失败不阻断其它项与启动。
+/// </summary>
+public static class WebView2ShellHardening
+{
+	public static void Apply(IWebView2SettingsTarget settings, Action<string>? log = null)
+	{
+		if (settings == null) throw new ArgumentNullException(nameof(settings));
+		SetSafe(() => settings.AreDefaultContextMenusEnabled = false, nameof(IWebView2SettingsTarget.AreDefaultContextMenusEnabled), log);
+		SetSafe(() => settings.AreBrowserAcceleratorKeysEnabled = false, nameof(IWebView2SettingsTarget.AreBrowserAcceleratorKeysEnabled), log);
+		SetSafe(() => settings.AreDevToolsEnabled = false, nameof(IWebView2SettingsTarget.AreDevToolsEnabled), log);
+		SetSafe(() => settings.IsStatusBarEnabled = false, nameof(IWebView2SettingsTarget.IsStatusBarEnabled), log);
+		SetSafe(() => settings.IsZoomControlEnabled = false, nameof(IWebView2SettingsTarget.IsZoomControlEnabled), log);
+	}
+
+	private static void SetSafe(Action apply, string name, Action<string>? log)
+	{
+		try
+		{
+			apply();
+		}
+		catch (Exception ex)
+		{
+			log?.Invoke($"[webview-hardening] 设置 {name} 失败（不阻断启动）：{ex.GetType().Name}: {ex.Message}");
+		}
+	}
+}
+
+/// <summary>
+/// 基于 Avalonia <see cref="IWindowsWebView2PlatformHandle.CoreWebView2"/> 原生 COM 指针的设置适配器。
+/// Avalonia 12.0.1 内置的 WebView2 封装仅暴露到 ICoreWebView2Settings2 且为 internal，
+/// 这里直接按 WebView2.h 稳定 COM vtable 索引操作 ICoreWebView2Settings 与 ICoreWebView2Settings3。
+/// </summary>
+internal sealed unsafe class CoreWebView2ComSettingsTarget : IWebView2SettingsTarget, IDisposable
+{
+	// ICoreWebView2Settings3 IID: {FDB5AB74-AF33-4854-84F0-0A631DEB5EBA}
+	private static readonly Guid IidICoreWebView2Settings3 = new("FDB5AB74-AF33-4854-84F0-0A631DEB5EBA");
+
+	// ICoreWebView2 vtable slot 3: HRESULT get_Settings(ICoreWebView2Settings** settings)
+	private const int SlotCoreWebView2GetSettings = 3;
+	// ICoreWebView2Settings vtable slots (IUnknown=0..2)
+	private const int SlotGetIsStatusBarEnabled = 9;
+	private const int SlotPutIsStatusBarEnabled = 10;
+	private const int SlotGetAreDevToolsEnabled = 11;
+	private const int SlotPutAreDevToolsEnabled = 12;
+	private const int SlotGetAreDefaultContextMenusEnabled = 13;
+	private const int SlotPutAreDefaultContextMenusEnabled = 14;
+	private const int SlotGetIsZoomControlEnabled = 17;
+	private const int SlotPutIsZoomControlEnabled = 18;
+	// ICoreWebView2Settings3 (extends ICoreWebView2Settings2 slots 21/22 UserAgent)
+	private const int SlotGetAreBrowserAcceleratorKeysEnabled = 23;
+	private const int SlotPutAreBrowserAcceleratorKeysEnabled = 24;
+
+	private IntPtr _settings;
+	private IntPtr _settings3;
+
+	private CoreWebView2ComSettingsTarget(IntPtr settings, IntPtr settings3)
+	{
+		_settings = settings;
+		_settings3 = settings3;
+	}
+
+	public static CoreWebView2ComSettingsTarget? TryAttach(IntPtr coreWebView2Ptr, Action<string>? log = null)
+	{
+		if (!OperatingSystem.IsWindows() || coreWebView2Ptr == IntPtr.Zero)
+			return null;
+
+		try
+		{
+			IntPtr* vtbl = *(IntPtr**)coreWebView2Ptr;
+			var getSettings = (delegate* unmanaged[Stdcall]<IntPtr, IntPtr*, int>)vtbl[SlotCoreWebView2GetSettings];
+			IntPtr settingsPtr = IntPtr.Zero;
+			int hr = getSettings(coreWebView2Ptr, &settingsPtr);
+			if (hr < 0 || settingsPtr == IntPtr.Zero)
+			{
+				log?.Invoke($"[webview-hardening] get_Settings 失败：hr=0x{hr:X8}");
+				return null;
+			}
+
+			Guid iid3 = IidICoreWebView2Settings3;
+			int hr3 = Marshal.QueryInterface(settingsPtr, in iid3, out IntPtr settings3Ptr);
+			if (hr3 < 0)
+			{
+				settings3Ptr = IntPtr.Zero;
+				log?.Invoke($"[webview-hardening] QueryInterface(ICoreWebView2Settings3) 失败（旧 Runtime）：hr=0x{hr3:X8}");
+			}
+
+			return new CoreWebView2ComSettingsTarget(settingsPtr, settings3Ptr);
+		}
+		catch (Exception ex)
+		{
+			log?.Invoke($"[webview-hardening] 获取 CoreWebView2Settings 异常：{ex.GetType().Name}: {ex.Message}");
+			return null;
+		}
+	}
+
+	public bool AreDefaultContextMenusEnabled
+	{
+		get => GetBool(_settings, SlotGetAreDefaultContextMenusEnabled);
+		set => PutBool(_settings, SlotPutAreDefaultContextMenusEnabled, value);
+	}
+
+	public bool AreBrowserAcceleratorKeysEnabled
+	{
+		get => _settings3 != IntPtr.Zero && GetBool(_settings3, SlotGetAreBrowserAcceleratorKeysEnabled);
+		set
+		{
+			if (_settings3 != IntPtr.Zero)
+				PutBool(_settings3, SlotPutAreBrowserAcceleratorKeysEnabled, value);
+		}
+	}
+
+	public bool AreDevToolsEnabled
+	{
+		get => GetBool(_settings, SlotGetAreDevToolsEnabled);
+		set => PutBool(_settings, SlotPutAreDevToolsEnabled, value);
+	}
+
+	public bool IsStatusBarEnabled
+	{
+		get => GetBool(_settings, SlotGetIsStatusBarEnabled);
+		set => PutBool(_settings, SlotPutIsStatusBarEnabled, value);
+	}
+
+	public bool IsZoomControlEnabled
+	{
+		get => GetBool(_settings, SlotGetIsZoomControlEnabled);
+		set => PutBool(_settings, SlotPutIsZoomControlEnabled, value);
+	}
+
+	private static bool GetBool(IntPtr obj, int slot)
+	{
+		if (obj == IntPtr.Zero) return false;
+		IntPtr* vtbl = *(IntPtr**)obj;
+		var getter = (delegate* unmanaged[Stdcall]<IntPtr, int*, int>)vtbl[slot];
+		int val = 0;
+		int hr = getter(obj, &val);
+		if (hr < 0) Marshal.ThrowExceptionForHR(hr);
+		return val != 0;
+	}
+
+	private static void PutBool(IntPtr obj, int slot, bool value)
+	{
+		if (obj == IntPtr.Zero) return;
+		IntPtr* vtbl = *(IntPtr**)obj;
+		var setter = (delegate* unmanaged[Stdcall]<IntPtr, int, int>)vtbl[slot];
+		int hr = setter(obj, value ? 1 : 0);
+		if (hr < 0) Marshal.ThrowExceptionForHR(hr);
+	}
+
+	public void Dispose()
+	{
+		if (_settings3 != IntPtr.Zero)
+		{
+			Marshal.Release(_settings3);
+			_settings3 = IntPtr.Zero;
+		}
+		if (_settings != IntPtr.Zero)
+		{
+			Marshal.Release(_settings);
+			_settings = IntPtr.Zero;
+		}
+	}
+}
+
 public sealed partial class WebShellWindow : Window, ILauncherWindowTarget
 {
 	/// <summary>标题里附带的启动提示（最小化后用户仍能在任务栏看到，属于「不静默」的兜底）。</summary>
@@ -141,9 +319,11 @@ public sealed partial class WebShellWindow : Window, ILauncherWindowTarget
 	{
 		InitializeComponent();
 		ApplyWindowSurfaceForTheme(SystemThemeService.GetCurrent());
+		Web.AdapterCreated += OnWebViewAdapterCreated;
 		Opened += OnWindowOpenedAsync;
 		Closed += (_, _) =>
 		{
+			Web.AdapterCreated -= OnWebViewAdapterCreated;
 			UnsubscribeSystemTheme();
 			RestoreWindowProc();
 		};
@@ -285,6 +465,8 @@ public sealed partial class WebShellWindow : Window, ILauncherWindowTarget
 
 	private void OnEnvironmentRequested(object? sender, WebViewEnvironmentRequestedEventArgs e)
 	{
+		// t90：关闭 WebView 默认 DevTools 面板（不影响 --remote-debugging-port CDP 验证通道）。
+		e.EnableDevTools = false;
 		if (e is WindowsWebView2EnvironmentRequestedEventArgs webView2)
 		{
 			// Issue #7：用户数据固定到 LOCALAPPDATA，避免 exe 旁生成 *.WebView2，
@@ -293,6 +475,33 @@ public sealed partial class WebShellWindow : Window, ILauncherWindowTarget
 			string? debugPort = Environment.GetEnvironmentVariable("PINEGLOW_WEBVIEW_DEBUG");
 			if (!string.IsNullOrEmpty(debugPort))
 				webView2.AdditionalBrowserArguments = "--remote-debugging-port=" + debugPort;
+		}
+	}
+
+	private void OnWebViewAdapterCreated(object? sender, EventArgs e)
+	{
+		try
+		{
+			if (Web.TryGetPlatformHandle() is not IWindowsWebView2PlatformHandle wv2Handle || wv2Handle.CoreWebView2 == IntPtr.Zero)
+				return;
+
+			using CoreWebView2ComSettingsTarget? target = CoreWebView2ComSettingsTarget.TryAttach(wv2Handle.CoreWebView2, LauncherLog.Warn);
+			if (target == null)
+				return;
+
+			WebView2ShellHardening.Apply(target, LauncherLog.Warn);
+			LauncherLog.Info(
+				"[webview-hardening] 已应用原生硬化：" +
+				$"AreDefaultContextMenusEnabled={target.AreDefaultContextMenusEnabled}, " +
+				$"AreBrowserAcceleratorKeysEnabled={target.AreBrowserAcceleratorKeysEnabled}, " +
+				$"AreDevToolsEnabled={target.AreDevToolsEnabled}, " +
+				$"IsStatusBarEnabled={target.IsStatusBarEnabled}, " +
+				$"IsZoomControlEnabled={target.IsZoomControlEnabled}");
+		}
+		catch (Exception ex)
+		{
+			// 硬化失败不得阻断启动
+			LauncherLog.Warn("[webview-hardening] 应用 WebView2 硬化设置失败（不阻断启动）：" + ex.Message);
 		}
 	}
 

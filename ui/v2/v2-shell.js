@@ -4783,7 +4783,7 @@
 		if (menu) menu.hidden = true;
 	}
 
-	function openMenu(anchor, items) {
+	function openMenu(anchor, items, point) {
 		const menu = ensureMenu();
 		menu.innerHTML = items.map((it, i) => it === 'sep'
 			? '<div class="v2-menu-sep"></div>'
@@ -4794,10 +4794,20 @@
 		).join('');
 		menu._items = items;
 		menu.hidden = false;
-		const rect = anchor.getBoundingClientRect();
 		const mw = menu.offsetWidth || 200;
-		const left = Math.min(window.innerWidth - mw - 10, Math.max(10, rect.right - mw));
-		const top = Math.min(window.innerHeight - menu.offsetHeight - 10, rect.bottom + 6);
+		let left;
+		let top;
+		if (point) {
+			left = Math.min(window.innerWidth - mw - 10, Math.max(10, point.x));
+			top = point.y;
+			if (top + menu.offsetHeight + 10 > window.innerHeight)
+				top = Math.max(10, point.y - menu.offsetHeight - 6);
+			top = Math.min(window.innerHeight - menu.offsetHeight - 10, top);
+		} else {
+			const rect = anchor.getBoundingClientRect();
+			left = Math.min(window.innerWidth - mw - 10, Math.max(10, rect.right - mw));
+			top = Math.min(window.innerHeight - menu.offsetHeight - 10, rect.bottom + 6);
+		}
 		menu.style.left = left + 'px';
 		menu.style.top = top + 'px';
 	}
@@ -4898,9 +4908,110 @@
 		}
 	}
 
+	/** 判断右键目标是否是可编辑控件（输入/文本域/contenteditable）。 */
+	function editableContextTarget(target) {
+		if (!target || typeof target.closest !== 'function') return null;
+		return target.closest('input,textarea,[contenteditable="true"],[contenteditable=""]');
+	}
+
+	/** 当前是否有非空文本选区（输入框或普通文本）。 */
+	function hasTextSelection(target) {
+		const el = editableContextTarget(target);
+		if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) {
+			try {
+				return Number(el.selectionStart || 0) < Number(el.selectionEnd || 0);
+			} catch (_) {
+				return false;
+			}
+		}
+		const sel = window.getSelection && window.getSelection();
+		return !!(sel && sel.rangeCount && String(sel.toString() || '').length);
+	}
+
+	function copyCurrentSelection(target) {
+		try {
+			const el = editableContextTarget(target);
+			if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) {
+				el.focus();
+			}
+			document.execCommand('copy');
+		} catch (_) { /* 剪贴板被拒时保持页面可用 */ }
+	}
+
+	function cutCurrentSelection(target) {
+		try {
+			const el = editableContextTarget(target);
+			if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) {
+				el.focus();
+				document.execCommand('cut');
+			}
+		} catch (_) { /* 剪贴板被拒时保持页面可用 */ }
+	}
+
+	async function pasteIntoEditable(target) {
+		const el = editableContextTarget(target);
+		if (!el) return;
+		try {
+			const text = await navigator.clipboard.readText();
+			if (!text) return;
+			if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+				el.focus();
+				const start = Number(el.selectionStart || 0);
+				const end = Number(el.selectionEnd || start);
+				el.setRangeText(text, start, end, 'end');
+				el.dispatchEvent(new Event('input', { bubbles: true }));
+			} else {
+				document.execCommand('insertText', false, text);
+			}
+		} catch (_) {
+			try { el.focus(); document.execCommand('paste'); } catch (_) { /* 保留原生控件可用 */ }
+		}
+	}
+
+	function selectAllInContext(target) {
+		const el = editableContextTarget(target);
+		if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) {
+			el.focus();
+			el.select();
+			return;
+		}
+		try {
+			const sel = window.getSelection();
+			const range = document.createRange();
+			range.selectNodeContents(document.body);
+			sel.removeAllRanges();
+			sel.addRange(range);
+		} catch (_) { /* 选择失败不影响菜单关闭 */ }
+	}
+
+	/** 右键菜单：非输入且无选区时不弹任何菜单；其余按可编辑/仅选区给复制/粘贴/全选（输入框加剪切）。 */
+	function openContextMenu(event) {
+		const target = event.target;
+		const editable = editableContextTarget(target);
+		const selected = hasTextSelection(target);
+		event.preventDefault();
+		if (!editable && !selected) {
+			closeMenu();
+			return;
+		}
+		const items = [];
+		if (editable) {
+			items.push({ label: '剪切', disabled: !selected, tag: '无选中文本', run: () => cutCurrentSelection(target) });
+			items.push({ label: '复制', disabled: !selected, tag: '无选中文本', run: () => copyCurrentSelection(target) });
+			items.push({ label: '粘贴', run: () => void pasteIntoEditable(target) });
+			items.push({ label: '全选', run: () => selectAllInContext(target) });
+		} else {
+			items.push({ label: '复制', disabled: !selected, run: () => copyCurrentSelection(target) });
+			items.push({ label: '粘贴', disabled: true, tag: '请输入框内使用', title: '请输入框内使用' });
+			items.push({ label: '全选', run: () => selectAllInContext(target) });
+		}
+		openMenu(null, items, { x: event.clientX, y: event.clientY });
+	}
+
 	/* ================= 事件绑定 ================= */
 
 	function bindEvents() {
+		document.addEventListener('contextmenu', openContextMenu);
 		// 窗口控制与原生拖拽
 		// t89：实例「+」原本是死按钮（v2.html 有这个 id，但 shell 里 0 处绑定）。
 		const addInstanceBtn = $('#v2BtnAddInstance');
