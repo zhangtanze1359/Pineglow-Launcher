@@ -700,6 +700,44 @@
 		return STATE.translationApiReady;
 	}
 
+	/**
+	 * 单条「机器翻译」（t79）：只有设置里真的配置了在线服务且开关打开时才联网；
+	 * 否则明确提示未配置 —— 不用本地词典冒充机翻，也不在未配置时发请求。
+	 */
+	async function machineTranslateContent(id) {
+		const item = (STATE.content.items || []).find(it => it.id === id);
+		if (!item) return;
+		const ready = await ensureTranslationConfig();
+		const cfg = STATE.config || {};
+		const provider = cfg.translationProvider || 'glossary';
+		const configured = provider !== 'glossary' && !!cfg.translationApiKeyConfigured;
+		if (!ready || cfg.translationEnabled === false || !configured) {
+			toast('未配置在线翻译：请到 设置 → 翻译 选择在线服务并填写密钥（当前只使用离线词典）');
+			return;
+		}
+		const texts = [String(item.title || '').trim(), String(item.desc || '').trim()].filter(Boolean);
+		if (!texts.length) return;
+		try {
+			const res = await sgJson('/api/translate', {
+				method: 'POST',
+				body: JSON.stringify({ texts, targetLang: 'zh-CN' }),
+			});
+			((res && res.items) || []).forEach(entry => {
+				if (!entry || typeof entry.text !== 'string') return;
+				STATE.content.translations[entry.text.trim()] = {
+					text: entry.text,
+					translated: String(entry.translated || ''),
+					source: String(entry.source || 'none'),
+					machineTranslated: !!entry.machineTranslated,
+				};
+			});
+			if (res && res.degraded) toast('在线翻译不可用，已回退到离线词典');
+			renderStage();
+		} catch (err) {
+			toast('机器翻译失败：' + errText(err));
+		}
+	}
+
 	/** 批量本地化当前搜索结果：词典/缓存/可选在线均由后端 POST /api/translate 处理；失败降级不清空列表。 */
 	function queueContentTranslation(items) {
 		if (!Array.isArray(items) || !items.length) return;
@@ -2142,18 +2180,21 @@
 						<span class="v2-chip is-accent">${esc(core.contentSourceLabel(item.source))}</span>
 						<span class="v2-chip">${esc(core.contentCategoryLabel(item.category))}</span>
 						${loc.isMachine ? '<span class="v2-chip is-accent" data-content-badge="machine">机翻</span>' : ''}
-						${loc.missingZh ? '<span class="v2-chip" data-content-badge="missing-zh">暂无中文</span>' : ''}
+						${loc.titleMissingZh ? '<span class="v2-chip" data-content-badge="missing-zh">暂无中文</span>' : ''}
+						${loc.descMissingZh ? '<span class="v2-chip is-warn" data-content-badge="desc-missing-zh">简介暂无中文</span>' : ''}
 						${installed ? '<span class="v2-chip is-ok">已提交安装</span>' : ''}
 					</div>
 				</div>
 				<div class="v2-content-detail-body">
 					<p class="v2-insp-desc">${esc(shownDesc)}</p>
-					${(descTrunc.truncated || loc.originalDesc) ? `
+					${(descTrunc.truncated || loc.originalDesc || loc.descMissingZh) ? `
 						<div class="v2-view-head-actions">
 							${descTrunc.truncated ? `<button class="v2-btn v2-btn-ghost v2-btn-sm" type="button" data-content-toggle-desc="${esc(item.id)}">${descFull ? '收起简介' : '展开简介'}</button>` : ''}
-							${loc.originalDesc ? `<button class="v2-btn v2-btn-ghost v2-btn-sm" type="button" data-content-toggle-orig="${esc(item.id)}">${origOpen ? '收起原文' : '展开原文'}</button>` : ''}
+							${(loc.originalDesc || loc.descMissingZh) ? `<button class="v2-btn v2-btn-ghost v2-btn-sm" type="button" data-content-toggle-orig="${esc(item.id)}" data-orig-available="true">${origOpen ? '收起原文' : '展开原文'}</button>` : ''}
+							${loc.descMissingZh ? `<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" data-content-machine-translate="${esc(item.id)}">机器翻译</button>` : ''}
 						</div>` : ''}
-					${(loc.originalDesc && origOpen) ? `<p class="v2-cell-muted" data-content-orig-desc>${esc(loc.originalDesc)}</p>` : ''}
+					${loc.descMissingZh ? `<p class="v2-cell-muted" data-content-desc-missing-note>简介暂无中文，以下为来源原文（可用上方「机器翻译」按设置里的在线服务翻译）。</p>` : ''}
+					${(origOpen && (loc.originalDesc || loc.descMissingZh)) ? `<p class="v2-cell-muted" data-content-orig-desc>${esc(loc.originalDesc || String(item.desc || ''))}</p>` : ''}
 					<dl class="v2-kv-list">
 						<div class="v2-kv-row"><dt>作者</dt><dd>${esc(item.author)}</dd></div>
 						<div class="v2-kv-row"><dt>下载量</dt><dd class="v2-mono v2-num">${esc(item.downloads)}</dd></div>
@@ -2213,11 +2254,12 @@
 				<button class="v2-content-row${on ? ' is-selected' : ''}" type="button" role="option"
 					aria-selected="${on ? 'true' : 'false'}" data-content-id="${esc(it.id)}">
 					<span class="v2-content-row-main">
-						<span class="v2-content-row-title">${esc(loc.displayTitle)}${loc.originalTitle ? ` <span class="v2-cell-muted" data-content-orig-title>(${esc(loc.originalTitle)})</span>` : ''}</span>
+						<span class="v2-content-row-title">${esc(core.joinTitleWithOrig(loc.displayTitle, loc.originalTitle))}</span>
 						<span class="v2-content-row-sub">${esc(it.author)} · <span class="v2-num">${esc(it.downloads)}</span> 次下载${shortDesc ? ' · ' + esc(shortDesc) : ''}</span>
 					</span>
 					${loc.isMachine ? '<span class="v2-chip is-accent" data-content-badge="machine">机翻</span>' : ''}
-					${loc.missingZh ? '<span class="v2-chip" data-content-badge="missing-zh">暂无中文</span>' : ''}
+					${loc.titleMissingZh ? '<span class="v2-chip" data-content-badge="missing-zh">暂无中文</span>' : ''}
+					${loc.descMissingZh ? '<span class="v2-chip is-warn" data-content-badge="desc-missing-zh">简介暂无中文</span>' : ''}
 					<span class="v2-chip">${esc(core.contentCategoryLabel(it.category))}</span>
 					${c.installed[it.id] ? '<span class="v2-chip is-ok">已提交</span>' : ''}
 				</button>`;
@@ -4797,6 +4839,11 @@
 				const id = toggleOrig.getAttribute('data-content-toggle-orig');
 				STATE.content.expandedOrig[id] = !STATE.content.expandedOrig[id];
 				renderStage();
+				return;
+			}
+			const mtBtn = e.target.closest('[data-content-machine-translate]');
+			if (mtBtn) {
+				await machineTranslateContent(mtBtn.getAttribute('data-content-machine-translate'));
 				return;
 			}
 			const toggleDesc = e.target.closest('[data-content-toggle-desc]');

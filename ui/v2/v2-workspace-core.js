@@ -455,6 +455,8 @@
 				descSource: 'original',
 				isMachine: false,
 				missingZh: false,
+				titleMissingZh: false,
+				descMissingZh: false,
 			};
 		}
 
@@ -475,9 +477,12 @@
 
 		const titleAlreadyZh = hasChineseChars(rawTitle);
 		const descAlreadyZh = hasChineseChars(rawDesc);
-		const titleMissed = !hasTitleZh && !titleAlreadyZh;
-		const descMissed = !rawDesc || (!hasDescZh && !descAlreadyZh);
-		const missingZh = titleMissed && descMissed && (!!tEntry || !!dEntry);
+		// t79：标题与简介是两个维度。标题命中词典 ≠ 简介已翻译——简介未译时必须单独标出来，
+		// 否则界面既没有中文、也没有「简介暂无中文」提示（录屏缺陷 2 的根因）。
+		const titleMissingZh = !hasTitleZh && !titleAlreadyZh;
+		// 没有简介（空 desc）不算「简介缺失」——只有确实有英文简介却没翻译时才标；
+		const descMissingZh = !!rawDesc && !hasDescZh && !descAlreadyZh;
+		const missingZh = titleMissingZh || descMissingZh;
 
 		return {
 			mode: 'zh',
@@ -489,7 +494,29 @@
 			descSource: (dEntry && dEntry.source) || (descAlreadyZh ? 'original' : 'none'),
 			isMachine,
 			missingZh,
+			titleMissingZh,
+			descMissingZh,
 		};
+	}
+
+	/**
+	 * 标题与英文原名并排展示（t79 名称去重）。
+	 * 规则：译名是**纯中文**时不再追加 ` (English)`——`<纯中文译名> (English)` → `<纯中文译名>`；
+	 * 译名本身含 ASCII 字母（如「品牌 + API」这类混合名）时保留括号，因为名字里确实是品牌/API 缩写，需要原文对照。
+	 */
+	function joinTitleWithOrig(displayTitle, originalTitle) {
+		const title = String(displayTitle == null ? '' : displayTitle).trim();
+		const original = String(originalTitle == null ? '' : originalTitle).trim();
+		if (!title) return original;
+		if (!original || title === original) return title;
+		const suffix = '(' + original + ')';
+		if (title.includes(suffix)) {
+			// 已经带着同一个英文括号：纯中文译名把它去掉（纯中文译名去掉括号），
+			// 混合中英译名保留括号（含品牌/API 缩写），因为名字里确实有品牌/API 缩写。
+			const head = title.split(suffix).join('').trim();
+			return /[A-Za-z]/.test(head) ? title : head;
+		}
+		return /[A-Za-z]/.test(title) ? title + ' (' + original + ')' : title;
 	}
 
 	const VERSION_TYPES = Object.freeze(['release', 'snapshot', 'all']);
@@ -928,6 +955,7 @@
 		normalizeContentLangMode,
 		truncateText,
 		resolveLocalizedContent,
+		joinTitleWithOrig,
 		filterVersions,
 		versionTypeLabel,
 		downloadNeedsPolling,

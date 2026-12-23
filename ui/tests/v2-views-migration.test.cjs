@@ -575,3 +575,96 @@ test('STORAGE-23: 清理必须二次确认，且只提交预览条目 id（不�
 	assert.ok(shell.includes('data-cleanup-item'), '必须渲染可清理项清单（带预览）');
 	assert.ok(shell.includes('data-cleanup-total'), '必须显示预计释放体积');
 });
+
+/* ========================================================================================
+ * t79 · 简介不再中英混杂：简介维度独立标注、原文/机翻入口、短语词典、名称去重
+ * ======================================================================================== */
+
+const T79_TOP20 = [
+	"Lightweight and modular API providing common hooks and intercompatibility measures utilized by mods using the Fabric toolchain.",
+	"A high-performance rendering engine replacement for Minecraft, which greatly improves frame rates and reduces micro-stutter.",
+	"A modern shader pack loader for Minecraft intended to be compatible with existing OptiFine shader packs",
+	"Using async path-tracing to hide Block-/Entities that are not visible",
+	"Configuration Library for Minecraft Mods",
+	"Memory usage optimizations",
+	"Adds a mod menu to view the list of mods you have installed.",
+	"No-compromises game logic optimization mod, useful for both single-player games and multi-player servers.",
+	"Speed up immediate mode rendering in Minecraft",
+	"A builder-based configuration library for Minecraft!",
+	"This is a mod that enables usage of the Kotlin programming language for Fabric mods.",
+	"Displays a map of the nearby world terrain, players, mobs, entities in the corner of your screen. Lets you create waypoints which help you find the locations you wish to visit.",
+	"Emissive, Random & Custom texture support for entities in resourcepacks just like Optifine but for Fabric",
+	"Mine the whole vein on mining a single ore/block. Make the tedious mining experience to something satisfying and fun! FTB Ultimine alternative",
+	"An intermediary api aimed to ease developing multiplatform mods.",
+	"A Sodium addon that adds features that shouldn't be in Sodium.",
+	"EMF is an, OptiFine format, Custom Entity Model replacement mod available for Fabric and Forge.",
+	"Adds a full screen world map which shows you what you have explored in the world. Works great together with Xaero's Minimap.",
+	"Food/hunger-related HUD improvements",
+	"Bringing first-person animations to the third-person"
+];
+
+test('DESC-24: 标题命中但简介未翻译 → 简介维度单独标 missing，且列表/详情有「简介暂无中文」', () => {
+	const glossary = JSON.parse(read('dev/PineglowLauncher/Data/mod-glossary-zh.json'));
+	const translations = { Sodium: { text: 'Sodium', translated: glossary.mods.Sodium, source: 'glossary', machineTranslated: false } };
+	const loc = core.resolveLocalizedContent({ title: 'Sodium', desc: 'An untranslated description that is definitely English only.' }, translations, 'zh');
+	assert.equal(loc.titleMissingZh, false, '标题命中词典，不应标标题缺失');
+	assert.equal(loc.descMissingZh, true, '简介没有译文且是英文 → 简介缺失必须为 true');
+	assert.equal(loc.missingZh, true, '整条也不再算“已翻译”（原实现因标题命中而误判为已翻译）');
+	assert.ok(shell.includes('data-content-badge="desc-missing-zh"'), '列表/详情必须渲染简介缺失角标');
+	assert.ok(shell.includes('简介暂无中文'), '角标文案必须是「简介暂无中文」而不是笼统的「暂无中文」');
+	assert.ok(fnBlock('renderContentView').includes('desc-missing-zh'), '列表行要渲染简介缺失角标');
+	assert.ok(fnBlock('renderContentDetail').includes('desc-missing-zh'), '详情要渲染简介缺失角标');
+});
+
+test('DESC-25: 简介未翻译时详情仍给「展开原文」与「机器翻译」两条出路', () => {
+	const detail = fnBlock('renderContentDetail');
+	assert.ok(detail.includes('data-content-toggle-orig'), '详情必须提供展开原文入口');
+	assert.ok(detail.includes('data-orig-available=\"true\"'), '未翻译简介也要有原文可用标记');
+	assert.ok(detail.includes('data-content-machine-translate'), '详情必须提供机器翻译入口');
+	assert.ok(detail.includes('descMissingZh'), '两条出路只在简介缺失时出现');
+	const mt = shell.slice(shell.indexOf('async function machineTranslateContent'), shell.indexOf('async function machineTranslateContent') + 2200);
+	assert.ok(mt.includes('translationApiKeyConfigured'), '机翻前必须检查是否配置了在线密钥');
+	assert.ok(mt.includes('未配置在线翻译'), '未配置时必须明确提示，不得静默联网');
+	assert.ok(!/fetch\(|sgJson\(/.test(mt.slice(0, mt.indexOf('未配置在线翻译'))), '未配置分支里不得发请求');
+});
+
+test('DESC-26: 已翻译的简介不出现「机翻」标（机翻只能来自在线服务）', () => {
+	const glossary = JSON.parse(read('dev/PineglowLauncher/Data/mod-glossary-zh.json'));
+	const descEn = T79_TOP20[5]; // FerriteCore: Memory usage optimizations
+	const translations = {};
+	translations[descEn] = { text: descEn, translated: glossary.phrases[descEn], source: 'glossary', machineTranslated: false };
+	const loc = core.resolveLocalizedContent({ title: 'FerriteCore', desc: descEn }, translations, 'zh');
+	assert.equal(loc.isMachine, false, '词典命中的译文不得标记为机翻');
+	assert.equal(loc.descMissingZh, false, '有译文就不是简介缺失');
+	assert.ok(shell.includes('data-content-badge=\"machine\"'), '机翻标仍保留给真正的在线机翻');
+});
+
+test('DESC-27: 名称英文括号去重（纯中文译名去掉括号，混合中英保留）', () => {
+	const cases = [
+		['钠（渲染优化）', 'Sodium', '钠（渲染优化）'],
+		['Fabric 前置 API', 'Fabric API', 'Fabric 前置 API (Fabric API)'],
+		['钠（渲染优化） (Sodium)', 'Sodium', '钠（渲染优化）'],
+		['虹膜光影', 'Iris Shaders', '虹膜光影'],
+		['机械动力', 'Create', '机械动力'],
+		['热力膨胀', 'Thermal Expansion', '热力膨胀'],
+		['植物魔法', 'Botania', '植物魔法'],
+		['旅行地图', 'JourneyMap', '旅行地图'],
+		['苹果皮（饱食度显示）', 'AppleSkin', '苹果皮（饱食度显示）'],
+		['Fabric 前置 API (Fabric API)', 'Fabric API', 'Fabric 前置 API (Fabric API)'],
+	];
+	for (const [title, orig, expected] of cases) {
+		assert.equal(core.joinTitleWithOrig(title, orig), expected, '去重结果不匹配：' + title + ' + ' + orig);
+	}
+	assert.ok(fnBlock('renderContentView').includes('joinTitleWithOrig'), '列表行必须使用去重后的标题');
+});
+
+test('DESC-28: 短语词典 ≥120 条，真实 Modrinth 前 20 的中文简介覆盖率 ≥14/20', () => {
+	const glossary = JSON.parse(read('dev/PineglowLauncher/Data/mod-glossary-zh.json'));
+	const phrases = Object.keys(glossary.phrases);
+	assert.ok(phrases.length >= 120, '短语词典至少 120 条，实际 ' + phrases.length);
+	let hit = 0;
+	for (const desc of T79_TOP20) {
+		if (glossary.phrases[desc]) hit++;
+	}
+	assert.ok(hit >= 14, '前 20 的中文简介命中必须 ≥14，实际 ' + hit);
+});
