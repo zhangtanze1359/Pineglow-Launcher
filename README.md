@@ -2,7 +2,7 @@
 
 **把 Minecraft 的版本、实例和资源，放在一个顺手的地方。**
 
-**当前版本：v1.6.3** · 默认直接进入 v2 界面，`PINEGLOW_UI` 环境变量不再需要；旧版四层 CSS 与 v1 入口已退役。本版把模组搜索的离线中文词典扩充到 **2477 条**（来源 MC百科分类页，CC BY-NC-SA 3.0，逐条 provenance），保留启动前资源完整性校验与「修复游戏文件」、Java 主版本强校验、实例最近动态真实历史联动，以及可选百度在线翻译。
+**当前版本：v1.6.4** · 默认直接进入 v2 界面，`PINEGLOW_UI` 环境变量不再需要；旧版四层 CSS 与 v1 入口已退役。本版把数据目录迁到 `%APPDATA%\PineglowLauncher`（旧 `MCMiniLauncher` 保留可回滚），新增设置页「存储与清理」（预览 + 二次确认，只清启动器自有产物）；保留模组离线词典、启动前资源完整性校验与「修复游戏文件」、Java 主版本强校验与可选百度在线翻译。
 
 松光启动器是一款开源 Minecraft 启动器，面向希望方便地安装游戏、管理多个实例和整理内容的玩家。无论是启动原版、配置模组环境，还是为不同玩法保留独立的游戏目录，都可以从这里开始。
 
@@ -54,6 +54,16 @@ dotnet build dev/PineglowLauncher/Pineglow.Launcher.csproj -c Release
 | WebView2 Runtime | **必需** | 界面由 WebView2 承载。Windows 11 与装有新版 Edge 的 Windows 10 通常已具备；缺失时需安装 Evergreen Runtime，否则启动会弹出安装指引并记录到 `%LOCALAPPDATA%\PineglowLauncher\logs\startup-error.log`。用户数据目录固定为 `%LOCALAPPDATA%\PineglowLauncher\WebView2`（缺 `LOCALAPPDATA` 时回退 `%USERPROFILE%\.pineglow\WebView2`），不再在 EXE 旁生成 `*.WebView2` 目录 |
 | .NET 运行时 | 不需要 | 附件是 self-contained 单文件，运行时随 EXE 自带 |
 | 原生图形库 | 已内嵌 | SkiaSharp / HarfBuzz 等原生库随单文件自解包，不需要额外 DLL 或 `UI/` 目录 |
+
+## 数据目录、迁移与清理
+
+- **默认数据目录**：`%APPDATA%\PineglowLauncher`（便携模式仍为 EXE 旁 `data/`）。
+- **首次迁移**：检测旧 `%APPDATA%\MCMiniLauncher` 且新根无 `.migrated-from-mcmini.json` 时，只**复制** config.json、最近 7 天 logs、UI、runtimes、updates、cache、secrets.json；旧目录原样保留，不会自动删除。
+- **可重入/失败**：有迁移标记即跳过；复制失败的类目跳过并记录，不写半成品标记，旧目录保持可用，下次启动继续补齐。
+- **凭据**：Windows 凭据新前缀 `PineglowLauncher/`；旧 `MCMiniLauncher/` 仅作回退读取并尽力提升到新名。
+- **回滚**：关闭启动器后直接运行 v1.6.3 的 EXE（它仍读旧目录）；迁移后新产生的设置只在新的数据目录，如需带回旧目录，先备份旧目录再复制新 `config.json` 等文件。确认不再回滚后才手动清理旧目录。
+- **存储与清理**：全局设置 →「存储与清理」预览各类目占用，二次确认后执行；UI 版本保留当前 + 至多 1 个上一版，更新包保留最新 1 个，`.install-*` 临时目录、>7 天日志、可重建缓存可清；**绝不**清理 `.minecraft`、saves、mods、resourcepacks、shaderpacks、backups。
+- 本版不在下次启动自动清理任何内容，也不自动删除旧品牌目录。
 
 ## 项目结构
 
