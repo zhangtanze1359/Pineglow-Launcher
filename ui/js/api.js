@@ -1026,12 +1026,19 @@ SG.api = (() => {
 		},
 		async getStorage() {
 			const data = await _req('/api/storage');
+			// v1.6.5：后端早已返回「可清理项」字段，这里之前只映射了四项旧字段，
+			// 导致设置页「存储与清理」永远显示 0 项。补齐透传。
 			return {
 				instances: Number(data.instances) || 0,
 				cache: Number(data.cache) || 0,
 				logs: Number(data.logs) || 0,
 				cacheDirectory: data.cacheDirectory || '',
 				logDirectory: data.logDirectory || '',
+				dataRoot: data.dataRoot || '',
+				cleanupCategories: Array.isArray(data.cleanupCategories) ? data.cleanupCategories : [],
+				cleanupItems: Array.isArray(data.cleanupItems) ? data.cleanupItems : [],
+				reclaimableBytes: Number(data.reclaimableBytes) || 0,
+				reclaimableFiles: Number(data.reclaimableFiles) || 0,
 			};
 		},
 		async cleanStorage(targets) {
