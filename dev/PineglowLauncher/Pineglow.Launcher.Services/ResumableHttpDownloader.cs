@@ -20,7 +20,7 @@ public sealed record ResumableDownloadResult(string Path, long Bytes, bool Resum
 /// </summary>
 public static class ResumableHttpDownloader
 {
-	public static async Task<ResumableDownloadResult> DownloadAsync(HttpClient http, ResumableDownloadRequest request, int maxAttempts = 4, TimeSpan? retryBase = null, CancellationToken ct = default)
+	public static async Task<ResumableDownloadResult> DownloadAsync(HttpClient http, ResumableDownloadRequest request, int maxAttempts = 4, TimeSpan? retryBase = null, CancellationToken ct = default, DownloadRetryCoordinator? retryCoordinator = null)
 	{
 		if (http == null) throw new ArgumentNullException(nameof(http));
 		if (request == null) throw new ArgumentNullException(nameof(request));
@@ -38,6 +38,12 @@ public static class ResumableHttpDownloader
 		for (int attempt = 1; attempt <= attemptsLimit; attempt++)
 		{
 			ct.ThrowIfCancellationRequested();
+			if (retryCoordinator != null)
+			{
+				// 并发下载共享 429 冷却：在发请求前先等（最多 300 秒；取消可中断等待）。
+				TimeSpan pending = retryCoordinator.GetDelay(request.Url, DateTimeOffset.UtcNow);
+				if (pending > TimeSpan.Zero) await Task.Delay(pending, ct).ConfigureAwait(false);
+			}
 			attempts = attempt;
 			long existing = File.Exists(part) ? new FileInfo(part).Length : 0;
 			string? range = DownloadTransferPolicy.BuildRangeHeader(existing, request.Validator, out string? ifRange);
@@ -51,6 +57,7 @@ public static class ResumableHttpDownloader
 			{
 				TimeSpan wait = DownloadTransferPolicy.ParseRetryAfter(resp.Headers.RetryAfter?.ToString(), DateTimeOffset.UtcNow)
 					?? DownloadTransferPolicy.BackoffDelay(attempt - 1, backoffBase, backoffCap);
+				retryCoordinator?.Record429(request.Url, wait, DateTimeOffset.UtcNow);
 				if (attempt == attemptsLimit) throw new InvalidOperationException("HTTP 429 限流，重试次数已耗尽");
 				await Task.Delay(wait, ct).ConfigureAwait(false);
 				continue;

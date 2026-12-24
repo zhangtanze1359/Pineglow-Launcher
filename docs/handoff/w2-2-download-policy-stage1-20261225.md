@@ -37,3 +37,9 @@
   1. 服务端支持 Range，预置 10000 字节 .part，客户端实测发送 Range: bytes=10000- 与 If-Range 强 ETag，收到 206 后追加剩余 54KB，SHA-256 校验通过并发布完整 64KB 文件，.part 消失；
   2. 服务端忽略 Range 返回 200 完整 4KB，预置 500 字节旧 .part，客户端从头重下覆盖为 4096 字节（不是 4596 字节坏拼接），校验发布成功。
 - 仍是本机回环夹具，不替真实 CDN/公网/大文件实机；ResumableHttpDownloader 仍未接入生产下载路径。
+## 第五阶段追加：全局 429 Retry-After 退避协调器
+
+- DownloadRetryCoordinator：进程内共享冷却登记（全局截止 + 按主机截止，取较晚者）；Record429 将任意 429 延迟夹取到 [0,300s] 并同时延长全局与主机冷却；GetDelay(url, now) 返回当前还需等待时间（过期或未知 URL 返回 Zero）；Reset 清空。时间由调用方传入，纯内存不触网。
+- ResumableHttpDownloader.DownloadAsync 新增可选 retryCoordinator 参数：每次尝试发请求前先等待协调器给出的剩余冷却（可被取消中断）；收到 429 时按 Retry-After/退避得到的等待时间登记到协调器，使并发下载共享退避。
+- DownloadRetryCoordinatorTests 3 条：全局冷却跨主机生效与到期；主机冷却叠加延长全局；超长夹取 300s、零/负延迟不产生冷却、Reset、无 URL/非法 URL 处理。
+- 仍未接入生产下载器（当前仅传入参数才生效）；无按域并发上限/候选源切换/来源标注；未做独立 QA。
