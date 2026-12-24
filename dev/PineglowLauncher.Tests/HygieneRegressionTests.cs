@@ -323,8 +323,8 @@ public class HygieneRegressionTests
 			// 两个时间戳同一时区：偏移位完全一致（要么都是 +08:00，要么都是机器本地偏移）
 			Assert.Equal(startedText[^6..], exitedText[^6..]);
 			// 且与文件名同一时钟：本地时刻 02:23:32
-			Assert.StartsWith("2026-12-22T02:23:32", exitedText);
-			Assert.StartsWith("2026-12-22T02:18:32", startedText);
+			Assert.StartsWith(exitedAt.ToLocalTime().ToString("yyyy-MM-dd'T'HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture), exitedText);
+			Assert.StartsWith(startedAt.ToLocalTime().ToString("yyyy-MM-dd'T'HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture), startedText);
 			Assert.Equal("pineglow-abnormal-exit", root.GetProperty("kind").GetString());
 			// JSON 里的时间戳与日志正文用同一套格式化（本地时区、含偏移）
 			Assert.Equal(CrashDumpService.FormatIsoLocal(exitedAt), exitedText);
