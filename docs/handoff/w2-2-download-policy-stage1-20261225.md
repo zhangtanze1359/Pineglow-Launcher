@@ -62,3 +62,8 @@
   1. /primary 恒 503、/fallback 返回 32KB 真实负载；maxFailuresPerSource=1 → 主源失败 1 次即切备源，结果 SourceUrl=/fallback、Attempts=2、LastError 含 503，落盘内容与 SHA-256 校验一致；
   2. /limited 首次真实 429（Retry-After: 0）后第二次 200；maxFailuresPerSource=2 → 首次 429 由协调器登记冷却且同源仍留，第二次同源成功，SourceUrl=/limited、Attempts=2、服务端计数 2，文件内容正确。
 - 仍仅本机回环夹具；ManagedDownloadClient 未接入生产下载路径；无并发多源/公网大文件实机证据；未独立 QA。
+## 独立复核（W2-2 第一至八阶段代码 @ 2076b49 / 文档基线 384e061）
+
+- 另起干净工作树 `pg-w2-download-qa-20261225`（临时分支 `qa/w2-download-verify-20261225`，从 384e061 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2162 通过 / 0 失败 / 0 跳过；前端 755 通过 / 0 失败；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 2076b49，此后只改文档）。日志：`D:/Projects/_worktrees/pg-w2-download-20261225-evidence/gates-w2-download-qa-independent.txt`。
+- 复核范围仅为自动化门禁与单测/回环测试；未在独立工作树重跑真实回环/发布 EXE，也未验证生产下载路径接入或公网/大文件实机——W2-2 整包仍为 active。
