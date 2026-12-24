@@ -173,4 +173,27 @@ public class InstanceTransactionTests : IDisposable
 		Assert.True(Directory.Exists(Path.Combine(_snap, "snap-C"))); // 最新
 		Assert.Throws<ArgumentOutOfRangeException>(() => InstanceTransaction.PruneSnapshots(_snap, -1));
 	}
+
+	[Fact]
+	public void ScanAndCleanupLeftovers_FindsOrphanTempFilesAndStaging_WithoutTouchingNormalFiles()
+	{
+		File.WriteAllText(Path.Combine(_root, "a.txt.pg-new"), "orphan");
+		File.WriteAllText(Path.Combine(_root, "mods", "keep.jar.pg-new"), "orphan2");
+		Directory.CreateDirectory(Path.Combine(_snap, "crash.staging"));
+		File.WriteAllText(Path.Combine(_snap, "crash.staging", "x.txt"), "partial");
+		Dictionary<string, string> before = ReadAll();
+		Dictionary<string, string> normalBefore = before.Where(kv => !kv.Key.EndsWith(".pg-new", StringComparison.Ordinal)).ToDictionary(kv => kv.Key, kv => kv.Value);
+
+		InstanceTransaction.InstanceLeftovers found = InstanceTransaction.ScanLeftovers(_root, _snap);
+		Assert.Equal(new[] { "a.txt.pg-new", "mods/keep.jar.pg-new" }, found.TempFiles.ToArray());
+		Assert.Equal(new[] { "crash.staging" }, found.StagingDirectories.ToArray());
+		Assert.True(File.Exists(Path.Combine(_snap, "crash.staging", "x.txt"))); // 扫描只读不删
+
+		IReadOnlyList<string> removed = InstanceTransaction.CleanupTempFiles(_root);
+		Assert.Equal(2, removed.Count);
+		Assert.Empty(InstanceTransaction.ScanLeftovers(_root, _snap).TempFiles);
+		Dictionary<string, string> normalAfter = ReadAll().Where(kv => !kv.Key.EndsWith(".pg-new", StringComparison.Ordinal)).ToDictionary(kv => kv.Key, kv => kv.Value);
+		Assert.Equal(normalBefore.OrderBy(k => k.Key), normalAfter.OrderBy(k => k.Key)); // 正常文件一个字节都没动
+		Assert.True(Directory.Exists(Path.Combine(_snap, "crash.staging"))); // 清理临时文件不越界动恢复点目录
+	}
 }

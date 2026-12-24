@@ -113,6 +113,37 @@ public static class InstanceTransaction
 
 	public sealed record InstanceRecoveryPoint(string SnapshotId, DateTimeOffset CreatedAt, int FileCount, long TotalBytes, bool Valid, string? Error);
 
+	public sealed record InstanceLeftovers(IReadOnlyList<string> TempFiles, IReadOnlyList<string> StagingDirectories);
+
+	/// <summary>第五阶段：扫描上次异常退出可能留下的实例内 *.pg-new 临时文件与恢复点根下 *.staging 未完成目录（只读，不删除）。</summary>
+	public static InstanceLeftovers ScanLeftovers(string instanceRoot, string snapshotRoot)
+	{
+		var temps = new List<string>(); var stages = new List<string>();
+		if (Directory.Exists(instanceRoot))
+		{
+			foreach (string f in Directory.EnumerateFiles(instanceRoot, "*.pg-new", SearchOption.AllDirectories).OrderBy(p => p, StringComparer.Ordinal))
+				temps.Add(Path.GetRelativePath(instanceRoot, f).Replace('\\', '/'));
+		}
+		if (Directory.Exists(snapshotRoot))
+		{
+			foreach (string d in Directory.EnumerateDirectories(snapshotRoot, "*.staging").OrderBy(p => p, StringComparer.Ordinal))
+				stages.Add(Path.GetFileName(d));
+		}
+		return new InstanceLeftovers(temps, stages);
+	}
+
+	/// <summary>清理实例内 *.pg-new 临时文件（不触碰任何正常文件；恢复点 staging 由 PruneSnapshots 或显式处理）；返回删除的相对路径。</summary>
+	public static IReadOnlyList<string> CleanupTempFiles(string instanceRoot)
+	{
+		InstanceLeftovers found = ScanLeftovers(instanceRoot, string.Empty);
+		var removed = new List<string>();
+		foreach (string rel in found.TempFiles)
+		{
+			try { File.Delete(Path.Combine(instanceRoot, rel.Replace('/', Path.DirectorySeparatorChar))); removed.Add(rel); } catch { }
+		}
+		return removed;
+	}
+
 	/// <summary>第四阶段：列出恢复点（跳过 *.staging 未完成目录；按创建时间倒序，逐点校验完整性供 UI/API 展示）。</summary>
 	public static IReadOnlyList<InstanceRecoveryPoint> ListSnapshots(string snapshotRoot)
 	{

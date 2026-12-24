@@ -42,3 +42,9 @@
 - 另起干净工作树 `pg-w2-txn-qa-20261225`（临时分支 `qa/w2-txn-verify-20261225`，从 0363651 切出；完成后已移除并删除临时分支）。
 - `node scripts/gates.cjs` → exit 0：C# 2182 通过 / 0 失败 / 0 跳过；前端 755 通过 / 0 失败；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 475b63a，此后只改文档）。日志：`D:/Projects/_worktrees/pg-w2-txn-20261225-evidence/gates-w2-txn-qa-independent.txt`。
 - 复核范围仅自动化门禁与单元测试（真实临时文件落盘/回滚/恢复/清理测试在套件内运行）；未在独立工作树重做发布 EXE/真实渲染/真实文件占用故障；W2-3 整包仍 active（未接入 LocalApi/UI/安装更新流程，无并发锁/崩溃恢复）。
+## 第五阶段追加：崩溃残留扫描与临时文件清理（ScanLeftovers / CleanupTempFiles）
+
+- InstanceLeftovers(TempFiles, StagingDirectories)；InstanceTransaction.ScanLeftovers(instanceRoot, snapshotRoot) 只读扫描实例目录内全部 *.pg-new 临时文件与恢复点根下 *.staging 孤儿目录（排序返回相对路径/目录名），不删除任何文件。
+- CleanupTempFiles(instanceRoot) 仅删除实例目录下 *.pg-new 临时文件并返回删除列表，不触碰正常文件、也不越过边界动恢复点目录；删除失败的文件保留在结果之外（下次扫描仍可见）。
+- InstanceTransactionTests 追加第 9 条：手工放置 a.txt.pg-new、mods/keep.jar.pg-new 与 crash.staging/x.txt → 扫描精确找到 2+1 且只读不删；清理后临时文件清空、正常文件字节不变、crash.staging 仍在（需由 PruneSnapshots 或显式处理）。
+- 仍未接入事务恢复流程/API/UI；仅扫描孤儿 .pg-new 与 .staging，不判断未完成写事务是否已部分生效（崩溃后实例仍可能混合新旧文件，需要上层用恢复点 Restore）；未独立 QA。
