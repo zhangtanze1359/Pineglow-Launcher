@@ -15,3 +15,13 @@
 
 ## 门禁
 见 `gates-w2-txn-stage1-baseline.txt`（待写入）。
+## 第二阶段追加：InstanceTransaction 真实落盘事务（恢复点 staging + 逐文件原子写 + 失败整体回滚）
+
+- InstanceTransaction.Apply(instanceRoot, desiredFiles, snapshotRoot, snapshotId, afterEachStep?)：
+  - 校验实例目录存在、恢复点不在实例目录内、snapshotId 合法且不重复、目标文件路径走 InstanceChangePlanner.NormalizePath、拒绝 null 内容、拒绝当前实例含重解析点。
+  - 先把当前实例完整拷贝到 snapshotRoot/<id>.staging 并写 manifest.json（schemaVersion/files含大小与SHA-256），staging 完整后原子改名为正式恢复点；失败清理 staging 并抛 InstanceTransactionException。
+  - 按规划写入新增/修改（同目录临时 target.pg-new + Move overwrite）与删除；每步后调用故障注入钩子（测试用）。
+  - 任一步失败：按已触碰文件逆序从恢复点**拷贝**还原（不是移动，恢复点保持完整；新增文件删除），抛 InstanceTransactionException(RolledBack=true)；回滚自身失败 RolledBack=false。
+  - 无变更时仍留恢复点并直接返回；VerifySnapshot 逐文件校验恢复点大小/SHA-256。
+- InstanceTransactionTests 5 条（临时实例目录 + 临时恢复点，真实落盘）：新增/修改/删除/不变并验证恢复点清单与原文；写入中途注入 IOException 全部回滚且恢复点未被搬空、无 .pg-new 残留；删除后注入失败把已删除的 b.txt 与新写文件/修改全部回滚；无变更仍留可校验恢复点；非法路径/恢复点在实例内/重复 id/null 内容在落盘前拒绝且实例不变。
+- 定向 17（planner 12 + transaction 5）通过。仍未接入任何实例安装/更新流程或 UI；无恢复点一键恢复/索引列表 API、无并发锁、无跨卷/磁盘满/权限故障实机；未独立 QA。

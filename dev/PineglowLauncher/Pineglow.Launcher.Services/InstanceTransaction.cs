@@ -1,0 +1,151 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace Pineglow.Launcher.Services;
+
+public sealed record InstanceTransactionResult(bool Committed, int Added, int Modified, int Removed, int Unchanged, string SnapshotId, IReadOnlyList<string> ChangedPaths);
+
+public sealed class InstanceTransactionException : Exception
+{
+	public bool RolledBack { get; }
+	public InstanceTransactionException(string message, bool rolledBack, Exception? inner = null) : base(message, inner) { RolledBack = rolledBack; }
+}
+
+/// <summary>
+/// W2-3 第二阶段：真实落盘的实例事务应用（staging 恢复点 + 逐文件原子替换 + 失败整体回滚）。
+/// 先把实例当前文件完整快照到 snapshotRoot/&lt;snapshotId&gt;（含 manifest.json），再按目标快照新增/修改/删除；
+/// 任一写入或钩子失败时按恢复点还原所有已触碰文件（新增的删除、修改/删除的原样拷回），旧实例保持可启动。
+/// 仅处理普通文件（发现重解析点直接拒绝）；不跨卷（恢复点建议放配置目录同卷以外也可，因为拷贝而非移动）。
+/// </summary>
+public static class InstanceTransaction
+{
+	private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true, IncludeFields = false };
+
+	public static InstanceTransactionResult Apply(string instanceRoot, IReadOnlyDictionary<string, byte[]> desiredFiles, string snapshotRoot, string snapshotId, Action<string>? afterEachStep = null)
+	{
+		if (string.IsNullOrWhiteSpace(instanceRoot) || string.IsNullOrWhiteSpace(snapshotRoot)) throw new ArgumentException("实例目录与恢复点目录不能为空");
+		if (string.IsNullOrWhiteSpace(snapshotId) || snapshotId.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) throw new ArgumentException("snapshotId 非法", nameof(snapshotId));
+		string root = Path.GetFullPath(instanceRoot);
+		if (!Directory.Exists(root)) throw new DirectoryNotFoundException("实例目录不存在：" + root);
+		string snapRoot = Path.GetFullPath(snapshotRoot);
+		if (snapRoot.StartsWith(root + Path.DirectorySeparatorChar, PathComparison())) throw new ArgumentException("恢复点目录不能位于实例目录内部");
+
+		Dictionary<string, byte[]> desired = new(StringComparer.Ordinal);
+		foreach (KeyValuePair<string, byte[]> kv in desiredFiles ?? throw new ArgumentNullException(nameof(desiredFiles)))
+		{
+			string path = InstanceChangePlanner.NormalizePath(kv.Key);
+			if (kv.Value == null) throw new ArgumentException("目标文件内容不能为 null：" + path);
+			if (!desired.TryAdd(path, kv.Value)) throw new ArgumentException("目标快照路径重复：" + path);
+		}
+		Dictionary<string, string> originals = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).ToDictionary(
+			p => InstanceChangePlanner.NormalizePath(Path.GetRelativePath(root, p).Replace('\\', '/')),
+			p => p, StringComparer.Ordinal);
+		foreach (string p in originals.Values) RejectReparse(p);
+		List<InstanceFileState> current = originals.Select(kv => StateOf(kv.Key, kv.Value)).OrderBy(s => s.RelativePath, StringComparer.Ordinal).ToList();
+		List<InstanceFileState> desiredStates = desired.Select(kv => new InstanceFileState(kv.Key, kv.Value.LongLength, Sha(kv.Value))).OrderBy(s => s.RelativePath, StringComparer.Ordinal).ToList();
+		InstanceChangePlan plan = InstanceChangePlanner.Plan(current, desiredStates);
+		string finalSnap = Path.Combine(snapRoot, snapshotId);
+		if (Directory.Exists(finalSnap) || File.Exists(finalSnap)) throw new IOException("恢复点已存在：" + finalSnap);
+
+		// 1) staging 恢复点：完整拷贝当前实例 + manifest，完成后原子改名；失败不留半截恢复点。
+		Directory.CreateDirectory(snapRoot);
+		string stageSnap = finalSnap + ".staging";
+		try
+		{
+			if (Directory.Exists(stageSnap)) Directory.Delete(stageSnap, true);
+			Directory.CreateDirectory(stageSnap);
+			foreach (KeyValuePair<string, string> kv in originals) CopyInto(stageSnap, kv.Key, File.ReadAllBytes(kv.Value));
+			File.WriteAllText(Path.Combine(stageSnap, "manifest.json"), JsonSerializer.Serialize(new { schemaVersion = 1, snapshotId, createdAt = DateTimeOffset.UtcNow, files = current }, JsonOpts), new UTF8Encoding(false));
+			Directory.Move(stageSnap, finalSnap);
+		}
+		catch (Exception ex)
+		{
+			try { if (Directory.Exists(stageSnap)) Directory.Delete(stageSnap, true); } catch { }
+			throw new InstanceTransactionException("恢复点创建失败：" + ex.Message, rolledBack: false, ex);
+		}
+		if (!plan.RequiresWrite) return new InstanceTransactionResult(true, 0, 0, 0, plan.Unchanged.Count, snapshotId, Array.Empty<string>());
+
+		// 2) 应用变更：每文件先写同目录临时文件再覆盖/移动；删除直接删；每步后调用故障注入钩子。
+		List<string> touched = new();
+		try
+		{
+			foreach (string path in plan.Added.Concat(plan.Modified).OrderBy(p => p, StringComparer.Ordinal))
+			{
+				string target = Path.Combine(root, path.Replace('/', Path.DirectorySeparatorChar));
+				Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+				string tmp = target + ".pg-new";
+				File.WriteAllBytes(tmp, desired[path]);
+				File.Move(tmp, target, overwrite: true);
+				touched.Add(path);
+				afterEachStep?.Invoke(path);
+			}
+			foreach (string path in plan.Removed.OrderBy(p => p, StringComparer.Ordinal))
+			{
+				File.Delete(Path.Combine(root, path.Replace('/', Path.DirectorySeparatorChar)));
+				touched.Add(path);
+				afterEachStep?.Invoke(path);
+			}
+		}
+		catch (Exception ex)
+		{
+			bool ok = true;
+			foreach (string path in touched.AsEnumerable().Reverse())
+			{
+				try
+				{
+					string target = Path.Combine(root, path.Replace('/', Path.DirectorySeparatorChar));
+					string saved = Path.Combine(finalSnap, path.Replace('/', Path.DirectorySeparatorChar));
+					if (File.Exists(saved)) { Directory.CreateDirectory(Path.GetDirectoryName(target)!); File.Copy(saved, target, overwrite: true); } // 拷贝而非移动：恢复点必须原样保留
+					else if (File.Exists(target)) File.Delete(target);
+				}
+				catch { ok = false; }
+			}
+			throw new InstanceTransactionException("应用事务失败" + (ok ? "，已回滚到恢复点 " : "，回滚未能完全恢复，请用恢复点手动还原 ") + snapshotId + "：" + ex.Message, ok, ex);
+		}
+
+		return new InstanceTransactionResult(true, plan.Added.Count, plan.Modified.Count, plan.Removed.Count, plan.Unchanged.Count, snapshotId, plan.Added.Concat(plan.Modified).Concat(plan.Removed).ToList());
+	}
+
+	/// <summary>校验恢复点 manifest 与文件哈希（恢复前自证未损坏）。</summary>
+	public static bool VerifySnapshot(string snapshotDir, out string? error)
+	{
+		error = null;
+		try
+		{
+			string manifestPath = Path.Combine(snapshotDir, "manifest.json");
+			using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(manifestPath, Encoding.UTF8));
+			foreach (JsonElement f in doc.RootElement.GetProperty("files").EnumerateArray())
+			{
+				string rel = InstanceChangePlanner.NormalizePath(f.GetProperty("relativePath").GetString());
+				string full = Path.Combine(snapshotDir, rel.Replace('/', Path.DirectorySeparatorChar));
+				if (!File.Exists(full)) { error = "恢复点缺少文件：" + rel; return false; }
+				InstanceFileState actual = StateOf(rel, full);
+				if (actual.Size != f.GetProperty("size").GetInt64() || !string.Equals(actual.Sha256, f.GetProperty("sha256").GetString(), StringComparison.OrdinalIgnoreCase)) { error = "恢复点文件哈希不符：" + rel; return false; }
+			}
+			return true;
+		}
+		catch (Exception ex) { error = ex.Message; return false; }
+	}
+
+	private static void CopyInto(string baseDir, string relative, byte[] bytes)
+	{
+		string target = Path.Combine(baseDir, relative.Replace('/', Path.DirectorySeparatorChar));
+		Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+		File.WriteAllBytes(target, bytes);
+	}
+
+	private static void RejectReparse(string path)
+	{
+		if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) throw new IOException("拒绝跟随重解析点/符号链接：" + path);
+	}
+
+	private static InstanceFileState StateOf(string relative, string fullPath) => new(relative, new FileInfo(fullPath).Length, Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(fullPath))).ToLowerInvariant());
+	private static InstanceFileState StateOf(string relative, byte[] bytes) => new(relative, bytes.LongLength, Sha(bytes));
+	private static string Sha(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+	private static StringComparison PathComparison() => OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+}

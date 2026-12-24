@@ -1,0 +1,110 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using Pineglow.Launcher.Services;
+using Xunit;
+
+namespace Pineglow.Launcher.Tests;
+
+public class InstanceTransactionTests : IDisposable
+{
+	private readonly string _root = Path.Combine(Path.GetTempPath(), "pineglow-txn-root-" + Guid.NewGuid().ToString("N"));
+	private readonly string _snap = Path.Combine(Path.GetTempPath(), "pineglow-txn-snap-" + Guid.NewGuid().ToString("N"));
+	public InstanceTransactionTests()
+	{
+		Directory.CreateDirectory(_root);
+		File.WriteAllText(Path.Combine(_root, "a.txt"), "old-a", new UTF8Encoding(false));
+		File.WriteAllText(Path.Combine(_root, "b.txt"), "old-b", new UTF8Encoding(false));
+		Directory.CreateDirectory(Path.Combine(_root, "mods"));
+		File.WriteAllText(Path.Combine(_root, "mods", "keep.jar"), "same", new UTF8Encoding(false));
+	}
+	public void Dispose() { try { Directory.Delete(_root, true); } catch { } try { Directory.Delete(_snap, true); } catch { } }
+
+	private static Dictionary<string, byte[]> Utf8(params (string Path, string Text)[] entries) => entries.ToDictionary(e => e.Path, e => Encoding.UTF8.GetBytes(e.Text), StringComparer.Ordinal);
+	private Dictionary<string, string> ReadAll() => Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories).ToDictionary(p => Path.GetRelativePath(_root, p).Replace('\\', '/'), p => File.ReadAllText(p, Encoding.UTF8), StringComparer.Ordinal);
+
+	[Fact]
+	public void Apply_AddsModifiesRemoves_CommitsAndKeepsVerifiedRecoveryPoint()
+	{
+		Dictionary<string, byte[]> desired = Utf8(("a.txt", "new-a"), ("new/c.txt", "new-c"), ("mods/keep.jar", "same"));
+		InstanceTransactionResult res = InstanceTransaction.Apply(_root, desired, _snap, "snap-001");
+		Assert.True(res.Committed);
+		Assert.Equal(3, res.ChangedPaths.Count); // 没有写入 .staging / manifest
+		Dictionary<string, string> state = ReadAll();
+		Assert.Equal("new-a", state["a.txt"]);
+		Assert.Equal("new-c", state["new/c.txt"]);
+		Assert.Equal("same", state["mods/keep.jar"]);
+		Assert.False(state.ContainsKey("b.txt"));
+		Assert.Equal(3, state.Count);
+		string snapDir = Path.Combine(_snap, "snap-001");
+		Assert.True(InstanceTransaction.VerifySnapshot(snapDir, out string? err), err);
+		Assert.Equal("old-a", File.ReadAllText(Path.Combine(snapDir, "a.txt")));
+		Assert.Equal("old-b", File.ReadAllText(Path.Combine(snapDir, "b.txt")));
+		Assert.Equal("same", File.ReadAllText(Path.Combine(snapDir, "mods", "keep.jar")));
+		Assert.False(File.Exists(Path.Combine(snapDir, "new", "c.txt")));
+		string manifest = File.ReadAllText(Path.Combine(snapDir, "manifest.json"));
+		Assert.Contains("a.txt", manifest);
+		Assert.Contains("b.txt", manifest);
+	}
+
+	[Fact]
+	public void Apply_WriteFailureMidway_RollsBackAllTouchedFiles_AndKeepsRecoveryPointIntact()
+	{
+		Dictionary<string, byte[]> desired = Utf8(("a.txt", "new-a"), ("new/c.txt", "new-c"), ("mods/keep.jar", "same"));
+		Dictionary<string, string> before = ReadAll();
+		int steps = 0;
+		InstanceTransactionException ex = Assert.Throws<InstanceTransactionException>(() => InstanceTransaction.Apply(_root, desired, _snap, "snap-002", path => { if (++steps == 2) throw new IOException("disk full at " + path); }));
+		Assert.True(ex.RolledBack);
+		Assert.Contains("snap-002", ex.Message);
+		Assert.Equal(before.OrderBy(k => k.Key), ReadAll().OrderBy(k => k.Key)); // a 恢复旧内容；两个已写/已删步骤都回滚
+		Assert.False(File.Exists(Path.Combine(_root, "new", "c.txt")));
+		Assert.False(Directory.EnumerateFiles(_root, "*.pg-new", SearchOption.AllDirectories).Any());
+		string snapDir = Path.Combine(_snap, "snap-002");
+		Assert.True(InstanceTransaction.VerifySnapshot(snapDir, out string? err), err);
+		Assert.Equal("old-a", File.ReadAllText(Path.Combine(snapDir, "a.txt"))); // 回滚用拷贝，恢复点未被搬空
+		Assert.True(File.Exists(Path.Combine(snapDir, "b.txt")));
+	}
+
+	[Fact]
+	public void Apply_FailureAfterDeletion_AlsoRollsBackDeletionAndAddedFiles()
+	{
+		Dictionary<string, byte[]> desired = Utf8(("a.txt", "new-a"), ("new/c.txt", "new-c"), ("mods/keep.jar", "same"));
+		Dictionary<string, string> before = ReadAll();
+		// 顺序：先写 Added/Modified（a 修改、c 新增），再删 b；在删除 b 后抛错 → b 必须从恢复点拷回
+		InstanceTransactionException ex = Assert.Throws<InstanceTransactionException>(() => InstanceTransaction.Apply(_root, desired, _snap, "snap-003", path => { if (path == "b.txt") throw new IOException("locked saves"); }));
+		Assert.True(ex.RolledBack);
+		Dictionary<string, string> after = ReadAll();
+		Assert.Equal("old-a", after["a.txt"]);
+		Assert.Equal("old-b", after["b.txt"]);
+		Assert.False(after.ContainsKey("new/c.txt"));
+		Assert.Equal(before.OrderBy(k => k.Key), after.OrderBy(k => k.Key));
+	}
+
+	[Fact]
+	public void Apply_NoChanges_IsNoopButStillLeavesVerifiedRecoveryPoint()
+	{
+		Dictionary<string, string> before = ReadAll();
+		Dictionary<string, byte[]> desired = Utf8(("a.txt", "old-a"), ("b.txt", "old-b"), ("mods/keep.jar", "same"));
+		InstanceTransactionResult res = InstanceTransaction.Apply(_root, desired, _snap, "snap-004");
+		Assert.Equal(0, res.ChangedPaths.Count);
+		Assert.Equal(3, res.Unchanged);
+		Assert.Equal(before.OrderBy(k => k.Key), ReadAll().OrderBy(k => k.Key));
+		Assert.True(InstanceTransaction.VerifySnapshot(Path.Combine(_snap, "snap-004"), out string? err), err);
+	}
+
+	[Fact]
+	public void Apply_RejectsUnsafeInputsBeforeTouchingDisk()
+	{
+		Dictionary<string, string> before = ReadAll();
+		Dictionary<string, byte[]> good = Utf8(("a.txt", "x"));
+		Assert.Throws<ArgumentException>(() => InstanceTransaction.Apply(_root, good, Path.Combine(_root, "snaps"), "s"));
+		Assert.Throws<ArgumentException>(() => InstanceTransaction.Apply(_root, Utf8(("../escape.txt", "x")), _snap, "s"));
+		Assert.Throws<ArgumentException>(() => InstanceTransaction.Apply(_root, new Dictionary<string, byte[]> { ["a.txt"] = null! }, _snap, "s"));
+		Assert.Throws<ArgumentException>(() => InstanceTransaction.Apply(_root, good, _snap, "bad/../id"));
+		Directory.CreateDirectory(Path.Combine(_snap, "dup"));
+		Assert.Throws<IOException>(() => InstanceTransaction.Apply(_root, good, _snap, "dup"));
+		Assert.Equal(before.OrderBy(k => k.Key), ReadAll().OrderBy(k => k.Key));
+	}
+}
