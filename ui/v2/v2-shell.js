@@ -256,11 +256,42 @@
 		paletteQuery: '',
 		paletteIdx: 0,
 		paletteReturnFocus: null,
+		// R1 / W1-2：零实例时的首次启动三步引导（账号 → 版本 → 安装并启动）。
+		golden: {
+			step: 1,
+			offlineName: '',
+			accountsMsg: '',
+			accountsMsgError: false,
+			addBusy: false,
+			versions: [],
+			versionsLoaded: false,
+			versionsLoading: false,
+			versionsError: '',
+			version: '',
+			loader: 'Vanilla',
+			busy: false,
+			instanceId: '',
+			instanceName: '',
+			versionPicked: '',
+			loaderPicked: 'Vanilla',
+			taskId: '',
+			phase: 'idle',
+			progress: 0,
+			phaseText: '',
+			error: '',
+			retryAction: '',
+			pollErrors: 0,
+			viewLeft: false,
+			completed: false,
+			launching: false,
+		},
 	};
 
 	let tickTimer = null;
 	let runningPollTimer = null;
 	let toastTimer = null;
+	let goldenPollTimer = null;
+	let goldenPollSeq = 0;
 
 	function toast(msg) {
 		const el = $('#v2Toast');
@@ -1082,6 +1113,11 @@
 		const id = String(viewId || 'instance');
 		const options = opts || {};
 		if (id !== 'downloads') stopDownloadPolling();
+		// 黄金路径第三步进行中离开工作台：停止本地轮询；回来时实例已存在，直接进正常工作台。
+		if (id !== 'instance' && STATE.golden.step === 3 && STATE.golden.phase !== 'idle' && STATE.instances.length > 0) {
+			STATE.golden.viewLeft = true;
+			stopGoldenPolling();
+		}
 		STATE.activeView = id;
 		primeViewLoading(id);
 		renderSidebarNav();
@@ -1181,7 +1217,9 @@
 		$('#v2InstCount').textContent = String(STATE.instances.length);
 		const container = $('#v2InstList');
 		if (!list.length) {
-			container.innerHTML = stateBlock({ compact: true, count: 0, emptyIcon: 'box', emptyTitle: '没有匹配的实例', emptyDesc: '调整搜索关键词或加载器筛选。' });
+			container.innerHTML = STATE.instances.length
+				? stateBlock({ compact: true, count: 0, emptyIcon: 'box', emptyTitle: '没有匹配的实例', emptyDesc: '调整搜索关键词或加载器筛选。' })
+				: stateBlock({ compact: true, count: 0, emptyIcon: 'box', emptyTitle: '还没有游戏实例', emptyDesc: '按右侧向导完成首次启动。' });
 			return;
 		}
 		container.innerHTML = list.map(inst => {
@@ -1374,8 +1412,519 @@
 			.catch(() => { /* 统计取不到就保持实例字段口径，不编造 */ });
 	}
 
+	/* ================= R1 / W1-2：零实例首次启动黄金路径 =================
+	 * 空白数据根时把「添加账号（可稍后）→ 安装最新正式版（可换版本/加载器）→
+	 * 进入实例并启动」做成三步引导；只调用既有真实 API，不新增遥测、不改后端。
+	 * ==================================================================== */
+
+	function goldenShowsWizard() {
+		const g = STATE.golden;
+		if (g.completed) return false;
+		if (!STATE.instances.length) return true;
+		return g.step === 3 && g.phase !== 'idle' && !g.viewLeft;
+	}
+
+	function stopGoldenPolling() {
+		if (goldenPollTimer) {
+			clearTimeout(goldenPollTimer);
+			goldenPollTimer = null;
+		}
+		goldenPollSeq++;
+	}
+
+	function goldenEnsureOfflineName() {
+		const g = STATE.golden;
+		if (!g.offlineName) {
+			g.offlineName = String(STATE.config.playerName || 'Player').slice(0, 32) || 'Player';
+		}
+	}
+
+	function goldenSetStep(step) {
+		const g = STATE.golden;
+		const next = Math.max(1, Math.min(3, Number(step) || 1));
+		if (next >= 3) return;
+		g.step = next;
+		g.error = '';
+		g.accountsMsg = '';
+		g.accountsMsgError = false;
+		g.retryAction = '';
+		if (next === 2) {
+			g.versionsError = '';
+			if (!g.versionsLoaded && !g.versionsLoading) void goldenLoadVersions();
+			else renderStage();
+			return;
+		}
+		renderStage();
+	}
+
+	async function goldenLoadVersions(force) {
+		const g = STATE.golden;
+		if (g.versionsLoading) return;
+		if (g.versionsLoaded && !force) return;
+		g.versionsLoading = true;
+		g.versionsError = '';
+		renderStage();
+		try {
+			if (!window.SG.api || typeof window.SG.api.getRemoteVersions !== 'function') {
+				throw new Error('当前构建未提供版本列表接口');
+			}
+			// throwOnRemoteError：上游清单失败时保留错误事实，停在第 2 步给「重新读取」；
+			// getRemoteVersions 在无远端时只回本地版本（localVersions 挂在 error 上），这里不使用它冒充在线清单。
+			const list = await window.SG.api.getRemoteVersions({ preferRemote: true, throwOnRemoteError: true });
+			g.versions = core.goldenReleaseList(list);
+			g.versionsLoaded = true;
+			if (!g.version || !g.versions.some(v => v.id === g.version)) g.version = core.goldenDefaultVersion(g.versions);
+			if (!g.versions.length) g.versionsError = '没有可安装的正式版版本。';
+		} catch (err) {
+			g.versionsLoaded = false;
+			g.versions = [];
+			g.versionsError = errText(err, '无法读取版本列表');
+		} finally {
+			g.versionsLoading = false;
+			renderStage();
+		}
+	}
+
+	async function goldenAddOfflineAccount() {
+		const g = STATE.golden;
+		if (g.addBusy) return;
+		const input = $('#v2GoldenOfflineName');
+		const name = String((input && input.value) || g.offlineName || '').trim();
+		g.offlineName = name.slice(0, 32);
+		if (!name) {
+			g.accountsMsg = '请先填写离线用户名。';
+			g.accountsMsgError = true;
+			renderStage();
+			return;
+		}
+		g.addBusy = true;
+		g.accountsMsg = '';
+		g.accountsMsgError = false;
+		renderStage();
+		try {
+			if (!window.SG.api || typeof window.SG.api.addOfflineAccount !== 'function') {
+				throw new Error('当前构建未提供离线账号接口');
+			}
+			await window.SG.api.addOfflineAccount(name);
+			const data = await window.SG.api.getAccounts();
+			STATE.accounts = Array.isArray(data && data.accounts) ? data.accounts : STATE.accounts;
+			const selected = STATE.accounts.find(a => a.selected) || STATE.accounts.find(a => a.userName === name) || null;
+			if (selected) STATE.selectedAccountId = selected.id;
+			renderAccount();
+			g.addBusy = false;
+			g.accountsMsg = '已添加离线账号「' + name + '」，继续选择版本。';
+			g.accountsMsgError = false;
+			g.step = 2;
+			g.error = '';
+			if (!g.versionsLoaded && !g.versionsLoading) void goldenLoadVersions();
+			else renderStage();
+		} catch (err) {
+			g.addBusy = false;
+			g.accountsMsg = '添加离线账号失败：' + errText(err, '请稍后重试');
+			g.accountsMsgError = true;
+			renderStage();
+		}
+	}
+
+	function goldenOpenAccountSettings() {
+		STATE.settingsGroup = 'account';
+		STATE.settingsAlert = '';
+		STATE.settingsSaved = '';
+		goToView('settings');
+	}
+
+	async function goldenRefreshInstance() {
+		const g = STATE.golden;
+		if (!g.instanceId) return;
+		try {
+			const list = await window.SG.api.getInstances();
+			STATE.instances = Array.isArray(list) ? list : STATE.instances;
+			const actual = STATE.instances.find(i => i.id === g.instanceId);
+			if (actual && actual.name) g.instanceName = actual.name;
+			renderSidebarInstances();
+		} catch (_) { /* 列表刷新失败不改变已经确认的安装结果 */ }
+	}
+
+	async function goldenStartInstall() {
+		const g = STATE.golden;
+		if (g.busy) return;
+		if (g.versionsLoading) {
+			g.error = '版本列表还在读取，请稍候。';
+			renderStage();
+			return;
+		}
+		const version = String(g.version || '').trim();
+		if (!version) {
+			g.error = '请先选择一个游戏版本。';
+			renderStage();
+			return;
+		}
+		g.busy = true;
+		g.error = '';
+		g.retryAction = '';
+		g.step = 3;
+		g.viewLeft = false;
+		g.completed = false;
+		g.instanceId = '';
+		g.instanceName = '';
+		g.versionPicked = version;
+		g.loaderPicked = g.loader || 'Vanilla';
+		g.taskId = '';
+		g.phase = 'creating';
+		g.progress = 0;
+		g.phaseText = '正在创建实例…';
+		g.pollErrors = 0;
+		renderStage();
+		try {
+			if (!window.SG.api || typeof window.SG.api.createInstance !== 'function' || typeof window.SG.api.downloadVersion !== 'function') {
+				throw new Error('当前构建未提供创建实例或下载接口');
+			}
+			const name = core.goldenInstanceName(version);
+			const created = await window.SG.api.createInstance({ name, version });
+			if (!created || !created.id) throw new Error('后端未返回新实例');
+			g.instanceId = created.id;
+			const list = await window.SG.api.getInstances();
+			STATE.instances = Array.isArray(list) ? list : STATE.instances;
+			STATE.selectedInstanceId = created.id;
+			renderSidebarInstances();
+			renderBreadcrumb();
+			const actual = STATE.instances.find(i => i.id === created.id) || created;
+			g.instanceName = actual.name || name;
+			g.phase = 'downloading';
+			g.phaseText = '正在提交下载任务…';
+			renderStage();
+			const task = await window.SG.api.downloadVersion(version, created.id);
+			if (!task || !task.id) throw new Error('后端未返回下载任务');
+			g.taskId = task.id;
+			g.phase = 'downloading';
+			g.phaseText = core.goldenTaskSummary(task);
+			renderStage();
+			goldenPollOnce();
+		} catch (err) {
+			g.busy = false;
+			g.phase = 'error';
+			g.error = '安装未能开始：' + errText(err, '请稍后重试');
+			g.retryAction = g.instanceId ? 'download' : 'create';
+			g.phaseText = '';
+			renderStage();
+		}
+	}
+
+	function goldenFailPoll(message) {
+		const g = STATE.golden;
+		g.busy = false;
+		g.phase = 'error';
+		g.error = '安装进度读取失败：' + message + '。安装可能仍在后台进行，可重试读取，或到「版本下载」页查看任务队列。';
+		g.retryAction = 'poll';
+		renderStage();
+	}
+
+	async function goldenInstallLoader() {
+		const g = STATE.golden;
+		if (!g.instanceId || !g.loaderPicked || g.loaderPicked === 'Vanilla') {
+			g.phase = 'installed';
+			g.busy = false;
+			g.progress = 100;
+			g.phaseText = '安装完成：Minecraft ' + g.versionPicked + '（原版）。可以启动游戏了。';
+			renderStage();
+			return;
+		}
+		g.phase = 'loader';
+		g.error = '';
+		g.retryAction = '';
+		g.phaseText = 'Minecraft 下载完成，正在安装加载器 ' + g.loaderPicked + '…';
+		renderStage();
+		try {
+			if (typeof window.SG.api.installLoader !== 'function') throw new Error('当前构建未提供加载器安装接口');
+			const res = await window.SG.api.installLoader(g.instanceId, g.loaderPicked, '');
+			if (res && res.ok === false) throw new Error(res.message || '加载器安装失败');
+			await goldenRefreshInstance();
+			g.phase = 'installed';
+			g.busy = false;
+			g.progress = 100;
+			g.phaseText = '安装完成：Minecraft ' + g.versionPicked + ' · ' + core.goldenLoaderLabel(g.loaderPicked) + '。可以启动游戏了。';
+			renderStage();
+		} catch (err) {
+			g.busy = false;
+			g.phase = 'error';
+			g.error = '加载器安装失败：' + errText(err, '请稍后重试');
+			g.retryAction = 'loader';
+			g.phaseText = 'Minecraft 已下载完成，但加载器尚未安装成功。';
+			renderStage();
+		}
+	}
+
+	async function goldenPollOnce() {
+		const g = STATE.golden;
+		goldenPollTimer = null;
+		const seq = ++goldenPollSeq;
+		if (STATE.golden !== g || g.step !== 3 || !g.taskId) return;
+		if (STATE.activeView !== 'instance') return;
+		try {
+			const tasks = await window.SG.api.getDownloads();
+			if (seq !== goldenPollSeq || STATE.golden !== g || g.step !== 3 || !g.taskId) return;
+			const task = (Array.isArray(tasks) ? tasks : []).find(t => t.id === g.taskId) || null;
+			if (!task) {
+				g.pollErrors = (g.pollErrors || 0) + 1;
+				if (g.pollErrors >= 12) { goldenFailPoll('下载任务在队列中丢失'); return; }
+				g.phaseText = '等待下载队列返回任务状态…';
+				renderStage();
+				goldenPollTimer = setTimeout(goldenPollOnce, 700);
+				return;
+			}
+			g.pollErrors = 0;
+			const phase = core.goldenTaskPhase(task);
+			g.progress = core.goldenTaskPercent(task);
+			g.phaseText = core.goldenTaskSummary(task);
+			if (phase === 'done') {
+				g.progress = 100;
+				g.phaseText = '下载完成，正在收尾…';
+				renderStage();
+				await goldenInstallLoader();
+				return;
+			}
+			if (phase === 'failed') {
+				g.busy = false;
+				g.phase = 'error';
+				g.error = '安装失败：' + String(task.message || '下载任务失败') + '。可以重试，或进入实例工作台查看任务队列。';
+				g.retryAction = 'download';
+				g.phaseText = '';
+				renderStage();
+				return;
+			}
+			if (phase === 'paused') {
+				g.phase = 'paused';
+				g.phaseText = core.goldenTaskSummary(task) + '。请点击重试重新提交下载，或到「版本下载」页继续。';
+				renderStage();
+				return;
+			}
+			g.phase = 'downloading';
+			renderStage();
+			goldenPollTimer = setTimeout(goldenPollOnce, 520);
+		} catch (err) {
+			if (seq !== goldenPollSeq || STATE.golden !== g) return;
+			g.pollErrors = (g.pollErrors || 0) + 1;
+			if (g.pollErrors >= 6) { goldenFailPoll(errText(err, '无法读取下载任务')); return; }
+			g.phaseText = '状态读取失败，正在重试（' + g.pollErrors + '/6）：' + errText(err, '本地服务无响应');
+			renderStage();
+			goldenPollTimer = setTimeout(goldenPollOnce, 900);
+		}
+	}
+
+	async function goldenRetryDownload() {
+		const g = STATE.golden;
+		if (!g.instanceId) {
+			g.busy = false;
+			g.step = 2;
+			g.phase = 'idle';
+			g.error = '';
+			g.phaseText = '';
+			g.retryAction = '';
+			renderStage();
+			if (!g.versionsLoaded && !g.versionsLoading) void goldenLoadVersions();
+			return;
+		}
+		g.busy = true;
+		g.error = '';
+		g.retryAction = '';
+		g.phase = 'downloading';
+		g.taskId = '';
+		g.progress = 0;
+		g.pollErrors = 0;
+		g.phaseText = '正在重新提交下载任务…';
+		renderStage();
+		try {
+			const task = await window.SG.api.downloadVersion(g.versionPicked, g.instanceId);
+			if (!task || !task.id) throw new Error('后端未返回下载任务');
+			g.taskId = task.id;
+			g.phaseText = core.goldenTaskSummary(task);
+			renderStage();
+			goldenPollOnce();
+		} catch (err) {
+			g.busy = false;
+			g.phase = 'error';
+			g.error = '重新提交下载失败：' + errText(err, '请稍后重试');
+			g.retryAction = 'download';
+			renderStage();
+		}
+	}
+
+	function goldenRetry() {
+		const g = STATE.golden;
+		const action = g.retryAction;
+		g.error = '';
+		g.retryAction = '';
+		if (action === 'versions') { g.versionsLoaded = false; void goldenLoadVersions(true); return; }
+		if (action === 'loader') { void goldenInstallLoader(); return; }
+		if (action === 'poll') { g.busy = true; g.phase = 'downloading'; g.pollErrors = 0; renderStage(); goldenPollOnce(); return; }
+		if (action === 'download') { void goldenRetryDownload(); return; }
+		if (action === 'create') { g.busy = false; g.step = 2; g.phase = 'idle'; g.phaseText = ''; renderStage(); return; }
+		renderStage();
+	}
+
+	function goldenEnterWorkspace() {
+		const g = STATE.golden;
+		if (!g.instanceId) return;
+		stopGoldenPolling();
+		g.completed = true;
+		g.viewLeft = false;
+		selectInstance(g.instanceId, { keepView: false });
+	}
+
+	async function goldenLaunch() {
+		const g = STATE.golden;
+		if (!g.instanceId || g.launching) return;
+		g.launching = true;
+		g.error = '';
+		g.retryAction = '';
+		renderStage();
+		try {
+			if (!window.SG.api || typeof window.SG.api.launchInstance !== 'function') {
+				throw new Error('当前构建未提供启动接口');
+			}
+			// 先做只读预检：失败留在第 3 步并显示原因，不离开引导。
+			let pre = null;
+			try {
+				pre = await sgJson('/api/instances/' + encodeURIComponent(g.instanceId) + '/prelaunch-check');
+			} catch (_) { /* 预检接口不可用时交给后端启动守卫再次拦截 */ }
+			if (pre && pre.ok === false) {
+				throw new Error((pre.errors && pre.errors[0]) || '启动前检查未通过，请先修复游戏文件或 Java');
+			}
+		} catch (err) {
+			g.launching = false;
+			g.error = '启动失败：' + errText(err, '请检查启动前配置') + '。可以按提示处理后重试，或进入实例工作台查看日志与诊断。';
+			renderStage();
+			return;
+		}
+		g.launching = false;
+		stopGoldenPolling();
+		g.completed = true;
+		g.viewLeft = false;
+		// 交给正常实例工作台与既有启动逻辑（含运行态、状态坞、退出轮询）。
+		await selectInstance(g.instanceId, { keepView: false });
+		await toggleLaunch();
+	}
+
+	function renderGoldenStepAccount() {
+		const g = STATE.golden;
+		const accounts = Array.isArray(STATE.accounts) ? STATE.accounts : [];
+		const current = accounts.find(a => a.selected) || accounts[0] || null;
+		const typeLabel = a => a.type === 'microsoft' ? '正版账户' : (a.type === 'authlib' ? '外置登录' : '离线模式');
+		const currentHtml = current
+			? `<p class="v2-field-hint"><span class="v2-chip is-ok">当前账号</span>　<strong>${esc(current.userName || current.name || 'Player')}</strong>（${esc(typeLabel(current))}）</p>`
+			: '<p class="v2-field-hint">还没有账号：可以先填一个离线用户名，或稍后到「全局设置 → 账号」添加微软 / 外置账号。</p>';
+		return `
+			<h2 class="v2-update-panel-title">第 1 步 · 确认账号</h2>
+			${currentHtml}
+			<p class="v2-field-hint">启动游戏需要一个账号。离线账号只需要一个名字，适合本地单人游戏；连接正版服务器请使用微软登录或外置登录。</p>
+			<div class="v2-field-row">
+				<label class="v2-sr-only" for="v2GoldenOfflineName">离线用户名</label>
+				<input class="v2-input" id="v2GoldenOfflineName" type="text" maxlength="32" autocomplete="off" value="${esc(g.offlineName)}" placeholder="离线用户名">
+				<button class="v2-btn v2-btn-secondary" id="v2GoldenAddOffline" type="button" ${g.addBusy ? 'disabled' : ''}>${g.addBusy ? '正在添加…' : '添加离线账号'}</button>
+			</div>
+			${g.accountsMsg ? `<p class="v2-field-${g.accountsMsgError ? 'error' : 'hint'}" role="${g.accountsMsgError ? 'alert' : 'status'}">${esc(g.accountsMsg)}</p>` : ''}
+			<div class="v2-golden-actions">
+				<button class="v2-btn v2-btn-primary" id="v2GoldenContinueAccount" type="button">${current ? '继续使用当前账号' : '稍后添加账号，先选版本'}</button>
+				<button class="v2-btn v2-btn-ghost" id="v2GoldenOpenAccountSettings" type="button">打开账号设置（微软 / 外置）</button>
+			</div>`;
+	}
+
+	function renderGoldenStepVersion() {
+		const g = STATE.golden;
+		const busy = g.versionsLoading;
+		let listHtml = '';
+		if (g.versionsError && !g.versions.length) {
+			listHtml = `
+				<p class="v2-field-error" id="v2GoldenVersionsError" role="alert">无法读取版本列表：${esc(g.versionsError)}</p>
+				<div class="v2-golden-actions">
+					<button class="v2-btn v2-btn-secondary" id="v2GoldenRetryVersions" type="button">重新读取版本列表</button>
+				</div>`;
+		} else if (!g.versions.length) {
+			listHtml = '<p class="v2-field-hint" id="v2GoldenVersionsLoading" role="status">正在读取版本列表…</p>';
+		} else {
+			const opts = g.versions.map(v => `<option value="${esc(v.id)}"${v.id === g.version ? ' selected' : ''}>${esc(v.id)}${v.releaseTime ? ' · ' + esc(v.releaseTime) : ''}${v.installed ? ' · 已安装' : ''}</option>`).join('');
+			const loaderOpts = core.GOLDEN_LOADERS.map(l => `<option value="${esc(l.value)}"${l.value === g.loader ? ' selected' : ''}>${esc(l.label)}</option>`).join('');
+			listHtml = `
+				<div class="v2-golden-fields">
+					<div class="v2-filter-field is-stacked">
+						<label class="v2-filter-label" for="v2GoldenVersion">游戏版本（默认最新正式版）</label>
+						<select class="v2-select v2-select-sm" id="v2GoldenVersion" ${busy ? 'disabled' : ''}>${opts}</select>
+					</div>
+					<div class="v2-filter-field is-stacked">
+						<label class="v2-filter-label" for="v2GoldenLoader">加载器</label>
+						<select class="v2-select v2-select-sm" id="v2GoldenLoader" ${busy ? 'disabled' : ''}>${loaderOpts}</select>
+					</div>
+				</div>`;
+		}
+		return `
+			<h2 class="v2-update-panel-title">第 2 步 · 选择游戏版本</h2>
+			<p class="v2-field-hint">默认已选最新正式版，可以换成其他正式版；需要模组时再选加载器（如 Fabric），原版客户端保持「原版（Vanilla）」即可。</p>
+			${listHtml}
+			${g.error ? `<p class="v2-field-error" role="alert">${esc(g.error)}</p>` : ''}
+			<div class="v2-golden-actions">
+				<button class="v2-btn v2-btn-primary" id="v2GoldenStartInstall" type="button" ${(busy || !g.version || g.busy) ? 'disabled' : ''}>创建实例并安装</button>
+				<button class="v2-btn v2-btn-ghost" id="v2GoldenBackAccount" type="button">上一步：账号</button>
+			</div>`;
+	}
+
+	function renderGoldenStepInstall() {
+		const g = STATE.golden;
+		const pct = Math.min(100, Math.max(0, Number(g.progress) || 0));
+		const failed = g.phase === 'error';
+		const installed = g.phase === 'installed';
+		const paused = g.phase === 'paused';
+		const loaderNote = g.loaderPicked && g.loaderPicked !== 'Vanilla' ? ' + ' + core.goldenLoaderLabel(g.loaderPicked) : '（原版）';
+		let actions = '';
+		if (installed) {
+			actions = `
+				<button class="v2-btn v2-btn-primary" id="v2GoldenLaunch" type="button" ${g.launching ? 'disabled' : ''}>${g.launching ? '正在启动…' : '启动游戏'}</button>
+				<button class="v2-btn v2-btn-ghost" id="v2GoldenEnterWorkspace" type="button">进入实例工作台</button>`;
+		} else if (failed) {
+			const retryLabel = g.retryAction === 'loader' ? '重试安装加载器' : (g.retryAction === 'poll' ? '重试读取进度' : (g.retryAction === 'create' ? '返回上一步重试' : '重试安装'));
+			actions = `
+				<button class="v2-btn v2-btn-primary" id="v2GoldenRetry" type="button">${esc(retryLabel)}</button>
+				<button class="v2-btn v2-btn-secondary" id="v2GoldenEnterWorkspace" type="button">前往实例工作台</button>`;
+		} else if (paused) {
+			actions = `
+				<button class="v2-btn v2-btn-primary" id="v2GoldenRetry" type="button">重新提交下载</button>
+				<button class="v2-btn v2-btn-secondary" id="v2GoldenEnterWorkspace" type="button">前往实例工作台</button>`;
+		}
+		return `
+			<h2 class="v2-update-panel-title">第 3 步 · 安装并启动</h2>
+			<p class="v2-field-hint">目标：<strong>${esc(g.instanceName || '我的世界')}</strong> · Minecraft ${esc(g.versionPicked || g.version)}${esc(loaderNote)}</p>
+			<div class="v2-golden-progress">
+				<div class="v2-progress" id="v2GoldenProgress" role="progressbar" aria-label="安装进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span class="v2-progress-fill" id="v2GoldenProgressBar" style="width:${pct}%"></span></div>
+				<p class="v2-field-hint" id="v2GoldenPhaseText" role="status">${esc(g.phaseText || '正在准备…')}</p>
+			</div>
+			${failed ? `<p class="v2-field-error" id="v2GoldenError" role="alert">${esc(g.error)}</p>` : ''}
+			${actions ? `<div class="v2-golden-actions">${actions}</div>` : ''}
+			<p class="v2-field-hint">安装期间可以离开本页，下载不会中断，任务也会出现在「版本下载」的任务队列。加载器会在 Minecraft 下载完成后再安装。</p>`;
+	}
+
+	function renderGoldenPath(stage) {
+		const g = STATE.golden;
+		goldenEnsureOfflineName();
+		const stepsHtml = core.GOLDEN_STEPS.map(s => {
+			const cls = g.step === s.id ? ' is-active' : (g.step > s.id ? ' is-done' : '');
+			return `<li class="v2-golden-step${cls}" data-golden-step="${s.id}"${g.step === s.id ? ' aria-current="step"' : ''}><span class="v2-golden-num v2-mono" aria-hidden="true">${g.step > s.id ? '✓' : s.id}</span><span>${esc(s.label)}</span></li>`;
+		}).join('');
+		const body = g.step === 1 ? renderGoldenStepAccount() : (g.step === 2 ? renderGoldenStepVersion() : renderGoldenStepInstall());
+		stage.innerHTML = `
+			<section class="v2-golden" id="v2GoldenPath" aria-label="首次启动引导">
+				<span class="v2-chip is-accent">首次启动</span>
+				<h1 class="v2-settings-h1">准备好你的第一个 Minecraft 实例</h1>
+				<p class="v2-settings-sub">三步完成：确认账号 → 选择游戏版本 → 安装并启动。每一步都可以退回；不会改动你已有的文件或设置。</p>
+				<ol class="v2-golden-steps" aria-label="首次启动步骤">${stepsHtml}</ol>
+				<div class="v2-golden-card" id="v2GoldenCard">${body}</div>
+			</section>`;
+	}
+
 	function renderInstanceWorkspace(stage) {
 		const inst = currentInstance();
+		if (goldenShowsWizard()) {
+			renderGoldenPath(stage);
+			return;
+		}
 		if (!inst) {
 			stage.innerHTML = stateBlock({
 				count: 0,
@@ -5507,6 +6056,17 @@
 				closeMenu();
 			}
 
+			// ---- R1 / W1-2：零实例首次启动黄金路径 ----
+			if (e.target.closest('#v2GoldenContinueAccount')) { goldenSetStep(2); return; }
+			if (e.target.closest('#v2GoldenBackAccount')) { goldenSetStep(1); return; }
+			if (e.target.closest('#v2GoldenOpenAccountSettings')) { goldenOpenAccountSettings(); return; }
+			if (e.target.closest('#v2GoldenAddOffline')) { await goldenAddOfflineAccount(); return; }
+			if (e.target.closest('#v2GoldenRetryVersions')) { STATE.golden.versionsLoaded = false; void goldenLoadVersions(true); return; }
+			if (e.target.closest('#v2GoldenStartInstall')) { await goldenStartInstall(); return; }
+			if (e.target.closest('#v2GoldenRetry')) { goldenRetry(); return; }
+			if (e.target.closest('#v2GoldenLaunch')) { await goldenLaunch(); return; }
+			if (e.target.closest('#v2GoldenEnterWorkspace')) { goldenEnterWorkspace(); return; }
+
 			// 新建实例表单内的取消
 			if (e.target.closest('[data-inst-create-cancel]')) {
 				closeMenu();
@@ -6137,6 +6697,9 @@
 
 		// Mod 搜索输入（不重建输入框焦点）
 		document.addEventListener('input', e => {
+			if (e.target && e.target.id === 'v2GoldenOfflineName') {
+				STATE.golden.offlineName = String(e.target.value || '').slice(0, 32);
+			}
 			if (e.target && e.target.id === 'v2ModSearch') {
 				STATE.modSearch = e.target.value;
 				const pos = e.target.selectionStart;
@@ -6190,6 +6753,15 @@
 
 		// select 变更：资源的类型 / 加载器、皮肤账户——变更即重算并重绘。
 		document.addEventListener('change', e => {
+			if (e.target && e.target.id === 'v2GoldenVersion') {
+				STATE.golden.version = e.target.value || '';
+				STATE.golden.error = '';
+				return;
+			}
+			if (e.target && e.target.id === 'v2GoldenLoader') {
+				STATE.golden.loader = e.target.value || 'Vanilla';
+				return;
+			}
 			if (e.target && e.target.id === 'v2ContentCategory') {
 				STATE.contentFilters = core.contentFilters(Object.assign({}, STATE.contentFilters, { category: e.target.value }));
 				loadContent();

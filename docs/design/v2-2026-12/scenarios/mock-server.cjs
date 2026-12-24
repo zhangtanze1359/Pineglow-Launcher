@@ -109,7 +109,7 @@ function readBody(req) {
 }
 
 function instanceById(id) {
-	return instances.find(i => i.id === id) || null;
+	return instances.find(i => i.id === id) || goldenInstances.find(i => i.id === id) || null;
 }
 
 function instanceSummary(inst, selectedId) {
@@ -154,10 +154,14 @@ const contentProjects = [
 
 let contentTasks = [];
 let downloadTasks = [];
+// R1 / W1-2 黄金路径夹具：仅在 mockFlags.goldenPath 为 true 时启用（默认 false，不影响既有场景）。
+let goldenInstances = [];
+let goldenAccounts = [];
+let goldenSeq = 0;
 let mockFlags = {
 	failContent: false, failVersions: false, failDownloads: false,
 	failStats: false, failNews: false, failSources: false, failStorage: false, failUpdate: false,
-	emptyStats: false,
+	emptyStats: false, goldenPath: false,
 };
 let configState = {
 	playerName: 'Alex', maxMemoryMb: 4096, useAutoMemory: true,
@@ -233,7 +237,7 @@ function advanceDownloads() {
 	downloadTasks.forEach(task => {
 		if (task.status !== 'downloading' && task.status !== 'queued') return;
 		task.status = 'downloading';
-		task.progress = Math.min(1, Number(task.progress || 0) + 0.25);
+		task.progress = Math.min(1, Number(task.progress || 0) + Number(task.progressStep || 0.25));
 		task.downloadedBytes = Math.round(task.totalBytes * task.progress);
 		task.canPause = true;
 		task.canResume = false;
@@ -248,10 +252,13 @@ function advanceDownloads() {
 function resetMockState() {
 	contentTasks = [];
 	downloadTasks = [];
+	goldenInstances = [];
+	goldenAccounts = [];
+	goldenSeq = 0;
 	mockFlags = {
 		failContent: false, failVersions: false, failDownloads: false,
 		failStats: false, failNews: false, failSources: false, failStorage: false, failUpdate: false,
-		emptyStats: false,
+		emptyStats: false, goldenPath: false,
 	};
 	configState = {
 		playerName: 'Alex', maxMemoryMb: 4096, useAutoMemory: true,
@@ -272,6 +279,29 @@ const server = http.createServer(async (req, res) => {
 
 	// ---- read-only ----
 	if (p === '/api/state' && req.method === 'GET') {
+		if (mockFlags.goldenPath) {
+			const gSelected = goldenInstances.length ? goldenInstances[0].id : '';
+			const gAccount = goldenAccounts.find(a => a.selected) || goldenAccounts[0] || null;
+			return json(res, 200, {
+				version: '2.0.0',
+				config: {
+					gameDirectory: 'D:/games/.minecraft', javaPath: '', playerName: configState.playerName, selectedVersion: '',
+					maxMemoryMb: configState.maxMemoryMb, useAutoMemory: configState.useAutoMemory,
+					windowWidth: configState.windowWidth, windowHeight: configState.windowHeight,
+					useMirror: configState.useMirror, downloadSource: configState.downloadSource,
+					proxyEnabled: false, proxyHost: '', proxyPort: 0,
+					newsFakeIpCompat: false, minimizeOnLaunch: false, autoCloseOnExit: false,
+					selectedInstanceId: gSelected, selectedAccountId: gAccount ? gAccount.id : '', accountMode: 'offline',
+				},
+				instances: goldenInstances.map(i => instanceSummary(i, gSelected)),
+				accounts: goldenAccounts,
+				java: [
+					{ javaPath: 'C:/Program Files/Java/jdk-21/bin/java.exe', versionMajor: 21, versionText: '21.0.5+11', vendor: 'Eclipse Adoptium', isValid: true },
+					{ javaPath: 'C:/Program Files/Java/jdk-17/bin/java.exe', versionMajor: 17, versionText: '17.0.13+11', vendor: 'Eclipse Adoptium', isValid: true },
+				],
+				systemTheme: { variant: 'dark', accent: '#0078D4', source: 'windows-registry' },
+			});
+		}
 		return json(res, 200, {
 			version: '2.0.0',
 			config: {
@@ -485,7 +515,45 @@ const server = http.createServer(async (req, res) => {
 		return json(res, 200, { ok: !!mod, fileName: mod && mod.fileName, isEnabled: mod && mod.isEnabled });
 	}
 
-	if (p === '/api/instances' && req.method === 'GET') return json(res, 200, { instances: instances.map(i => instanceSummary(i, 'a1')), selectedInstanceId: 'a1' });
+	if (p === '/api/instances' && req.method === 'GET') {
+		if (mockFlags.goldenPath) {
+			const sel = goldenInstances.length ? goldenInstances[goldenInstances.length - 1].id : null;
+			return json(res, 200, { instances: goldenInstances.map(i => instanceSummary(i, sel)), selectedInstanceId: sel });
+		}
+		return json(res, 200, { instances: instances.map(i => instanceSummary(i, 'a1')), selectedInstanceId: 'a1' });
+	}
+	if (p === '/api/instances' && req.method === 'POST' && mockFlags.goldenPath) {
+		const body = await readBody(req);
+		const name = String(body.name || '').trim();
+		if (!name) return json(res, 400, { ok: false, message: '实例名称不能为空' });
+		const id = 'g' + (++goldenSeq);
+		const inst = { id, name, loaderType: 'Vanilla', minecraftVersion: String(body.version || ''), modsCount: 0, savesCount: 0, maxMemoryMb: 4096, useAutoMemory: true, windowWidth: 1280, windowHeight: 720, javaPath: '' };
+		goldenInstances.push(inst);
+		return json(res, 200, { ok: true, instance: instanceSummary(inst, id), selectedInstanceId: id });
+	}
+	if (p === '/api/accounts' && req.method === 'GET' && mockFlags.goldenPath) {
+		const sel = goldenAccounts.find(a => a.selected);
+		return json(res, 200, { accounts: goldenAccounts, selectedAccountId: sel ? sel.id : null });
+	}
+	if (p === '/api/accounts/offline' && req.method === 'POST' && mockFlags.goldenPath) {
+		const body = await readBody(req);
+		const userName = String(body.userName || '').trim();
+		if (!userName) return json(res, 400, { ok: false, message: '离线用户名不能为空' });
+		goldenAccounts.forEach(a => { a.selected = false; });
+		const acc = { id: 'ga' + (++goldenSeq), type: 'offline', userName, uuid: '00000000-0000-0000-0000-' + String(goldenSeq).padStart(12, '0'), skinCount: 0, capeCount: 0, capes: [], skins: [], selected: true };
+		goldenAccounts.push(acc);
+		return json(res, 200, { ok: true, account: acc, selectedAccountId: acc.id });
+	}
+	routeMatch = /^\/api\/instances\/([^/]+)\/install-loader$/.exec(p);
+	if (routeMatch && req.method === 'POST') {
+		const body = await readBody(req);
+		const inst = instanceById(routeMatch[1]);
+		if (!inst) return json(res, 404, { ok: false, message: '实例不存在' });
+		const lt = String(body.loaderType || '').trim();
+		if (!lt) return json(res, 400, { ok: false, message: '缺少加载器类型' });
+		inst.loaderType = lt;
+		return json(res, 200, { ok: true, instance: instanceSummary(inst, null) });
+	}
 
 	/* ================= Phase 2 六视图 mock 路由（发现资源 / 版本下载 / 统计 / 资讯 / 设置） ================= */
 	if (p === '/api/_mock/flags' && req.method === 'POST') {
@@ -542,7 +610,7 @@ const server = http.createServer(async (req, res) => {
 		downloadTasks.unshift({
 			id, name: 'Minecraft ' + versionId + ' 客户端', versionId,
 			instanceId: body.instanceId || '', resultInstanceId: '',
-			progress: 0, downloadedBytes: 0, totalBytes: 300 * 1024 * 1024, bytesPerSecond: 0,
+			progress: 0, downloadedBytes: 0, totalBytes: 300 * 1024 * 1024, bytesPerSecond: mockFlags.goldenPath ? 4 * 1024 * 1024 : 0, progressStep: mockFlags.goldenPath ? 0.08 : 0.25,
 			canPause: true, canResume: false, canRetry: true, status: 'queued',
 		});
 		return json(res, 200, { ok: true, id, versionId, instanceId: body.instanceId || '' });

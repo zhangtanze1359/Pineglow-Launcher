@@ -1,0 +1,344 @@
+{
+  "failOnConsoleError": true,
+  "failOnPageError": true,
+  "failOnRequestFailure": false,
+  "timeoutMs": 15000,
+  "evidenceNote": "R1/W1-2 零实例黄金路径 smoke：通过 /api/_mock/flags {goldenPath:true} 启用空白数据根夹具（零实例、零账号），其余 mock 行为与既有场景一致；下载与加载器在 mock 中为内存状态，不代表真实联网安装。",
+  "scenarios": [
+    {
+      "name": "golden-path-zero-state-dark-1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "steps": [
+        {
+          "goto": "/v2.html?theme=dark&accent=0078D4"
+        },
+        {
+          "eval": "fetch('/api/_mock/reset',{method:'POST'}).then(r=>r.json()).then(j=>!!j.ok)",
+          "expect": true
+        },
+        {
+          "eval": "fetch('/api/_mock/flags',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({goldenPath:true})}).then(r=>r.json()).then(j=>!!j.ok)",
+          "expect": true
+        },
+        {
+          "goto": "/v2.html?theme=dark&accent=0078D4&golden=1"
+        },
+        {
+          "waitFor": "#v2GoldenPath"
+        },
+        {
+          "assertText": {
+            "selector": "#v2GoldenPath .v2-settings-h1",
+            "includes": "第一个 Minecraft 实例"
+          }
+        },
+        {
+          "assertCount": {
+            "selector": ".v2-golden-step",
+            "equals": 3
+          }
+        },
+        {
+          "assertAttr": {
+            "selector": "[data-golden-step='1']",
+            "name": "aria-current",
+            "equals": "step"
+          }
+        },
+        {
+          "assertVisible": "#v2GoldenOfflineName"
+        },
+        {
+          "assertVisible": "#v2GoldenAddOffline"
+        },
+        {
+          "assertVisible": "#v2GoldenContinueAccount"
+        },
+        {
+          "assertVisible": "#v2GoldenOpenAccountSettings"
+        },
+        {
+          "eval": "(() => { const el = document.querySelector('#v2GoldenOfflineName'); return !!el && el.value.length > 0; })()",
+          "expect": true
+        },
+        {
+          "eval": "document.documentElement.scrollWidth <= window.innerWidth && document.querySelector('#v2App').scrollWidth <= window.innerWidth",
+          "expect": true
+        },
+        {
+          "screenshot": "01-golden-step1-account.png"
+        },
+        {
+          "eval": "document.querySelector('#v2GoldenOfflineName').value = ''"
+        },
+        {
+          "click": "#v2GoldenOfflineName"
+        },
+        {
+          "type": "Steve"
+        },
+        {
+          "click": "#v2GoldenAddOffline"
+        },
+        {
+          "waitFor": "[data-golden-step='2'][aria-current='step']"
+        },
+        {
+          "waitFor": "#v2GoldenVersion"
+        },
+        {
+          "eval": "fetch('/api/accounts').then(r=>r.json()).then(j=>(j.accounts||[]).map(a=>a.userName).join(','))",
+          "expect": "Steve"
+        },
+        {
+          "eval": "document.querySelector('#v2GoldenVersion').value",
+          "expect": "1.21.6"
+        },
+        {
+          "eval": "document.querySelector('#v2GoldenLoader').value",
+          "expect": "Vanilla"
+        },
+        {
+          "eval": "document.querySelector('#v2GoldenVersionsError') === null",
+          "expect": true
+        },
+        {
+          "assertCount": {
+            "selector": "#v2GoldenVersion option",
+            "min": 8
+          }
+        },
+        {
+          "assertCount": {
+            "selector": "#v2GoldenLoader option",
+            "equals": 5
+          }
+        },
+        {
+          "assertVisible": "#v2GoldenStartInstall"
+        },
+        {
+          "assertVisible": "#v2GoldenBackAccount"
+        },
+        {
+          "eval": "document.documentElement.scrollWidth <= window.innerWidth",
+          "expect": true
+        },
+        {
+          "screenshot": "02-golden-step2-version.png"
+        },
+        {
+          "eval": "(() => { const el = document.querySelector('#v2GoldenLoader'); el.value = 'Fabric'; el.dispatchEvent(new Event('change', { bubbles: true })); return el.value; })()",
+          "expect": "Fabric"
+        },
+        {
+          "click": "#v2GoldenStartInstall"
+        },
+        {
+          "waitFor": "[data-golden-step='3'][aria-current='step']"
+        },
+        {
+          "waitFor": "#v2GoldenProgress"
+        },
+        {
+          "waitFor": "#v2GoldenPhaseText"
+        },
+        {
+          "sleep": 1700
+        },
+        {
+          "eval": "(() => { const bar = document.querySelector('#v2GoldenProgressBar'); if (!bar) return false; const w = parseFloat(bar.style.width) || 0; return w > 0 && w < 100; })()",
+          "expect": true
+        },
+        {
+          "assertText": {
+            "selector": "#v2GoldenPhaseText",
+            "includes": "下载中"
+          }
+        },
+        {
+          "eval": "document.documentElement.scrollWidth <= window.innerWidth",
+          "expect": true
+        },
+        {
+          "screenshot": "03-golden-step3-installing.png"
+        },
+        {
+          "waitFor": "#v2GoldenLaunch",
+          "timeoutMs": 30000
+        },
+        {
+          "waitForText": {
+            "selector": "#v2GoldenPhaseText",
+            "includes": "安装完成"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "#v2GoldenPhaseText",
+            "includes": "Fabric"
+          }
+        },
+        {
+          "assertAttr": {
+            "selector": "#v2GoldenProgress",
+            "name": "aria-valuenow",
+            "equals": "100"
+          }
+        },
+        {
+          "eval": "fetch('/api/instances').then(r=>r.json()).then(j=>{ const i=(j.instances||[])[0]; return i ? [i.name, i.minecraftVersion, i.loaderType].join('|') : ''; })",
+          "expect": "我的世界 1.21.6|1.21.6|Fabric"
+        },
+        {
+          "waitForText": {
+            "selector": "#v2GoldenPhaseText",
+            "includes": "可以启动游戏了"
+          }
+        },
+        {
+          "assertVisible": "#v2GoldenEnterWorkspace"
+        },
+        {
+          "eval": "document.documentElement.scrollWidth <= window.innerWidth",
+          "expect": true
+        },
+        {
+          "screenshot": "04-golden-step3-installed.png"
+        },
+        {
+          "click": "#v2GoldenLaunch"
+        },
+        {
+          "waitFor": "#v2InstTitle"
+        },
+        {
+          "assertText": {
+            "selector": "#v2InstTitle",
+            "includes": "我的世界 1.21.6"
+          }
+        },
+        {
+          "waitForText": {
+            "selector": "#v2BtnLaunch",
+            "includes": "结束游戏"
+          }
+        },
+        {
+          "assertCount": {
+            "selector": ".v2-tab",
+            "equals": 7
+          }
+        },
+        {
+          "eval": "document.querySelector('#v2GoldenPath') === null",
+          "expect": true
+        },
+        {
+          "eval": "document.documentElement.scrollWidth <= window.innerWidth",
+          "expect": true
+        },
+        {
+          "screenshot": "05-golden-launched-workspace.png"
+        },
+        {
+          "eval": "fetch('/api/_mock/reset',{method:'POST'}).then(r=>r.json()).then(j=>!!j.ok)",
+          "expect": true
+        }
+      ]
+    },
+    {
+      "name": "golden-path-versions-error-retry-light-1280x800",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "steps": [
+        {
+          "goto": "/v2.html?theme=light&accent=0078D4"
+        },
+        {
+          "eval": "fetch('/api/_mock/reset',{method:'POST'}).then(r=>r.json()).then(j=>!!j.ok)",
+          "expect": true
+        },
+        {
+          "eval": "fetch('/api/_mock/flags',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({goldenPath:true,failVersions:true})}).then(r=>r.json()).then(j=>!!j.ok)",
+          "expect": true
+        },
+        {
+          "goto": "/v2.html?theme=light&accent=0078D4&golden=error"
+        },
+        {
+          "waitFor": "#v2GoldenPath"
+        },
+        {
+          "click": "#v2GoldenContinueAccount"
+        },
+        {
+          "waitFor": "#v2GoldenVersionsError"
+        },
+        {
+          "assertText": {
+            "selector": "#v2GoldenVersionsError",
+            "includes": "无法读取版本列表"
+          }
+        },
+        {
+          "assertAttr": {
+            "selector": "[data-golden-step='2']",
+            "name": "aria-current",
+            "equals": "step"
+          }
+        },
+        {
+          "eval": "document.querySelector('#v2GoldenStartInstall').disabled",
+          "expect": true
+        },
+        {
+          "eval": "document.querySelector('#v2GoldenRetryVersions') !== null",
+          "expect": true
+        },
+        {
+          "screenshot": "06-golden-step2-versions-error.png"
+        },
+        {
+          "eval": "fetch('/api/_mock/flags',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({failVersions:false})}).then(r=>r.json()).then(j=>!!j.ok)",
+          "expect": true
+        },
+        {
+          "click": "#v2GoldenRetryVersions"
+        },
+        {
+          "waitFor": "#v2GoldenVersion"
+        },
+        {
+          "eval": "document.querySelector('#v2GoldenVersion').value",
+          "expect": "1.21.6"
+        },
+        {
+          "eval": "document.querySelector('#v2GoldenVersionsError') === null",
+          "expect": true
+        },
+        {
+          "click": "#v2GoldenBackAccount"
+        },
+        {
+          "waitFor": "[data-golden-step='1'][aria-current='step']"
+        },
+        {
+          "assertText": {
+            "selector": "#v2GoldenPath .v2-settings-h1",
+            "includes": "第一个 Minecraft 实例"
+          }
+        },
+        {
+          "eval": "fetch('/api/_mock/reset',{method:'POST'}).then(r=>r.json()).then(j=>!!j.ok)",
+          "expect": true
+        }
+      ]
+    }
+  ]
+}

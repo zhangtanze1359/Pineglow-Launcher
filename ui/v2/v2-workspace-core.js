@@ -1088,6 +1088,81 @@
 		return restored;
 	}
 
+	/* ================= R1 首次启动黄金路径（零实例）纯函数 =================
+	 * 三步引导：账号 → 版本 → 安装并启动。这里只做可判定的纯规则
+	 * （默认版本、实体名、任务状态/摘要），不碰 DOM、不发起请求。
+	 * ==================================================================== */
+	const GOLDEN_STEPS = Object.freeze([
+		Object.freeze({ id: 1, key: 'account', label: '账号' }),
+		Object.freeze({ id: 2, key: 'version', label: '版本' }),
+		Object.freeze({ id: 3, key: 'install', label: '安装并启动' }),
+	]);
+
+	const GOLDEN_LOADERS = Object.freeze([
+		Object.freeze({ value: 'Vanilla', label: '原版（Vanilla）' }),
+		Object.freeze({ value: 'Fabric', label: 'Fabric' }),
+		Object.freeze({ value: 'Forge', label: 'Forge' }),
+		Object.freeze({ value: 'NeoForge', label: 'NeoForge' }),
+		Object.freeze({ value: 'Quilt', label: 'Quilt' }),
+	]);
+
+	/** 只保留正式版（排除 snapshot），保持后端返回顺序（最新在前）。 */
+	function goldenReleaseList(versions) {
+		const list = Array.isArray(versions) ? versions : [];
+		return list.filter(v => v && v.id && String(v.type || 'release') !== 'snapshot');
+	}
+
+	/** 默认选中最新正式版；没有正式版时回退空串。 */
+	function goldenDefaultVersion(versions) {
+		const releases = goldenReleaseList(versions);
+		return releases.length ? String(releases[0].id) : '';
+	}
+
+	/** 新实例的默认可读名称（版本为空时用「我的世界」）。 */
+	function goldenInstanceName(version) {
+		const v = String(version == null ? '' : version).trim();
+		return v ? '我的世界 ' + v : '我的世界';
+	}
+
+	function goldenLoaderLabel(value) {
+		const hit = GOLDEN_LOADERS.find(item => item.value === String(value || ''));
+		return hit ? hit.label : '原版（Vanilla）';
+	}
+
+	/** 把下载任务状态归并为黄金路径可用的四类阶段。 */
+	function goldenTaskPhase(task) {
+		if (!task) return 'waiting';
+		const status = String(task.status || '');
+		if (status === 'completed') return 'done';
+		if (status === 'failed') return 'failed';
+		if (status === 'paused') return 'paused';
+		if (status === 'downloading' || status === 'queued' || status === 'running' || status === 'pending') return 'active';
+		return 'waiting';
+	}
+
+	function goldenTaskPercent(task) {
+		const raw = Number(task && task.progress);
+		if (!Number.isFinite(raw)) return 0;
+		return Math.min(100, Math.max(0, Math.round(raw)));
+	}
+
+	/** 第三步进度行文本：阶段 + 百分比 + 已下载/总量 + 速率（缺字段不编造）。 */
+	function goldenTaskSummary(task) {
+		const phase = goldenTaskPhase(task);
+		if (phase === 'waiting') return '正在排队，等待下载任务…';
+		if (phase === 'done') return '下载完成，正在收尾…';
+		if (phase === 'failed') {
+			const reason = task && (task.message || task.statusLabel);
+			return '安装失败：' + (reason ? String(reason) : '下载任务未完成');
+		}
+		const parts = [(phase === 'paused' ? '已暂停' : '下载中') + ' ' + goldenTaskPercent(task) + '%'];
+		if (task && Number(task.totalBytes) > 0) {
+			parts.push(formatBytes(Number(task.downloadedBytes) || 0) + ' / ' + formatBytes(Number(task.totalBytes)));
+		}
+		if (task && Number(task.bytesPerSecond) > 0) parts.push(formatBytes(Number(task.bytesPerSecond)) + '/s');
+		return parts.join(' · ');
+	}
+
 	return {
 		DISABLED_SUFFIX,
 		DEFAULT_PORT,
@@ -1183,5 +1258,14 @@
 		syncRowSelection,
 		captureScrollMap,
 		restoreScrollMap,
+		GOLDEN_STEPS,
+		GOLDEN_LOADERS,
+		goldenReleaseList,
+		goldenDefaultVersion,
+		goldenInstanceName,
+		goldenLoaderLabel,
+		goldenTaskPhase,
+		goldenTaskPercent,
+		goldenTaskSummary,
 	};
 });
