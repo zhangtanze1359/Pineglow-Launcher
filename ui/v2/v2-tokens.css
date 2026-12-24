@@ -1,20 +1,12 @@
-
-
 :root {
   color-scheme: dark;
-
-  /* 字体体系 */
   --v2-font-sans: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif;
   --v2-font-mono: "Cascadia Code", "JetBrains Mono", "Consolas", ui-monospace, monospace;
-
-  /* 字阶（严格 5 档） */
   --v2-text-xs: 11px;
   --v2-text-sm: 12px;
   --v2-text-base: 13px;
   --v2-text-md: 14px;
   --v2-text-lg: 18px;
-
-  /* 空间与圆角 */
   --v2-sidebar-w: 240px;
   --v2-inspector-w: 316px;
   --v2-winbar-h: 40px;
@@ -23,19 +15,18 @@
   --v2-r-md: 8px;
   --v2-r-lg: 10px;
   --v2-r-pill: 999px;
-
-  /* 动效（克制、可瞬时降级） */
-  --v2-dur-fast: 110ms;
-  --v2-dur-base: 160ms;
-  --v2-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-
-  /* 层级 */
+  --v2-dur-fast: 130ms;
+  --v2-dur-base: 190ms;
+  --v2-dur-medium: 260ms;
+  --v2-ease: cubic-bezier(0.24, 1, 0.4, 1);
+  --v2-ease-entry: cubic-bezier(0.23, 1, 0.32, 1);
+  --v2-ease-exit: cubic-bezier(0.3, 0, 0.6, 0.6);
+  --v2-ease-move: cubic-bezier(0.77, 0, 0.175, 1);
+  --v2-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --v2-z-sticky: 10;
   --v2-z-popover: 40;
   --v2-z-palette: 80;
   --v2-z-toast: 100;
-
-  /* 深色默认表面色阶（无染色中性炭灰） */
   --v2-frame: #0B0C0E;
   --v2-canvas: #121417;
   --v2-surface: #171A1F;
@@ -43,25 +34,16 @@
   --v2-surface-3: #262B34;
   --v2-elevated: #191D23;
   --v2-scrim: rgba(4, 5, 7, 0.62);
-
-  /* 1px 发丝边框（07 §2.1 深色 alpha 矩阵） */
   --v2-border-subtle: rgba(255, 255, 255, 0.055);
   --v2-border: rgba(255, 255, 255, 0.095);
   --v2-border-strong: rgba(255, 255, 255, 0.17);
-  /* 高饱和实心主按钮内部分隔线（拆分 CTA 竖线） */
   --v2-border-on-accent: rgba(255, 255, 255, 0.22);
-  /* 侧栏选中项：深色 ΔL*=9.80% 去边框，浅色仅留 subtle 边 */
   --v2-sidebar-active-bg: #1E2229;
   --v2-sidebar-active-border: transparent;
-  /* 中性静态芯片：深色 ΔL*=6.87% 去边框 */
   --v2-chip-border: transparent;
-
-  /* 文字色阶 */
   --v2-fg: #ECEEF2;
   --v2-fg-2: #9EA4B0;
   --v2-fg-3: #6D7482;
-
-  /* 语义状态色（仅用于状态点与告警，绝不铺满界面） */
   --v2-ok: #34C77B;
   --v2-ok-soft: rgba(52, 199, 123, 0.13);
   --v2-warn: #E5A93B;
@@ -72,15 +54,11 @@
   --v2-danger-soft: rgba(229, 83, 83, 0.14);
   --v2-danger-soft-active: rgba(229, 83, 83, 0.22);
   --v2-danger-border: rgba(229, 83, 83, 0.34);
-
-  /* 加载器极克制标记色 */
   --v2-loader-fabric: #7DA8F5;
   --v2-loader-forge: #E0A06B;
   --v2-loader-neoforge: #C595F7;
   --v2-loader-quilt: #E896C0;
   --v2-loader-vanilla: #9EA4B0;
-
-  /* 系统主题色派生槽位（运行期由 v2-system-theme.js 按 Windows 主题色实时覆写） */
   --v2-accent: #2F9E78;
   --v2-accent-hover: #36B087;
   --v2-accent-active: #278867;
@@ -90,16 +68,12 @@
   --v2-accent-soft-hover: rgba(47, 158, 120, 0.20);
   --v2-accent-border: rgba(47, 158, 120, 0.36);
   --v2-focus-ring: rgba(47, 158, 120, 0.48);
-
-  /* 三档阴影（07 §1.2；外投影只允许 .v2-canvas 与 4 个浮层共 5 个选择器） */
   --v2-shadow-canvas: 1px 2px 6px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.05);
   --v2-shadow-inset: inset 1px 1px 2px rgba(0, 0, 0, 0.36);
   --v2-shadow-popover: 2px 12px 32px rgba(0, 0, 0, 0.56), 0 0 0 1px var(--v2-border-strong);
 }
-
 :root[data-theme="light"] {
   color-scheme: light;
-
   --v2-frame: #ECEEF1;
   --v2-canvas: #FFFFFF;
   --v2-surface: #F7F8FA;
@@ -107,7 +81,6 @@
   --v2-surface-3: #E4E7EC;
   --v2-elevated: #FFFFFF;
   --v2-scrim: rgba(15, 20, 30, 0.28);
-
   --v2-border-subtle: rgba(15, 23, 42, 0.06);
   --v2-border: rgba(15, 23, 42, 0.105);
   --v2-border-strong: rgba(15, 23, 42, 0.18);
@@ -115,11 +88,9 @@
   --v2-sidebar-active-bg: #FFFFFF;
   --v2-sidebar-active-border: rgba(15, 23, 42, 0.06);
   --v2-chip-border: rgba(15, 23, 42, 0.06);
-
   --v2-fg: #111318;
   --v2-fg-2: #525866;
   --v2-fg-3: #7A8190;
-
   --v2-ok: #188B50;
   --v2-ok-soft: rgba(24, 139, 80, 0.10);
   --v2-warn: #A76B09;
@@ -128,31 +99,24 @@
   --v2-danger-hover: #B12828;
   --v2-danger-soft: rgba(201, 50, 50, 0.10);
   --v2-danger-border: rgba(201, 50, 50, 0.28);
-
   --v2-loader-fabric: #2E64C6;
   --v2-loader-forge: #A85B1C;
   --v2-loader-neoforge: #7B41C8;
   --v2-loader-quilt: #AF3B78;
   --v2-loader-vanilla: #525866;
-
   --v2-accent-active: #247D5E;
-
   --v2-danger-active: #9E2121;
   --v2-danger-soft-active: rgba(201, 50, 50, 0.16);
-
   --v2-shadow-canvas: 1px 2px 6px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.80);
   --v2-shadow-inset: inset 1px 1px 2px rgba(15, 23, 42, 0.07);
   --v2-shadow-popover: 2px 12px 32px rgba(15, 23, 42, 0.14), 0 0 0 1px var(--v2-border-strong);
 }
-
 *, *::before, *::after {
   box-sizing: border-box;
 }
-
 [hidden] {
   display: none !important;
 }
-
 html, body {
   margin: 0;
   padding: 0;
@@ -167,38 +131,30 @@ html, body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
-
 button, input, select, textarea {
   font: inherit;
   color: inherit;
 }
-
 button {
   background: none;
   border: none;
   padding: 0;
   cursor: pointer;
 }
-
 button:disabled {
   opacity: 0.42;
   cursor: not-allowed;
 }
-
 :focus-visible {
   outline: 2px solid var(--v2-focus-ring);
   outline-offset: 1px;
 }
-
 .v2-mono {
   font-family: var(--v2-font-mono);
 }
-
-/* 等宽数字只给计数/版本/时长/体积/延迟/内存六类数值节点（07 §3.2 TR-6）。 */
 .v2-num {
   font-variant-numeric: tabular-nums;
 }
-
 .v2-sr-only {
   position: absolute;
   width: 1px;
@@ -210,8 +166,6 @@ button:disabled {
   white-space: nowrap;
   border: 0;
 }
-
-/* 细滚动条 */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -230,14 +184,25 @@ button:disabled {
   border: 2px solid transparent;
   background-clip: content-box;
 }
-
+@keyframes v2-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes v2-enter-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes v2-enter-scale {
+  from { opacity: 0; transform: scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
+    animation-name: none !important;
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
-  /* 07 §5.1：降级用户不允许再看到 1px 抬升与 scale(.985)（开关滑块的位置位移保留）。 */
   .v2-btn:hover,
   .v2-btn:active,
   .v2-icon-btn:hover,
@@ -259,7 +224,9 @@ button:disabled {
   .v2-world-row:hover,
   .v2-world-row:active,
   .v2-shot-card:hover,
-  .v2-shot-card:active {
+  .v2-shot-card:active,
+  .v2-swatch-btn:hover,
+  .v2-swatch-btn:active {
     transform: none !important;
   }
 }

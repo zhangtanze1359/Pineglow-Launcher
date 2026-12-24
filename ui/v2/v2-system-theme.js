@@ -169,7 +169,15 @@
 			hover = ensureContrastAgainst(hover, fg, 4.5, dir);
 		}
 
-		return { fill, hover, fg };
+		// 派生 active 按压态（07 §5.2：dark -0.05 / light -0.08），保持前景对比 ≥ 4.5
+		const activeStep = variant === 'dark' ? (fg === white ? -0.05 : -0.06) : -0.08;
+		let activeRgb = hslToRgb(fHsl.h, fHsl.s, Math.max(0.10, Math.min(0.84, fHsl.l + activeStep)));
+		let active = rgbToHex(activeRgb.r, activeRgb.g, activeRgb.b);
+		if (contrastRatio(active, fg) < 4.5) {
+			active = ensureContrastAgainst(active, fg, 4.5, dir);
+		}
+
+		return { fill, hover, active, fg };
 	}
 
 	function deriveAccentTokens(accentInput, variantInput) {
@@ -194,6 +202,7 @@
 			tokens: {
 				'--v2-accent': button.fill,
 				'--v2-accent-hover': button.hover,
+				'--v2-accent-active': button.active,
 				'--v2-accent-fg': button.fg,
 				'--v2-accent-text': accentText,
 				'--v2-accent-soft': `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${softAlpha})`,
@@ -204,6 +213,7 @@
 			metrics: {
 				buttonContrast: Number(contrastRatio(button.fill, button.fg).toFixed(2)),
 				hoverContrast: Number(contrastRatio(button.hover, button.fg).toFixed(2)),
+				activeContrast: Number(contrastRatio(button.active, button.fg).toFixed(2)),
 				textOnCanvasContrast: Number(contrastRatio(accentText, surf.canvas).toFixed(2)),
 				textOnSurfaceContrast: Number(contrastRatio(accentText, surf.surface).toFixed(2)),
 			},
