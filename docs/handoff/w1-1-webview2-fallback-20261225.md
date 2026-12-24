@@ -2,7 +2,7 @@
 
 > 日期：2026-12-25（Asia/Hong_Kong） · 依据：[启动器研究报告](../../research/mc-launcher-study/README.md) §6.2 R2
 > 分支：`feat/w1-r2-webview2-fallback-20261225`（基于 `docs/mc-launcher-roadmap-20261225 @ 93255b9`，即 Astryx 交付头 `068dcc1` + 研究报告/执行计划文档）
-> 状态：**实现 + 自测完成，待独立复核**（执行者不自签；`FormalPhaseApproval=NOT_GRANTED`）
+> 状态：**实现 + 自测完成 + 独立 QA 工作树复跑通过（见 §4.2）**；合入与发版仍需用户明确授权（`FormalPhaseApproval=NOT_GRANTED`）
 
 ## 1. 问题与目标
 
@@ -53,6 +53,13 @@
 | 原生降级页实机渲染 | 发布 EXE 在隔离 portable 工作目录启动 + 上述 missing 模拟；Win32 `PrintWindow(PW_RENDERFULLCONTENT)` 抓真实窗口 | 窗口标题「松光启动器 · 缺少 Microsoft Edge WebView2 Runtime」；截图可见 `PG-WV2-001`、组件名、`winget install --id Microsoft.EdgeWebView2Runtime -E`、诊断详情、五个动作按钮与「不会自动下载/安装/上报」声明 | `fallback-window.png` |
 
 > 注：本机桌面缩放 150%，首次抓图用未做 DPI 感知的 `GetWindowRect + CopyFromScreen` 只截到 795×717 的逻辑坐标与其它窗口内容；已改用 `SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2)` + `PrintWindow` 重新抓取真实的 1192×1076 物理像素窗口图，旧的两张误截图已删除。
+
+### 4.2 独立复核（另起干净工作树，非执行者目录）
+
+- 工作树：`D:\Projects\_worktrees\pg-w1-r2-qa-20261225` @ `qa/w1-r2-verify-20261225`（从 `53f71a8` 切出；验证后已 `git worktree remove` 并删除临时分支）。
+- 命令：`node scripts/gates.cjs` → **exit 0**；`csharp PASS 2079 通过 / 0 失败 / 0 跳过`；`inventory 744 通过 / 0 失败`；`css-tokens 71 token`；`closure PASS`；`v15 6/6 PASS`；并输出「基线来自 `339741e`，此后只改过文档，数字仍然成立」。
+- 原始日志：`pg-w1-r2-20261225-evidence/gates-qa-independent.txt`。
+- 说明：独立复核覆盖全部自动化门禁；真实 Edge/WebView2 画面证据（`live-ui/report.json`、`fallback-window.png`）由执行者在同一源码的发布 EXE 上采集，未在独立机器重采。
 
 ### 4.1 单测覆盖清单（20 条）
 
