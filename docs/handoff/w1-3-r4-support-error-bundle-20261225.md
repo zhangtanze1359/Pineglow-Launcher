@@ -2,7 +2,7 @@
 
 > 日期：2026-12-25（Asia/Hong_Kong） · 依据：[启动器研究报告](../../research/mc-launcher-study/README.md) R4
 > 分支：`feat/w1-r1-zero-state-golden-path-20261225`（承接 W1-1 / W1-2 验收头 `29b8ea1`；Wave 1 连续工作树）
-> 状态：实现 + 自测 + 真实 LocalApi 集成测试完成；独立 QA 复核与合入待办（`FormalPhaseApproval=NOT_GRANTED`）
+> 状态：实现 + 自测 + 真实 LocalApi 集成测试 + **独立工作树复跑全量门禁通过（§4）**；合入/发版待用户明确授权（`FormalPhaseApproval=NOT_GRANTED`）
 
 ## 1. 问题与交付
 
@@ -50,6 +50,8 @@ R4 要求把「冷冰冰的报错」变成可解释、可行动、可安全求�
 6. 目录中 `PG-WV2-*` 与 W1-1 的错误码一致，但尚未把 W1-1 原生降级页/单测改为引用新 `SupportErrorCatalog`；属于后续统一接线项。
 7. 四表 CSS 余量仅 **78 B**；后续任何新样式必须先精简。未做 Narrator/键盘-only 自动化验收；未改 base 版本号、未推送、未合入 main、未打 tag、未发 Release。
 
-## 4. 独立复核
+## 4. 独立复核（另起干净工作树，非执行者目录）
 
-（待独立工作树复跑门禁后补记）
+- 工作树：`D:\Projects\_worktrees\pg-w1-r3-qa-20261225` @ `qa/w1-r3-verify-20261225`（从 `b13d2f8` 切出；验证后已 `git worktree remove` 并删除临时分支）。
+- `node scripts/gates.cjs` → **exit 0**：`csharp PASS 2102 通过 / 0 失败 / 0 跳过`；`inventory PASS 754 通过 / 0 失败`；`css-tokens 71`；`closure PASS`；`v15 6/6 PASS`；输出「基线来自 `b2d677d`，此后只改过文档，数字仍然成立」。原始日志：`gates-r4-qa-independent.txt`。
+- 说明：独立复核覆盖全部自动化门禁（含真实 LocalApi 集成测试）；真实 Edge 冒烟截图与发布 EXE 的 `verify-ui-pages-live` 由执行者采集，未在独立工作树重采；mock 夹具下的 UI 冒烟不等同于真实 EXE 上点击验证。
