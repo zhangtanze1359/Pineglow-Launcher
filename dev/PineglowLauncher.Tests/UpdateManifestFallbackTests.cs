@@ -62,8 +62,7 @@ public class UpdateManifestFallbackTests
 		using ManifestHandler handler = new();
 		handler.Respond = (r, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
 		{
-			Content = new StringContent(ValidManifestJson(r.RequestUri!.AbsolutePath == "/old" ? "1.0.0" : "9.0.0")
-				.Replace("test", "新版介绍\\n修复更新提醒"))
+			Content = new StringContent(ValidManifestJson(r.RequestUri!.AbsolutePath == "/old" ? "1.0.0" : "9.0.0", "新版介绍\n修复更新提醒"))
 		});
 		using HttpClient http = new(handler);
 		var result = await UpdateService.FetchManifestChainAsync(http,
@@ -184,17 +183,17 @@ public class UpdateManifestFallbackTests
 		Assert.Single(handler.Requests);
 	}
 
-	private static string ValidManifestJson(string version = "1.2.3")
+	private static string ValidManifestJson(string version = "1.2.3", string notes = "test")
 	{
-		return JsonSerializer.Serialize(new
+		return UpdateTestSigning.SignedJson(new UpdateManifest
 		{
-			version,
-			url = ValidAssetUrl,
-			fallbackUrl = "https://example.com/fallback.exe",
-			size = 123456L,
-			sha256 = new string('a', 64),
-			notes = "test",
-			mandatory = false
+			Version = version,
+			Url = ValidAssetUrl,
+			FallbackUrl = "https://example.com/fallback.exe",
+			Size = 123456L,
+			Sha256 = new string('a', 64),
+			Notes = notes,
+			Mandatory = false
 		});
 	}
 
@@ -549,16 +548,16 @@ public class UpdateManifestApiTests
 		_out = output;
 	}
 
-	private static string ValidManifestJson(string version)
+	private static string ValidManifestJson(string version, string notes = "api-test")
 	{
-		return JsonSerializer.Serialize(new
+		return UpdateTestSigning.SignedJson(new UpdateManifest
 		{
-			version,
-			url = "https://example.com/Pineglow-Launcher-win-x64-single-file.exe",
-			size = 53048626L,
-			sha256 = new string('c', 64),
-			notes = "api-test",
-			mandatory = false
+			Version = version,
+			Url = "https://example.com/Pineglow-Launcher-win-x64-single-file.exe",
+			Size = 53048626L,
+			Sha256 = new string('c', 64),
+			Notes = notes,
+			Mandatory = false
 		});
 	}
 
@@ -644,7 +643,7 @@ public class UpdateManifestApiTests
 	{
 		using TinyServer server = new TinyServer();
 		server.Map("/primary.json", 200, ValidManifestJson("1.0.0"));
-		server.Map("/mirror.json", 200, ValidManifestJson("9.9.9").Replace("api-test", "新增自动提醒\\n修复更新发现"));
+		server.Map("/mirror.json", 200, ValidManifestJson("9.9.9", "新增自动提醒\n修复更新发现"));
 		string gameDir = UpdateUrlTempDir();
 		var original = LocalApiService.UpdateUrlChainOverrideForTest;
 		try

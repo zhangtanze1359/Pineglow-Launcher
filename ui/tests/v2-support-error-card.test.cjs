@@ -101,3 +101,25 @@ test('SUPPORT-4: 日志页错误卡 + 脱敏诊断包预览/下载接线完整�
 
 	assert.ok(viewsCss.includes('.v2-update-panel,\n.v2-support-panel {'), '支持面板复用 update-panel 样式（不新增预算）');
 });
+
+test('R10-UPDATE: 更新说明固定展示 SHA-256 / 来源 commit / tag / 验签状态，且只信后端验签结果', () => {
+	const updateApi = read('dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Update.cs');
+	assert.ok(updateApi.includes('sha256 = manifest.Sha256, sourceCommit = manifest.SourceCommit, sourceTag = manifest.SourceTag'));
+	assert.ok(updateApi.includes('signatureVerified = true, signatureKeyId = manifest.KeyId'));
+	assert.ok(updateApi.includes('fallbackReleasePageUrl = assess.FallbackReleasePageUrl, sourceUnreliable = assess.SourceUnreliable'));
+
+	assert.ok(shellJs.includes('data-update-provenance="true"'));
+	assert.ok(shellJs.includes('data-update-sha256="true"'));
+	assert.ok(shellJs.includes('data-update-source-tag="true"'));
+	assert.ok(shellJs.includes('data-update-source-commit="true"'));
+	assert.ok(shellJs.includes('data-update-signature="true"'));
+	assert.ok(shellJs.includes('清单签名'));
+	assert.ok(shellJs.includes('已验证 · '));
+	assert.ok(shellJs.includes("chk.signatureVerified === true ? '已验证 · '"));
+	assert.ok(shellJs.includes('${provenanceRow}'));
+
+	// 不静默信任：只有通过强制验签的清单才进入 update/check 成功响应（失败只有 error/attempts）。
+	const fetchBlock = updateApi.slice(updateApi.indexOf('if (!fetch.Ok || fetch.Manifest == null || string.IsNullOrWhiteSpace(fetch.Manifest.Version))'), updateApi.indexOf('UpdateManifest manifest = fetch.Manifest;'));
+	assert.ok(fetchBlock.includes('updateAvailable = assess.UpdateAvailable'), '失败分支不返回 sha256/tag/验签成功字段');
+	assert.equal(fetchBlock.includes('signatureVerified'), false);
+});

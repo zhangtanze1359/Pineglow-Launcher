@@ -889,6 +889,9 @@ public static class UpdateService
 		}
 
 		ValidateManifest(manifest);
+		// R10 / W1-4：取到清单的同一层立即做独立签名校验——无签名/错签/未知或吊销密钥直接作为「这个源不可信」失败，
+		// 不静默降级为无签名信任；清单链只有全部候选都失败才会整体失败。
+		UpdateSignatureVerifier.Verify(manifest);
 		return manifest;
 	}
 

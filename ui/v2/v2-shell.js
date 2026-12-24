@@ -4383,6 +4383,20 @@
 					${fallbackPage ? `<a class="v2-btn v2-btn-secondary v2-btn-sm" data-update-github-link="true" href="${esc(fallbackPage)}" target="_blank" rel="noopener noreferrer">打开 GitHub 发布页</a>` : ''}
 				</div>` : (unreliable ? '' : '<p class="v2-field-hint" data-update-uptodate="true">当前已是最新版本</p>')}
 			</div>`;
+		// R10：更新说明固定列出来源 tag / commit / SHA-256 与清单验签状态（仅真实验签成功的响应才带这些字段）。
+		const provenanceRow = (chk && (chk.signatureVerified === true || chk.sha256 || chk.sourceCommit || chk.sourceTag)) ? `
+			<div class="v2-set-row is-stacked" data-update-provenance="true">
+				<div>
+					<div class="v2-set-row-title">更新说明与来源</div>
+					<div class="v2-set-row-desc">${esc(String(chk.notes || '本次检查没有返回更新说明。'))}</div>
+				</div>
+				<dl class="v2-kv-list">
+					<div class="v2-kv-row"><dt>SHA-256</dt><dd class="v2-mono" data-update-sha256="true" title="${esc(String(chk.sha256 || ''))}">${esc(String(chk.sha256 || '未声明'))}</dd></div>
+					<div class="v2-kv-row"><dt>来源 tag</dt><dd class="v2-mono" data-update-source-tag="true">${esc(String(chk.sourceTag || '未声明'))}</dd></div>
+					<div class="v2-kv-row"><dt>来源 commit</dt><dd class="v2-mono" data-update-source-commit="true">${esc(String(chk.sourceCommit || '未声明'))}</dd></div>
+					<div class="v2-kv-row"><dt>清单签名</dt><dd class="v2-mono" data-update-signature="true">${chk.signatureVerified === true ? '已验证 · ' + esc(String(chk.signatureKeyId || '未声明密钥')) : '未验证'}</dd></div>
+				</dl>
+			</div>` : '';
 		const body = (STATE.updateStatusLoading || STATE.updateStatusError || !u)
 			? stateBlock({
 				compact: true,
@@ -4411,9 +4425,10 @@
 						<div class="v2-set-row-title">更新状态</div>
 						<div class="v2-set-row-desc">来自本机 /api/update；不会在后台自动安装。</div>
 					</div>
-					${body}
+				${body}
 				</div>
 				${channelRow}
+				${provenanceRow}
 				<div class="v2-set-row">
 					<div>
 						<div class="v2-set-row-title">检查更新</div>
