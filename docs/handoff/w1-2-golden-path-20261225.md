@@ -2,7 +2,7 @@
 
 > 日期：2026-12-25（Asia/Hong_Kong） · 依据：[启动器研究报告](../../research/mc-launcher-study/README.md) §6.2 R1
 > 分支：`feat/w1-r1-zero-state-golden-path-20261225`（基于 `feat/w1-r2-webview2-fallback-20261225 @ 9016eaf`）
-> 状态：**实现 + 自测完成，待独立复核**（执行者不自签；`FormalPhaseApproval=NOT_GRANTED`）
+> 状态：**实现 + 自测完成 + 独立 QA 工作树复跑通过（见 §5）**；合入与发版仍需用户明确授权（`FormalPhaseApproval=NOT_GRANTED`）
 
 ## 1. 问题与交付
 
@@ -68,6 +68,8 @@
 6. **可访问性**：按钮/选择器/状态均有语义角色与 `aria-current=step`，但未做 Narrator/键盘-only 自动化验收；CSS 余量仅 **97 B**，后续新增样式必须同步精简。
 7. `FormalPhaseApproval=NOT_GRANTED`：本文件是执行者自测记录，独立门禁复核见 §5（由另一工作树执行后再补）。
 
-## 5. 独立复核
+## 5. 独立复核（另起干净工作树，非执行者目录）
 
-（待独立 QA 工作树复核后补记）
+- 工作树：`D:\Projects\_worktrees\pg-w1-r1-qa-20261225` @ `qa/w1-r1-verify-20261225`（从 `e40f130` 切出；验证后已 `git worktree remove` 并删除临时分支）。
+- `node scripts/gates.cjs` → **exit 0**：`csharp PASS 2079 通过 / 0 失败 / 0 跳过`；`inventory PASS 750 通过 / 0 失败`；`css-tokens 71`；`closure PASS`；`v15 6/6 PASS`；并输出「基线来自 `daebac9`，此后只改过文档，数字仍然成立」。原始日志：`gates-qa-independent.txt`。
+- 说明：独立复核覆盖全部自动化门禁；真实 Edge 冒烟截图与发布 EXE 的 `verify-ui-pages-live` 结果由执行者采集，未在独立机器重采。
