@@ -37,3 +37,8 @@
 - InstanceTransaction.PruneSnapshots(snapshotRoot, keepNewest, protectedIds?)：保留最新 keepNewest 个（按列举顺序），protectedIds 永不删除；删除多余目录，并清理遗留 *.staging 孤儿目录；keepNewest<0 抛 ArgumentOutOfRangeException；返回删除的目录名。
 - InstanceTransactionTests 追加第 8 条：Apply 生成 snap-A/B/C 并人为篡改 snap-A、留下 orphan.staging → List 返回 3 个且最新为 snap-C/Valid/FileCount=3/TotalBytes>0，snap-A 标 invalid 带 Error；Prune(keepNewest=1, protected={snap-B}) 删除 snap-A 与 orphan.staging，保留 snap-B（受保护）与 snap-C（最新）；负 keepNewest 拒绝。
 - 仍未接入 LocalApi/UI/安装更新流程；清理策略仅按数量，不按磁盘配额/时间；无并发锁；未独立 QA。
+## 独立复核（W2-3 第一至四阶段代码 @ 475b63a / 文档基线 0363651）
+
+- 另起干净工作树 `pg-w2-txn-qa-20261225`（临时分支 `qa/w2-txn-verify-20261225`，从 0363651 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2182 通过 / 0 失败 / 0 跳过；前端 755 通过 / 0 失败；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 475b63a，此后只改文档）。日志：`D:/Projects/_worktrees/pg-w2-txn-20261225-evidence/gates-w2-txn-qa-independent.txt`。
+- 复核范围仅自动化门禁与单元测试（真实临时文件落盘/回滚/恢复/清理测试在套件内运行）；未在独立工作树重做发布 EXE/真实渲染/真实文件占用故障；W2-3 整包仍 active（未接入 LocalApi/UI/安装更新流程，无并发锁/崩溃恢复）。
