@@ -34,3 +34,9 @@
 
 - RunningProcessJournalRealProcessTests 1 条：真实启动 cmd.exe /c ping -n 8 127.0.0.1 >nul 子进程，用 Process.GetProcessById(pid).StartTime.ToUniversalTime 作为真实 probe；读取子进程真实启动时间并 Register 后 Reconcile → Alive 精确 1 条（pid/instanceId 正确）、Stale 空、running.json 现存 1 条；Kill 整棵进程树并 WaitForExit 后再次 Reconcile → Alive 空、Stale 为该 instanceId、登记文件写回空。测试 finally 兜底杀子进程。
 - 证明的是真实 OS 进程启动时间可被登记/对账识别存活与退出；仍未接入产品真实游戏启动/退出调用（probe 与生命周期仍由调用方负责），未验证真实 Minecraft/Java 进程或 pid 复用实机；无独立QA阶段4。
+## 第五阶段追加：LaunchArgumentBuilder 逐参构建（ArgumentList 语义）
+
+- LaunchArgumentBuilder.Build(maxMemoryMb, windowWidth, windowHeight, customJvmArgs?, customGameArgs?)：依次返回 -Xmx{N}m、自定义 JVM 参数逐参、--width W --height H、自定义游戏参数逐参；不进行 shell 拼接；校验内存 1..1048576 MB、窗口宽高 >=1。
+- SplitArguments(commandLine)：按空白拆分为独立参数，支持单/双引号包裹并保留引号内空格；拒绝控制字符（换行/回车/Tab 等）与未闭合引号；null/空白返回空。
+- LaunchArgumentBuilderTests 6 条（4 Fact + 2 Theory 非法控制字符行）全过：顺序与引号内空格参数、空白/引号保留与空 token 丢弃、控制字符拒绝、未闭合引号与非法范围拒绝及默认参数。
+- 仍未接入真实 ProcessStartInfo.ArgumentList/启动服务；未实现 RuntimeRepair 执行器；未独立 QA 阶段5。
