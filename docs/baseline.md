@@ -2,8 +2,8 @@
 
 <!-- 由 node scripts/gates.cjs --baseline 生成；手改会在下次生成时被覆盖。 -->
 
-- 分支：`feat/v1.6.5-integ` @ `55015a3`
-- 生成时间：2026-12-23T20:00:03.776Z
+- 分支：`feat/v1.6.5-integ` @ `ae1efb0`
+- 生成时间：2026-12-24T07:02:18.661Z
 - 命令：`node scripts/gates.cjs --baseline`
 
 | 门槛 | 结果 |
