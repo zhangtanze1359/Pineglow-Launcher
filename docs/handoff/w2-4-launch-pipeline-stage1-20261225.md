@@ -30,3 +30,7 @@
 - 另起干净工作树 `pg-w2-launch-qa-20261225`（临时分支 `qa/w2-launch-verify-20261225`，从 b1ef367 切出；完成后已移除并删除临时分支）。
 - `node scripts/gates.cjs` → exit 0：C# 2196 通过 / 0 失败 / 0 跳过；前端 755 通过 / 0 失败；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 4ecf6ca，此后只改文档）。日志：`D:/Projects/_worktrees/pg-w2-launch-20261225-evidence/gates-w2-launch-qa-independent.txt`。
 - 复核范围仅自动化门禁与单元测试（LaunchPipeline 5 + RuntimeRepairPlanner 4 + RunningProcessJournal 4）；未接入真实启动/进程探测/渲染，W2-4 整包仍 active。
+## 第四阶段追加：真实 Windows 子进程对账证据
+
+- RunningProcessJournalRealProcessTests 1 条：真实启动 cmd.exe /c ping -n 8 127.0.0.1 >nul 子进程，用 Process.GetProcessById(pid).StartTime.ToUniversalTime 作为真实 probe；读取子进程真实启动时间并 Register 后 Reconcile → Alive 精确 1 条（pid/instanceId 正确）、Stale 空、running.json 现存 1 条；Kill 整棵进程树并 WaitForExit 后再次 Reconcile → Alive 空、Stale 为该 instanceId、登记文件写回空。测试 finally 兜底杀子进程。
+- 证明的是真实 OS 进程启动时间可被登记/对账识别存活与退出；仍未接入产品真实游戏启动/退出调用（probe 与生命周期仍由调用方负责），未验证真实 Minecraft/Java 进程或 pid 复用实机；无独立QA阶段4。
