@@ -2,13 +2,13 @@
 
 <!-- 由 node scripts/gates.cjs --baseline 生成；手改会在下次生成时被覆盖。 -->
 
-- 分支：`feat/w2-download-range-policy-20261225` @ `0461c04`
-- 生成时间：2026-12-24T20:52:50.129Z
+- 分支：`feat/w2-download-range-policy-20261225` @ `3573928`
+- 生成时间：2026-12-24T20:57:37.516Z
 - 命令：`node scripts/gates.cjs --baseline`
 
 | 门槛 | 结果 |
 | --- | --- |
-| C# 全量测试 | 2150 条通过 / 跳过 0 条 |
+| C# 全量测试 | 2153 条通过 / 跳过 0 条 |
 | 前端全量 + 清单 | 755 条通过 |
 | CSS token | 71 个 token |
 | UI 资源闭包 | 通过 |
