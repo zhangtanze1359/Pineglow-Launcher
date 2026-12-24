@@ -71,7 +71,8 @@ public static class JobProjection
 				Speed = speed > 0 ? speed : null,
 				Eta = eta,
 				Cancellable = false, // 控制仍归旧 /api/downloads 端点；本投影阶段不提供假控制
-				Pausable = false,
+				// 下载任务支持真实暂停/继续：统一 /api/jobs/{id}/pause|resume 会转交给旧下载状态机（不显示假暂停）。
+				Pausable = active,
 				Paused = phase == JobPhase.Paused,
 				ErrorCode = phase == JobPhase.Failed ? DownloadFailed : null,
 				LogsRef = null,

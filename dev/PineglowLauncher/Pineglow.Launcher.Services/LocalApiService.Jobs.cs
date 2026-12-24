@@ -6,7 +6,9 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading;
 using System.Threading.Tasks;
+using Pineglow.Launcher.Models;
 
 namespace Pineglow.Launcher.Services;
 
@@ -174,6 +176,25 @@ public static partial class LocalApiService
 	/// <summary>POST /api/jobs/{id}/pause 或 /resume —— 仅对声明 Pausable 的任务生效，否则 409 JOB-NOT-PAUSABLE。</summary>
 	private static async Task HandlePauseJobAsync(HttpListenerResponse response, string id, bool paused)
 	{
+		// 第三阶段控制桥：live-download-* 的暂停/继续转交给旧下载状态机（与 /api/downloads/{id}/pause|resume 同一套字段与执行器）。
+		if (id.StartsWith("live-download-", StringComparison.Ordinal))
+		{
+			bool handled = TryControlLiveDownload(id, paused, out string? liveError);
+			if (handled)
+			{
+				if (liveError == null)
+				{
+					JobRecord? liveJob = ReadLiveJobs(DateTimeOffset.UtcNow).FirstOrDefault(j => j.Id == id);
+					await WriteJobsJsonAsync(response, 200, new { ok = true, job = liveJob });
+				}
+				else
+				{
+					int liveStatus = liveError == JobCenter.ErrorNotFound ? 404 : 409;
+					await WriteJobsJsonAsync(response, liveStatus, new { ok = false, errorCode = liveError, message = liveError == JobCenter.ErrorNotPausable ? "该任务当前阶段不可暂停或继续" : "任务不存在" });
+				}
+				return;
+			}
+		}
 		bool ok = JobStore.Shared.SetPaused(id, paused, out JobRecord? job, out string? errorCode);
 		if (ok)
 		{
@@ -182,5 +203,65 @@ public static partial class LocalApiService
 		}
 		int status = errorCode == JobCenter.ErrorNotFound ? 404 : 409;
 		await WriteJobsJsonAsync(response, status, new { ok = false, errorCode, message = errorCode == JobCenter.ErrorNotPausable ? "该任务当前阶段不可暂停或继续" : "任务不存在", job });
+	}
+
+	/// <summary>
+	/// 把统一 Job 的 pause/resume 映射到旧下载条目：启用暂停时的同一组状态变更（PauseRequested/Status/speed/Message/Cancellation），
+	/// 恢复时同样走 RemoveQueuedDownload + RunDownloadTaskAsync 启动旧执行器；不支持的阶段返回 JOB-NOT-PAUSABLE，不假装暂停。
+	/// </summary>
+	private static bool TryControlLiveDownload(string id, bool paused, out string? errorCode)
+	{
+		errorCode = null;
+		const string prefix = "live-download-";
+		if (!id.StartsWith(prefix, StringComparison.Ordinal)) return false;
+		string taskId = id.Substring(prefix.Length);
+		DownloadTaskEntry? entry = null;
+		CancellationTokenSource? cts = null;
+		lock (DownloadGate)
+		{
+			entry = DownloadTasks.FirstOrDefault(x => x.Id == taskId);
+			if (entry == null) { errorCode = JobCenter.ErrorNotFound; return true; }
+			if (paused)
+			{
+				if (entry.Status != "downloading" && entry.Status != "queued") { errorCode = JobCenter.ErrorNotPausable; return true; }
+				entry.PauseRequested = true;
+				entry.Status = "paused";
+				entry.BytesPerSecond = 0;
+				entry.Message = "已暂停，可继续下载";
+				try { entry.Cancellation?.Cancel(); } catch { }
+			}
+			else
+			{
+				if (entry.Status != "paused") { errorCode = JobCenter.ErrorNotPausable; return true; }
+				entry.PauseRequested = false;
+				entry.Status = "queued";
+				entry.Message = "继续下载";
+				entry.BytesPerSecond = 0;
+				entry.Cancellation = new CancellationTokenSource();
+				cts = entry.Cancellation;
+			}
+		}
+		if (paused)
+		{
+			UpsertQueuedDownload(entry, VersionDownloadQueueState.Paused, entry.Message);
+			return true;
+		}
+		AppConfig resumeConfig = LoadConfig();
+		if (string.IsNullOrWhiteSpace(entry.GameDirectory))
+		{
+			GameInstance? targetInstance = null;
+			if (!string.IsNullOrWhiteSpace(entry.InstanceId))
+			{
+				try { targetInstance = RequireInstance(resumeConfig, entry.InstanceId); }
+				catch (InvalidOperationException) { /* 实例已删除：回退全局目录 */ }
+			}
+			entry.GameDirectory = ResolveGameDirectory(resumeConfig, targetInstance);
+		}
+		RemoveQueuedDownload(entry.Id);
+		DownloadTaskEntry runningEntry = entry;
+		string gameDir = entry.GameDirectory;
+		CancellationToken token = cts!.Token;
+		_ = Task.Run(() => RunDownloadTaskAsync(runningEntry, gameDir, token));
+		return true;
 	}
 }

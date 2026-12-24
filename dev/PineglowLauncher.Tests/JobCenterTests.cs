@@ -272,7 +272,8 @@ public class JobCenterTests
 		Assert.NotNull(running.Eta);
 		Assert.True(running.Eta > 0);
 		Assert.False(running.Cancellable); // 投影只读，控制仍归旧端点，不显示假按钮
-		Assert.False(running.Pausable);
+		Assert.True(running.Pausable); // 下载任务暂停/继续走真实旧状态机桥
+		Assert.False(projected.Single(j => j.Id == "live-download-dl-f").Pausable);
 		Assert.Null(running.ErrorCode);
 		Assert.Equal(started, running.StartedAt);
 
@@ -501,7 +502,7 @@ public class JobCenterApiTests
 				Assert.Equal(10, live.GetProperty("speed").GetInt64());
 				Assert.True(live.GetProperty("eta").GetDouble() > 0);
 				Assert.False(live.GetProperty("cancellable").GetBoolean());
-				Assert.False(live.GetProperty("pausable").GetBoolean());
+				Assert.True(live.GetProperty("pausable").GetBoolean()); // 下载暂停/继续可经统一 API 转交旧状态机
 			}
 			lock (domains.DownloadGate) domains.DownloadTasks[0].Progress = 0.75;
 			using (HttpResponseMessage resp = await client.SendAsync(Req(HttpMethod.Get, "/api/jobs")))
@@ -518,6 +519,32 @@ public class JobCenterApiTests
 				string body = await sseLive.Content.ReadAsStringAsync();
 				Assert.Contains("live-download-dl-live-1", body);
 				Assert.Contains("\"progress\":0.75", body);
+			}
+			// 控制桥：统一 pause 直接驱动旧下载条目的真实暂停字段（同一套状态机），并回读同构 job
+			using (HttpResponseMessage pauseLive = await client.SendAsync(Req(HttpMethod.Post, "/api/jobs/live-download-dl-live-1/pause")))
+			{
+				Assert.Equal(HttpStatusCode.OK, pauseLive.StatusCode);
+				using JsonDocument doc = JsonDocument.Parse(await pauseLive.Content.ReadAsStringAsync());
+				Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
+				Assert.Equal("paused", doc.RootElement.GetProperty("job").GetProperty("phase").GetString());
+				Assert.True(doc.RootElement.GetProperty("job").GetProperty("paused").GetBoolean());
+			}
+			lock (domains.DownloadGate)
+			{
+				Assert.Equal("paused", domains.DownloadTasks[0].Status);
+				Assert.True(domains.DownloadTasks[0].PauseRequested);
+				Assert.Equal(0, domains.DownloadTasks[0].BytesPerSecond);
+			}
+			// 已经暂停的再暂停：不重复取消/不假装成功，统一 409 JOB-NOT-PAUSABLE
+			using (HttpResponseMessage pauseAgain = await client.SendAsync(Req(HttpMethod.Post, "/api/jobs/live-download-dl-live-1/pause")))
+			{
+				Assert.Equal(HttpStatusCode.Conflict, pauseAgain.StatusCode);
+				using JsonDocument doc = JsonDocument.Parse(await pauseAgain.Content.ReadAsStringAsync());
+				Assert.Equal("JOB-NOT-PAUSABLE", doc.RootElement.GetProperty("errorCode").GetString());
+			}
+			using (HttpResponseMessage resumePaused = await client.SendAsync(Req(HttpMethod.Post, "/api/jobs/live-content-nope/pause")))
+			{
+				Assert.Equal(HttpStatusCode.NotFound, resumePaused.StatusCode); // 非 live-download 走 JobCenter，未知 id 404
 			}
 			lock (domains.DownloadGate) domains.DownloadTasks.Clear();
 

@@ -69,3 +69,13 @@
 - 重启加载时镜像的非终态记录按统一规则转为 `interrupted + JOB-INTERRUPTED`，因此旧下载/内容/更新任务在重开窗口或重启后仍能在 `/api/jobs` 看到历史，且不会假装还在运行；**控制权仍归旧端点**（统一 API 对它们仍不提供假取消/暂停）。
 - 测试：扩展真实 LocalApi 集成测试——注入下载任务并两次拉取后，`/api/jobs` 仍只有 4 条（镜像去重），`jobs.json` 重载后 `live-download-dl-live-1` 存在且为 `interrupted/JOB-INTERRUPTED`、不可暂停/取消。
 - 边界：镜像只在至少被 `/api/jobs` 或 SSE 观察过一次后发生；未观察过的旧任务仍不持久；镜像历史随 200 条上限被裁剪；镜像节流可能导致重启前最后一小段进度（<1% 且 <1s）未落盘；旧任务仍在运行时若进程退出，旧 worker 不会读 `cancelRequested`，镜像仅记录状态。
+
+## 8. 第四阶段追加：live-download 暂停/继续控制桥（统一 API → 旧下载状态机）
+
+- 投影：`DownloadTaskEntry` 投影任务的 `pausable` 改为 `active`（queued/running/paused 时为 true；completed/failed 为 false）；`cancellable` 仍为 false（旧下载没有统一取消端点，不显示假取消）。
+- 控制桥：`POST /api/jobs/live-download-{taskId}/pause` 与 `/resume` 由 `LocalApiService.Jobs.cs` 的 `TryControlLiveDownload` 转交给旧下载状态机，与旧 `/api/downloads/{id}/pause|resume` 使用同一组字段与辅助函数：
+  - 暂停：仅 `downloading/queued` → `PauseRequested=true`、`Status="paused"`、`BytesPerSecond=0`、`Message="已暂停，可继续下载"`、取消旧 `Cancellation`、`UpsertQueuedDownload(Paused)`；其他阶段返回 `409 JOB-NOT-PAUSABLE`（已暂停再暂停也是 409，不重复取消、不伪装成功）。
+  - 继续：仅 `paused` → 清 `PauseRequested`、`Status="queued"`、新 `Cancellation`、`RemoveQueuedDownload`、必要时按实例重建 `GameDirectory`，`Task.Run(RunDownloadTaskAsync)` 启动旧执行器；其他阶段 409。
+  - 成功统一返回 `200 {ok:true, job}`（`job` 为最新只读投影）；不存在的 taskId → `404 JOB-NOT-FOUND`。其它 `live-content-*/live-update/live-update` 或普通 id 仍走 `JobCenter.SetPaused`（非 pausable → 409/404）。
+- 测试更新：投影测试改断言 running 下载 `Pausable=true`、failed 下载 `Pausable=false`；API 集成在注入假下载任务后调统一 pause → 200 job phase=paused/paused=true，并回读旧条目 `Status=paused, PauseRequested=true, BytesPerSecond=0`；再次 pause → 409 `JOB-NOT-PAUSABLE`；未知 id → 404。
+- 仍未验证/未完成：**resume 桥未在自动测试中执行**（它会真实调用 `RunDownloadTaskAsync` 触发下载任务，需真实网络/完整夹具；代码路径与旧端点同源但未实跑）；其它旧任务（内容安装、更新、备份、导入）尚无控制桥；`live-` 控制桥仍不写入 JobCenter 的 `cancelRequested`；前端任务抽屉/灵动岛同源仍缺失；第四阶段未另做独立 QA。
