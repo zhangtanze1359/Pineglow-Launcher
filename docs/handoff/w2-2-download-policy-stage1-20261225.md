@@ -56,3 +56,9 @@
   - 成功返回 ManagedDownloadResult(Path, Bytes, SourceUrl=真实命中源, Attempts=总请求次数, LastError=最近一次失败原因)；全部候选耗尽抛「所有候选源均失败」。
 - ManagedDownloadClientTests 3 条（内存桩 HttpClient + 临时目录）：① 主源 503 两次耗尽独立预算后切备源成功，SourceUrl=备源、Attempts=3、LastError 含 HTTP 503、闸门归零；② 主源首次 429（Retry-After 0）同源重试第二次成功，SourceUrl=主源、Attempts=2、LastError 含 429；③ 闸门上限 1 时两路并发下载峰值串行化为 1、各自返回自身命中源且文件正确。
 - 仍未接入生产下载路径/UI；无真实网络/公网/大文件实机；未独立 QA。
+## 第八阶段追加：ManagedDownloadClient 真实本机回环 HTTP 集成（多源回退 + 429 同源重试）
+
+- ManagedDownloadClientLoopbackTests 2 条（真实 HttpListener + HttpClient，本机回环，不触外网）：
+  1. /primary 恒 503、/fallback 返回 32KB 真实负载；maxFailuresPerSource=1 → 主源失败 1 次即切备源，结果 SourceUrl=/fallback、Attempts=2、LastError 含 503，落盘内容与 SHA-256 校验一致；
+  2. /limited 首次真实 429（Retry-After: 0）后第二次 200；maxFailuresPerSource=2 → 首次 429 由协调器登记冷却且同源仍留，第二次同源成功，SourceUrl=/limited、Attempts=2、服务端计数 2，文件内容正确。
+- 仍仅本机回环夹具；ManagedDownloadClient 未接入生产下载路径；无并发多源/公网大文件实机证据；未独立 QA。
