@@ -309,7 +309,10 @@ public class HygieneRegressionTests
 			// 文件名时间戳 == 本地时区下的退出时刻
 			string stamp = CrashDumpService.FormatDumpStamp(exitedAt);
 			Assert.Equal("pineglow-exit-" + stamp + ".json", Path.GetFileName(path));
-			Assert.StartsWith("20261222-022332", stamp);
+			// 不能硬编码本地时间：CI（UTC）与开发机（+08）会得到不同文件名。
+			// 期望值按同一套本地时区规则现算，环境无关。
+			string expectedStampPrefix = exitedAt.ToLocalTime().ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+			Assert.StartsWith(expectedStampPrefix, stamp);
 
 			using JsonDocument json = JsonDocument.Parse(File.ReadAllText(path));
 			JsonElement root = json.RootElement;
