@@ -31,3 +31,9 @@
 - DownloadConcurrencyGateTests 3 条：6 任务并发峰值≤2且全部释放；动作抛异常仍释放槽位；等待时取消不泄漏槽位、重复 Dispose 安全、非法并发 0 拒绝。定向 23 通过（策略15+下载器5+闸门3）。
 - 仍未接入真实下载器/全局 429 调度/按域限流；闸门目前需调用方显式使用；未做独立 QA。
 
+## 第四阶段追加：真实回环 HTTP 续传证据（HttpListener，不触外网）
+
+- ResumableHttpDownloaderLoopbackTests 2 条：真实本机回环 HTTP 服务 + 真实 HttpClient/HttpListener：
+  1. 服务端支持 Range，预置 10000 字节 .part，客户端实测发送 Range: bytes=10000- 与 If-Range 强 ETag，收到 206 后追加剩余 54KB，SHA-256 校验通过并发布完整 64KB 文件，.part 消失；
+  2. 服务端忽略 Range 返回 200 完整 4KB，预置 500 字节旧 .part，客户端从头重下覆盖为 4096 字节（不是 4596 字节坏拼接），校验发布成功。
+- 仍是本机回环夹具，不替真实 CDN/公网/大文件实机；ResumableHttpDownloader 仍未接入生产下载路径。
