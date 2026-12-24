@@ -18,3 +18,9 @@
 
 ## 门禁
 见 `gate-w2-download-baseline.txt`（待写入）。
+
+## 第二阶段追加：ResumableHttpDownloader 执行器（内存 HTTP 桩验证，尚未接入旧下载器）
+- ResumableHttpDownloader.DownloadAsync：真实 HttpClient 流式写 .part，Range/If-Range 由 BuildRangeHeader 生成；429 依 Retry-After/退避重试；5xx/408 退避；200/206/416 由 Evaluate 判定（200/错起点/错校验器→截断重下；416总量符合→AlreadyComplete 移动 .part 到目标）；不完整保留 .part 可续传；SHA-256 校验失败删除 .part 不发布；成功后 File.Move 覆盖发布。
+- 测试 ResumableHttpDownloaderTests 5 条：206 续传（Range bytes=6-、If-Range 强ETag、不产生 6+16 坏拼接）、200 忽略 Range 从头重下、416 已完成发布、429 Retry-After 后成功、哈希不符删除 part 不发布。
+- 仍未接入 UpdateService/版本/内容下载器；无真实网络、并发限流、全局429退避调度、候选源切换实跑；未做独立QA。
+
