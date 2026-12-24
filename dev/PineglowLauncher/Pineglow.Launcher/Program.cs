@@ -231,6 +231,15 @@ internal static class Program
 			return;
 		}
 
+		// R2 / W1-1 诊断入口：报告本机 WebView2 Runtime 预检结果（与启动时同一套探测逻辑）。
+		// 输出单行 "webview2=present|missing|unknown"；退出码 0=present、2=missing、3=unknown。
+		// 只读本地注册表/环境变量，**不启动 GUI、不发起网络请求、不安装任何组件**。
+		if (IsWebView2StatusQuery(args))
+		{
+			Environment.Exit(PrintWebView2Status());
+			return;
+		}
+
 		// Issue #6：正常 GUI 启动才拿单实例锁；诊断参数必须能在已有实例运行时照常执行。
 		using var instanceGuard = new SingleInstanceGuard(AppContext.BaseDirectory);
 		if (!instanceGuard.TryAcquire())
@@ -258,6 +267,33 @@ internal static class Program
 
 	/// <summary>诊断参数的开关名。CI 与发布门槛按这个名字调用。</summary>
 	public const string CurseForgeKeyStatusArg = "--print-curseforge-key-status";
+
+	/// <summary>R2 / W1-1：WebView2 Runtime 预检状态诊断参数。</summary>
+	public const string WebView2StatusArg = "--print-webview2-status";
+
+	private static bool IsWebView2StatusQuery(string[] args)
+	{
+		foreach (string a in args)
+		{
+			if (string.Equals(a, WebView2StatusArg, StringComparison.OrdinalIgnoreCase))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/// <summary>打印 WebView2 Runtime 预检状态。只输出状态名，不输出本机路径或用户标识。</summary>
+	private static int PrintWebView2Status()
+	{
+		WebView2RuntimeProbeResult probe = WebView2RuntimeProbe.ProbeDefault();
+		string token = probe.State == WebView2RuntimeState.Present
+			? "present"
+			: probe.State == WebView2RuntimeState.Missing ? "missing" : "unknown";
+		Console.Out.WriteLine("webview2=" + token);
+		Console.Out.Flush();
+		return token == "present" ? 0 : token == "missing" ? 2 : 3;
+	}
 
 	private static bool IsCurseForgeKeyStatusQuery(string[] args)
 	{

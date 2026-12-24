@@ -316,6 +316,13 @@ public sealed partial class WebShellWindow : Window, ILauncherWindowTarget
 	private int _dragGrabX;
 	private int _dragGrabY;
 
+	/// <summary>
+	/// R2 / W1-1：窗口初始化过程中的异常通知。App 订阅后会在 WebView2 初始化失败时
+	/// 切换到纯 Avalonia 的原生降级说明页（PG-WV2-002）；无人订阅时仍由
+	/// StartupFailureReporter 写日志并弹窗兜底。
+	/// </summary>
+	public event Action<Exception>? InitializationFailed;
+
 	public WebShellWindow()
 	{
 		InitializeComponent();
@@ -550,7 +557,16 @@ public sealed partial class WebShellWindow : Window, ILauncherWindowTarget
 		catch (Exception ex)
 		{
 			// Issue #16：WebView2 初始化失败（缺 Runtime/ERROR_BUSY）不再 async void 闪退。
-			StartupFailureReporter.Report(ex);
+			// R2 / W1-1：优先交给宿主决定是否切换原生降级说明页。
+			Action<Exception>? handler = InitializationFailed;
+			if (handler != null)
+			{
+				handler(ex);
+			}
+			else
+			{
+				StartupFailureReporter.Report(ex);
+			}
 		}
 	}
 

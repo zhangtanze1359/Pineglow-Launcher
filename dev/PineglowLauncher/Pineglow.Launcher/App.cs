@@ -54,17 +54,105 @@ public sealed class App : Application
 
 		if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime classicDesktopStyleApplicationLifetime)
 		{
-			var shell = new WebShellWindow();
-			classicDesktopStyleApplicationLifetime.MainWindow = shell;
-			WireLaunchFocus(shell);
 			RegisterNativeJavaPicker(classicDesktopStyleApplicationLifetime);
 			classicDesktopStyleApplicationLifetime.ShutdownRequested += (_, _) =>
 			{
 				LauncherLog.Info("=== Pineglow Launcher 退出 ===");
 				LocalApiService.Stop();
 			};
+
+			// R2 / W1-1：启动前预检 WebView2 Runtime。缺失时直接进入纯 Avalonia 原生降级说明页，
+			// 不创建 WebShellWindow（也就不会触发 WebView2 初始化）；未知状态照常尝试，
+			// 由 WebShellWindow.InitializationFailed 的 PG-WV2-002 路径兜底。
+			WebView2RuntimeProbeResult probe = WebView2RuntimeProbe.ProbeDefault();
+			LauncherLog.Info("[webview-preflight] state=" + probe.State
+				+ " version=" + (probe.Version.Length > 0 ? probe.Version : "-")
+				+ " source=" + probe.Source);
+			if (probe.State == WebView2RuntimeState.Missing)
+			{
+				LauncherLog.Warn("[webview-preflight] 未检测到可用的 WebView2 Runtime：" + probe.Detail);
+				var fallback = new WebView2FallbackWindow(
+					WebView2FallbackPolicy.ForMissingRuntime(probe, LauncherLog.GetLogDirectory()));
+				fallback.RetryRequested += () => RetryWithWebView2Probe(classicDesktopStyleApplicationLifetime, fallback);
+				classicDesktopStyleApplicationLifetime.MainWindow = fallback;
+			}
+			else
+			{
+				WebShellWindow shell = CreateShellWithFallback(classicDesktopStyleApplicationLifetime, probe);
+				classicDesktopStyleApplicationLifetime.MainWindow = shell;
+			}
 		}
 		base.OnFrameworkInitializationCompleted();
+	}
+
+	/// <summary>创建主窗口并订阅初始化异常；WebView2 初始化失败时切换到原生降级说明页。</summary>
+	private static WebShellWindow CreateShellWithFallback(
+		IClassicDesktopStyleApplicationLifetime lifetime,
+		WebView2RuntimeProbeResult initialProbe)
+	{
+		var shell = new WebShellWindow();
+		WireLaunchFocus(shell);
+		shell.InitializationFailed += ex => OnShellInitializationFailed(lifetime, ex);
+		return shell;
+	}
+
+	/// <summary>
+	/// R2 / W1-1：WebView 初始化异常分流。只有异常确属 WebView2（或此刻预检已变为 Missing）
+	/// 才进入原生降级页；其它异常沿用 StartupFailureReporter 的日志 + MessageBox 兜底。
+	/// </summary>
+	private static void OnShellInitializationFailed(IClassicDesktopStyleApplicationLifetime lifetime, Exception ex)
+	{
+		WebView2RuntimeProbeResult current;
+		try
+		{
+			current = WebView2RuntimeProbe.ProbeDefault();
+		}
+		catch
+		{
+			current = new WebView2RuntimeProbeResult(WebView2RuntimeState.Unknown, string.Empty, "registry", "预检再次读取失败。");
+		}
+
+		if (current.State != WebView2RuntimeState.Missing && !WebView2FallbackPolicy.IsWebView2Failure(ex))
+		{
+			StartupFailureReporter.Report(ex);
+			return;
+		}
+
+		LauncherLog.Error("[webview-init] 初始化失败：" + WebView2FallbackPolicy.RedactException(ex.Message), ex);
+		Dispatcher.UIThread.Post(() =>
+		{
+			Window? previous = lifetime.MainWindow;
+			var fallback = new WebView2FallbackWindow(
+				WebView2FallbackPolicy.ForInitializationFailure(ex, current, LauncherLog.GetLogDirectory()));
+			fallback.RetryRequested += () => RetryWithWebView2Probe(lifetime, fallback);
+			lifetime.MainWindow = fallback;
+			fallback.Show();
+			if (previous != null && !ReferenceEquals(previous, fallback))
+			{
+				try { previous.Close(); } catch { /* 旧主窗口已损坏，关闭失败不阻断降级页 */ }
+			}
+		});
+	}
+
+	/// <summary>降级页「重试启动」：重新预检；仍缺失就原地提示，可用则新建 WebShellWindow。</summary>
+	private static void RetryWithWebView2Probe(
+		IClassicDesktopStyleApplicationLifetime lifetime,
+		WebView2FallbackWindow fallback)
+	{
+		WebView2RuntimeProbeResult probe = WebView2RuntimeProbe.ProbeDefault();
+		LauncherLog.Info("[webview-preflight] retry state=" + probe.State
+			+ " version=" + (probe.Version.Length > 0 ? probe.Version : "-")
+			+ " source=" + probe.Source);
+		if (probe.State == WebView2RuntimeState.Missing)
+		{
+			fallback.ShowStillMissing("仍未检测到 WebView2 Runtime。请先安装 Microsoft Edge WebView2 Runtime（Evergreen），再点击「重试启动」。");
+			return;
+		}
+
+		WebShellWindow next = CreateShellWithFallback(lifetime, probe);
+		lifetime.MainWindow = next;
+		next.Show();
+		try { fallback.Close(); } catch { /* 降级页关闭异常不影响新主窗口 */ }
 	}
 
 	/// <summary>
