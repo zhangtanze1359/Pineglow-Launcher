@@ -9,7 +9,7 @@
  *   Node 的 `fetch`（undici）默认 `headersTimeout = 300s`，指从发出请求到收到响应头。
  *   GitHub runner（westus）→ 腾讯云 COS（广州）上行只有几十 KB/s，51 MB 在 300 秒内传不完，
  *   于是 undici 主动中止并抛出 `TypeError: fetch failed`——上传其实还在正常进行，却被判失败。
- *   这里改用 `node:https` 流式上传：只在「120 秒完全无进展」时中止（`--idle-timeout` 可调），
+ *   这里改用 `node:https` 流式上传：只在「900 秒完全无进展」时中止（`--idle-timeout` 可调），
  *   慢但在动的上传会一直传完，并每 10 MB 打印一次速率，日志里能看出实际带宽。
  *
  * 用法：
@@ -50,7 +50,7 @@ const wantJson = args.includes('--json');
 const dryRun = args.includes('--dry-run');
 const verifyOnly = args.includes('--verify-only');
 const verifyMode = readOption('--verify') || 'full'; // full | etag | head | none
-const idleTimeoutMs = Number(readOption('--idle-timeout') || 120000);
+const idleTimeoutMs = Number(readOption('--idle-timeout') || 900000);
 const VERIFY_MODES = new Set(['full', 'etag', 'head', 'none']);
 
 function readOption(name) {
