@@ -63,3 +63,8 @@
   - 启动失败（含命令不存在/权限）→ 杀并释放已建进程、若 process 仍 Running 则 FailStep(PG-LAUNCH-PROCESS, message)，抛 InvalidOperationException("PG-LAUNCH-PROCESS 启动进程失败：…")；不登记 journal。取消在启动前抛 OperationCanceledException。
 - MonitoredProcessRunnerTests 2 条（真实 Windows 子进程）：① 驱动 LaunchPipeline 前四步后以 cmd.exe /c ping -n 8 127.0.0.1 启动 → pipeline Succeeded/Phase succeeded、pid>0、journal 条目 pid/startTime/inst-runner 一致、真实 probe Reconcile 判 Alive；Kill 进程树 WaitForExit 后 Reconcile → Stale 为该实例、journal 写回空；② 不存在命令 → 抛 PG-LAUNCH-PROCESS，pipeline FailedStepId=process/ErrorCode=PG-LAUNCH-PROCESS，journal 空。
 - 仍未替换现有启动服务/启动器真实 Minecraft 启动链；未接 UI/JobCenter 事件；无实机游戏/渲染/独立QA阶段7。
+## 独立复核追加（含第七阶段 MonitoredProcessRunner @ d5e6566 / 基线 80a67ec）
+
+- 另起干净工作树 `pg-w2-launch-qa7-20261225`（临时分支 `qa/w2-launch7-verify-20261225`，从 80a67ec 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2208 通过 / 0 失败 / 0 跳过（含真实 Windows 子进程的 MonitoredProcessRunner 启动→Pipeline Succeeded→Journal 登记→Alive→Kill→Stale 测试，以及不存在命令→PG-LAUNCH-PROCESS 测试）；前端 755 通过 / 0 失败；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 d5e6566，此后只改文档）。日志：`D:/Projects/_worktrees/pg-w2-launch-20261225-evidence/gates-w2-launch-stage7-qa-independent.txt`。
+- 复核范围仅自动化门禁与测试；MonitoredProcessRunner 仍未替换现有启动服务，W2-4 整包 active。
