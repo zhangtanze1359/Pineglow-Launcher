@@ -2,7 +2,7 @@
 
 > 日期：2026-12-25（Asia/Hong_Kong） · 依据：[启动器研究报告](../../research/mc-launcher-study/README.md) R3、执行计划 W2-1
 > 分支：`feat/w2-job-center-20261225`（**独立新工作树** `D:/Projects/_worktrees/pg-w2-job-20261225`，从 Wave 1 验收头 `b239148` 切出）
-> 状态：**第一阶段完成（核心/持久化/API/测试）；整包未完成**——尚未接入既有下载/内容/更新/备份执行器，未做灵动岛/任务抽屉/前端同源展示。看板 W2-1 保持进行中。
+> 状态：**第一、二阶段完成（核心/持久化/API + 既有内存任务只读投影 + 10 条新测试）；整包仍未完成**——尚无任何任务可由统一中心控制，未改既有执行器，未做灵动岛/任务抽屉/前端同源展示。看板 W2-1 保持进行中。
 
 ## 1. 本阶段交付
 
@@ -50,3 +50,14 @@
 - 全量门禁（`node scripts/gates.cjs --baseline` @ `b177481`）：**exit 0** — C# **2123 通过 / 0 失败 / 0 跳过**（2115 + 8 新测试）；前端 **755 通过 / 0 失败**；CSS token 71；closure PASS；v15 6/6 PASS。日志：`D:/Projects/_worktrees/pg-w2-job-20261225-evidence/gates-w2-job-baseline.txt`。
 - 独立 QA 工作树 `pg-w2-job-qa-20261225 @ 902aca5`（`qa/w2-job-core-verify-20261225`，验证后已移出并删临时分支）：五道门全部 PASS（C# 2123 / 前端 755 / CSS 71 / closure / v15 6/6）；基线新鲜度通过。日志：`gates-w2-job-qa-independent.txt`。
 - 本阶段**未改前端/未发布 EXE/未做真实渲染**，因此没有新的 UI 截图或 live-ui 证据；真实 LocalApi 验证仅限 `JobCenterApiTests` 的回环 HTTP 调用（快照/详情/取消/暂停/继续/SSE once=1）。
+
+## 6. 第二阶段追加：既有内存任务只读投影（可见性统一，控制未接入）
+
+- 新增 `JobProjection.cs`：把旧内存任务投影为同构 `JobRecord`，并入 `GET /api/jobs` 与 SSE 快照：
+  - `DownloadTasks` → `live-download-{id}`，type `install`，subjectId=VersionId，subjectName=`Minecraft {VersionId}`，映射 queued/downloading/paused/completed/failed，含 progress/bytes/totalBytes/speed/eta（仅当 total>bytes 且 speed>0 时计算 eta）、failed 时 errorCode=`DOWNLOAD-FAILED`。
+  - `ContentTasks` → `live-content-{id}`，type `content_install`，subjectId=ProjectId（缺省 Id），subjectName=Title（缺省 ProjectId），failed 时 errorCode=`CONTENT-INSTALL-FAILED`；pausable=false。
+  - 更新状态 `downloading/applying/completed/failed`（非 idle）→ `live-update`，type `update`，含 version/error 映射，failed 时 errorCode=`UPDATE-FAILED`。
+  - 投影任务一律 `cancellable=false, pausable=false`（**只读可见性**；取消/暂停仍由旧端点负责，不在统一 API 里提供假控制）；queued 任务 `progress=null` 不冒充进度。
+- 统一 `revision` = 持久 `Revision * 1_000_003 + 活动投影指纹`（FNV-1a，变化敏感于旧任务状态/进度/字节/消息）；`/api/jobs` 与 SSE 共用同一合并结果；旧任务进度变化会改变 revision，SSE 会重发完整快照。`activeCount` 统计合并后的非终态任务。
+- 测试追加（`JobCenterTests.cs` 内共 10 条新测试）：`Projection_MapsLegacyStatusesToUnifiedJobs_WithoutFakeControlOrFakeProgress`（下载运行/排队/失败、内容运行/完成、更新 idle/applying/failed、无假控制）；`Projection_MergeAndRevision_ChangeWhenLegacyProgressChanges`（持久在前、同状态 revision 不变、进度变化 revision 改变）；API 测试追加：向真实共享域注入下载任务 → `/api/jobs` 出现 `live-download-dl-live-1`（running/0.5/bytes 100/speed 10/eta>0/不可暂停取消）→ 改进度 0.75 → revision 变化且 SSE once 帧含新值 → 清理。
+- 仍未做：旧 worker 不读取 JobCenter 的控制字段；新 JobCenter 任务不会驱动旧任务；旧任务未持久化（重启即失，投影仅内存可见）；未改 UI。下一阶段仍需执行器接线、控制闭环与 v2 任务抽屉/灵动岛同源。

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -49,18 +50,29 @@ public static partial class LocalApiService
 		Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
 	};
 
-	private static object BuildJobsPayload(JobCenter center, JobSnapshot snapshot)
+	/// <summary>读取既有内存任务并投影为只读 JobRecord（持各自门锁分别读取，避免与旧执行器竞态）。</summary>
+	private static List<JobRecord> ReadLiveJobs(DateTimeOffset now)
 	{
+		var live = new List<JobRecord>();
+		lock (DownloadGate) { live.AddRange(JobProjection.FromDownloads(DownloadTasks, now)); }
+		lock (ContentGate) { live.AddRange(JobProjection.FromContents(ContentTasks, now)); }
+		lock (UpdateGate) { live.AddRange(JobProjection.FromUpdate(UpdateState, UpdateProgress, UpdateVersion, UpdateError, now)); }
+		return live;
+	}
+
+	private static object BuildJobsPayload(JobCenter center, JobSnapshot snapshot, IReadOnlyList<JobRecord> live)
+	{
+		(List<JobRecord> jobs, long revision, int activeCount) = JobProjection.Merge(snapshot, live);
 		return new
 		{
 			schemaVersion = snapshot.SchemaVersion,
 			generatedAt = snapshot.GeneratedAt,
-			revision = snapshot.Revision,
-			activeCount = snapshot.Jobs.Count(j => !j.IsTerminal),
+			revision,
+			activeCount,
 			recoveredInterrupted = center.RecoveredInterrupted,
 			recoveryNote = center.RecoveryNote,
 			persistenceError = center.LastPersistenceError,
-			jobs = snapshot.Jobs
+			jobs
 		};
 	}
 
@@ -77,7 +89,8 @@ public static partial class LocalApiService
 	private static async Task HandleListJobsAsync(HttpListenerResponse response)
 	{
 		JobCenter center = JobStore.Shared;
-		await WriteJobsJsonAsync(response, 200, BuildJobsPayload(center, center.Snapshot()));
+		JobSnapshot snapshot = center.Snapshot();
+		await WriteJobsJsonAsync(response, 200, BuildJobsPayload(center, snapshot, ReadLiveJobs(snapshot.GeneratedAt)));
 	}
 
 	/// <summary>GET /api/jobs/{id} —— 单任务详情。</summary>
@@ -112,13 +125,16 @@ public static partial class LocalApiService
 			{
 				JobCenter center = JobStore.Shared;
 				JobSnapshot snapshot = center.Snapshot();
-				if (snapshot.Revision != lastRevision)
+				List<JobRecord> live = ReadLiveJobs(snapshot.GeneratedAt);
+				long revision = JobProjection.Merge(snapshot, live).Revision;
+				if (revision != lastRevision)
 				{
-					string json = JsonSerializer.Serialize(BuildJobsPayload(center, snapshot), JobsJsonOpts);
+					// 统一 revision 同时覆盖持久 revision 与旧任务投影指纹；revision 未变即不重发。
+					string json = JsonSerializer.Serialize(BuildJobsPayload(center, snapshot, live), JobsJsonOpts);
 					byte[] frame = Encoding.UTF8.GetBytes("event: snapshot\ndata: " + json + "\n\n");
 					await response.OutputStream.WriteAsync(frame, 0, frame.Length);
 					await response.OutputStream.FlushAsync();
-					lastRevision = snapshot.Revision;
+					lastRevision = revision;
 					lastWrite = DateTimeOffset.UtcNow;
 					if (once) break;
 				}

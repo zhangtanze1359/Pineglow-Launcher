@@ -247,6 +247,99 @@ public class JobCenterTests
 		Assert.Contains(snap.Jobs, j => j.Id == active.Id);
 		Assert.Equal(JobPhase.Running, snap.Jobs.Single(j => j.Id == active.Id).Phase);
 	}
+
+	[Fact]
+	public void Projection_MapsLegacyStatusesToUnifiedJobs_WithoutFakeControlOrFakeProgress()
+	{
+		DateTimeOffset now = new DateTimeOffset(2026, 12, 25, 4, 0, 0, TimeSpan.Zero);
+		DateTimeOffset started = now.AddSeconds(-10);
+		var downloads = new[]
+		{
+			new DownloadTaskEntry { Id = "dl-1", VersionId = "1.21.6", Status = "downloading", Progress = 0.5, StartedAt = started, DownloadedBytes = 150, TotalBytes = 300, BytesPerSecond = 30 },
+			new DownloadTaskEntry { Id = "dl-q", VersionId = "1.21.5", Status = "queued", Progress = 0, StartedAt = started },
+			new DownloadTaskEntry { Id = "dl-f", VersionId = "1.20.1", Status = "failed", Progress = 0.2, StartedAt = started, Message = "connection reset" },
+		};
+		List<JobRecord> projected = JobProjection.FromDownloads(downloads, now).ToList();
+		JobRecord running = projected.Single(j => j.Id == "live-download-dl-1");
+		Assert.Equal(JobTypes.Install, running.Type);
+		Assert.Equal("1.21.6", running.SubjectId);
+		Assert.Equal("Minecraft 1.21.6", running.SubjectName);
+		Assert.Equal(JobPhase.Running, running.Phase);
+		Assert.Equal(0.5, running.Progress);
+		Assert.Equal(150, running.Bytes);
+		Assert.Equal(300, running.TotalBytes);
+		Assert.Equal(30, running.Speed);
+		Assert.NotNull(running.Eta);
+		Assert.True(running.Eta > 0);
+		Assert.False(running.Cancellable); // 投影只读，控制仍归旧端点，不显示假按钮
+		Assert.False(running.Pausable);
+		Assert.Null(running.ErrorCode);
+		Assert.Equal(started, running.StartedAt);
+
+		JobRecord queued = projected.Single(j => j.Id == "live-download-dl-q");
+		Assert.Equal(JobPhase.Queued, queued.Phase);
+		Assert.Null(queued.Progress); // 排队不冒充已知进度
+
+		JobRecord failed = projected.Single(j => j.Id == "live-download-dl-f");
+		Assert.Equal(JobPhase.Failed, failed.Phase);
+		Assert.Equal(JobProjection.DownloadFailed, failed.ErrorCode);
+		Assert.Equal("connection reset", failed.Message);
+		Assert.NotNull(failed.FinishedAt);
+
+		var contents = new[]
+		{
+			new ContentTaskEntry { Id = "ct-1", Category = "mod", ProjectId = "sodium", Title = "Sodium", InstanceId = "i1", Status = "running", Progress = 0.4, StartedAt = started },
+			new ContentTaskEntry { Id = "ct-2", Category = "modpack", ProjectId = "fabulously", Title = "", InstanceId = "i1", Status = "completed", Progress = 1, StartedAt = started },
+		};
+		List<JobRecord> contentJobs = JobProjection.FromContents(contents, now).ToList();
+		JobRecord c1 = contentJobs.Single(j => j.Id == "live-content-ct-1");
+		Assert.Equal(JobTypes.ContentInstall, c1.Type);
+		Assert.Equal("sodium", c1.SubjectId);
+		Assert.Equal("Sodium", c1.SubjectName);
+		Assert.Equal(JobPhase.Running, c1.Phase);
+		Assert.False(c1.Cancellable);
+		Assert.Equal("fabulously", contentJobs.Single(j => j.Id == "live-content-ct-2").SubjectName); // 无标题回退 ProjectId
+		Assert.Equal(JobPhase.Succeeded, contentJobs.Single(j => j.Id == "live-content-ct-2").Phase);
+
+		Assert.Empty(JobProjection.FromUpdate("idle", 0, "", "", now));
+		JobRecord updating = JobProjection.FromUpdate("applying", 0.9, "8.0.0", "", now).Single();
+		Assert.Equal("live-update", updating.Id);
+		Assert.Equal(JobTypes.Update, updating.Type);
+		Assert.Equal(JobPhase.Running, updating.Phase);
+		Assert.Equal(0.9, updating.Progress);
+		Assert.False(updating.Cancellable);
+		JobRecord failedUpdate = JobProjection.FromUpdate("failed", 0.5, "8.0.0", "UPD-SIG-006", now).Single();
+		Assert.Equal(JobPhase.Failed, failedUpdate.Phase);
+		Assert.Equal(JobProjection.UpdateFailed, failedUpdate.ErrorCode);
+		Assert.Equal("UPD-SIG-006", failedUpdate.Message);
+		Assert.Equal(JobProjection.PhaseOf("paused"), JobPhase.Paused);
+		Assert.Equal(JobProjection.PhaseOf("something-unknown"), JobPhase.Queued);
+	}
+
+	[Fact]
+	public void Projection_MergeAndRevision_ChangeWhenLegacyProgressChanges()
+	{
+		using var dir = new TempDir();
+		var center = new JobCenter(dir.Path);
+		JobRecord persistent = center.Create(JobTypes.Backup, "i1", "备份");
+		JobSnapshot snap = center.Snapshot();
+		DateTimeOffset now = DateTimeOffset.UtcNow;
+		var task = new DownloadTaskEntry { Id = "dl-9", VersionId = "1.21.6", Status = "downloading", Progress = 0.25, TotalBytes = 100, DownloadedBytes = 25, StartedAt = now };
+		List<JobRecord> live1 = JobProjection.FromDownloads(new[] { task }, now).ToList();
+		(List<JobRecord> jobs1, long rev1, int active1) = JobProjection.Merge(snap, live1);
+		Assert.Equal(2, jobs1.Count);
+		Assert.Equal(persistent.Id, jobs1[0].Id); // 持久任务在前
+		Assert.Equal("live-download-dl-9", jobs1[1].Id);
+		Assert.Equal(2, active1);
+		Assert.True(rev1 >= 0);
+
+		List<JobRecord> liveSame = JobProjection.FromDownloads(new[] { task }, now).ToList();
+		Assert.Equal(rev1, JobProjection.Merge(snap, liveSame).Revision); // 无变化不重发 SSE
+		task.Progress = 0.5;
+		List<JobRecord> live2 = JobProjection.FromDownloads(new[] { task }, now).ToList();
+		Assert.NotEqual(rev1, JobProjection.Merge(snap, live2).Revision);
+		Assert.NotEqual(JobProjection.LiveRevision(live1), JobProjection.LiveRevision(live2));
+	}
 }
 
 /// <summary>R3：真实 LocalApiService 上的 /api/jobs 快照、单任务、SSE（once）、取消/暂停错误码与持久化。</summary>
@@ -280,6 +373,17 @@ public class JobCenterApiTests
 		try
 		{
 			JobCenter center = JobStore.Shared;
+			// 隔离旧执行器投影：先清空共享域里可能由其它测试遗留的内存任务/更新状态，保证断言确定。
+			var domains = LocalApiService.DomainsForTest;
+			lock (domains.DownloadGate) domains.DownloadTasks.Clear();
+			lock (domains.ContentGate) domains.ContentTasks.Clear();
+			lock (domains.UpdateGate)
+			{
+				domains.UpdateState = "idle";
+				domains.UpdateProgress = 0;
+				domains.UpdateVersion = "";
+				domains.UpdateError = "";
+			}
 			JobRecord queued = center.Create(JobTypes.Install, "inst-1", "Fabric 优化包", "logs/install.log", cancellable: true, pausable: true);
 			JobRecord rigid = center.Create(JobTypes.Update, "", "写入替换阶段", cancellable: false, pausable: false);
 			center.MarkRunning(rigid.Id);
@@ -374,6 +478,47 @@ public class JobCenterApiTests
 				Assert.Equal(JobCenter.SchemaVersion, doc.RootElement.GetProperty("schemaVersion").GetInt32());
 				Assert.Equal(3, doc.RootElement.GetProperty("jobs").GetArrayLength());
 			}
+
+			// 第二阶段投影：旧下载任务（内存态）无需改动执行器即出现在统一快照/SSE，且只读不提供假控制
+			DateTimeOffset startedAt = DateTimeOffset.UtcNow.AddSeconds(-5);
+			lock (domains.DownloadGate)
+			{
+				domains.DownloadTasks.Add(new DownloadTaskEntry { Id = "dl-live-1", VersionId = "1.21.6", Status = "downloading", Progress = 0.5, StartedAt = startedAt, DownloadedBytes = 100, TotalBytes = 200, BytesPerSecond = 10 });
+			}
+			long revBefore;
+			using (HttpResponseMessage resp = await client.SendAsync(Req(HttpMethod.Get, "/api/jobs")))
+			using (JsonDocument doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync()))
+			{
+				JsonElement rootEl = doc.RootElement;
+				revBefore = rootEl.GetProperty("revision").GetInt64();
+				Assert.Equal(4, rootEl.GetProperty("jobs").GetArrayLength());
+				JsonElement live = rootEl.GetProperty("jobs").EnumerateArray().Single(j => j.GetProperty("id").GetString() == "live-download-dl-live-1");
+				Assert.Equal("install", live.GetProperty("type").GetString());
+				Assert.Equal("1.21.6", live.GetProperty("subjectId").GetString());
+				Assert.Equal("running", live.GetProperty("phase").GetString());
+				Assert.Equal(0.5, live.GetProperty("progress").GetDouble());
+				Assert.Equal(100, live.GetProperty("bytes").GetInt64());
+				Assert.Equal(10, live.GetProperty("speed").GetInt64());
+				Assert.True(live.GetProperty("eta").GetDouble() > 0);
+				Assert.False(live.GetProperty("cancellable").GetBoolean());
+				Assert.False(live.GetProperty("pausable").GetBoolean());
+			}
+			lock (domains.DownloadGate) domains.DownloadTasks[0].Progress = 0.75;
+			using (HttpResponseMessage resp = await client.SendAsync(Req(HttpMethod.Get, "/api/jobs")))
+			using (JsonDocument doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync()))
+			{
+				JsonElement rootEl = doc.RootElement;
+				Assert.NotEqual(revBefore, rootEl.GetProperty("revision").GetInt64()); // 旧任务进度变化 ⇒ 统一 revision 变化（SSE 会推送）
+				JsonElement live = rootEl.GetProperty("jobs").EnumerateArray().Single(j => j.GetProperty("id").GetString() == "live-download-dl-live-1");
+				Assert.Equal(0.75, live.GetProperty("progress").GetDouble());
+			}
+			using (HttpResponseMessage sseLive = await client.SendAsync(Req(HttpMethod.Get, "/api/jobs/events?once=1")))
+			{
+				string body = await sseLive.Content.ReadAsStringAsync();
+				Assert.Contains("live-download-dl-live-1", body);
+				Assert.Contains("\"progress\":0.75", body);
+			}
+			lock (domains.DownloadGate) domains.DownloadTasks.Clear();
 
 			// 持久化状态可被新实例读取（已取消/运行中状态落盘）
 			var reloaded = new JobCenter(jobsDir);
