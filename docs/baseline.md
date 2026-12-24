@@ -2,13 +2,13 @@
 
 <!-- 由 node scripts/gates.cjs --baseline 生成；手改会在下次生成时被覆盖。 -->
 
-- 分支：`feat/astryx-ui-polish-20261224` @ `02d5680`
-- 生成时间：2026-12-24T11:18:25.509Z
+- 分支：`feat/w1-r2-webview2-fallback-20261225` @ `339741e`
+- 生成时间：2026-12-24T18:33:02.484Z
 - 命令：`node scripts/gates.cjs --baseline`
 
 | 门槛 | 结果 |
 | --- | --- |
-| C# 全量测试 | 2059 条通过 / 跳过 0 条 |
+| C# 全量测试 | 2079 条通过 / 跳过 0 条 |
 | 前端全量 + 清单 | 744 条通过 |
 | CSS token | 71 个 token |
 | UI 资源闭包 | 通过 |

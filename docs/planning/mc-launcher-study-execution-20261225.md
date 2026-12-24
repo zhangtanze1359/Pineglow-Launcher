@@ -171,7 +171,7 @@ node scripts/verify-ui-pages-live.cjs --app <out>\Pineglow.Launcher.exe --out <e
 | 波次/包 | 状态 | 工作树/分支 | 提交 | 验收证据 |
 |---|---|---|---|---|
 | Wave 0 · 收录报告与执行计划 | 进行中 | `pg-mc-roadmap-20261225` @ `docs/mc-launcher-roadmap-20261225` | 待提交 | 本文件 |
-| W1-1 R2 WebView2 预检 + 原生降级页 | 进行中 | 待起 `pg-w1-r2-…`（自 `068dcc1`/docs 头） | — | — |
+| W1-1 R2 WebView2 预检 + 原生降级页 | **待复核**（实现+自测完成，见 [handoff](../handoff/w1-1-webview2-fallback-20261225.md)） | `pg-w1-r2-20261225` @ `feat/w1-r2-webview2-fallback-20261225`（自 `93255b9`） | `339741e`；基线提交见上 | `pg-w1-r2-20261225-evidence/`：`gates-r2.txt`（C# 2079/前端744/CSS71）、`live-ui/report.json`（EXE 七视图 7/7 PASS）、`fallback-window.png`（PG-WV2-001 实机原生页）、`cli-*.txt`（exit 0/2） |
 | W1-2 R1 零状态黄金路径 | 待开始 | — | — | — |
 | W1-3 R4 错误码/错误卡/脱敏诊断 | 待开始 | — | — | — |
 | W1-4 R10 更新验签/回滚故障注入 | 待开始 | — | — | — |
