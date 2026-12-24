@@ -107,4 +107,38 @@ public class InstanceTransactionTests : IDisposable
 		Assert.Throws<IOException>(() => InstanceTransaction.Apply(_root, good, _snap, "dup"));
 		Assert.Equal(before.OrderBy(k => k.Key), ReadAll().OrderBy(k => k.Key));
 	}
+
+	[Fact]
+	public void Restore_OneClickRollsBackToHistory_AndSavesPreRestoreRecoveryPoint()
+	{
+		Dictionary<string, byte[]> desired = Utf8(("a.txt", "new-a"), ("new/c.txt", "new-c"), ("mods/keep.jar", "same"));
+		InstanceTransaction.Apply(_root, desired, _snap, "snap-010");
+		InstanceTransactionResult restored = InstanceTransaction.Restore(Path.Combine(_snap, "snap-010"), _root, _snap, "pre-restore-1");
+		Assert.True(restored.Committed);
+		Dictionary<string, string> after = ReadAll();
+		Assert.Equal("old-a", after["a.txt"]);
+		Assert.Equal("old-b", after["b.txt"]);
+		Assert.Equal("same", after["mods/keep.jar"]);
+		Assert.False(after.ContainsKey("new/c.txt"));
+		// 恢复动作本身也留了恢复点：保存的是恢复前的 new-a / new-c，可再次回到恢复前状态
+		string saved = Path.Combine(_snap, "pre-restore-1");
+		Assert.True(InstanceTransaction.VerifySnapshot(saved, out string? err), err);
+		Assert.Equal("new-a", File.ReadAllText(Path.Combine(saved, "a.txt")));
+		Assert.Equal("new-c", File.ReadAllText(Path.Combine(saved, "new", "c.txt")));
+		Assert.False(File.Exists(Path.Combine(saved, "b.txt")));
+		Assert.True(InstanceTransaction.VerifySnapshot(Path.Combine(_snap, "snap-010"), out _));
+	}
+
+	[Fact]
+	public void Restore_RefusesTamperedSnapshot_BeforeTouchingInstance()
+	{
+		Dictionary<string, byte[]> desired = Utf8(("a.txt", "new-a"), ("b.txt", "old-b"), ("mods/keep.jar", "same"));
+		InstanceTransaction.Apply(_root, desired, _snap, "snap-011");
+		Dictionary<string, string> before = ReadAll();
+		File.WriteAllText(Path.Combine(_snap, "snap-011", "a.txt"), "tampered");
+		InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => InstanceTransaction.Restore(Path.Combine(_snap, "snap-011"), _root, _snap, "should-not-exist"));
+		Assert.Contains("恢复点校验失败", ex.Message);
+		Assert.Equal(before.OrderBy(k => k.Key), ReadAll().OrderBy(k => k.Key));
+		Assert.False(Directory.Exists(Path.Combine(_snap, "should-not-exist")));
+	}
 }

@@ -25,3 +25,8 @@
   - 无变更时仍留恢复点并直接返回；VerifySnapshot 逐文件校验恢复点大小/SHA-256。
 - InstanceTransactionTests 5 条（临时实例目录 + 临时恢复点，真实落盘）：新增/修改/删除/不变并验证恢复点清单与原文；写入中途注入 IOException 全部回滚且恢复点未被搬空、无 .pg-new 残留；删除后注入失败把已删除的 b.txt 与新写文件/修改全部回滚；无变更仍留可校验恢复点；非法路径/恢复点在实例内/重复 id/null 内容在落盘前拒绝且实例不变。
 - 定向 17（planner 12 + transaction 5）通过。仍未接入任何实例安装/更新流程或 UI；无恢复点一键恢复/索引列表 API、无并发锁、无跨卷/磁盘满/权限故障实机；未独立 QA。
+## 第三阶段追加：一键恢复到历史恢复点（Restore，自身也可回滚）
+
+- InstanceTransaction.Restore(snapshotDir, instanceRoot, preRestoreSnapshotRoot, preRestoreSnapshotId, afterEachStep?)：先 VerifySnapshot 校验清单与全部文件 SHA-256，失败抛「恢复点校验失败，拒绝恢复」且不触碰实例；校验通过后把快照文件（排除 manifest.json）作为目标快照调用 Apply，并先把恢复前当前状态保存到 preRestoreSnapshotRoot/preRestoreSnapshotId，因此「恢复」动作本身也可再回滚；写入/删除仍逐文件原子并沿用失败整体回滚。
+- InstanceTransactionTests 追加 2 条（共 7）：① Apply 修改后 Restore 一次点击回到历史（a.txt/b.txt/keep 复原、新增 new/c.txt 消失），且 pre-restore 恢复点可校验并保存恢复前的新状态（new-a/new-c），历史恢复点仍完整；② 篡改历史快照文件后 Restore 在校验阶段拒绝，实例原样不变、不创建恢复点。
+- 定向 19（planner 12 + transaction 7）通过。仍无恢复点列表/索引/清理 API、无 UI/安装更新流程接线、无并发锁与崩溃恢复；未独立 QA。

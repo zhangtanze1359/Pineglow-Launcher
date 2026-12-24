@@ -132,6 +132,24 @@ public static class InstanceTransaction
 		catch (Exception ex) { error = ex.Message; return false; }
 	}
 
+	/// <summary>
+	/// 第三阶段：一键恢复到历史恢复点。先 VerifySnapshot 自证快照完整，再把快照内文件（排除 manifest.json）作为目标快照调用 Apply——
+	/// 当前状态会先被保存到 preRestoreSnapshotRoot/preRestoreSnapshotId，因此恢复动作本身也可再回滚；失败沿用 Apply 的回滚语义。
+	/// </summary>
+	public static InstanceTransactionResult Restore(string snapshotDir, string instanceRoot, string preRestoreSnapshotRoot, string preRestoreSnapshotId, Action<string>? afterEachStep = null)
+	{
+		if (!VerifySnapshot(snapshotDir, out string? error)) throw new InvalidOperationException("恢复点校验失败，拒绝恢复：" + error);
+		string snapFull = Path.GetFullPath(snapshotDir);
+		Dictionary<string, byte[]> desired = new(StringComparer.Ordinal);
+		foreach (string file in Directory.EnumerateFiles(snapFull, "*", SearchOption.AllDirectories))
+		{
+			string rel = InstanceChangePlanner.NormalizePath(Path.GetRelativePath(snapFull, file).Replace('\\', '/'));
+			if (rel == "manifest.json") continue;
+			desired[rel] = File.ReadAllBytes(file);
+		}
+		return Apply(instanceRoot, desired, preRestoreSnapshotRoot, preRestoreSnapshotId, afterEachStep);
+	}
+
 	private static void CopyInto(string baseDir, string relative, byte[] bytes)
 	{
 		string target = Path.Combine(baseDir, relative.Replace('/', Path.DirectorySeparatorChar));
