@@ -40,3 +40,8 @@
 - SplitArguments(commandLine)：按空白拆分为独立参数，支持单/双引号包裹并保留引号内空格；拒绝控制字符（换行/回车/Tab 等）与未闭合引号；null/空白返回空。
 - LaunchArgumentBuilderTests 6 条（4 Fact + 2 Theory 非法控制字符行）全过：顺序与引号内空格参数、空白/引号保留与空 token 丢弃、控制字符拒绝、未闭合引号与非法范围拒绝及默认参数。
 - 仍未接入真实 ProcessStartInfo.ArgumentList/启动服务；未实现 RuntimeRepair 执行器；未独立 QA 阶段5。
+## 独立复核追加（含第五阶段与真实子进程测试 @ f76d5cd / 基线 1e9e54f）
+
+- 另起干净工作树 `pg-w2-launch-qa5-20261225`（临时分支 `qa/w2-launch5-verify-20261225`，从 1e9e54f 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2203 通过 / 0 失败 / 0 跳过（含运行器在真实 Windows 子进程上的 RunningProcessJournal 对账测试与 LaunchArgumentBuilder 控制字符/引号测试）；前端 755 通过 / 0 失败；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 f76d5cd，此后只改文档）。日志：`D:/Projects/_worktrees/pg-w2-launch-20261225-evidence/gates-w2-launch-stage5-qa-independent.txt`。
+- 复核范围仅自动化门禁与测试；W2-4 五个组件仍未接入真实启动服务，整包 active。
