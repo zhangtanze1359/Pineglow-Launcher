@@ -55,3 +55,11 @@
 - 另起干净工作树 `pg-w2-launch-qa6-20261225`（临时分支 `qa/w2-launch6-verify-20261225`，从 a6d9c76 切出；完成后已移除并删除临时分支）。
 - `node scripts/gates.cjs` → exit 0：C# 2206 通过 / 0 失败 / 0 跳过（含 RuntimeRepairExecutor 真实临时目录落盘/坏数据不落位测试）；前端 755 通过 / 0 失败；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 7ce35d6，此后只改文档）。日志：`D:/Projects/_worktrees/pg-w2-launch-20261225-evidence/gates-w2-launch-stage6-qa-independent.txt`。
 - 复核范围仅自动化门禁与单元/落盘测试；W2-4 六个组件仍未接入真实启动服务/下载器/UI，整包 active。
+## 第七阶段追加：MonitoredProcessRunner 真实子进程启动原语（Pipeline + ArgumentList + Journal 首次真正联动）
+
+- MonitoredProcessRunner.StartAsync(pipeline, journal, command, arguments, workingDirectory, now, ct)：
+  - 要求 pipeline 的 process 步骤 Pending（且前序步骤全部 Succeeded，自动 BeginStep）或 Running；用 ProcessStartInfo.ArgumentList 逐参传参（UseShellExecute=false, CreateNoWindow, 重定向 stdout/stderr，不经 shell 拼接）。
+  - 真实 Process.Start 后读取 StartTime UTC → RunningProcessJournal.Register(pid,startUtc,instanceId) → pipeline.CompleteStep("process")；返回 MonitoredLaunchResult(Process, Pid, StartTimeUtc)。
+  - 启动失败（含命令不存在/权限）→ 杀并释放已建进程、若 process 仍 Running 则 FailStep(PG-LAUNCH-PROCESS, message)，抛 InvalidOperationException("PG-LAUNCH-PROCESS 启动进程失败：…")；不登记 journal。取消在启动前抛 OperationCanceledException。
+- MonitoredProcessRunnerTests 2 条（真实 Windows 子进程）：① 驱动 LaunchPipeline 前四步后以 cmd.exe /c ping -n 8 127.0.0.1 启动 → pipeline Succeeded/Phase succeeded、pid>0、journal 条目 pid/startTime/inst-runner 一致、真实 probe Reconcile 判 Alive；Kill 进程树 WaitForExit 后 Reconcile → Stale 为该实例、journal 写回空；② 不存在命令 → 抛 PG-LAUNCH-PROCESS，pipeline FailedStepId=process/ErrorCode=PG-LAUNCH-PROCESS，journal 空。
+- 仍未替换现有启动服务/启动器真实 Minecraft 启动链；未接 UI/JobCenter 事件；无实机游戏/渲染/独立QA阶段7。
