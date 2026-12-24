@@ -43,3 +43,8 @@
 - ResumableHttpDownloader.DownloadAsync 新增可选 retryCoordinator 参数：每次尝试发请求前先等待协调器给出的剩余冷却（可被取消中断）；收到 429 时按 Retry-After/退避得到的等待时间登记到协调器，使并发下载共享退避。
 - DownloadRetryCoordinatorTests 3 条：全局冷却跨主机生效与到期；主机冷却叠加延长全局；超长夹取 300s、零/负延迟不产生冷却、Reset、无 URL/非法 URL 处理。
 - 仍未接入生产下载器（当前仅传入参数才生效）；无按域并发上限/候选源切换/来源标注；未做独立 QA。
+## 第六阶段追加：候选源池与来源标注（纯调度）
+
+- DownloadSourcePool：规范化去重 http/https 候选源（拒绝 ftp/空白/非法 URL，保序）；BeginAttempt 记录实际尝试；RecordSuccess 返回命中来源；RecordFailure 记录原因并按每源独立失败预算（默认 2）用 DownloadTransferPolicy.NextCandidateIndex 决定是否切换，全部耗尽后 Exhausted 且 CurrentUrl=null；Snapshot 返回每源 Attempts/Failures/Exhausted/LastError 供来源可核验。
+- DownloadSourcePoolTests 4 条：规范化去重与非法过滤；当前源成功来源标注；两次失败才切下一源；耗尽后拒绝尝试并逐源报告状态/默认 unknown 原因。
+- 仍未接入真实下载流程，未触网；无按域并发上限/轮换冷却与候选源实跑证据；未独立 QA。
