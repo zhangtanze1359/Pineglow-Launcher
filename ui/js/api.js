@@ -477,6 +477,8 @@ SG.api = (() => {
 					serverPort: String(data.config.serverPort || '25565'),
 					accountMode: data.config.accountMode || 'offline',
 					useMirror: !!data.config.useMirror,
+					// v1.6.5：外观（深浅 + 强调色）必须随 state 一起下发，否则启动时无法恢复。
+					appearance: data.config.appearance || null,
 					selectedInstanceId: data.config.selectedInstanceId || '',
 					selectedAccountId: data.config.selectedAccountId || '',
 					downloadSource: data.config.downloadSource || 'official',
