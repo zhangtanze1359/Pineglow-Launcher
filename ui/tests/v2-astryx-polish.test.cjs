@@ -52,14 +52,28 @@ test('ASTRYX-2: 浮层与视图具备一次性入场原语，且 reduced-motion 
 		assert.ok(tokensCss.includes(kf), `缺少一次性入场原语 ${kf}`);
 	}
 	assert.equal(/\binfinite\b/i.test(allCss), false, '不得存在无限动画');
-	assert.match(compCss, /\.v2-palette\s*\{[^}]*animation:\s*v2-enter-scale/, '命令面板必须使用缩放淡入');
-	assert.match(compCss, /\.v2-menu\s*\{[^}]*animation:\s*v2-enter-rise/, '弹层菜单必须使用轻抬淡入');
-	assert.match(shellCss, /\.v2-dock-popover\s*\{[^}]*animation:\s*v2-enter-rise/, '状态坞弹层必须使用轻抬淡入');
+	assert.match(compCss, /\.v2-palette\s*\{[^}]*animation:\s*v2-enter-dialog/, '命令面板必须使用缩放上浮入场');
+	assert.match(compCss, /\.v2-menu\s*\{[^}]*animation:\s*v2-enter-menu/, '弹层菜单必须使用定向弹出入场');
+	assert.match(shellCss, /\.v2-dock-popover\s*\{[^}]*animation:\s*v2-enter-dock/, '状态坞弹层必须使用底栏弹出入场');
 	assert.match(compCss, /\.v2-toast\s*\{[^}]*var\(--v2-ease-exit\)/, 'Toast 退场必须使用 --v2-ease-exit');
 	assert.match(compCss, /\.v2-toast\.is-open\s*\{[^}]*var\(--v2-ease-entry\)/, 'Toast 入场必须使用 --v2-ease-entry');
 	assert.match(viewsCss, /\.v2-dl-aside\s*\{[^}]*var\(--v2-ease-drawer\)/, '下载边栏折叠必须使用 --v2-ease-drawer');
 	const rmBlock = tokensCss.slice(tokensCss.indexOf('@media (prefers-reduced-motion: reduce)'));
 	assert.match(rmBlock, /animation-name:\s*none\s*!important;/, 'reduced-motion 必须彻底停用入场动画');
+	assert.match(rmBlock, /translate:\s*none\s*!important;/, 'reduced-motion 必须清空独立 translate 位移');
+	assert.match(rmBlock, /scale:\s*none\s*!important;/, 'reduced-motion 必须清空独立 scale 缩放');
+});
+
+test('ASTRYX-6: 增强 GPU 编排动效（阶梯入场、柱图波浪、侧面板滑入、强调条展开与 enter/steady 防抖动）', () => {
+	const shellJs = read('ui/v2/v2-shell.js');
+	for (const kf of ['@keyframes v2-enter-view', '@keyframes v2-enter-panel', '@keyframes v2-enter-dialog', '@keyframes v2-rail-grow', '@keyframes v2-ink-grow', '@keyframes v2-bar-rise', '@keyframes v2-stagger-in']) {
+		assert.ok(tokensCss.includes(kf), `缺少增强动效原语 ${kf}`);
+	}
+	assert.ok(shellJs.includes("stage.dataset.v2Motion = sameScope ? 'steady' : 'enter';"), 'renderStage 必须按 enter/steady 控制入场动效避免同页重绘闪烁');
+	assert.match(viewsCss, /\[data-v2-motion="enter"\] \.v2-bar-fill\s*\{[^}]*animation:\s*v2-bar-rise/, '游玩统计柱图必须具备波浪升起入场');
+	assert.match(viewsCss, /\[data-v2-motion="enter"\] :is\(\.v2-inspector/, '右侧检查面板必须具备抽屉滑入动效');
+	assert.match(shellCss, /\.v2-nav-item\.is-active::before\s*\{[^}]*animation:\s*v2-rail-grow/, '侧栏激活强调条必须具备展开动效');
+	assert.match(viewsCss, /\.v2-tab\[aria-selected="true"\]::after\s*\{[^}]*animation:\s*v2-ink-grow/, '页签选中底条必须具备横向展开动效');
 });
 
 test('ASTRYX-3: 系统主题色派生 --v2-accent-active 且深浅双模式均满足 WCAG AA (>= 4.5:1)', () => {

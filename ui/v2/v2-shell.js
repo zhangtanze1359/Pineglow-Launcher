@@ -1255,14 +1255,22 @@
 		return el;
 	}
 
-	let lastRenderScope = { view: null, tab: null, instanceId: null };
+	let lastRenderScope = { view: null, tab: null, instanceId: null, settingsGroup: null, newsDetail: null, loading: false };
 
 	function renderStage() {
 		const stage = showViewElement(STATE.activeView);
+		const viewLoading = (STATE.activeView === 'news' && !!STATE.news.loading)
+			|| (STATE.activeView === 'playtime' && !!STATE.statsLoading)
+			|| (STATE.activeView === 'content' && !!STATE.content.loading)
+			|| (STATE.activeView === 'downloads' && !!STATE.versionsLoading);
 		const sameScope = lastRenderScope.view === STATE.activeView
+			&& lastRenderScope.loading === viewLoading
 			&& (STATE.activeView !== 'instance'
-				|| (lastRenderScope.tab === STATE.activeTab && lastRenderScope.instanceId === STATE.selectedInstanceId));
+				|| (lastRenderScope.tab === STATE.activeTab && lastRenderScope.instanceId === STATE.selectedInstanceId))
+			&& (STATE.activeView !== 'settings' || lastRenderScope.settingsGroup === STATE.settingsGroup)
+			&& (STATE.activeView !== 'news' || lastRenderScope.newsDetail === (STATE.news && STATE.news.selectedId));
 		const scrollSnap = sameScope ? core.captureScrollMap(stage) : null;
+		stage.dataset.v2Motion = sameScope ? 'steady' : 'enter';
 
 		if (STATE.activeView === 'instance') {
 			renderInstanceWorkspace(stage);
@@ -1276,6 +1284,9 @@
 			view: STATE.activeView,
 			tab: STATE.activeTab,
 			instanceId: STATE.selectedInstanceId,
+			settingsGroup: STATE.settingsGroup,
+			newsDetail: STATE.news ? STATE.news.selectedId : null,
+			loading: viewLoading,
 		};
 		if (scrollSnap) core.restoreScrollMap(stage, scrollSnap);
 	}
@@ -5658,7 +5669,14 @@
 			}
 			if (e.target.closest('#v2DlAsideToggle')) {
 				STATE.dlAsideOpen = !STATE.dlAsideOpen;
-				renderStage();
+				const aside = $('#v2DlAside');
+				const toggleBtn = $('#v2DlAsideToggle');
+				if (aside && toggleBtn) {
+					aside.classList.toggle('is-collapsed', !STATE.dlAsideOpen);
+					toggleBtn.setAttribute('aria-expanded', STATE.dlAsideOpen ? 'true' : 'false');
+				} else {
+					renderStage();
+				}
 				return;
 			}
 			const taskBtn = e.target.closest('[data-task-pause], [data-task-resume], [data-task-retry]');
