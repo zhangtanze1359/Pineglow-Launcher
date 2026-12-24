@@ -24,3 +24,10 @@
 - 测试 ResumableHttpDownloaderTests 5 条：206 续传（Range bytes=6-、If-Range 强ETag、不产生 6+16 坏拼接）、200 忽略 Range 从头重下、416 已完成发布、429 Retry-After 后成功、哈希不符删除 part 不发布。
 - 仍未接入 UpdateService/版本/内容下载器；无真实网络、并发限流、全局429退避调度、候选源切换实跑；未做独立QA。
 
+
+## 第三阶段追加：统一下载并发闸门 + 流式 SHA-256
+- DownloadConcurrencyGate(maxConcurrency)：SemaphoreSlim 单进程统一下载并发上限；EnterAsync(ct) 返回可重复 Dispose 安全的租约，取消等待不占名额；RunAsync 在 finally 语义下释放（成功/异常/取消都不泄漏）。
+- ResumableHttpDownloader 的 SHA-256 校验改为 FileStream + SHA256.HashData(Stream) 流式哈希，流在删除坏 .part 前显式释放；不再整文件 ReadAllBytes。
+- DownloadConcurrencyGateTests 3 条：6 任务并发峰值≤2且全部释放；动作抛异常仍释放槽位；等待时取消不泄漏槽位、重复 Dispose 安全、非法并发 0 拒绝。定向 23 通过（策略15+下载器5+闸门3）。
+- 仍未接入真实下载器/全局 429 调度/按域限流；闸门目前需调用方显式使用；未做独立 QA。
+

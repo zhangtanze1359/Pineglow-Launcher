@@ -109,7 +109,12 @@ public static class ResumableHttpDownloader
 	{
 		if (!string.IsNullOrWhiteSpace(request.ExpectedSha256))
 		{
-			string actual = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(part))).ToLowerInvariant();
+			// 流式哈希：大文件不整份读入内存（旧实现 File.ReadAllBytes 会造成大更新包内存峰值）。
+			string actual;
+			using (FileStream stream = new FileStream(part, FileMode.Open, FileAccess.Read, FileShare.Read))
+			{
+				actual = Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
+			}
 			if (!string.Equals(actual, request.ExpectedSha256!.Trim(), StringComparison.OrdinalIgnoreCase))
 			{
 				File.Delete(part); // 坏块不得已保留：下一轮必须从头下载，不能把错误内容继续追加
