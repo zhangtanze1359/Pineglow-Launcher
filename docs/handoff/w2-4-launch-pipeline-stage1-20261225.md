@@ -11,3 +11,9 @@
 
 ## 未完成 / 边界
 - 未接入真实启动流程（Java 探测/参数/进程启动均未调用）；无事件流/持久化/JobCenter 关联；无 RuntimeRepair（只补缺失/损坏运行文件）与 `ArgumentList` 规则、running.json pid/startTime 对账；无 UI/渲染/实机/独立 QA。
+## 第二阶段追加：RuntimeRepairPlanner 启动前运行文件修复规划（纯函数）
+
+- RuntimeFileExpectation(RelativePath, Size, Sha256)；RuntimeRepairPlan(Missing, Corrupt, Healthy)（ToRepair/RequiresRepair）。
+- RuntimeRepairPlanner.Plan(expected, actual)：仅把「缺失」或「大小/哈希不符（空或非法实际哈希也算损坏）」列入修复；健康文件（哈希仅大小写不同视为一致）与不在期望清单中的用户文件绝不列入修复/删除；按路径排序；expected 为空/null 安全；校验路径合法性（经 InstanceChangePlanner.NormalizePath）、非负大小、合法 SHA-256、重复路径拒绝。
+- RuntimeRepairPlannerTests 4 条全过：缺失/哈希不符/大小不符/健康（大小写不同）分类；全部健康无需修复；空/ null 期望与额外用户文件被忽略；非法期望拒绝与空实际哈希判损坏。
+- 仍未读写磁盘/实际下载替换；未接入启动流程或 LaunchPipeline；无 UI/实机/独立QA。
