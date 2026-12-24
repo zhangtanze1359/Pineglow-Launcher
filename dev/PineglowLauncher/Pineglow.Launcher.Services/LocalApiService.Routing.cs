@@ -276,6 +276,14 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("GET", 4, "脱敏诊断包清单预览", (ctx, _) => HandleSupportBundlePreviewAsync(ctx.Response), (1, "support"), (2, "bundle"), (3, "preview")));
 		r.Add(ApiRoute.Exact("GET", 3, "生成并下载脱敏诊断包", (ctx, _) => HandleSupportBundleDownloadAsync(ctx.Response), (1, "support"), (2, "bundle")));
 
+		/* ---------- R3 / W2-1：统一 Job 中心（轮询快照 / SSE / 协作式控制） ---------- */
+		r.Add(ApiRoute.Exact("GET", 2, "任务中心快照（轮询）", (ctx, _) => HandleListJobsAsync(ctx.Response), (1, "jobs")));
+		r.Add(ApiRoute.Exact("GET", 3, "任务中心事件流（SSE，once=1 单帧）", (ctx, _) => HandleJobEventsAsync(ctx.Request, ctx.Response), (1, "jobs"), (2, "events")));
+		r.Add(ApiRoute.Exact("GET", 3, "任务详情", (ctx, s) => HandleGetJobAsync(ctx.Response, s[2]), (1, "jobs")));
+		r.Add(ApiRoute.Exact("POST", 4, "请求取消任务（协作式）", (ctx, s) => HandleCancelJobAsync(ctx.Response, s[2]), (1, "jobs"), (3, "cancel")));
+		r.Add(ApiRoute.Exact("POST", 4, "暂停可暂停任务", (ctx, s) => HandlePauseJobAsync(ctx.Response, s[2], paused: true), (1, "jobs"), (3, "pause")));
+		r.Add(ApiRoute.Exact("POST", 4, "继续已暂停任务", (ctx, s) => HandlePauseJobAsync(ctx.Response, s[2], paused: false), (1, "jobs"), (3, "resume")));
+
 		return r;
 	}
 

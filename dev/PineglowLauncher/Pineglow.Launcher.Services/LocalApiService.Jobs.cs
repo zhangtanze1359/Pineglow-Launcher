@@ -1,0 +1,167 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Threading.Tasks;
+
+namespace Pineglow.Launcher.Services;
+
+/// <summary>本地共享 JobCenter；测试可通过 ResetSharedForTest 指向隔离临时目录。</summary>
+public static class JobStore
+{
+	private static readonly object Gate = new();
+	private static JobCenter? _shared;
+	private static string? _directoryOverride;
+
+	public static JobCenter Shared
+	{
+		get
+		{
+			lock (Gate)
+			{
+				return _shared ??= new JobCenter(_directoryOverride ?? Path.Combine(PlatformPaths.GetConfigDirectory(), "jobs"));
+			}
+		}
+	}
+
+	internal static void ResetSharedForTest(string? directory)
+	{
+		lock (Gate)
+		{
+			_shared = null;
+			_directoryOverride = directory;
+		}
+	}
+}
+
+/// <summary>
+/// R3 / W2-1：统一 Job 中心的本地 API——轮询快照、单任务、SSE 事件流、协作式取消/暂停/继续。
+/// </summary>
+public static partial class LocalApiService
+{
+	private static readonly JsonSerializerOptions JobsJsonOpts = new()
+	{
+		PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+		WriteIndented = false,
+		Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
+	};
+
+	private static object BuildJobsPayload(JobCenter center, JobSnapshot snapshot)
+	{
+		return new
+		{
+			schemaVersion = snapshot.SchemaVersion,
+			generatedAt = snapshot.GeneratedAt,
+			revision = snapshot.Revision,
+			activeCount = snapshot.Jobs.Count(j => !j.IsTerminal),
+			recoveredInterrupted = center.RecoveredInterrupted,
+			recoveryNote = center.RecoveryNote,
+			persistenceError = center.LastPersistenceError,
+			jobs = snapshot.Jobs
+		};
+	}
+
+	private static async Task WriteJobsJsonAsync(HttpListenerResponse response, int statusCode, object payload)
+	{
+		byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(payload, JobsJsonOpts);
+		response.StatusCode = statusCode;
+		response.ContentType = "application/json; charset=utf-8";
+		response.ContentLength64 = bytes.Length;
+		await response.OutputStream.WriteAsync(bytes, 0, bytes.Length);
+	}
+
+	/// <summary>GET /api/jobs —— 轮询快照（与 SSE 事件的 data 同构）。</summary>
+	private static async Task HandleListJobsAsync(HttpListenerResponse response)
+	{
+		JobCenter center = JobStore.Shared;
+		await WriteJobsJsonAsync(response, 200, BuildJobsPayload(center, center.Snapshot()));
+	}
+
+	/// <summary>GET /api/jobs/{id} —— 单任务详情。</summary>
+	private static async Task HandleGetJobAsync(HttpListenerResponse response, string id)
+	{
+		JobRecord? job = JobStore.Shared.Get(id);
+		if (job == null)
+		{
+			await WriteJobsJsonAsync(response, 404, new { ok = false, errorCode = JobCenter.ErrorNotFound, message = "任务不存在：" + id });
+			return;
+		}
+		await WriteJobsJsonAsync(response, 200, job);
+	}
+
+	/// <summary>
+	/// GET /api/jobs/events —— SSE。每个 revision 变更加发一次 <c>event: snapshot</c>，数据与 /api/jobs 同构；
+	/// <c>?once=1</c> 仅发首帧后结束（便于轮询降级/测试）。单连接最长 30 秒，期间每 5 秒心跳注释。
+	/// </summary>
+	private static async Task HandleJobEventsAsync(HttpListenerRequest request, HttpListenerResponse response)
+	{
+		bool once = string.Equals(request.QueryString["once"], "1", StringComparison.Ordinal);
+		response.StatusCode = 200;
+		response.ContentType = "text/event-stream; charset=utf-8";
+		response.Headers["Cache-Control"] = "no-cache";
+		response.SendChunked = true;
+		long lastRevision = -1;
+		DateTimeOffset started = DateTimeOffset.UtcNow;
+		DateTimeOffset lastWrite = started;
+		try
+		{
+			while (true)
+			{
+				JobCenter center = JobStore.Shared;
+				JobSnapshot snapshot = center.Snapshot();
+				if (snapshot.Revision != lastRevision)
+				{
+					string json = JsonSerializer.Serialize(BuildJobsPayload(center, snapshot), JobsJsonOpts);
+					byte[] frame = Encoding.UTF8.GetBytes("event: snapshot\ndata: " + json + "\n\n");
+					await response.OutputStream.WriteAsync(frame, 0, frame.Length);
+					await response.OutputStream.FlushAsync();
+					lastRevision = snapshot.Revision;
+					lastWrite = DateTimeOffset.UtcNow;
+					if (once) break;
+				}
+				else if (!once && (DateTimeOffset.UtcNow - lastWrite).TotalSeconds >= 5)
+				{
+					byte[] beat = Encoding.UTF8.GetBytes(": heartbeat\n\n");
+					await response.OutputStream.WriteAsync(beat, 0, beat.Length);
+					await response.OutputStream.FlushAsync();
+					lastWrite = DateTimeOffset.UtcNow;
+				}
+				if (once || (DateTimeOffset.UtcNow - started).TotalSeconds >= 30) break;
+				await Task.Delay(250);
+			}
+		}
+		catch (Exception ex) when (ex is IOException or HttpListenerException or ObjectDisposedException)
+		{
+			// 客户端断开：正常结束事件流，不当作服务器错误。
+		}
+	}
+
+	/// <summary>POST /api/jobs/{id}/cancel —— 协作式取消请求。不可取消/已结束返回 409 明确错误码。</summary>
+	private static async Task HandleCancelJobAsync(HttpListenerResponse response, string id)
+	{
+		bool ok = JobStore.Shared.RequestCancel(id, out JobRecord? job, out string? errorCode);
+		if (ok)
+		{
+			await WriteJobsJsonAsync(response, 202, new { ok = true, cancelRequested = job!.CancelRequested, job });
+			return;
+		}
+		int status = errorCode == JobCenter.ErrorNotFound ? 404 : 409;
+		await WriteJobsJsonAsync(response, status, new { ok = false, errorCode, message = errorCode == JobCenter.ErrorNotCancellable ? "该任务当前阶段不可取消" : (errorCode == JobCenter.ErrorNotFound ? "任务不存在" : "任务已结束，无需取消"), job });
+	}
+
+	/// <summary>POST /api/jobs/{id}/pause 或 /resume —— 仅对声明 Pausable 的任务生效，否则 409 JOB-NOT-PAUSABLE。</summary>
+	private static async Task HandlePauseJobAsync(HttpListenerResponse response, string id, bool paused)
+	{
+		bool ok = JobStore.Shared.SetPaused(id, paused, out JobRecord? job, out string? errorCode);
+		if (ok)
+		{
+			await WriteJobsJsonAsync(response, 200, new { ok = true, job });
+			return;
+		}
+		int status = errorCode == JobCenter.ErrorNotFound ? 404 : 409;
+		await WriteJobsJsonAsync(response, status, new { ok = false, errorCode, message = errorCode == JobCenter.ErrorNotPausable ? "该任务当前阶段不可暂停或继续" : "任务不存在", job });
+	}
+}
