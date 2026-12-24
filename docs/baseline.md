@@ -2,8 +2,8 @@
 
 <!-- 由 node scripts/gates.cjs --baseline 生成；手改会在下次生成时被覆盖。 -->
 
-- 分支：`feat/w2-job-center-20261225` @ `5a75a65`
-- 生成时间：2026-12-24T20:16:35.515Z
+- 分支：`feat/w2-job-center-20261225` @ `58f1b5e`
+- 生成时间：2026-12-24T20:21:35.030Z
 - 命令：`node scripts/gates.cjs --baseline`
 
 | 门槛 | 结果 |
