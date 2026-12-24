@@ -44,6 +44,9 @@
 2. v2 任务抽屉/状态坞（灵动岛）改为仅消费 `/api/jobs`（SSE + 轮询降级），不可暂停/取消阶段按 `pausable/cancellable` 隐藏或禁用对应按钮，显示 `errorCode`。
 3. 补齐并发安装 + 整合包更新 + 备份、切页/重开窗口/重启恢复、取消清理半成品的真实渲染与接口证据。
 
-## 5. 全量门禁与独立复核
+## 5. 全量门禁与独立复核（仅覆盖第一阶段核心，不代表整包 W2-1 验收）
 
-（待提交后补记）
+- 提交：`b177481` 核心实现 + 测试 + 交接文档；`902aca5` 基线刷新。
+- 全量门禁（`node scripts/gates.cjs --baseline` @ `b177481`）：**exit 0** — C# **2123 通过 / 0 失败 / 0 跳过**（2115 + 8 新测试）；前端 **755 通过 / 0 失败**；CSS token 71；closure PASS；v15 6/6 PASS。日志：`D:/Projects/_worktrees/pg-w2-job-20261225-evidence/gates-w2-job-baseline.txt`。
+- 独立 QA 工作树 `pg-w2-job-qa-20261225 @ 902aca5`（`qa/w2-job-core-verify-20261225`，验证后已移出并删临时分支）：五道门全部 PASS（C# 2123 / 前端 755 / CSS 71 / closure / v15 6/6）；基线新鲜度通过。日志：`gates-w2-job-qa-independent.txt`。
+- 本阶段**未改前端/未发布 EXE/未做真实渲染**，因此没有新的 UI 截图或 live-ui 证据；真实 LocalApi 验证仅限 `JobCenterApiTests` 的回环 HTTP 调用（快照/详情/取消/暂停/继续/SSE once=1）。
