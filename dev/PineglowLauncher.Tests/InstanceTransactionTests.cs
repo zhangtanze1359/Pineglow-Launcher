@@ -141,4 +141,36 @@ public class InstanceTransactionTests : IDisposable
 		Assert.Equal(before.OrderBy(k => k.Key), ReadAll().OrderBy(k => k.Key));
 		Assert.False(Directory.Exists(Path.Combine(_snap, "should-not-exist")));
 	}
+
+	[Fact]
+	public void Snapshots_ListVerifyTamper_PruneKeepsNewestAndProtected_CleansOrphanStaging()
+	{
+		Dictionary<string, byte[]> original = Utf8(("a.txt", "old-a"), ("b.txt", "old-b"), ("mods/keep.jar", "same"));
+		Dictionary<string, byte[]> changed = Utf8(("a.txt", "new-a"), ("b.txt", "old-b"), ("mods/keep.jar", "same"));
+		InstanceTransaction.Apply(_root, original, _snap, "snap-A");
+		InstanceTransaction.Apply(_root, changed, _snap, "snap-B");
+		InstanceTransaction.Apply(_root, original, _snap, "snap-C");
+		Directory.CreateDirectory(Path.Combine(_snap, "orphan.staging"));
+		File.WriteAllText(Path.Combine(_snap, "orphan.staging", "partial.txt"), "x");
+		File.WriteAllText(Path.Combine(_snap, "snap-A", "a.txt"), "tampered");
+
+		IReadOnlyList<InstanceTransaction.InstanceRecoveryPoint> list = InstanceTransaction.ListSnapshots(_snap);
+		Assert.Equal(3, list.Count);
+		Assert.DoesNotContain(list, p => p.SnapshotId == "orphan.staging");
+		Assert.Equal("snap-C", list[0].SnapshotId);
+		Assert.True(list[0].Valid);
+		Assert.Equal(3, list[0].FileCount);
+		Assert.True(list[0].TotalBytes > 0);
+		InstanceTransaction.InstanceRecoveryPoint bad = list.Single(p => p.SnapshotId == "snap-A");
+		Assert.False(bad.Valid);
+		Assert.NotNull(bad.Error);
+
+		IReadOnlyList<string> removed = InstanceTransaction.PruneSnapshots(_snap, keepNewest: 1, protectedIds: new[] { "snap-B" });
+		Assert.Contains("snap-A", removed); // 最旧且未保护
+		Assert.Contains("orphan.staging", removed); // 遗留半截 staging 清理
+		Assert.False(Directory.Exists(Path.Combine(_snap, "snap-A")));
+		Assert.True(Directory.Exists(Path.Combine(_snap, "snap-B"))); // 受保护
+		Assert.True(Directory.Exists(Path.Combine(_snap, "snap-C"))); // 最新
+		Assert.Throws<ArgumentOutOfRangeException>(() => InstanceTransaction.PruneSnapshots(_snap, -1));
+	}
 }

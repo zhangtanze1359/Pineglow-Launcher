@@ -30,3 +30,10 @@
 - InstanceTransaction.Restore(snapshotDir, instanceRoot, preRestoreSnapshotRoot, preRestoreSnapshotId, afterEachStep?)：先 VerifySnapshot 校验清单与全部文件 SHA-256，失败抛「恢复点校验失败，拒绝恢复」且不触碰实例；校验通过后把快照文件（排除 manifest.json）作为目标快照调用 Apply，并先把恢复前当前状态保存到 preRestoreSnapshotRoot/preRestoreSnapshotId，因此「恢复」动作本身也可再回滚；写入/删除仍逐文件原子并沿用失败整体回滚。
 - InstanceTransactionTests 追加 2 条（共 7）：① Apply 修改后 Restore 一次点击回到历史（a.txt/b.txt/keep 复原、新增 new/c.txt 消失），且 pre-restore 恢复点可校验并保存恢复前的新状态（new-a/new-c），历史恢复点仍完整；② 篡改历史快照文件后 Restore 在校验阶段拒绝，实例原样不变、不创建恢复点。
 - 定向 19（planner 12 + transaction 7）通过。仍无恢复点列表/索引/清理 API、无 UI/安装更新流程接线、无并发锁与崩溃恢复；未独立 QA。
+## 第四阶段追加：恢复点目录索引/校验列举/清理（ListSnapshots / PruneSnapshots）
+
+- InstanceRecoveryPoint(SnapshotId, CreatedAt, FileCount, TotalBytes, Valid, Error)。
+- InstanceTransaction.ListSnapshots(snapshotRoot)：枚举恢复点目录（跳过 *.staging 半截目录），逐点调用 VerifySnapshot 校验完整性，读取 manifest 的 snapshotId/createdAt/files 统计文件数与总字节，结果按创建时间倒序；损坏点仍列出但 Valid=false 且带 Error。
+- InstanceTransaction.PruneSnapshots(snapshotRoot, keepNewest, protectedIds?)：保留最新 keepNewest 个（按列举顺序），protectedIds 永不删除；删除多余目录，并清理遗留 *.staging 孤儿目录；keepNewest<0 抛 ArgumentOutOfRangeException；返回删除的目录名。
+- InstanceTransactionTests 追加第 8 条：Apply 生成 snap-A/B/C 并人为篡改 snap-A、留下 orphan.staging → List 返回 3 个且最新为 snap-C/Valid/FileCount=3/TotalBytes>0，snap-A 标 invalid 带 Error；Prune(keepNewest=1, protected={snap-B}) 删除 snap-A 与 orphan.staging，保留 snap-B（受保护）与 snap-C（最新）；负 keepNewest 拒绝。
+- 仍未接入 LocalApi/UI/安装更新流程；清理策略仅按数量，不按磁盘配额/时间；无并发锁；未独立 QA。

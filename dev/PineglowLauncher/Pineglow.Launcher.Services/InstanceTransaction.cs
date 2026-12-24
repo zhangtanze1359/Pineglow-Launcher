@@ -111,6 +111,62 @@ public static class InstanceTransaction
 		return new InstanceTransactionResult(true, plan.Added.Count, plan.Modified.Count, plan.Removed.Count, plan.Unchanged.Count, snapshotId, plan.Added.Concat(plan.Modified).Concat(plan.Removed).ToList());
 	}
 
+	public sealed record InstanceRecoveryPoint(string SnapshotId, DateTimeOffset CreatedAt, int FileCount, long TotalBytes, bool Valid, string? Error);
+
+	/// <summary>第四阶段：列出恢复点（跳过 *.staging 未完成目录；按创建时间倒序，逐点校验完整性供 UI/API 展示）。</summary>
+	public static IReadOnlyList<InstanceRecoveryPoint> ListSnapshots(string snapshotRoot)
+	{
+		var result = new List<InstanceRecoveryPoint>();
+		if (!Directory.Exists(snapshotRoot)) return result;
+		foreach (string dir in Directory.EnumerateDirectories(snapshotRoot))
+		{
+			string name = Path.GetFileName(dir);
+			if (name.EndsWith(".staging", StringComparison.OrdinalIgnoreCase)) continue;
+			bool valid = VerifySnapshot(dir, out string? error);
+			DateTimeOffset created = DateTimeOffset.MinValue; int count = 0; long bytes = 0; string id = name;
+			try
+			{
+				using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(dir, "manifest.json"), Encoding.UTF8));
+				JsonElement rootEl = doc.RootElement;
+				if (rootEl.TryGetProperty("snapshotId", out JsonElement idEl) && idEl.ValueKind == JsonValueKind.String) id = idEl.GetString() ?? name;
+				if (rootEl.TryGetProperty("createdAt", out JsonElement atEl) && atEl.TryGetDateTimeOffset(out DateTimeOffset parsed)) created = parsed;
+				if (rootEl.TryGetProperty("files", out JsonElement filesEl) && filesEl.ValueKind == JsonValueKind.Array)
+				{
+					foreach (JsonElement f in filesEl.EnumerateArray())
+					{
+						count++;
+						if (f.TryGetProperty("size", out JsonElement sizeEl) && sizeEl.TryGetInt64(out long sz) && sz > 0) bytes += sz;
+					}
+				}
+			}
+			catch { /* 校验失败原因已由 VerifySnapshot 给出；这里保留目录名与 invalid 状态 */ }
+			result.Add(new InstanceRecoveryPoint(id, created, count, bytes, valid, error));
+		}
+		return result.OrderByDescending(p => p.CreatedAt).ThenBy(p => p.SnapshotId, StringComparer.Ordinal).ToList();
+	}
+
+	/// <summary>
+	/// 保留最新 keepNewest 个恢复点（按 ListSnapshots 顺序），protectedIds 中的恢复点永不删除；删除多余目录并清理遗留 *.staging 目录，返回被删除的目录名。
+	/// </summary>
+	public static IReadOnlyList<string> PruneSnapshots(string snapshotRoot, int keepNewest, IEnumerable<string>? protectedIds = null)
+	{
+		if (keepNewest < 0) throw new ArgumentOutOfRangeException(nameof(keepNewest));
+		var keep = new HashSet<string>(protectedIds ?? Array.Empty<string>(), StringComparer.Ordinal);
+		IReadOnlyList<InstanceRecoveryPoint> all = ListSnapshots(snapshotRoot);
+		List<string> remove = all.Skip(Math.Min(keepNewest, all.Count)).Where(p => !keep.Contains(p.SnapshotId)).Select(p => p.SnapshotId).Distinct().ToList();
+		var removed = new List<string>();
+		if (!Directory.Exists(snapshotRoot)) return removed;
+		foreach (string dir in Directory.EnumerateDirectories(snapshotRoot))
+		{
+			string name = Path.GetFileName(dir);
+			if (name.EndsWith(".staging", StringComparison.OrdinalIgnoreCase) || remove.Contains(name))
+			{
+				try { Directory.Delete(dir, recursive: true); removed.Add(name); } catch { }
+			}
+		}
+		return removed;
+	}
+
 	/// <summary>校验恢复点 manifest 与文件哈希（恢复前自证未损坏）。</summary>
 	public static bool VerifySnapshot(string snapshotDir, out string? error)
 	{
