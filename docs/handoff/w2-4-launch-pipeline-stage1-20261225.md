@@ -50,3 +50,8 @@
 - RuntimeRepairExecutor.RepairAsync(runtimeRoot, expected, fetch, ct)：扫描实际运行文件流式 SHA-256 → RuntimeRepairPlanner 计算 Missing/Corrupt/Healthy → 仅对需修复项调用 fetch(expectation, ct) 取字节；校验大小与 SHA-256 均一致后写同目录 .pg-repair 临时文件并 File.Move 覆盖落位；大小/哈希不符、取不到(null)或 IO/权限错误记 Failed 原因，不写坏字节、删除临时文件、保留原文件；健康文件不调用 fetch、不被改写；清单外用户文件不触碰；取消抛 OperationCanceledException 并清理临时文件；空/ null 期望不调用 fetch。
 - RuntimeRepairExecutorTests 3 条（真实临时目录落盘）全过：只替换 missing+corrupt（健康与 saves/world.dat 用户文件字节不变，fetch 只调用 2 次，无 .pg-repair 残留）；大小不符/哈希不符/未取到分别 Failed 且坏字节不落位、旧损坏文件保留；空期望不 fetch、取消在 fetch 前中止。
 - 仍未接入真实启动服务/下载器（fetch 由调用方提供，未接 ManagedDownloadClient）；未在 LaunchPipeline/UI 中调用；无独立QA阶段6。
+## 独立复核追加（含第六阶段 RuntimeRepairExecutor @ 7ce35d6 / 基线 a6d9c76）
+
+- 另起干净工作树 `pg-w2-launch-qa6-20261225`（临时分支 `qa/w2-launch6-verify-20261225`，从 a6d9c76 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2206 通过 / 0 失败 / 0 跳过（含 RuntimeRepairExecutor 真实临时目录落盘/坏数据不落位测试）；前端 755 通过 / 0 失败；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 7ce35d6，此后只改文档）。日志：`D:/Projects/_worktrees/pg-w2-launch-20261225-evidence/gates-w2-launch-stage6-qa-independent.txt`。
+- 复核范围仅自动化门禁与单元/落盘测试；W2-4 六个组件仍未接入真实启动服务/下载器/UI，整包 active。
