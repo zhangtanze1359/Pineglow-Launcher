@@ -360,7 +360,7 @@ test('V2-14: 视图状态复位与实例切换不串数据', () => {
 	// 未选择实例时主操作禁用
 	assert.match(shell, /\$\{\(!inst \|\| installing\) \? 'disabled' : ''\}/, '无实例时安装必须禁用');
 	assert.equal(shell.includes('const f = core.contentFilters(STATE.contentFilters);'), true, '筛选必须经纯函数归一');
-	assert.deepEqual(core.contentFilters({ source: 'CURSEFORGE', category: 'SHADER', loader: 'weird' }), { source: 'curseforge', category: 'shader', loader: 'all', q: '' });
+			assert.deepEqual(core.contentFilters({ source: 'CURSEFORGE', category: 'SHADER', loader: 'weird' }), { source: 'modrinth', category: 'shader', loader: 'all', q: '', sort: 'default', version: 'instance' });
 	assert.equal(core.contentFilters({ q: 'x' }).q, 'x');
 });
 

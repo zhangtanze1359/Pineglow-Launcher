@@ -10,6 +10,7 @@ namespace Pineglow.Launcher.Services;
 /// 主机清单来自真实官方 payload 证据（docs/phase3a-news-evidence-2026-09-05/baseline/real-feed-snapshot.json）：
 /// - 外链 host（100 条 entries 实测）：www.minecraft.net、minecraft.net、aka.ms、www.youtube.com；
 /// - feed 与图片 host：launchercontent.mojang.com。
+/// v1.6.7 起 feed 路径切到 /v2/news.json（同 host；旧 /news.json 停在 2024-01）。
 /// 全部为精确匹配：仅 HTTPS、无 userinfo、无非默认端口、拒绝 IP literal / 末尾点滥用 /
 /// IDN（punycode）/ Unicode 主机；绝不使用 Contains 或后缀匹配。
 /// </summary>

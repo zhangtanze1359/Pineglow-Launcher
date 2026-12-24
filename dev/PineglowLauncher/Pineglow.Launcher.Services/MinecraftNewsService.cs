@@ -96,7 +96,8 @@ public interface INewsProvider
 
 public sealed class LauncherContentNewsProvider : INewsProvider
 {
-    public const string DefaultEndpoint = "https://launchercontent.mojang.com/news.json";
+    // v1.6.7：官方旧地址 /news.json 停在 2024-01，/v2/news.json 才是当前资讯流。
+    public const string DefaultEndpoint = "https://launchercontent.mojang.com/v2/news.json";
     private const string ImageBase = "https://launchercontent.mojang.com";
 
     private readonly Func<HttpClient> _httpProvider;
@@ -265,7 +266,8 @@ public sealed class MinecraftNewsService
 {
     public static readonly TimeSpan MemoryFreshness = TimeSpan.FromMinutes(30);
     public static readonly TimeSpan DiskDisplayWindow = TimeSpan.FromHours(6);
-    public const int CacheSchemaVersion = 2;
+    // v3：旧 /news.json 的磁盘缓存（schema 2）不再视为当前资讯，升级后首次启动必须重新拉 v2。
+    public const int CacheSchemaVersion = 3;
 
     private readonly INewsProvider _provider;
     private readonly string _cacheDirectory;

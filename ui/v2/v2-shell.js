@@ -27,6 +27,8 @@
 	if (tabsUi) tabsUi.configure({ esc, icoLg, core });
 	const stateBlock = input => tabsUi.stateBlock(input);
 	const renderListRow = opts => tabsUi.renderListRow(opts);
+	/** v1.6.7：发现资源每页条数（后端单页上限 50；列表通过「加载更多」追加）。 */
+	const CONTENT_PAGE_SIZE = 24;
 	/* t23：视图/页签懒建 registry —— 只物化当前视图；其余按访问创建，切回复用同一节点。 */
 	const viewRegistry = core.createViewRegistry();
 	const tabRegistry = core.createViewRegistry();
@@ -219,11 +221,12 @@
 		viewReady: {},              // view -> 是否已经拉过一次真实数据
 		content: {
 			items: [], loading: false, error: null, selectedId: null,
+			hasMore: false, loadingMore: false,
 			installPending: false, installed: {}, notice: '', installError: '',
 			langMode: 'zh', translations: {}, translating: false, translateDegraded: false,
 			expandedOrig: {}, expandedDesc: {},
 		},
-		contentFilters: { source: 'modrinth', category: 'mod', loader: 'all', q: '' },
+		contentFilters: { source: 'modrinth', category: 'mod', loader: 'all', q: '', sort: 'default', version: 'instance' },
 		versions: [], versionsLoading: false, versionsError: null,
 		versionFilters: { type: 'release', installedOnly: false, q: '' },
 		downloads: [], contentTasks: [], downloadsLoading: false, downloadsError: null,
@@ -653,37 +656,70 @@
 		if (view === 'settings') STATE.sourcesLoading = true;
 	}
 
-	/** 发现资源：searchContent 走真实接口；来源/类型/加载器/关键词全部作为接口参数传下去。 */
-	async function loadContent() {
+	let contentLoadSeq = 0;
+
+	/** 发现资源：searchContent 走真实接口；来源/类型/加载器/关键词/排序/版本全部作为接口参数传下去。 */
+	async function loadContent(opts) {
+		const append = !!(opts && opts.append);
 		const f = core.contentFilters(STATE.contentFilters);
 		STATE.contentFilters = f;
-		STATE.content.loading = true;
-		STATE.content.error = null;
-		renderStage();
+		if (append) {
+			if (STATE.content.loading || STATE.content.loadingMore || !STATE.content.hasMore) return;
+			STATE.content.loadingMore = true;
+			renderStage();
+		} else {
+			STATE.content.loading = true;
+			STATE.content.error = null;
+			STATE.content.loadingMore = false;
+			renderStage();
+		}
+		const seq = ++contentLoadSeq;
 		try {
 			if (!window.SG.api || typeof window.SG.api.searchContent !== 'function') {
 				throw new Error('当前构建未提供内容搜索接口');
 			}
 			const inst = currentInstance();
+			const gameVersion = f.version === 'all' ? '' : ((inst && inst.version) || '');
 			const items = await window.SG.api.searchContent(f.q, f.category, {
 				source: f.source,
 				loader: f.loader === 'all' ? '' : f.loader,
-				gameVersion: (inst && inst.version) || '',
+				gameVersion,
+				sort: f.sort,
+				offset: append ? STATE.content.items.length : 0,
+				limit: CONTENT_PAGE_SIZE,
 			});
-			STATE.content.items = Array.isArray(items) ? items.map(core.contentDetail) : [];
+			if (seq !== contentLoadSeq) return;
+			const mapped = Array.isArray(items) ? items.map(core.contentDetail) : [];
+			if (append) {
+				const seen = new Set(STATE.content.items.map(it => it.id));
+				STATE.content.items = STATE.content.items.concat(mapped.filter(it => !seen.has(it.id)));
+			} else {
+				STATE.content.items = mapped;
+			}
+			STATE.content.hasMore = mapped.length >= CONTENT_PAGE_SIZE;
 			if (!STATE.content.items.some(it => it.id === STATE.content.selectedId)) {
 				STATE.content.selectedId = STATE.content.items.length ? STATE.content.items[0].id : null;
 			}
 			STATE.content.notice = '';
 			queueContentTranslation(STATE.content.items);
 		} catch (err) {
-			STATE.content.items = [];
-			STATE.content.selectedId = null;
-			STATE.content.error = errText(err, '内容搜索失败');
+			if (seq !== contentLoadSeq) return;
+			if (append) {
+				// 翻页失败保留已显示的列表，只在提示区给出错误，不清空用户已翻到的内容。
+				STATE.content.notice = '加载更多失败：' + errText(err, '内容搜索失败');
+			} else {
+				STATE.content.items = [];
+				STATE.content.selectedId = null;
+				STATE.content.hasMore = false;
+				STATE.content.error = errText(err, '内容搜索失败');
+			}
 		} finally {
-			STATE.content.loading = false;
-			markViewReady('content');
-			renderStage();
+			if (seq === contentLoadSeq) {
+				STATE.content.loading = false;
+				STATE.content.loadingMore = false;
+				markViewReady('content');
+				renderStage();
+			}
 		}
 	}
 
@@ -2365,6 +2401,9 @@
 				</button>`;
 		}).join('');
 
+		const moreBtn = (c.hasMore && list.length && !c.loading && !c.error)
+			? `<div class="v2-content-more"><button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" id="v2ContentMore" ${c.loadingMore ? 'disabled' : ''}>${c.loadingMore ? '正在加载更多…' : '加载更多（已显示 ' + c.items.length + ' 项）'}</button></div>`
+			: '';
 		const listBody = (c.loading || c.error || !list.length)
 			? stateBlock({
 				loading: c.loading,
@@ -2380,7 +2419,7 @@
 				actionAction: 'retry-content',
 				actionLabel: '重新搜索',
 			})
-			: rows;
+			: rows + moreBtn;
 
 		const detail = selected
 			? renderContentDetail(selected, inst)
@@ -2399,7 +2438,7 @@
 				<div class="v2-filter-bar" role="group" aria-label="资源筛选">
 					<div class="v2-seg" role="group" aria-label="内容来源">
 						<button type="button" data-content-source="modrinth" aria-pressed="${f.source === 'modrinth'}">Modrinth</button>
-						<button type="button" data-content-source="curseforge" aria-pressed="${f.source === 'curseforge'}">CurseForge</button>
+						<button type="button" data-content-source="curseforge" aria-pressed="${f.source === 'curseforge'}"${f.category !== 'mod' ? ' disabled title="整合包 / 资源包 / 光影目前仅支持 Modrinth 来源"' : ''}>CurseForge</button>
 					</div>
 					<label class="v2-filter-field">
 						<span class="v2-filter-label">类型</span>
@@ -2409,9 +2448,25 @@
 					</label>
 					<label class="v2-filter-field">
 						<span class="v2-filter-label">加载器</span>
-						<select class="v2-select v2-select-sm" id="v2ContentLoader" aria-label="加载器">
+						<select class="v2-select v2-select-sm" id="v2ContentLoader" aria-label="加载器"${f.category !== 'mod' ? ' disabled title="加载器筛选仅对模组生效"' : ''}>
 							<option value="all"${f.loader === 'all' ? ' selected' : ''}>全部加载器</option>
 							${core.CONTENT_LOADERS.filter(k => k !== 'all').map(k => `<option value="${k}"${f.loader === k ? ' selected' : ''}>${k === 'neoforge' ? 'NeoForge' : k.charAt(0).toUpperCase() + k.slice(1)}</option>`).join('')}
+						</select>
+					</label>
+					<label class="v2-filter-field">
+						<span class="v2-filter-label">排序</span>
+						<select class="v2-select v2-select-sm" id="v2ContentSort" aria-label="排序方式">
+							<option value="default"${f.sort === 'default' ? ' selected' : ''}>默认排序</option>
+							<option value="downloads"${f.sort === 'downloads' ? ' selected' : ''}>下载最多</option>
+							<option value="updated"${f.sort === 'updated' ? ' selected' : ''}>最近更新</option>
+							<option value="newest"${f.sort === 'newest' ? ' selected' : ''}>最新发布</option>
+						</select>
+					</label>
+					<label class="v2-filter-field">
+						<span class="v2-filter-label">版本</span>
+						<select class="v2-select v2-select-sm" id="v2ContentVersion" aria-label="游戏版本">
+							<option value="instance"${f.version === 'instance' ? ' selected' : ''}>${esc('当前实例' + (inst && inst.version ? ' · ' + inst.version : ''))}</option>
+							<option value="all"${f.version === 'all' ? ' selected' : ''}>全部版本</option>
 						</select>
 					</label>
 					<label class="v2-search v2-filter-search">
@@ -5546,6 +5601,10 @@
 				await loadContent();
 				return;
 			}
+			if (e.target.closest('#v2ContentMore')) {
+				await loadContent({ append: true });
+				return;
+			}
 			const contentSource = e.target.closest('[data-content-source]');
 			if (contentSource) {
 				STATE.contentFilters = core.contentFilters(Object.assign({}, STATE.contentFilters, {
@@ -6120,6 +6179,16 @@
 			}
 			if (e.target && e.target.id === 'v2ContentLoader') {
 				STATE.contentFilters = core.contentFilters(Object.assign({}, STATE.contentFilters, { loader: e.target.value }));
+				loadContent();
+				return;
+			}
+			if (e.target && e.target.id === 'v2ContentSort') {
+				STATE.contentFilters = core.contentFilters(Object.assign({}, STATE.contentFilters, { sort: e.target.value }));
+				loadContent();
+				return;
+			}
+			if (e.target && e.target.id === 'v2ContentVersion') {
+				STATE.contentFilters = core.contentFilters(Object.assign({}, STATE.contentFilters, { version: e.target.value }));
 				loadContent();
 				return;
 			}

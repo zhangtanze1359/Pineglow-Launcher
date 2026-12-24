@@ -242,6 +242,8 @@ SG.api = (() => {
 		playCount: i.playCount || 0,
 		// D3②：实例级「退出后自动备份」开关（旧配置没有该字段 → false）
 		autoBackupOnExit: !!i.autoBackupOnExit,
+		// v1.6.7：实例设置「缺少资源仍要启动」重启后必须回显真实值（后端 /api/state 已返回）。
+		allowLaunchWithMissingAssets: !!i.allowLaunchWithMissingAssets,
 		selected: i.id === selectedId,
 	});
 
@@ -488,6 +490,12 @@ SG.api = (() => {
 					proxyUsername: data.config.proxyUsername || '',
 					proxyPasswordConfigured: !!data.config.proxyPasswordConfigured,
 					newsFakeIpCompat: !!data.config.newsFakeIpCompat,
+					// v1.6.7：翻译/中文化设置随 state 下发；缺这四项时设置页重启后回默认，
+					// 保存后 updateConfig → getState 也会把注入的字段冲掉。
+					translationEnabled: data.config.translationEnabled !== false,
+					translationProvider: data.config.translationProvider || 'glossary',
+					translationAppId: data.config.translationAppId || '',
+					translationApiKeyConfigured: !!data.config.translationApiKeyConfigured,
 					minimizeOnLaunch: !!data.config.minimizeOnLaunch,
 					autoCloseOnExit: !!data.config.autoCloseOnExit,
 					modSource: 'Modrinth',
@@ -821,6 +829,10 @@ SG.api = (() => {
 				source,
 				gameVersion: opt.gameVersion || '',
 				loader: opt.loader || '',
+				// v1.6.7：分页与排序；默认值保持旧调用方行为（24 条、默认排序）。
+				offset: String(Math.max(0, Math.floor(Number(opt.offset) || 0))),
+				limit: String(Math.min(50, Math.max(1, Math.floor(Number(opt.limit) || 24)))),
+				sort: /^(default|downloads|updated|newest|relevance)$/i.test(String(opt.sort || '')) ? String(opt.sort).toLowerCase() : '',
 			});
 			const data = await _req('/api/content/search?' + params.toString());
 			if (data && data.error) throw new Error(data.error);

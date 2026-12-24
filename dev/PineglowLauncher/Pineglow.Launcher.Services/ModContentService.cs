@@ -310,8 +310,11 @@ public sealed class ModContentService
 			list.Add(new List<string> { "categories:" + text });
 		}
 		string stringToEscape = JsonSerializer.Serialize(list);
-		string index = string.IsNullOrWhiteSpace(request.Query) ? "downloads" : "relevance";
-		string requestUri = $"{"https://api.modrinth.com/v2"}/search?query={Uri.EscapeDataString(request.Query.Trim())}&limit={Math.Clamp(request.Limit, 1, 50)}&index={index}&facets={Uri.EscapeDataString(stringToEscape)}";
+		// v1.6.7：分页 + 可选排序；空查询（浏览）默认按下载量，关键词搜索默认按相关度。
+		string index = ModrinthSortIndex(request.Sort, string.IsNullOrWhiteSpace(request.Query));
+		int limit = Math.Clamp(request.Limit, 1, 50);
+		int offset = Math.Max(0, request.Offset);
+		string requestUri = $"{"https://api.modrinth.com/v2"}/search?query={Uri.EscapeDataString(request.Query.Trim())}&limit={limit}&offset={offset}&index={index}&facets={Uri.EscapeDataString(stringToEscape)}";
 		using HttpResponseMessage response = await _http.GetAsync(requestUri, ct);
 		response.EnsureSuccessStatusCode();
 		using JsonDocument jsonDocument = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(ct));
@@ -369,13 +372,16 @@ public sealed class ModContentService
 	{
 		string apiKey = request.CurseForgeApiKey;
 		RequireCurseForgeApiKey(ref apiKey);
+		int limit = Math.Clamp(request.Limit, 1, 50);
+		int offset = Math.Max(0, request.Offset);
 		List<string> list = new List<string>
 		{
 			"gameId=432",
 			"classId=6",
-			"sortField=2",
+			"sortField=" + CurseForgeSortField(request.Sort, string.IsNullOrWhiteSpace(request.Query)),
 			"sortOrder=desc",
-			"pageSize=" + Math.Clamp(request.Limit, 1, 50),
+			"pageSize=" + limit,
+			"index=" + offset,
 			"searchFilter=" + Uri.EscapeDataString(request.Query.Trim())
 		};
 		if (!string.IsNullOrWhiteSpace(request.MinecraftVersion))
@@ -414,6 +420,42 @@ public sealed class ModContentService
 			});
 		}
 		return list2;
+	}
+
+	/// <summary>v1.6.7：把前端排序口径映射到 Modrinth index（未知值回退默认）。</summary>
+	private static string ModrinthSortIndex(string? sort, bool blankQuery)
+	{
+		switch ((sort ?? string.Empty).Trim().ToLowerInvariant())
+		{
+			case "downloads":
+				return "downloads";
+			case "updated":
+				return "updated";
+			case "newest":
+				return "newest";
+			case "relevance":
+				return "relevance";
+			default:
+				return blankQuery ? "downloads" : "relevance";
+		}
+	}
+
+	/// <summary>v1.6.7：CurseForge sortField（6=总下载、3=最近更新、11=最新发布、2=热度）。</summary>
+	private static int CurseForgeSortField(string? sort, bool blankQuery)
+	{
+		switch ((sort ?? string.Empty).Trim().ToLowerInvariant())
+		{
+			case "downloads":
+				return 6;
+			case "updated":
+				return 3;
+			case "newest":
+				return 11;
+			case "relevance":
+				return 2;
+			default:
+				return blankQuery ? 6 : 2;
+		}
 	}
 
 	private async Task<List<ModVersion>> GetCurseForgeFilesAsync(ModSearchResult project, string minecraftVersion, string loader, string apiKey, CancellationToken ct)

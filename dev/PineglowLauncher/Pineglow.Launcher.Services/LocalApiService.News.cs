@@ -67,7 +67,7 @@ public static partial class LocalApiService
 				items = new object[0],
 				meta = new
 				{
-					source = LauncherContentNewsProvider.DefaultEndpoint.Replace("/news.json", string.Empty).Replace("https://", string.Empty),
+					source = NewsEndpointPolicy.FeedHost,
 					state = "error",
 					validatedAt = DateTimeOffset.MinValue,
 					fetchedAt = DateTimeOffset.MinValue,

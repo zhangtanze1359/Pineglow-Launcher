@@ -35,7 +35,7 @@ public sealed class ResourceContentService
 		}
 	}
 
-	public async Task<List<ResourceContentProject>> SearchAsync(string query, string minecraftVersion, ResourceContentKind kind, CancellationToken ct = default(CancellationToken))
+	public async Task<List<ResourceContentProject>> SearchAsync(string query, string minecraftVersion, ResourceContentKind kind, CancellationToken ct = default(CancellationToken), int offset = 0, int limit = 20, string sort = "")
 	{
 		// 空 query = 当前版本热门（index=downloads），与 Mod 搜索口径一致。
 		string projectType = ((kind == ResourceContentKind.Shader) ? "shader" : "resourcepack");
@@ -47,8 +47,11 @@ public sealed class ResourceContentService
 		{
 			list.Add(new List<string> { "versions:" + minecraftVersion });
 		}
-		string index = string.IsNullOrWhiteSpace(query) ? "downloads" : "relevance";
-		string requestUri = $"{"https://api.modrinth.com/v2"}/search?query={Uri.EscapeDataString(query.Trim())}&limit=20&index={index}&facets={Uri.EscapeDataString(JsonSerializer.Serialize(list))}";
+		// v1.6.7：支持翻页与排序；未知排序回退「空查询按下载量、关键词按相关度」。
+		string index = SortIndex(sort, string.IsNullOrWhiteSpace(query));
+		int pageSize = Math.Clamp(limit, 1, 50);
+		int pageOffset = Math.Max(0, offset);
+		string requestUri = $"{"https://api.modrinth.com/v2"}/search?query={Uri.EscapeDataString(query.Trim())}&limit={pageSize}&offset={pageOffset}&index={index}&facets={Uri.EscapeDataString(JsonSerializer.Serialize(list))}";
 		using HttpResponseMessage response = await _http.GetAsync(requestUri, ct);
 		response.EnsureSuccessStatusCode();
 		using JsonDocument jsonDocument = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(ct));
@@ -69,6 +72,18 @@ public sealed class ResourceContentService
 			};
 		})
 			.ToList();
+	}
+
+	private static string SortIndex(string? sort, bool blankQuery)
+	{
+		switch ((sort ?? string.Empty).Trim().ToLowerInvariant())
+		{
+			case "downloads": return "downloads";
+			case "updated": return "updated";
+			case "newest": return "newest";
+			case "relevance": return "relevance";
+			default: return blankQuery ? "downloads" : "relevance";
+		}
 	}
 
 	public async Task<List<ResourceContentVersion>> GetVersionsAsync(ResourceContentProject project, string minecraftVersion, CancellationToken ct = default(CancellationToken))

@@ -312,7 +312,9 @@
 	const CONTENT_SOURCES = Object.freeze(['modrinth', 'curseforge']);
 	const CONTENT_CATEGORIES = Object.freeze(['mod', 'modpack', 'resourcepack', 'shader']);
 	const CONTENT_LOADERS = Object.freeze(['all', 'fabric', 'forge', 'neoforge', 'quilt']);
-	const CONTENT_FILTER_DEFAULTS = Object.freeze({ source: 'modrinth', category: 'mod', loader: 'all', q: '' });
+	const CONTENT_SORTS = Object.freeze(['default', 'downloads', 'updated', 'newest']);
+	const CONTENT_VERSION_SCOPES = Object.freeze(['instance', 'all']);
+	const CONTENT_FILTER_DEFAULTS = Object.freeze({ source: 'modrinth', category: 'mod', loader: 'all', q: '', sort: 'default', version: 'instance' });
 
 	function contentSourceLabel(source) {
 		const s = String(source == null ? '' : source).toLowerCase();
@@ -334,7 +336,15 @@
 		if (CONTENT_SOURCES.includes(String(p.source || '').toLowerCase())) base.source = String(p.source).toLowerCase();
 		if (CONTENT_CATEGORIES.includes(String(p.category || '').toLowerCase())) base.category = String(p.category).toLowerCase();
 		if (CONTENT_LOADERS.includes(String(p.loader || '').toLowerCase())) base.loader = String(p.loader).toLowerCase();
+		if (CONTENT_SORTS.includes(String(p.sort || '').toLowerCase())) base.sort = String(p.sort).toLowerCase();
+		if (CONTENT_VERSION_SCOPES.includes(String(p.version || '').toLowerCase())) base.version = String(p.version).toLowerCase();
 		if (typeof p.q === 'string') base.q = p.q;
+		// v1.6.7：整合包/资源包/光影目前只有 Modrinth 来源，加载器筛选也只对模组生效；
+		// 归一成后端真正支持的范围，避免 UI 选了来源/加载器却得到空列表或无效筛选。
+		if (base.category !== 'mod') {
+			base.source = 'modrinth';
+			base.loader = 'all';
+		}
 		return base;
 	}
 
@@ -346,6 +356,9 @@
 		const single = String((item && item.loader) || '').toLowerCase();
 		const hay = list.map(x => String(x || '').toLowerCase());
 		if (single) hay.push(single);
+		// v1.6.7：后端已按加载器过滤；CurseForge 结果与整合包/光影不返回加载器标签（loaders=[]），
+		// 本地二次筛选只做「有标签的交叉校验」，不能把未知标签当成不匹配而清空整张列表。
+		if (!hay.length) return true;
 		return hay.some(x => x === want || (want === 'neoforge' && x === 'neo-forge'));
 	}
 
@@ -1118,6 +1131,8 @@
 		CONTENT_SOURCES,
 		CONTENT_CATEGORIES,
 		CONTENT_LOADERS,
+		CONTENT_SORTS,
+		CONTENT_VERSION_SCOPES,
 		VERSION_TYPES,
 		ACTIVE_TASK_STATUS,
 		viewList,

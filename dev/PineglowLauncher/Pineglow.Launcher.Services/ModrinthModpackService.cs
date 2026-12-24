@@ -22,7 +22,7 @@ public sealed class ModrinthModpackService
 		_http = http;
 	}
 
-	public async Task<List<ModpackProject>> SearchAsync(string query, string minecraftVersion = "", CancellationToken ct = default(CancellationToken))
+	public async Task<List<ModpackProject>> SearchAsync(string query, string minecraftVersion = "", CancellationToken ct = default(CancellationToken), int offset = 0, int limit = 20, string sort = "")
 	{
 		// 空 query = 热门整合包（index=downloads），并保留当前版本 facet。
 		List<List<string>> facets = new List<List<string>>
@@ -34,8 +34,14 @@ public sealed class ModrinthModpackService
 			facets.Add(new List<string> { "versions:" + minecraftVersion.Trim() });
 		}
 		string value = Uri.EscapeDataString(JsonSerializer.Serialize(facets));
-		string index = string.IsNullOrWhiteSpace(query) ? "downloads" : "relevance";
-		string requestUri = $"{"https://api.modrinth.com/v2"}/search?query={Uri.EscapeDataString(query.Trim())}&limit=20&index={index}&facets={value}";
+		// v1.6.7：支持翻页与排序；未知排序回退「空查询按下载量、关键词按相关度」。
+		string sortKey = (sort ?? string.Empty).Trim().ToLowerInvariant();
+		string index = sortKey == "updated" || sortKey == "newest" || sortKey == "relevance" || sortKey == "downloads"
+			? sortKey
+			: (string.IsNullOrWhiteSpace(query) ? "downloads" : "relevance");
+		int pageSize = Math.Clamp(limit, 1, 50);
+		int pageOffset = Math.Max(0, offset);
+		string requestUri = $"{"https://api.modrinth.com/v2"}/search?query={Uri.EscapeDataString(query.Trim())}&limit={pageSize}&offset={pageOffset}&index={index}&facets={value}";
 		using HttpResponseMessage response = await _http.GetAsync(requestUri, ct);
 		response.EnsureSuccessStatusCode();
 		using JsonDocument jsonDocument = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(ct));
