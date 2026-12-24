@@ -48,3 +48,11 @@
 - DownloadSourcePool：规范化去重 http/https 候选源（拒绝 ftp/空白/非法 URL，保序）；BeginAttempt 记录实际尝试；RecordSuccess 返回命中来源；RecordFailure 记录原因并按每源独立失败预算（默认 2）用 DownloadTransferPolicy.NextCandidateIndex 决定是否切换，全部耗尽后 Exhausted 且 CurrentUrl=null；Snapshot 返回每源 Attempts/Failures/Exhausted/LastError 供来源可核验。
 - DownloadSourcePoolTests 4 条：规范化去重与非法过滤；当前源成功来源标注；两次失败才切下一源；耗尽后拒绝尝试并逐源报告状态/默认 unknown 原因。
 - 仍未接入真实下载流程，未触网；无按域并发上限/轮换冷却与候选源实跑证据；未独立 QA。
+## 第七阶段追加：ManagedDownloadClient 组装入口（源池 + 并发闸门 + 429 协调器 + 可续传下载器）
+
+- ManagedDownloadClient(gate, coordinator, maxFailuresPerSource=2).DownloadAsync(http, ManagedDownloadRequest(Urls, DestinationPath, ExpectedSha256, ExpectedSize, Validator), ct)：
+  - 进入统一并发闸门（租约自动释放）；候选源池按每源独立失败预算调度；
+  - 每次尝试用 ResumableHttpDownloader（maxAttempts=1）向当前源发请求，429 登记到 DownloadRetryCoordinator（下一轮请求前等待冷却），异常/503 等记入源池失败；
+  - 成功返回 ManagedDownloadResult(Path, Bytes, SourceUrl=真实命中源, Attempts=总请求次数, LastError=最近一次失败原因)；全部候选耗尽抛「所有候选源均失败」。
+- ManagedDownloadClientTests 3 条（内存桩 HttpClient + 临时目录）：① 主源 503 两次耗尽独立预算后切备源成功，SourceUrl=备源、Attempts=3、LastError 含 HTTP 503、闸门归零；② 主源首次 429（Retry-After 0）同源重试第二次成功，SourceUrl=主源、Attempts=2、LastError 含 429；③ 闸门上限 1 时两路并发下载峰值串行化为 1、各自返回自身命中源且文件正确。
+- 仍未接入生产下载路径/UI；无真实网络/公网/大文件实机；未独立 QA。
