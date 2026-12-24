@@ -89,8 +89,10 @@ public static partial class LocalApiService
 	private static async Task HandleListJobsAsync(HttpListenerResponse response)
 	{
 		JobCenter center = JobStore.Shared;
+		List<JobRecord> live = ReadLiveJobs(DateTimeOffset.UtcNow);
+		center.MirrorLegacy(live); // 第三阶段：镜像进持久列表（只读可见性历史），重启后转为 interrupted
 		JobSnapshot snapshot = center.Snapshot();
-		await WriteJobsJsonAsync(response, 200, BuildJobsPayload(center, snapshot, ReadLiveJobs(snapshot.GeneratedAt)));
+		await WriteJobsJsonAsync(response, 200, BuildJobsPayload(center, snapshot, live));
 	}
 
 	/// <summary>GET /api/jobs/{id} —— 单任务详情。</summary>
@@ -124,8 +126,9 @@ public static partial class LocalApiService
 			while (true)
 			{
 				JobCenter center = JobStore.Shared;
+				List<JobRecord> live = ReadLiveJobs(DateTimeOffset.UtcNow);
+				center.MirrorLegacy(live);
 				JobSnapshot snapshot = center.Snapshot();
-				List<JobRecord> live = ReadLiveJobs(snapshot.GeneratedAt);
 				long revision = JobProjection.Merge(snapshot, live).Revision;
 				if (revision != lastRevision)
 				{

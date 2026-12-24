@@ -509,6 +509,7 @@ public class JobCenterApiTests
 			{
 				JsonElement rootEl = doc.RootElement;
 				Assert.NotEqual(revBefore, rootEl.GetProperty("revision").GetInt64()); // 旧任务进度变化 ⇒ 统一 revision 变化（SSE 会推送）
+				Assert.Equal(4, rootEl.GetProperty("jobs").GetArrayLength()); // 已镜像进持久列表也不得在合并快照里重复
 				JsonElement live = rootEl.GetProperty("jobs").EnumerateArray().Single(j => j.GetProperty("id").GetString() == "live-download-dl-live-1");
 				Assert.Equal(0.75, live.GetProperty("progress").GetDouble());
 			}
@@ -525,6 +526,13 @@ public class JobCenterApiTests
 			Assert.Equal(JobPhase.Cancelled, reloaded.Get(queued.Id)!.Phase);
 			Assert.Equal(JobPhase.Interrupted, reloaded.Get(rigid.Id)!.Phase);
 			Assert.Equal(JobCenter.ErrorInterrupted, reloaded.Get(rigid.Id)!.ErrorCode);
+			// 旧内存任务已经被镜像持久化：重启后不会消失，也不会假装还在跑，而是统一 interrupted
+			JobRecord? mirrored = reloaded.Get("live-download-dl-live-1");
+			Assert.NotNull(mirrored);
+			Assert.Equal(JobPhase.Interrupted, mirrored!.Phase);
+			Assert.Equal(JobCenter.ErrorInterrupted, mirrored.ErrorCode);
+			Assert.False(mirrored.Cancellable);
+			Assert.False(mirrored.Pausable);
 		}
 		finally
 		{

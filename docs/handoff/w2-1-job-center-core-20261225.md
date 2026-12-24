@@ -60,4 +60,12 @@
   - 投影任务一律 `cancellable=false, pausable=false`（**只读可见性**；取消/暂停仍由旧端点负责，不在统一 API 里提供假控制）；queued 任务 `progress=null` 不冒充进度。
 - 统一 `revision` = 持久 `Revision * 1_000_003 + 活动投影指纹`（FNV-1a，变化敏感于旧任务状态/进度/字节/消息）；`/api/jobs` 与 SSE 共用同一合并结果；旧任务进度变化会改变 revision，SSE 会重发完整快照。`activeCount` 统计合并后的非终态任务。
 - 测试追加（`JobCenterTests.cs` 内共 10 条新测试）：`Projection_MapsLegacyStatusesToUnifiedJobs_WithoutFakeControlOrFakeProgress`（下载运行/排队/失败、内容运行/完成、更新 idle/applying/failed、无假控制）；`Projection_MergeAndRevision_ChangeWhenLegacyProgressChanges`（持久在前、同状态 revision 不变、进度变化 revision 改变）；API 测试追加：向真实共享域注入下载任务 → `/api/jobs` 出现 `live-download-dl-live-1`（running/0.5/bytes 100/speed 10/eta>0/不可暂停取消）→ 改进度 0.75 → revision 变化且 SSE once 帧含新值 → 清理。
-- 仍未做：旧 worker 不读取 JobCenter 的控制字段；新 JobCenter 任务不会驱动旧任务；旧任务未持久化（重启即失，投影仅内存可见）；未改 UI。下一阶段仍需执行器接线、控制闭环与 v2 任务抽屉/灵动岛同源。
+- 仍未做：旧 worker 不读取 JobCenter 的控制字段；新 JobCenter 任务不会驱动旧任务；投影任务不再「重启即失」由第三阶段补上；未改 UI。下一阶段仍需执行器接线、控制闭环与 v2 任务抽屉/灵动岛同源。
+
+## 7. 第三阶段追加：旧任务只读镜像持久化（重开/重启仍可见，标中断不装活）
+
+- `JobCenter.MirrorLegacy(live)`：`/api/jobs` 与 SSE 循环在读取实时投影后调用，把 `live-download-* / live-content-* / live-update` 镜像进持久 `jobs.json`。新 id 直接收录并强制 `cancellable=false, pausable=false`；同 id 非终态仅在「阶段变化 / 进度变动≥1% / 距上次镜像≥1s」时节流更新（避免每次快照都写盘）；已有终态不被覆盖。
+- `JobProjection.Merge` 合并时按 id 去重（同 id 以实时投影为准），镜像记录不会在快照里重复。
+- 重启加载时镜像的非终态记录按统一规则转为 `interrupted + JOB-INTERRUPTED`，因此旧下载/内容/更新任务在重开窗口或重启后仍能在 `/api/jobs` 看到历史，且不会假装还在运行；**控制权仍归旧端点**（统一 API 对它们仍不提供假取消/暂停）。
+- 测试：扩展真实 LocalApi 集成测试——注入下载任务并两次拉取后，`/api/jobs` 仍只有 4 条（镜像去重），`jobs.json` 重载后 `live-download-dl-live-1` 存在且为 `interrupted/JOB-INTERRUPTED`、不可暂停/取消。
+- 边界：镜像只在至少被 `/api/jobs` 或 SSE 观察过一次后发生；未观察过的旧任务仍不持久；镜像历史随 200 条上限被裁剪；镜像节流可能导致重启前最后一小段进度（<1% 且 <1s）未落盘；旧任务仍在运行时若进程退出，旧 worker 不会读 `cancelRequested`，镜像仅记录状态。

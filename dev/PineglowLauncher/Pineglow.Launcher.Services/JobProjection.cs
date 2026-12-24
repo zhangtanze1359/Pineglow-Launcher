@@ -164,7 +164,9 @@ public static class JobProjection
 	public static (List<JobRecord> Jobs, long Revision, int ActiveCount) Merge(JobSnapshot persistent, IReadOnlyList<JobRecord> live)
 	{
 		var jobs = new List<JobRecord>(persistent.Jobs.Count + live.Count);
-		jobs.AddRange(persistent.Jobs);
+		// 旧任务一旦被 MirrorLegacy 持久化，会同时存在于持久列表与实时投影中：同 id 以实时投影为准，避免重复。
+		var liveIds = new HashSet<string>(live.Select(j => j.Id), StringComparer.Ordinal);
+		jobs.AddRange(persistent.Jobs.Where(j => !liveIds.Contains(j.Id)));
 		jobs.AddRange(live);
 		long revision = unchecked(persistent.Revision * 1_000_003L + LiveRevision(live));
 		int active = jobs.Count(j => !j.IsTerminal);

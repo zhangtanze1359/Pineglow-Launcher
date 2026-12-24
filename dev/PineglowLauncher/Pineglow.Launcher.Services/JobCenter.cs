@@ -309,6 +309,55 @@ public sealed class JobCenter
 		}
 	}
 
+	/// <summary>
+	/// 第三阶段：把旧内存任务的只读投影镜像进持久列表（可见性历史，不赋予控制权）。
+	/// 新 id 直接收录；已有同 id 仅在其为非终态时按「阶段变化 / 进度≥1% / 距上次镜像≥1s」节流更新，避免每次快照都写盘。
+	/// 重启后这些镜像记录按统一规则转为 interrupted + JOB-INTERRUPTED（不会假装旧任务还在跑）。
+	/// </summary>
+	public void MirrorLegacy(IReadOnlyList<JobRecord>? legacy)
+	{
+		if (legacy == null || legacy.Count == 0) return;
+		lock (_gate)
+		{
+			bool changed = false;
+			foreach (JobRecord source in legacy)
+			{
+				if (source == null || string.IsNullOrWhiteSpace(source.Id)) continue;
+				JobRecord? current = _jobs.FirstOrDefault(j => string.Equals(j.Id, source.Id, StringComparison.Ordinal));
+				if (current == null)
+				{
+					JobRecord copy = source.Clone();
+					copy.Cancellable = false;
+					copy.Pausable = false;
+					_jobs.Insert(0, copy);
+					changed = true;
+					continue;
+				}
+				if (current.IsTerminal) continue;
+				bool phaseChanged = current.Phase != source.Phase;
+				bool progressMoved = source.Progress.HasValue && (!current.Progress.HasValue || Math.Abs(source.Progress.Value - current.Progress.Value) >= 0.01);
+				bool timeDue = (source.UpdatedAt - current.UpdatedAt).TotalMilliseconds >= 1000;
+				if (!phaseChanged && !progressMoved && !timeDue) continue;
+				current.Phase = source.Phase;
+				current.Progress = source.Progress;
+				current.Bytes = source.Bytes;
+				current.TotalBytes = source.TotalBytes;
+				current.Speed = source.Speed;
+				current.Eta = source.Eta;
+				current.Message = source.Message;
+				current.ErrorCode = source.ErrorCode;
+				current.FinishedAt = source.FinishedAt;
+				current.UpdatedAt = source.UpdatedAt;
+				current.Paused = source.Paused;
+				current.Cancellable = false;
+				current.Pausable = false;
+				current.CancelRequested = false;
+				changed = true;
+			}
+			if (changed) { TrimLocked(); BumpLocked(); PersistLocked(); }
+		}
+	}
+
 	private JobRecord? Mutate(string? id, Action<JobRecord> change)
 	{
 		if (string.IsNullOrWhiteSpace(id)) return null;
