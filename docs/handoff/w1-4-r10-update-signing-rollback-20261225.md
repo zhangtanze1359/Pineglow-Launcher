@@ -2,7 +2,7 @@
 
 > 日期：2026-12-25（Asia/Hong_Kong） · 依据：[启动器研究报告](../../research/mc-launcher-study/README.md) R10、执行计划 W1-4
 > 分支：`feat/w1-r1-zero-state-golden-path-20261225`（承接 W1-3 验收头 `ef875d4`；Wave 1 最后一个包）
-> 状态：实现 + 自测完成；独立 QA 复核与合入待办（`FormalPhaseApproval=NOT_GRANTED`）
+> 状态：实现 + 自测 + 故障注入 + **独立工作树复跑全量门禁通过（§5）**；合入/发版待用户明确授权（`FormalPhaseApproval=NOT_GRANTED`）
 
 ## 1. 问题与交付
 
@@ -39,7 +39,7 @@
 |---|---|---|---|
 | 定向 13 条新测试 + 既有更新测试 | `dotnet test --filter "FullyQualifiedName~UpdateSignature\|…UpdateRollback…\|UpdateManifestFallbackTests\|UpdateManifestApiTests\|UpdateRecoveryTests"` | **67 通过 / 0 失败**（含新 13 + 既有更新链 54） | `r10-targeted-tests.txt` |
 | 前端 + 闭包 + token 定向 | `node scripts/gates.cjs --only inventory,closure,css-tokens` | PASS（前端 755 通过 / 0 失败，754+1 条 R10-UPDATE 契约；closure PASS；token 71） | 终端输出；全量见下 |
-| 全量五道门 | `node scripts/gates.cjs --baseline`（实现提交后） | 见 §5 基线刷新记录 | `gates-r10-baseline.txt` |
+| 全量五道门 | `node scripts/gates.cjs --baseline`（实现提交 `938b6f7` 后） | **exit 0**：`csharp PASS 2115 通过 / 0 失败 / 0 跳过`（2102 + 13 新测试）；`inventory PASS 755 通过 / 0 失败`（754 + 1 新 R10-UPDATE 断言）；`css-tokens 71`；`closure PASS`；`v15 6/6 PASS`；四表 CSS 76,722 B；基线写入 `docs/baseline.md` | `gates-r10-baseline.txt` |
 | Release 单文件 EXE + 真实 WebView2 | `dotnet publish …` → `verify-ui-pages-live.cjs` | `UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0` | `live-ui/report.json` |
 
 **前端新增断言（`ui/tests/v2-support-error-card.test.cjs` 的 `R10-UPDATE`）**：更新 API 成功响应必须带 `sha256/sourceCommit/sourceTag/signatureVerified=true/signatureKeyId`；失败分支不得出现 `signatureVerified`；v2 更新面板必须存在 `data-update-provenance/sha256/source-tag/source-commit/signature` 锚点与「清单签名」「已验证 ·」文案。
@@ -55,6 +55,8 @@
 7. `LocalApiService.Update.cs` 恰为 **600 行**（上限 600），后续任何新增都必须先拆分；四表 CSS 仍为 76,722 B（余量 78 B）。
 8. 未改版本号、未改 `.github/workflows/*`、未推送、未合入 main、未打 tag、未发 Release；`FormalPhaseApproval=NOT_GRANTED`。
 
-## 5. 独立复核
+## 5. 独立复核（另起干净工作树，非执行者目录）
 
-（待独立工作树复跑全量门禁后补记；基线刷新与 QA 结果见提交历史与 `gates-r10-*.txt`）
+- 工作树：`D:\Projects\_worktrees\pg-w1-r10-qa-20261225` @ `qa/w1-r10-verify-20261225`（从 `ba08104` 切出；验证后已 `git worktree remove` 并删除临时分支）。
+- `node scripts/gates.cjs` → **exit 0**：`csharp PASS 2115 通过 / 0 失败 / 0 跳过`；`inventory PASS 755 通过 / 0 失败`；`css-tokens 71`；`closure PASS`；`v15 6/6 PASS`；输出「基线来自 `938b6f7`，此后只改过文档，数字仍然成立」。原始日志：`gates-r10-qa-independent.txt`。
+- 说明：独立复核覆盖全部自动化门禁（含新增验签单测、清单入口集成测试与真实 `.bat` 回滚故障注入）；发布 EXE 的七视图 live 由执行者采集，未在独立工作树重采；未在真实网络更新源/真实 50MB 启动器自替换上执行。
