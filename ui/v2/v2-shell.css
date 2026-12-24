@@ -27,9 +27,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 36px;
-  padding: 0 4px 0 4px;
-  margin-bottom: 6px;
+  height: 38px;
+  padding: 0 4px;
+  margin-bottom: 8px;
   flex-shrink: 0;
 }
 .v2-brand {
@@ -92,7 +92,7 @@
 .v2-nav-list {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   margin-bottom: 12px;
   flex-shrink: 0;
 }
@@ -100,10 +100,10 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   width: 100%;
-  height: 29px;
-  padding: 0 8px;
+  height: 30px;
+  padding: 0 10px;
   border-radius: var(--v2-r-sm);
   border: 1px solid transparent;
   color: var(--v2-fg-2);
@@ -447,6 +447,10 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  padding: 3px;
+  border-radius: var(--v2-r-md);
+  background: var(--v2-surface);
+  border: 1px solid var(--v2-border-subtle);
 }
 .v2-account-btn {
   flex: 1;

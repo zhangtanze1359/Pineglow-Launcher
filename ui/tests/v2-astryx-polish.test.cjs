@@ -85,3 +85,12 @@ test('ASTRYX-4: 视觉打磨缺陷回归守卫（预检红点、皮肤分段等�
 	assert.match(viewsCss, /\.v2-set-dir-item\.is-active::before\s*\{[^}]*background:\s*var\(--v2-accent\);/, '设置目录激活项必须具备左缘强调指示条');
 	assert.match(viewsCss, /\.v2-content-row\.is-selected::before\s*\{[^}]*background:\s*var\(--v2-accent\);/, '发现资源选中行必须具备左缘强调指示条');
 });
+
+test('ASTRYX-5: 全面精细打磨表面层级（设置卡片分组、统计主指标层级、资讯编辑卡片、属性表容器）', () => {
+	assert.match(viewsCss, /\.v2-set-group\s*\{[^}]*background:\s*var\(--v2-surface\);[^}]*border-radius:\s*var\(--v2-r-md\);/s, '设置分组必须成卡收口');
+	assert.match(viewsCss, /\.v2-set-dir\s*\{[^}]*background:\s*var\(--v2-surface\);/s, '设置左侧目录必须具备独立表层');
+	assert.match(viewsCss, /\.v2-metric\[data-metric="total"\] \.v2-metric-val\s*\{\s*color:\s*var\(--v2-accent-text\);/, '游玩统计总时长必须具备首读强调层级');
+	assert.match(viewsCss, /\.v2-news-item\s*\{[^}]*max-width:\s*840px;[^}]*background:\s*var\(--v2-surface\);/s, '资讯阅读流必须收敛行宽并采用卡片表层');
+	assert.match(viewsCss, /\.v2-kv-list\s*\{[^}]*border-radius:\s*var\(--v2-r-md\);[^}]*background:\s*var\(--v2-canvas\);/s, '属性表必须具备结构化容器');
+	assert.match(shellCss, /\.v2-account-row\s*\{[^}]*border-radius:\s*var\(--v2-r-md\);[^}]*background:\s*var\(--v2-surface\);/s, '侧栏底栏账号区必须具备锚定表层');
+});
