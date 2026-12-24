@@ -17,3 +17,11 @@
 - RuntimeRepairPlanner.Plan(expected, actual)：仅把「缺失」或「大小/哈希不符（空或非法实际哈希也算损坏）」列入修复；健康文件（哈希仅大小写不同视为一致）与不在期望清单中的用户文件绝不列入修复/删除；按路径排序；expected 为空/null 安全；校验路径合法性（经 InstanceChangePlanner.NormalizePath）、非负大小、合法 SHA-256、重复路径拒绝。
 - RuntimeRepairPlannerTests 4 条全过：缺失/哈希不符/大小不符/健康（大小写不同）分类；全部健康无需修复；空/ null 期望与额外用户文件被忽略；非法期望拒绝与空实际哈希判损坏。
 - 仍未读写磁盘/实际下载替换；未接入启动流程或 LaunchPipeline；无 UI/实机/独立QA。
+## 第三阶段追加：RunningProcessJournal 运行进程登记与 pid+startTime 对账
+
+- RunningProcessEntry(Pid, StartTimeUtc, InstanceId)；RunningProcessReconcileResult(Alive, Stale, FileCorrupt, Note)。
+- RunningProcessJournal(root).Register 条目（拒绝 pid<=0/空实例；同 pid 或同实例先移除再写；startTime 归一 UTC；原子写 running.json 含 schemaVersion=1/processes）。
+- Load：损坏 JSON 另存 running.json.corrupt-* 保留证据并返回空列表；缺失字段条目跳过。
+- Reconcile(probe)：probe(pid) 返回当前进程启动时间或 null；仅 pid 存在且启动时间完全相等（且登记时间非 MinValue）才算 alive，其余 stale——同 pid 但启动时间不同判定为 pid 被复用，不误认；只把 alive 写回登记。
+- RunningProcessJournalTests 4 条全过：注册替换同 pid/实例并落盘 UTC 字段；alive/复用 pid/已退出/未知全部归类且仅写回 alive；零启动时间永不匹配；损坏文件另存证据后按空对账并写回空登记，非法参数拒绝。
+- 仍未接入真实进程启动/退出注册/进程探测（probe 由调用方提供）；未接入启动流程或 LaunchPipeline/JobCenter/UI；无真实 EXE/渲染/独立QA。
