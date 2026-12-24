@@ -1,0 +1,15 @@
+repo,display_name,stars,forks,watchers_inc_bots,open_issues_plus_prs,open_issues_excl_prs,releases_total,latest_release,latest_release_at_utc,releases_90d,github_asset_downloads_binary,github_asset_downloads_metadata_excluded,archived,license_declared,pushed_at_utc,fetched_at
+PrismLauncher/PrismLauncher,Prism Launcher,11462,1807,49,591,518,36,12.0.0,2026-12-01T10:26:30Z,3,14885980,126200,False,GPL-3.0,2026-12-23T03:06:43Z,2026-12-23T20:07:00+08:00
+modrinth/code,Modrinth App (modrinth/code monorepo),2623,721,13,1098,1058,148,v0.25.1,2026-12-21T21:44:43Z,19,1108643,0,False,GPL-3.0-only (apps/app; monorepo mixed),2026-12-21T21:32:11Z,2026-12-23T20:07:00+08:00
+HMCL-dev/HMCL,HMCL,11279,1316,103,548,459,367,v3.18.0.370,2026-12-09T16:26:01Z,16,1495888,0,False,GPL-3.0,2026-12-22T13:20:41Z,2026-12-23T20:07:00+08:00
+Meloong-Git/PCL,Plain Craft Launcher 2 (PCL2),10116,1680,32,281,208,91,2.99.2.0,2026-12-20T09:15:13Z,5,0,0,False,Custom: PCL distribution limited license (not OSI),2026-12-20T09:15:13Z,2026-12-23T20:07:00+08:00
+BakaXL-Launcher/BakaXL,BakaXL,569,52,14,231,231,44,4.0.4,2026-12-19T20:36:27Z,23,15050,0,False,Portal repo no license; launcher not fully open source,2026-12-22T01:48:48Z,2026-12-23T20:07:00+08:00
+ATLauncher/ATLauncher,ATLauncher,867,244,25,132,132,230,v3.4.43.1,2026-12-15T03:58:59Z,3,144046,0,False,GPL-3.0,2026-12-20T06:41:29Z,2026-12-23T20:07:00+08:00
+gorilla-devs/GDLauncher-Carbon,GDLauncher Carbon,249,45,8,56,54,0,,,0,0,0,False,BUSL-1.1 (Change License GPLv3),2026-12-22T21:48:21Z,2026-12-23T20:07:00+08:00
+gorilla-devs/GDLauncher,GDLauncher legacy archived,1188,232,25,450,444,94,v1.1.30,2023-01-29T18:35:35Z,0,4399185,43415610,True,GPL-3.0,2026-08-21T21:14:37Z,2026-12-23T20:07:00+08:00
+MultiMC/Launcher,MultiMC,4709,1053,87,308,300,17,0.6.14,2021-12-09T01:17:15Z,0,45409,0,False,Mixed (Apache-2.0/MS-PL portions; custom terms),2026-11-30T14:26:20Z,2026-12-23T20:07:00+08:00
+Voxelum/x-minecraft-launcher,XMCL,1748,232,16,56,38,243,v0.77.3,2026-12-20T04:26:53Z,11,3307248,760077,False,MIT,2026-12-23T10:49:12Z,2026-12-23T20:07:00+08:00
+FTBTeam/FTB-App,FTB App,129,32,9,29,29,51,v1.30.0,2026-06-26T11:53:56Z,0,0,0,False,LGPL-2.1,2026-12-22T13:11:07Z,2026-12-23T20:07:00+08:00
+FCL-Team/FoldCraftLauncher,Fold Craft Launcher (FCL),5435,421,63,361,350,205,1.3.5.4,2026-12-22T02:38:17Z,20,9993118,0,False,GPL-3.0,2026-12-23T10:48:48Z,2026-12-23T20:07:00+08:00
+ZalithLauncher/ZalithLauncher2,Zalith Launcher 2,2483,794,48,141,138,75,2.9.3,2026-12-12T11:51:50Z,12,4127642,69049,False,GPL-3.0,2026-12-21T21:35:00Z,2026-12-23T20:07:00+08:00
+Axolotl-Launcher/Axolotl,Axolotl Launcher,1031,103,1,147,116,121,v1.11.6,2026-12-18T18:02:35Z,34,75438,182502,False,GPL-3.0-only (desktop packages),2026-12-23T10:01:58Z,2026-12-23T20:07:00+08:00
