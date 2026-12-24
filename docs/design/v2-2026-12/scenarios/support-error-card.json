@@ -1,0 +1,55 @@
+{
+  "failOnConsoleError": true,
+  "failOnPageError": true,
+  "failOnRequestFailure": false,
+  "timeoutMs": 15000,
+  "evidenceNote": "R4/W1-3 支持面 smoke：使用既有 mock 实例夹具与 logs 尾部中的 java.lang.OutOfMemoryError（ERROR 行）验证可解释错误卡；脱敏诊断包预览/下载由 mock 的 /api/support/* 路由返回固定清单与 16 字节演示包，真实脱敏与 ZIP 结构由 C# 单测覆盖，不从 mock 推断真实后端行为。",
+  "scenarios": [
+    {
+      "name": "support-error-card-and-bundle-preview-dark-1440x900",
+      "viewport": { "width": 1440, "height": 900 },
+      "steps": [
+        { "goto": "/v2.html?theme=dark&accent=0078D4" },
+        { "eval": "fetch('/api/_mock/reset',{method:'POST'}).then(r=>r.json()).then(j=>!!j.ok)", "expect": true },
+        { "goto": "/v2.html?theme=dark&accent=0078D4&support=1" },
+        { "waitFor": "#v2InstTitle" },
+        { "click": "[data-v2-tab='logs']" },
+        { "waitFor": "#v2LogBox" },
+        { "waitFor": "#v2SupportErrorCard" },
+        { "assertAttr": { "selector": "#v2SupportErrorCard", "name": "data-error-code", "equals": "PG-MEM-001" } },
+        { "assertText": { "selector": "#v2SupportErrorCard", "includes": "内存不足" } },
+        { "assertText": { "selector": "#v2SupportErrorCard", "includes": "可能原因" } },
+        { "assertText": { "selector": "#v2SupportErrorCard", "includes": "建议操作" } },
+        { "assertText": { "selector": "#v2SupportErrorCard", "includes": "不是对当前环境的确定判定" } },
+        { "assertCount": { "selector": "#v2SupportErrorCard [data-support-action]", "equals": 2 } },
+        { "assertVisible": "#v2BtnSupportBundle" },
+        { "eval": "document.documentElement.scrollWidth <= window.innerWidth", "expect": true },
+        { "screenshot": "01-logs-error-card-dark.png" },
+
+        { "click": "#v2BtnSupportBundle" },
+        { "waitFor": "#v2SupportBundlePreview" },
+        { "assertText": { "selector": "#v2SupportBundlePreview", "includes": "仅本地生成 · 不上传" } },
+        { "assertText": { "selector": "#v2SupportBundlePreview", "includes": "summary.json" } },
+        { "assertText": { "selector": "#v2SupportBundlePreview", "includes": "logs/log-tail.txt" } },
+        { "assertText": { "selector": "#v2SupportBundlePreview", "includes": "不会包含" } },
+        { "assertText": { "selector": "#v2SupportBundlePreview", "includes": "API Key" } },
+        { "assertVisible": "#v2BtnDownloadBundle" },
+        { "assertVisible": "#v2BtnCancelBundle" },
+        { "eval": "document.documentElement.scrollWidth <= window.innerWidth", "expect": true },
+        { "screenshot": "02-support-bundle-preview.png" },
+
+        { "eval": "fetch('/api/support/bundle',{headers:{'X-Pineglow-Token':'mock'}}).then(r=>Promise.all([r.ok,r.headers.get('content-type'),r.arrayBuffer()])).then(([ok,ct,buf])=>ok && String(ct).includes('zip') && buf.byteLength > 4)", "expect": true },
+        { "click": "#v2BtnDownloadBundle" },
+        { "waitForText": { "selector": "#v2Toast", "includes": "脱敏诊断包已生成" } },
+        { "waitForGone": "#v2SupportBundlePreview" },
+        { "assertText": { "selector": "#v2SupportErrorCard", "includes": "内存不足" } },
+
+        { "click": "#v2BtnSupportBundle" },
+        { "waitFor": "#v2SupportBundlePreview" },
+        { "click": "#v2BtnCancelBundle" },
+        { "waitForGone": "#v2SupportBundlePreview" },
+        { "eval": "fetch('/api/_mock/reset',{method:'POST'}).then(r=>r.json()).then(j=>!!j.ok)", "expect": true }
+      ]
+    }
+  ]
+}

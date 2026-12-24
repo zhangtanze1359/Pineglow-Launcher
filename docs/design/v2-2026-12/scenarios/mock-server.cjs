@@ -89,8 +89,8 @@ const LOG_TAIL = [
 	'[14:20:01] [main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.16.9',
 	'[14:20:02] [main/INFO]: Loaded 4 mods (Sodium 0.6.8, Iris 1.8.1, Mod Menu 13.0.0, Continuity 3.0.0)',
 	'[14:20:04] [Render thread/INFO]: Backend library: LWJGL version 3.3.3+5',
-	'[14:20:09] [Render thread/ERROR]: Could not load shader pack BSL_v8.2.zip',
-	'   Caused by: java.nio.file.NoSuchFileException: shaderpacks/BSL_v8.2.zip',
+	'[14:20:09] [Render thread/ERROR]: java.lang.OutOfMemoryError: Java heap space',
+	'   Caused by: java.lang.OutOfMemoryError: Java heap space',
 	'[14:20:10] [Render thread/INFO]: Sound engine started (OpenAL Soft)',
 ];
 
@@ -383,6 +383,30 @@ const server = http.createServer(async (req, res) => {
 	if (routeMatch && req.method === 'GET') {
 		res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Disposition': 'attachment; filename="launch.bat"' });
 		res.end('@echo off\r\n');
+		return;
+	}
+	/* ---- R4 / W1-3：本地支持（仅 mock 供 UI 场景；真实实现见 LocalApiService.Support.cs） ---- */
+	if (p === '/api/support/errors' && req.method === 'GET') return json(res, 200, []);
+	if (p === '/api/support/bundle/preview' && req.method === 'GET') {
+		return json(res, 200, {
+			ok: true, fileName: 'pineglow-support-20261225-030000.zip', schemaVersion: 1,
+			generatedLocally: true, uploaded: false,
+			included: [
+				{ path: 'summary.json', bytes: 420, redactions: {} },
+				{ path: 'logs/log-tail.txt', bytes: 616, redactions: { token: 1, email: 1 } },
+			],
+			excluded: ['账号令牌、刷新令牌与邮箱', 'AI / CurseForge 等 API Key 与密码', '聊天记录与服务器地址', '截图与世界存档原文件'],
+		});
+	}
+	if (p === '/api/support/bundle' && req.method === 'GET') {
+		const zip = Buffer.from('504b03044d4f434b2d52454441435445442d42554e444c45', 'hex');
+		res.writeHead(200, {
+			'Content-Type': 'application/zip',
+			'Content-Disposition': 'attachment; filename="pineglow-support-20261225-030000.zip"',
+			'Content-Length': zip.length,
+			'Cache-Control': 'no-store',
+		});
+		res.end(zip);
 		return;
 	}
 	if (p === '/api/worlds' && req.method === 'GET') return json(res, 200, { worlds });

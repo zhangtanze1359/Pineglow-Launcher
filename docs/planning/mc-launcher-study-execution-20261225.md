@@ -173,7 +173,7 @@ node scripts/verify-ui-pages-live.cjs --app <out>\Pineglow.Launcher.exe --out <e
 | Wave 0 · 收录报告与执行计划 | 进行中 | `pg-mc-roadmap-20261225` @ `docs/mc-launcher-roadmap-20261225` | 待提交 | 本文件 |
 | W1-1 R2 WebView2 预检 + 原生降级页 | **已验收**（独立工作树复跑门禁 PASS；待在用户授权后合入/发版；见 [handoff](../handoff/w1-1-webview2-fallback-20261225.md)） | `pg-w1-r2-20261225` @ `feat/w1-r2-webview2-fallback-20261225`（自 `93255b9`） | `339741e` + `53f71a8` | `pg-w1-r2-20261225-evidence/`：`gates-r2.txt` 与 `gates-qa-independent.txt`（C# 2079/前端744/CSS71/五道门 PASS）、`live-ui/report.json`（EXE 七视图 7/7 PASS）、`fallback-window.png`（PG-WV2-001 实机原生页）、`cli-*.txt`（exit 0/2） |
 | W1-2 R1 零状态黄金路径 | **已验收**（独立工作树复跑门禁 PASS；待在用户授权后合入/发版；见 [handoff](../handoff/w1-2-golden-path-20261225.md)） | `pg-w1-r1-20261225` @ `feat/w1-r1-zero-state-golden-path-20261225`（自 `9016eaf`） | `daebac9` + `e40f130` | `pg-w1-r1-20261225-evidence/`：`gates-r1.txt` 与 `gates-qa-independent.txt`（C# 2079/前端 750/CSS 71，四表 76,703B）、`smoke-golden/`（真实 Edge 2/2 场景 + 6 张截图）、`smoke-phase1/`+`smoke-phase2/`（5/5 场景回归）、`live-ui/report.json`（EXE 七视图 7/7 PASS） |
-| W1-3 R4 错误码/错误卡/脱敏诊断 | 待开始 | — | — | — |
+| W1-3 R4 错误码/错误卡/脱敏诊断 | **待复核**（实现+自测完成，见 [handoff](../handoff/w1-3-r4-support-error-bundle-20261225.md)） | `pg-w1-r1-20261225` @ `feat/w1-r1-zero-state-golden-path-20261225`（承接 `29b8ea1`） | 实现提交 + 基线提交 | `pg-w1-r1-20261225-evidence/`：`gates-r4.txt`（C# 2102/前端 754/CSS 71，四表 76,722B）、`smoke-support/`（真实 Edge 1/1 场景 + 2 张截图）、`smoke-golden/`+`smoke-phase1/`+`smoke-phase2/`（7/7 回归）、`live-ui/report.json`（EXE 七视图 7/7 PASS）；真实 LocalApi 集成测试 1 条在 C# 全量内 |
 | W1-4 R10 更新验签/回滚故障注入 | 待开始 | — | — | — |
 | W2-1 统一持久 Job 中心 | 待开始 | — | — | — |
 | W2-2 下载候选链/Range/限流 | 待开始 | — | — | — |

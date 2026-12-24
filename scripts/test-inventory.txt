@@ -75,6 +75,7 @@ node ui/tests/v2-startup-render.test.cjs
 node ui/tests/v167-feedback.test.cjs
 node ui/tests/v2-astryx-polish.test.cjs
 node ui/tests/v2-golden-path.test.cjs
+node ui/tests/v2-support-error-card.test.cjs
 project dev/PineglowLauncher.Tests/Pineglow.Launcher.Tests.csproj
 
 # ---- R5-05：发布线独有的 C# 测试随该 project 行一起执行（2026-11-07 合流）----

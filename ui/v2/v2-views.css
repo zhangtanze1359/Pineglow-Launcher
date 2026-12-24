@@ -825,7 +825,8 @@ border-radius: var(--v2-r-sm);
 background: var(--v2-canvas);
 animation: v2-enter-dialog var(--v2-dur-medium) var(--v2-ease-entry) both;
 }
-.v2-update-panel {
+.v2-update-panel,
+.v2-support-panel {
 flex-shrink: 0;
 margin: 12px 20px 0;
 padding: 8px 12px;

@@ -271,6 +271,11 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("POST", 4, "Ping 服务器", (ctx, s) => HandlePingServerAsync(ctx.Response, s[2]), (1, "servers"), (3, "ping")));
 		r.Add(ApiRoute.Exact("POST", 4, "删除服务器", (ctx, s) => HandleDeleteServerAsync(ctx.Response, s[2]), (1, "servers"), (3, "delete")));
 
+		/* ---------- R4 / W1-3：本地支持（错误目录 + 脱敏诊断包，零上传） ---------- */
+		r.Add(ApiRoute.Exact("GET", 3, "可解释错误目录", (ctx, _) => HandleSupportErrorsAsync(ctx.Response), (1, "support"), (2, "errors")));
+		r.Add(ApiRoute.Exact("GET", 4, "脱敏诊断包清单预览", (ctx, _) => HandleSupportBundlePreviewAsync(ctx.Response), (1, "support"), (2, "bundle"), (3, "preview")));
+		r.Add(ApiRoute.Exact("GET", 3, "生成并下载脱敏诊断包", (ctx, _) => HandleSupportBundleDownloadAsync(ctx.Response), (1, "support"), (2, "bundle")));
+
 		return r;
 	}
 

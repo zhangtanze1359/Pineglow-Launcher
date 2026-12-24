@@ -285,6 +285,8 @@
 			completed: false,
 			launching: false,
 		},
+		// R4 / W1-3：日志页的可解释错误卡与脱敏诊断包预览（仅本地，不上传）。
+		support: { bundlePreview: null, bundleBusy: false, bundleError: '' },
 	};
 
 	let tickTimer = null;
@@ -2659,9 +2661,117 @@
 			</div>`;
 	}
 
+	/* ---- R4 / W1-3：可解释错误卡 + 脱敏诊断包（仅本地生成/导出，零上传） ---- */
+
+	function renderSupportErrorCard(text) {
+		const card = core.supportErrorForText(text);
+		if (!card) return '';
+		return `
+			<div class="v2-update-panel v2-support-panel" id="v2SupportErrorCard" role="alert" data-error-code="${esc(card.code)}">
+				<div class="v2-update-panel-head">
+					<span class="v2-update-panel-title"><span class="v2-mono">${esc(card.code)}</span> · ${esc(card.title)}</span>
+					<span class="v2-chip">${esc(core.supportErrorFamilyLabel(card.family))}</span>
+				</div>
+				<p class="v2-field-hint">${esc(card.summary)}</p>
+				<p class="v2-field-hint">可能原因：${esc(card.causes.join('；'))}</p>
+				<p class="v2-field-hint">建议操作：${esc(card.actions.map(a => a.label).join(' / '))}。以上为可能原因，不是对当前环境的确定判定。</p>
+				<div class="v2-state-actions">
+					<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" data-support-action="copy-error">复制错误行</button>
+					<button class="v2-btn v2-btn-ghost v2-btn-sm" type="button" data-support-action="open-logs">打开日志目录</button>
+				</div>
+			</div>`;
+	}
+
+	function renderSupportBundlePanel() {
+		const s = STATE.support;
+		if (s.bundleError) {
+			return `
+				<div class="v2-update-panel v2-support-panel" id="v2SupportBundleError" role="alert">
+					<p class="v2-field-error">${esc(s.bundleError)}</p>
+				</div>`;
+		}
+		const p = s.bundlePreview;
+		if (!p) return '';
+		const included = (p.included || []).map(i => i.path + '（' + (Number(i.bytes) || 0) + ' 字节）').join('、');
+		const excluded = (p.excluded || []).join('；');
+		return `
+			<div class="v2-update-panel v2-support-panel" id="v2SupportBundlePreview" role="region" aria-label="脱敏诊断包内容预览">
+				<div class="v2-update-panel-head">
+					<span class="v2-update-panel-title">脱敏诊断包 · 生成前确认</span>
+					<span class="v2-chip is-ok">仅本地生成 · 不上传</span>
+				</div>
+				<p class="v2-field-hint">将包含（白名单）：${esc(included || '白名单条目')}</p>
+				<p class="v2-field-hint">不会包含：${esc(excluded || '账号令牌、API Key、聊天记录、存档与截图')}</p>
+				<p class="v2-field-hint">导出文件名：<span class="v2-mono">${esc(p.fileName || 'pineglow-support.zip')}</span>。生成后保存到本机，由你决定是否发给开发者。</p>
+				<div class="v2-state-actions">
+					<button class="v2-btn v2-btn-primary v2-btn-sm" id="v2BtnDownloadBundle" type="button" ${s.bundleBusy ? 'disabled' : ''}>${s.bundleBusy ? '正在生成…' : '生成并下载 ZIP'}</button>
+					<button class="v2-btn v2-btn-ghost v2-btn-sm" id="v2BtnCancelBundle" type="button">收起</button>
+				</div>
+			</div>`;
+	}
+
+	async function openSupportBundlePreview() {
+		const s = STATE.support;
+		if (s.bundleBusy) return;
+		if (s.bundlePreview) {
+			s.bundlePreview = null;
+			s.bundleError = '';
+			renderStage();
+			return;
+		}
+		s.bundleBusy = true;
+		s.bundleError = '';
+		renderStage();
+		try {
+			const preview = await sgJson('/api/support/bundle/preview');
+			if (!preview || preview.uploaded === true || preview.generatedLocally === false) {
+				throw new Error('诊断包清单未声明「仅本地生成、不上传」');
+			}
+			s.bundlePreview = preview;
+		} catch (err) {
+			s.bundleError = '无法读取诊断包清单：' + errText(err, '请稍后重试');
+		} finally {
+			s.bundleBusy = false;
+			renderStage();
+		}
+	}
+
+	async function downloadSupportBundle() {
+		const s = STATE.support;
+		if (s.bundleBusy || !s.bundlePreview) return;
+		s.bundleBusy = true;
+		s.bundleError = '';
+		renderStage();
+		try {
+			const token = (window.SG && window.SG.apiToken)
+				|| (document.querySelector('meta[name="pineglow-session-token"]') || {}).content || '';
+			const res = await fetch('/api/support/bundle', { headers: { 'X-Pineglow-Token': token } });
+			if (!res.ok) throw new Error('HTTP ' + res.status);
+			const blob = await res.blob();
+			if (!blob || blob.size < 4) throw new Error('诊断包为空');
+			const href = URL.createObjectURL(blob);
+			const a = document.createElement('a');
+			a.href = href;
+			a.download = s.bundlePreview.fileName || 'pineglow-support.zip';
+			document.body.appendChild(a);
+			a.click();
+			a.remove();
+			setTimeout(() => URL.revokeObjectURL(href), 30000);
+			s.bundlePreview = null;
+			toast('脱敏诊断包已生成并保存到本机（未上传）');
+		} catch (err) {
+			s.bundleError = '生成诊断包失败：' + errText(err, '请稍后重试');
+		} finally {
+			s.bundleBusy = false;
+			renderStage();
+		}
+	}
+
 	function renderLogsTab(container) {
 		const lines = core.logLines(STATE.logTail);
 		const errorLine = core.firstErrorLine(STATE.logTail);
+		const supportCard = (errorLine && !STATE.logTailError) ? renderSupportErrorCard(errorLine) : '';
+		const bundlePanel = renderSupportBundlePanel();
 		const body = STATE.logTailError ? stateBlock({
 			error: STATE.logTailError,
 			errorTitle: '无法读取运行日志',
@@ -2693,8 +2803,11 @@
 						<button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2BtnRefreshLogs" type="button">刷新</button>
 						<button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2BtnOpenLogsDir" type="button">打开日志目录</button>
 						<button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2BtnCopyError" type="button" ${errorLine ? '' : 'disabled'}>复制错误行</button>
+						<button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2BtnSupportBundle" type="button" ${STATE.support.bundleBusy ? 'disabled' : ''}>${STATE.support.bundleBusy ? '准备诊断包…' : '脱敏诊断包'}</button>
 					</div>
 				</div>
+				${supportCard}
+				${bundlePanel}
 				${body}
 			</div>`;
 	}
@@ -6066,6 +6179,23 @@
 			if (e.target.closest('#v2GoldenRetry')) { goldenRetry(); return; }
 			if (e.target.closest('#v2GoldenLaunch')) { await goldenLaunch(); return; }
 			if (e.target.closest('#v2GoldenEnterWorkspace')) { goldenEnterWorkspace(); return; }
+
+			// ---- R4 / W1-3：日志页错误卡动作 + 脱敏诊断包预览/下载 ----
+			const supportAct = e.target.closest('[data-support-action]');
+			if (supportAct) {
+				const action = supportAct.getAttribute('data-support-action');
+				if (action === 'copy-error') $('#v2BtnCopyError')?.click();
+				else if (action === 'open-logs') $('#v2BtnOpenLogsDir')?.click();
+				return;
+			}
+			if (e.target.closest('#v2BtnSupportBundle')) { await openSupportBundlePreview(); return; }
+			if (e.target.closest('#v2BtnDownloadBundle')) { await downloadSupportBundle(); return; }
+			if (e.target.closest('#v2BtnCancelBundle')) {
+				STATE.support.bundlePreview = null;
+				STATE.support.bundleError = '';
+				renderStage();
+				return;
+			}
 
 			// 新建实例表单内的取消
 			if (e.target.closest('[data-inst-create-cancel]')) {

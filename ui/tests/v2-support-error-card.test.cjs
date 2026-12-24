@@ -1,0 +1,103 @@
+'use strict';
+/*
+ * v2-support-error-card.test.cjs —— R4 / W1-3 前端契约：
+ *   可解释错误目录（与 C# SupportErrorCatalog 同码） + 日志页错误卡 + 脱敏诊断包本地预览/下载接线。
+ */
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.resolve(__dirname, '..', '..');
+const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const core = require(path.join(ROOT, 'ui', 'v2', 'v2-workspace-core.js'));
+
+const shellJs = read('ui/v2/v2-shell.js');
+const viewsCss = read('ui/v2/v2-views.css');
+const csharpCatalog = read('dev/PineglowLauncher/Pineglow.Launcher.Services/SupportErrorCatalog.cs');
+
+test('SUPPORT-1: 错误目录结构完整，且每条最多两个主操作', () => {
+	const all = core.SUPPORT_ERRORS;
+	assert.ok(all.length >= 12, '至少 12 个错误码');
+	const codes = all.map(e => e.code);
+	assert.equal(new Set(codes).size, codes.length, '错误码唯一');
+	for (const entry of all) {
+		assert.match(entry.code, /^PG-[A-Z0-9]+-\d{3}$/);
+		assert.ok(entry.title && entry.summary);
+		assert.ok(Array.isArray(entry.causes) && entry.causes.length >= 1 && entry.causes.length <= 3, entry.code + ' 可能原因 1-3 条');
+		assert.ok(Array.isArray(entry.actions) && entry.actions.length >= 1 && entry.actions.length <= 2, entry.code + ' 恢复动作 1-2 条');
+		assert.equal(new Set(entry.actions.map(a => a.key)).size, entry.actions.length, entry.code + ' 动作 key 唯一');
+		for (const action of entry.actions) assert.ok(action.key && action.label);
+		assert.ok(core.supportErrorFamilyLabel(entry.family) !== '其它', entry.code + ' 错误族有中文标签');
+		assert.equal(typeof entry.retryable, 'boolean');
+	}
+	for (const code of ['PG-NET-001', 'PG-NET-429', 'PG-NET-002', 'PG-AUTH-001', 'PG-JAVA-001', 'PG-JAVA-002', 'PG-MEM-001', 'PG-MOD-001', 'PG-FILE-001', 'PG-DISK-001', 'PG-INTEGRITY-001', 'PG-WV2-001', 'PG-WV2-002']) {
+		assert.ok(codes.includes(code), '缺少错误码 ' + code);
+	}
+});
+
+test('SUPPORT-2: 前后端错误码目录保持同一集合（防两边漂移）', () => {
+	const csharpCodes = new Set([...csharpCatalog.matchAll(/"(PG-[A-Z0-9]+-\d{3})"/g)].map(m => m[1]));
+	const jsCodes = new Set(core.SUPPORT_ERRORS.map(e => e.code));
+	assert.deepEqual([...jsCodes].sort(), [...csharpCodes].sort());
+});
+
+test('SUPPORT-3: 日志文本归类命中相近错误码，不确定时返回 null', () => {
+	const cases = [
+		['HTTP 429 Too Many Requests', 'PG-NET-429'],
+		['System.Net.Http.HttpRequestException: 请求超时', 'PG-NET-002'],
+		['java.lang.OutOfMemoryError: Java heap space', 'PG-MEM-001'],
+		['java.lang.UnsupportedClassVersionError: requires Java 21', 'PG-JAVA-002'],
+		['未找到可用的 Java 运行时', 'PG-JAVA-001'],
+		['Missing or unsupported mod dependency: fabric-api', 'PG-MOD-001'],
+		['The process cannot access the file because it is being used by another process', 'PG-FILE-001'],
+		['There is not enough space on the disk.', 'PG-DISK-001'],
+		['SHA-1 checksum mismatch for libraries/foo.jar', 'PG-INTEGRITY-001'],
+		['CoreWebView2 initialization failed with 0x80070002', 'PG-WV2-002'],
+		['WebView2 runtime not found on this machine', 'PG-WV2-001'],
+		['invalid session token expired', 'PG-AUTH-001'],
+		['Name or service not known (api.example.invalid)', 'PG-NET-001'],
+		['[14:20:09] [Render thread/ERROR]: java.lang.OutOfMemoryError: Java heap space', 'PG-MEM-001'],
+	];
+	for (const [text, expected] of cases) {
+		const hit = core.supportErrorForText(text);
+		assert.ok(hit, '未归类: ' + text);
+		assert.equal(hit.code, expected, text);
+		assert.ok(hit.actions.length >= 1 && hit.actions.length <= 2);
+	}
+	for (const text of [null, undefined, '', '   ', 'Everything is fine; player joined the world.']) {
+		assert.equal(core.supportErrorForText(text), null, '不得对无信号文本硬猜错误码');
+	}
+});
+
+test('SUPPORT-4: 日志页错误卡 + 脱敏诊断包预览/下载接线完整，且不上传', () => {
+	const start = shellJs.indexOf('R4 / W1-3：可解释错误卡 + 脱敏诊断包');
+	assert.ok(start > 0, '缺少支持面板实现块');
+	const block = shellJs.slice(start, shellJs.indexOf('function renderLogsTab(container)', start));
+
+	assert.ok(shellJs.includes('id="v2SupportErrorCard" role="alert" data-error-code="${esc(card.code)}"'));
+	assert.ok(shellJs.includes('可能原因：${esc(card.causes.join'));
+	assert.ok(shellJs.includes('建议操作：${esc(card.actions.map(a => a.label).join'));
+	assert.ok(shellJs.includes('以上为可能原因，不是对当前环境的确定判定'));
+	assert.ok(shellJs.includes('data-support-action="copy-error"'));
+	assert.ok(shellJs.includes('data-support-action="open-logs"'));
+	assert.ok(shellJs.includes("const supportCard = (errorLine && !STATE.logTailError) ? renderSupportErrorCard(errorLine) : '';"));
+
+	assert.ok(shellJs.includes('id="v2BtnSupportBundle"'));
+	assert.ok(shellJs.includes('id="v2SupportBundlePreview" role="region" aria-label="脱敏诊断包内容预览"'));
+	assert.ok(shellJs.includes('仅本地生成 · 不上传'));
+	assert.ok(shellJs.includes('将包含（白名单）：'));
+	assert.ok(shellJs.includes('不会包含：'));
+	assert.ok(shellJs.includes('id="v2BtnDownloadBundle"'));
+	assert.ok(shellJs.includes("sgJson('/api/support/bundle/preview')"));
+	assert.ok(shellJs.includes("fetch('/api/support/bundle', { headers: { 'X-Pineglow-Token': token } })"));
+	assert.ok(shellJs.includes("preview.uploaded === true || preview.generatedLocally === false"));
+	assert.ok(shellJs.includes('脱敏诊断包已生成并保存到本机（未上传）'));
+	assert.ok(shellJs.includes("if (e.target.closest('#v2BtnSupportBundle')) { await openSupportBundlePreview(); return; }"));
+	assert.ok(shellJs.includes("if (e.target.closest('#v2BtnDownloadBundle')) { await downloadSupportBundle(); return; }"));
+	assert.doesNotMatch(block, /sendBeacon|FormData|XMLHttpRequest|https?:\/\//i, '诊断包只在本地 API 生成，不得上传或外发');
+	assert.equal((block.match(/fetch\(/g) || []).length, 1, '仅允许下载 ZIP 的一次本地 fetch');
+
+	assert.ok(viewsCss.includes('.v2-update-panel,\n.v2-support-panel {'), '支持面板复用 update-panel 样式（不新增预算）');
+});

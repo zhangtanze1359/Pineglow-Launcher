@@ -1163,6 +1163,125 @@
 		return parts.join(' · ');
 	}
 
+	/* ================= R4 / W1-3：可解释错误目录（与 C# SupportErrorCatalog 对齐） =================
+	 * 只做本地规则归类：可能原因 + 至多两个恢复动作。supportErrorForText 只读文本，
+	 * 无法识别时返回 null，绝不硬猜错误码。
+	 * ============================================================================================== */
+	const SUPPORT_ERRORS = Object.freeze([
+		Object.freeze({
+			code: 'PG-NET-429', family: 'network', title: '请求被下载源限流（HTTP 429）',
+			summary: '下载源认为请求过于频繁，稍后重试或切换可用源通常可以恢复。',
+			causes: Object.freeze(['短时间请求过于频繁', '共用出口 IP 被限流', '镜像站限速']),
+			actions: Object.freeze([Object.freeze({ key: 'retry', label: '稍后重试' }), Object.freeze({ key: 'switch-source', label: '切换下载源' })]),
+			retryable: true, pattern: /(?:^|\D)429(?:\D|$)|too many requests|请求(?:过于|太)频繁|被限流/i,
+		}),
+		Object.freeze({
+			code: 'PG-NET-002', family: 'network', title: '连接或下载超时',
+			summary: '限定时间内没有收到完整响应；常见于网络抖动、代理不稳定或上游拥塞。',
+			causes: Object.freeze(['网络抖动或链路不稳定', '代理或加速器延迟过高', '上游服务响应慢']),
+			actions: Object.freeze([Object.freeze({ key: 'retry', label: '重试当前操作' }), Object.freeze({ key: 'switch-source', label: '切换下载源' })]),
+			retryable: true, pattern: /timed?\s*out|time[-\s]?out|超时/i,
+		}),
+		Object.freeze({
+			code: 'PG-AUTH-001', family: 'auth', title: '登录状态过期或无效',
+			summary: '当前启动身份无法继续使用（令牌过期、被撤销或系统时间偏差过大）；存档与设置不受影响。',
+			causes: Object.freeze(['刷新令牌已过期或被撤销', '系统时间偏差过大', '账号在别处改密或注销']),
+			actions: Object.freeze([Object.freeze({ key: 'relogin', label: '重新登录' }), Object.freeze({ key: 'refresh-session', label: '刷新会话' })]),
+			retryable: true, pattern: /invalid\s*session|unauthori[sz]ed|token\s*(?:expired|invalid)|登录(?:已)?过期|令牌(?:已)?过期|(?:^|\D)401(?:\D|$)/i,
+		}),
+		Object.freeze({
+			code: 'PG-MEM-001', family: 'memory', title: '内存不足',
+			summary: '系统无法为游戏或当前操作分配足够内存；可能是分配上限过高或同时运行的进程太多。',
+			causes: Object.freeze(['实例分配内存超过可用物理内存', '其它程序占用大量内存', '系统虚拟内存被禁用或耗尽']),
+			actions: Object.freeze([Object.freeze({ key: 'lower-memory', label: '降低内存分配' }), Object.freeze({ key: 'close-apps', label: '关闭其它程序后重试' })]),
+			retryable: true, pattern: /outofmemoryerror|java\.lang\.outofmemory|could not reserve enough space|内存不足|unable to create native thread/i,
+		}),
+		Object.freeze({
+			code: 'PG-JAVA-002', family: 'java', title: 'Java 版本不匹配',
+			summary: '所选版本要求更高的 Java，而当前指向的 Java 版本过旧或不符合要求。',
+			causes: Object.freeze(['游戏版本要求更高版本的 Java', '手动指定的 Java 是旧版本', '多个 Java 共存时选错了一个']),
+			actions: Object.freeze([Object.freeze({ key: 'pick-java', label: '切换 Java 版本' }), Object.freeze({ key: 'auto-install-java', label: '安装推荐 Java' })]),
+			retryable: true, pattern: /unsupportedclassversionerror|requires\s+java|java.*version.*(?:mismatch|not supported)|java\s*版本(?:不匹配|过低|过旧)/i,
+		}),
+		Object.freeze({
+			code: 'PG-JAVA-001', family: 'java', title: '未找到可用的 Java',
+			summary: '启动或安装需要一个可用的 Java 运行时，但当前机器没有检测到。',
+			causes: Object.freeze(['未安装 Java', 'Java 路径已失效', '只装了 JRE 但被手动路径覆盖为无效文件']),
+			actions: Object.freeze([Object.freeze({ key: 'auto-install-java', label: '安装推荐 Java' }), Object.freeze({ key: 'pick-java', label: '手动选择 Java' })]),
+			retryable: true, pattern: /java(?:\.exe)?\s*(?:not\s*found|missing)|未找到.*java|找不到.*java|no\s+java\s+runtime/i,
+		}),
+		Object.freeze({
+			code: 'PG-MOD-001', family: 'mods', title: '模组冲突或缺少前置',
+			summary: '游戏在加载模组时失败，通常是缺少前置、模组与游戏/加载器版本不匹配，或多个模组互相冲突。',
+			causes: Object.freeze(['缺少前置模组或前置版本过旧', '模组与当前加载器/游戏版本不兼容', '两个模组修改了同一机制']),
+			actions: Object.freeze([Object.freeze({ key: 'inspect-mods', label: '检查模组列表' }), Object.freeze({ key: 'bisect', label: '启动二分定位' })]),
+			retryable: false, pattern: /incompatible\s+mod|mod\s+(?:conflict|loading)\s+error|missing\s+or\s+unsupported|缺少前置|模组冲突|mod\s+resolution\s+error|ClassNotFoundException|NoClassDefFoundError/i,
+		}),
+		Object.freeze({
+			code: 'PG-FILE-001', family: 'filesystem', title: '文件被其他程序占用',
+			summary: '目标文件正被游戏、安全软件或资源管理器等进程使用，无法写入或替换。',
+			causes: Object.freeze(['游戏或另一次安装仍在运行', '杀毒软件正在扫描', '资源管理器预览占用了文件句柄']),
+			actions: Object.freeze([Object.freeze({ key: 'retry', label: '稍后重试' }), Object.freeze({ key: 'restart-app', label: '关闭占用程序后重启启动器' })]),
+			retryable: true, pattern: /being used by another process|process cannot access the file|sharing violation|文件.*被占用|另一个程序正在使用/i,
+		}),
+		Object.freeze({
+			code: 'PG-DISK-001', family: 'filesystem', title: '磁盘空间不足',
+			summary: '目标磁盘剩余空间小于本次操作需要的空间；删除部分文件或换一个磁盘通常可以解决。',
+			causes: Object.freeze(['下载与解压需要额外空间', '缓存、日志或备份占用过多', '目标盘本身接近写满']),
+			actions: Object.freeze([Object.freeze({ key: 'open-storage', label: '查看存储与清理' }), Object.freeze({ key: 'retry', label: '释放空间后重试' })]),
+			retryable: true, pattern: /not enough space on the disk|no space left on device|disk\s*(?:is\s*)?full|磁盘空间不足|磁盘已满|insufficient\s+disk/i,
+		}),
+		Object.freeze({
+			code: 'PG-INTEGRITY-001', family: 'integrity', title: '文件完整性校验失败',
+			summary: '下载内容或本地文件与预期哈希不一致；可能是下载被截断、写入未完成，或文件被外部程序修改。',
+			causes: Object.freeze(['下载截断或镜像返回了错误内容', '磁盘写入不完整', '文件被杀毒/清理工具修改或隔离']),
+			actions: Object.freeze([Object.freeze({ key: 'repair-assets', label: '修复游戏文件' }), Object.freeze({ key: 'retry', label: '重试下载' })]),
+			retryable: true, pattern: /checksum\s*(?:mismatch|failed)|integrity\s*(?:check\s*)?(?:failed|error)|hash\s*mismatch|哈希(?:校验)?(?:不匹配|失败)|完整性校验失败/i,
+		}),
+		Object.freeze({
+			code: 'PG-WV2-002', family: 'webview2', title: '内置浏览器（WebView2）初始化失败',
+			summary: '已检测到 WebView2 Runtime，但内置浏览器初始化仍然失败。',
+			causes: Object.freeze(['Runtime 被策略禁用或被占用', 'Runtime 文件损坏', '初始化过程中被其他进程干扰']),
+			actions: Object.freeze([Object.freeze({ key: 'retry', label: '关闭占用程序后重试' }), Object.freeze({ key: 'open-download-page', label: '修复或重装 Runtime' })]),
+			retryable: true, pattern: /CoreWebView2|WebView2.*(?:failed|error|initiali[sz]e)|WebView2\s*初始化失败/i,
+		}),
+		Object.freeze({
+			code: 'PG-WV2-001', family: 'webview2', title: '缺少 Microsoft Edge WebView2 Runtime',
+			summary: '启动器界面依赖 WebView2 Runtime，但本机尚未检测到可用运行时；实例、存档与设置没有被改动。',
+			causes: Object.freeze(['系统从未安装 WebView2 Runtime', 'Runtime 被误删或损坏', '固定版路径缺失']),
+			actions: Object.freeze([Object.freeze({ key: 'open-download-page', label: '打开官方下载页' }), Object.freeze({ key: 'copy-repair-command', label: '复制修复命令' })]),
+			retryable: true, pattern: /webview2\s*(?:runtime)?\s*(?:not\s*found|missing)|未安装.*webview2|缺少.*webview2/i,
+		}),
+		Object.freeze({
+			code: 'PG-NET-001', family: 'network', title: '无法连接下载源或服务',
+			summary: '请求没有到达目标服务；可能是网络、DNS、代理或对方临时不可达，而不是游戏文件损坏。',
+			causes: Object.freeze(['网络断开或 DNS 解析失败', '代理/加速器配置不适用', '下载源临时不可达']),
+			actions: Object.freeze([Object.freeze({ key: 'retry', label: '重试当前操作' }), Object.freeze({ key: 'open-network-settings', label: '检查网络与代理设置' })]),
+			retryable: true, pattern: /name or service not known|no such host|unable to resolve|connection refused|network is unreachable|无法连接|网络不可达|远程服务器返回错误/i,
+		}),
+	]);
+
+	const SUPPORT_FAMILY_LABELS = Object.freeze({
+		network: '网络', auth: '账号', java: 'Java', memory: '内存', mods: '模组',
+		filesystem: '文件与磁盘', integrity: '文件完整性', webview2: '界面运行时',
+	});
+
+	function supportErrorFamilyLabel(family) {
+		return SUPPORT_FAMILY_LABELS[String(family || '')] || '其它';
+	}
+
+	/** 从日志/异常文本归类到最接近的错误码；没有把握时返回 null。 */
+	function supportErrorForText(text) {
+		const raw = String(text == null ? '' : text);
+		if (!raw.trim()) return null;
+		const hit = SUPPORT_ERRORS.find(entry => entry.pattern.test(raw));
+		if (!hit) return null;
+		return {
+			code: hit.code, family: hit.family, title: hit.title, summary: hit.summary,
+			causes: hit.causes, actions: hit.actions, retryable: hit.retryable,
+		};
+	}
+
 	return {
 		DISABLED_SUFFIX,
 		DEFAULT_PORT,
@@ -1267,5 +1386,8 @@
 		goldenTaskPhase,
 		goldenTaskPercent,
 		goldenTaskSummary,
+		SUPPORT_ERRORS,
+		supportErrorFamilyLabel,
+		supportErrorForText,
 	};
 });
