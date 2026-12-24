@@ -25,3 +25,8 @@
 - Reconcile(probe)：probe(pid) 返回当前进程启动时间或 null；仅 pid 存在且启动时间完全相等（且登记时间非 MinValue）才算 alive，其余 stale——同 pid 但启动时间不同判定为 pid 被复用，不误认；只把 alive 写回登记。
 - RunningProcessJournalTests 4 条全过：注册替换同 pid/实例并落盘 UTC 字段；alive/复用 pid/已退出/未知全部归类且仅写回 alive；零启动时间永不匹配；损坏文件另存证据后按空对账并写回空登记，非法参数拒绝。
 - 仍未接入真实进程启动/退出注册/进程探测（probe 由调用方提供）；未接入启动流程或 LaunchPipeline/JobCenter/UI；无真实 EXE/渲染/独立QA。
+## 独立复核（W2-4 第一至三阶段代码 @ 4ecf6ca / 基线 b1ef367）
+
+- 另起干净工作树 `pg-w2-launch-qa-20261225`（临时分支 `qa/w2-launch-verify-20261225`，从 b1ef367 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2196 通过 / 0 失败 / 0 跳过；前端 755 通过 / 0 失败；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 4ecf6ca，此后只改文档）。日志：`D:/Projects/_worktrees/pg-w2-launch-20261225-evidence/gates-w2-launch-qa-independent.txt`。
+- 复核范围仅自动化门禁与单元测试（LaunchPipeline 5 + RuntimeRepairPlanner 4 + RunningProcessJournal 4）；未接入真实启动/进程探测/渲染，W2-4 整包仍 active。
