@@ -223,14 +223,16 @@ try {
     if ($null -ne $health) {
         $matrix = @(
             @{ Path = '/';                       Type = 'text/html';         Min = 1000 },
-            @{ Path = '/css/figma.css';          Type = 'text/css';          Min = 1000 },
-            @{ Path = '/css/pineglow.css';       Type = 'text/css';          Min = 1000 },
+            @{ Path = '/v2/v2-tokens.css';       Type = 'text/css';          Min = 1000 },
+            @{ Path = '/v2/v2-shell.css';        Type = 'text/css';          Min = 1000 },
+            @{ Path = '/v2/v2-components.css';   Type = 'text/css';          Min = 1000 },
+            @{ Path = '/v2/v2-views.css';        Type = 'text/css';          Min = 10000 },
             @{ Path = '/assets/pine-forest.svg'; Type = 'image/svg+xml';     Min = 100 },
             @{ Path = '/js/api.js';              Type = 'application/javascript'; Min = 1000 },
-            @{ Path = '/js/launcher.js';         Type = 'application/javascript'; Min = 10000 },
-            @{ Path = '/js/i18n.js';             Type = 'application/javascript'; Min = 1000 },
-            @{ Path = '/js/skin3d.js';           Type = 'application/javascript'; Min = 1000 },
-            @{ Path = '/js/skin3d-core.js';      Type = 'application/javascript'; Min = 100 },
+            @{ Path = '/v2/v2-shell.js';         Type = 'application/javascript'; Min = 100000 },
+            @{ Path = '/js/icons.js';            Type = 'application/javascript'; Min = 1000 },
+            @{ Path = '/v2/v2-system-theme.js';  Type = 'application/javascript'; Min = 1000 },
+            @{ Path = '/v2/v2-workspace-core.js'; Type = 'application/javascript'; Min = 10000 },
             @{ Path = '/vendor/three.min.js';    Type = 'application/javascript'; Min = 10000 }
         )
         $downloadDir = Join-Path $coldDir 'served'
@@ -278,7 +280,7 @@ try {
             Add-Check '解包目录含 index.html' (Test-Path -LiteralPath (Join-Path $extracted 'index.html'))
             if ($ExpectedUiRoot) {
                 $expected = (Resolve-Path -LiteralPath $ExpectedUiRoot).Path
-                $relativeList = @('index.html', 'css/figma.css', 'css/pineglow.css', 'assets/pine-forest.svg', 'js/api.js', 'js/launcher.js', 'js/i18n.js', 'js/skin3d.js', 'js/skin3d-core.js', 'vendor/three.min.js')
+                $relativeList = @('index.html', 'v2/v2-tokens.css', 'v2/v2-shell.css', 'v2/v2-components.css', 'v2/v2-views.css', 'assets/pine-forest.svg', 'js/api.js', 'js/icons.js', 'v2/v2-system-theme.js', 'v2/v2-workspace-core.js', 'v2/v2-tabs-common.js', 'v2/v2-shell.js', 'vendor/three.min.js')
                 $mismatch = @()
                 foreach ($rel in $relativeList) {
                     $src = Join-Path $expected ($rel.Replace('/', '\'))
