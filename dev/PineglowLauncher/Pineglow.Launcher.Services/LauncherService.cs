@@ -18,7 +18,7 @@ namespace Pineglow.Launcher.Services;
 public sealed class LauncherService
 {
 	/// <summary>启动器版本，单一来源：程序集版本（AssemblyInfo.cs / csproj Version）。</summary>
-	public static string LauncherVersion { get; } = typeof(LauncherService).Assembly.GetName().Version?.ToString(3) ?? "1.6.5";
+	public static string LauncherVersion { get; } = typeof(LauncherService).Assembly.GetName().Version?.ToString(3) ?? "1.6.6";
 
 	private readonly Action<string> _log;
 

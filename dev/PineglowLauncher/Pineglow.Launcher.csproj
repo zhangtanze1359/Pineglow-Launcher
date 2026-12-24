@@ -32,9 +32,9 @@
     <!-- 2026-12-23：v1.6.0 界面换代版。v2 成为默认入口，旧四层 CSS 退役，实例工作台/六视图/命令面板与 Inspector 上线，启动成功后最小化启动器并前置游戏窗口（Issue #7 P0）；详见 release-notes/v1.6.0.md。 -->
     <!-- 2026-12-23：v1.6.1 宿主硬化与诊断卫生版。单实例互斥（激活已有窗口不移出屏幕）、WebView2 用户目录迁至 LOCALAPPDATA、启动失败可读提示与端口回退、更新清单双源并发 2.5s 与安全写 JSON 守卫、crash-dumps 迁出游戏目录、日志与转储统一本地时区（Issue #7 #6/#7/#9/#10/#15/#16）；详见 release-notes/v1.6.1.md。 -->
     <!-- 2026-12-23：v1.6.4 数据目录迁移与堆积清理版。数据根迁到 PineglowLauncher（旧目录保留可回滚），凭据新前缀+旧名回退；设置页新增「存储与清理」预览与二次确认；详见 release-notes/v1.6.4.md。 -->
-    <Version>1.6.5</Version>
-    <FileVersion>1.6.5.0</FileVersion>
-    <AssemblyVersion>1.6.5.0</AssemblyVersion>
+    <Version>1.6.6</Version>
+    <FileVersion>1.6.6.0</FileVersion>
+    <AssemblyVersion>1.6.6.0</AssemblyVersion>
     <!-- 保留现有可空注解并消除 CS8632；逐模块启用流分析。 -->
     <Nullable>annotations</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
