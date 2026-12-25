@@ -25,7 +25,7 @@ public static partial class LocalApiService
 			await WriteJsonAsync(response, 500, new { ok = false, errorCode = "JOB-RUNNING-JOURNAL", message = "读取运行中进程登记失败：" + ex.Message });
 			return;
 		}
-		LaunchPipelineSnapshot? snap = LaunchSessionRegistry.Get(instanceId);
+		LaunchPipelineSnapshot? snap = LaunchSessionRegistry.GetOrLoad(instanceId, gameDir);
 		await WriteJsonAsync(response, 200, new
 		{
 			ok = true,

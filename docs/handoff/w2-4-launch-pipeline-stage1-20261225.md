@@ -100,3 +100,10 @@
 - 发布 EXE 实机：`dotnet publish` 单文件 + `verify-ui-pages-live.cjs` → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
 - 真实 Edge smoke（mock）：support-error-card 1/1 PASS，截图 01-logs-error-card-dark.png 显示日志页顶部「最近一次启动步骤 · 启动成功」面板、五步骤成功、进程登记对账 1 存活待过期；未在真实 EXE 上触发真实启动验证该面板（live 验收仅七视图渲染）。
 - 仍 active 的限制：无历史启动列表（仅最近一次，重启清空）；RuntimeRepairExecutor/LaunchArgumentBuilder 未并入真实启动；无真实 Minecraft/Java 成功启动实机。
+## 第十阶段追加：最近一次启动快照持久化（重启后仍可回读失败步骤）
+
+- LaunchSessionRegistry 新增 JsonOpts(camelCase+JsonStringEnumConverter)、SnapshotFileName=launch-pipeline-last.json、Persist(gameDirectory, snapshot)（实例 logs/.pineglow/ 下原子写，失败仅忽略不影响启动）、GetOrLoad(key, gameDirectory)（先内存，没有则从日志目录回读并缓存；损坏/缺失/IO返回 null）。ClearForTest 仍只清内存，便于模拟重启。
+- LauncherService.LaunchAsync 在 BuildCommand 失败 preflight 分支与 runner finally 记录 Snapshot 时，对带 InstanceId 的 profile 同步 Persist（失败/成功均保存最近一次）；保持既有内存 Registry 行为。
+- GET /api/instances/{id}/launch-pipeline 快照改用 GetOrLoad(instanceId, gameDir)：进程内重启清空后仍能返回上次启动步骤/失败步骤/错误码；journal 仍实时 Reconcile。
+- LaunchPipelineApiTests 增强：记录失败 assets 的 pipeline 后 Persist 到 temp gameDir → 确认 logs/.pineglow/launch-pipeline-last.json 存在 → ClearForTest 内存清空 → GET 仍 200 返回 phase=failed/failedStepId=assets/errorCode=PG-ASSETS-MISSING/5 步骤。与 LauncherService 集成测试定向 3 通过。
+- 限制：只保留最近一次（无历史多份）；仅带 InstanceId 的启动写入；文件在实例 logs 内，若实例目录不可写仅失去持久观测；重启回读的快照不表示进程仍在运行（仍以实时 journal 对账为准）；阶段10未独立 QA。

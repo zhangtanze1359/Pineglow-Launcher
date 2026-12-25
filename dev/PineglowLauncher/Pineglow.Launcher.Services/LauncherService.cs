@@ -123,6 +123,7 @@ public sealed class LauncherService
 		{
 			pipeline.FailStep("preflight", "PG-LAUNCH-BUILD", ex.Message, DateTimeOffset.UtcNow);
 			LaunchSessionRegistry.Record(pipeline.InstanceId, pipeline.Snapshot());
+			if (!string.IsNullOrWhiteSpace(profile.InstanceId)) LaunchSessionRegistry.Persist(profile.GameDirectory, pipeline.Snapshot());
 			throw;
 		}
 		foreach (string stepId in new[] { "preflight", "java", "assets", "args" })
@@ -148,6 +149,7 @@ public sealed class LauncherService
 		finally
 		{
 			LaunchSessionRegistry.Record(pipeline.InstanceId, pipeline.Snapshot());
+			if (!string.IsNullOrWhiteSpace(profile.InstanceId)) LaunchSessionRegistry.Persist(profile.GameDirectory, pipeline.Snapshot());
 		}
 		Process process = launched.Process;
 		// T-100：返回前先为进程建好退出快照槽（cell），退出码/退出时间由等待任务在 Dispose 之前固化，

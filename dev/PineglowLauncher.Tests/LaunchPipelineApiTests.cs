@@ -58,5 +58,19 @@ public class LaunchPipelineApiTests : IDisposable
 		Assert.Equal(1, alive.GetArrayLength());
 		Assert.Equal(Environment.ProcessId, alive[0].GetProperty("pid").GetInt32());
 		Assert.Equal("inst-api-1", alive[0].GetProperty("instanceId").GetString());
+
+		// 重启：清空进程内 Registry 后，API 仍从实例 logs/.pineglow/launch-pipeline-last.json 回读上次启动失败步骤与错误码。
+		LaunchSessionRegistry.Persist(_dir, pipeline.Snapshot());
+		Assert.True(File.Exists(Path.Combine(_dir, "logs", ".pineglow", "launch-pipeline-last.json")));
+		LaunchSessionRegistry.ClearForTest();
+		Assert.Null(LaunchSessionRegistry.Get("inst-api-1"));
+		(int st2, string body2) = await h.SendAsync(HttpMethod.Get, "/api/instances/inst-api-1/launch-pipeline");
+		Assert.Equal(200, st2);
+		using JsonDocument doc2 = JsonDocument.Parse(body2);
+		JsonElement snap2 = doc2.RootElement.GetProperty("snapshot");
+		Assert.Equal("failed", snap2.GetProperty("phase").GetString());
+		Assert.Equal("assets", snap2.GetProperty("failedStepId").GetString());
+		Assert.Equal("PG-ASSETS-MISSING", snap2.GetProperty("errorCode").GetString());
+		Assert.Equal(5, snap2.GetProperty("steps").GetArrayLength());
 	}
 }
