@@ -43,3 +43,8 @@
 - api-mock getState/settings 同步带 schemaVersion=1 供预览；mock-server goldenPath 与默认 /api/state 分支都补 schemaVersion=1（config 也带），此前补丁只覆盖 goldenPath 分支导致预览仍 undefined。
 - C-1-STATE-SCHEMA 静态契约新增断言 api.js 两处映射；新增 schema-version.json 场景，真实 Edge 冒烟断言 `window.__pgV2.getState().schemaVersion === 1` 与 configSchemaVersion===1，1/1 PASS，截图 smoke-schema/01-schema-version-dark.png。
 - 限制：真实 /api/state 仍由 C# LocalApiTestHarness 测试；前端只存值不展示/不警示未来版本；其它 DTO schemaVersion 矩阵未开始。
+## 独立复核追加（含第三阶段 live api.js 映射修复 @ 8387e71 / 基线 2b07ce9）
+- 另起干净工作树 `pg-c1-schema-qa3-20261225`（临时分支 `qa/c1-schema3-verify-20261225`，从 2b07ce9 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2119 通过 / 0 失败 / 0 跳过；前端 756 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 8387e71）。日志：`D:/Projects/_worktrees/pg-c1-schema-20261225-evidence/gates-c1-stage3-qa-independent.txt`。
+- 真实 Edge smoke（mock /api/state 带 schemaVersion=1）：schema-version-loaded-dark 1/1 PASS，截图 smoke-schema/01-schema-version-dark.png。
+- 发布 EXE：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
