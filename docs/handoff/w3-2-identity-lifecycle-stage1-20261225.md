@@ -47,3 +47,8 @@
 - Mock-server 新增 POST /api/accounts/{id}/refresh-session 演示返回 active；account-session.json 场景增加按钮可见性/离线无按钮/点击/toast/状态变 active/nextAction 清空断言；真实 Edge smoke 1/1 PASS（截图更新）。
 - 测试：AccountSessionClassifierTests 新增 2 条（共 5 通过）：服务成功 active/用户名更新且不泄露 token、失败/超时保留账号（两个账号仍在）、离线/无凭据 API 400 与缺失 404；v2 追加 W3-2-REFRESH-ACTION 静态契约（7 通过）。
 - 限制：仅微软 refresh；成功路径在测试用 ExchangeForTest 假交换，真实 MicrosoftAuthService/OAuth 刷新未实机；未实现重新登录/移除保留存档/导出脱敏；失败 UI 只取通用 error message（丢 errorCode 结构化）；刷新未持久 lastVerifiedAt；按钮成功后 active 仍可刷新（可重复刷新）；超时/失败会保留账号但仍需重登；阶段3未独立 QA。
+## 独立复核追加（含第三阶段刷新会话动作 @ 427b8b8 / 基线 c7c4a43）
+- 另起干净工作树 `pg-w3-r9-qa3-20261225`（临时分支 `qa/w3-r9-3-verify-20261225`，从 c7c4a43 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2120 通过 / 0 失败 / 0 跳过；前端 757 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 427b8b8）。日志：`D:/Projects/_worktrees/pg-w3-r9-20261225-evidence/gates-w3-r9-stage3-qa-independent.txt`。
+- 发布 EXE：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 empty=0 errorStates=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
+- 真实 Edge smoke（mock）：account-session-settings-dark 1/1 PASS（含点击刷新会话 toast/状态 active/nextAction 清空断言）。真实微软 OAuth 未实机，成功路径为 ExchangeForTest 假交换。
