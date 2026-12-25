@@ -181,3 +181,21 @@ test('W2-1-JOBS-DRAWER: v2 状态坞任务抽屉只消费 /api/jobs，按 cancel
 	assert.ok(mock.includes("p === '/api/jobs' && req.method === 'GET'"));
 	assert.ok(mock.includes('jobAct && req.method === \'POST\''));
 });
+
+test('W3-1-DIAGNOSTICS-UI: 日志页下载来源诊断面板消费被动记录并显示命中/回退/尝试/失败/时间', () => {
+	const js = read('ui/v2/v2-shell.js');
+	const mock = read('docs/design/v2-2026-12/scenarios/mock-server.cjs');
+	for (const anchor of ['async function loadDownloadSources()', 'function renderDownloadSourcesPanel()', "sgJson('/api/diagnostics/download-sources')", 'id="v2DownloadSourcesPanel"', 'data-source-count=', 'data-source-policy=', 'data-source-record=', 'data-source-succeeded=', 'data-source-fallback=', '已回退到备选', '首选 ${esc(preferred)} → 备选', '被动记录 · 不主动探测', '不会为探测而发额外请求', "if (tab === 'logs') { await loadLogTail(); await loadDownloadSources(); }"]) {
+		assert.ok(js.includes(anchor), anchor);
+	}
+	assert.ok(js.includes('未下载的资源类暂无记录'));
+	assert.ok(mock.includes("p === '/api/diagnostics/download-sources'"));
+});
+
+test('W3-1-SOURCE-HISTORY: 下载来源面板显示配置源/用户覆盖/最近成功失败/连续失败', () => {
+	const js = read('ui/v2/v2-shell.js');
+	const mock = read('docs/design/v2-2026-12/scenarios/mock-server.cjs');
+	for (const anchor of ['data-source-setting=', '当前下载源：', '（用户覆盖）', 'r.lastSuccessAt', 'r.lastFailureAt', 'r.consecutiveFailures', '连续失败', '最近成功', '最近失败']) assert.ok(js.includes(anchor), anchor);
+	assert.ok(mock.includes('downloadSource: \'bmclapi\''));
+	assert.ok(mock.includes('consecutiveFailures: 0'));
+});

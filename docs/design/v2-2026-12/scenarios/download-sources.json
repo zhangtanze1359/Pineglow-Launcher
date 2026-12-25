@@ -1,0 +1,149 @@
+{
+  "failOnConsoleError": true,
+  "failOnPageError": true,
+  "failOnRequestFailure": false,
+  "timeoutMs": 15000,
+  "evidenceNote": "W3-1 下载来源诊断面板 smoke：数据来自 mock /api/diagnostics/download-sources（与真实 API 同构），验证被动记录标志、回退命中显示、尝试次数/上次失败/更新时间与无记录提示；真实生产埋点与 LocalApi 由 DownloadSourceDiagnosticsTests 覆盖，不从 mock 推断真实网络探测。",
+  "scenarios": [
+    {
+      "name": "download-sources-panel-dark-1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "steps": [
+        {
+          "goto": "/v2.html?theme=dark&accent=0078D4"
+        },
+        {
+          "eval": "fetch('/api/_mock/reset',{method:'POST'}).then(r=>r.json()).then(j=>!!j.ok)",
+          "expect": true
+        },
+        {
+          "goto": "/v2.html?theme=dark&accent=0078D4&sources=1"
+        },
+        {
+          "waitFor": "#v2InstTitle"
+        },
+        {
+          "click": "[data-v2-tab='logs']"
+        },
+        {
+          "waitFor": "#v2DownloadSourcesPanel"
+        },
+        {
+          "assertAttr": {
+            "selector": "#v2DownloadSourcesPanel",
+            "name": "data-source-count",
+            "equals": "2"
+          }
+        },
+        {
+          "assertAttr": {
+            "selector": "#v2DownloadSourcesPanel",
+            "name": "data-source-policy",
+            "equals": "passive"
+          }
+        },
+        {
+          "assertAttr": {
+            "selector": "#v2DownloadSourcesPanel [data-source-setting]",
+            "name": "data-source-setting",
+            "equals": "bmclapi"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "#v2DownloadSourcesPanel",
+            "includes": "当前下载源：bmclapi（用户覆盖）"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "[data-source-record=\"launcher-update\"]",
+            "includes": "最近成功"
+          }
+        },
+        {
+          "assertAttr": {
+            "selector": "[data-source-record=\"launcher-update\"]",
+            "name": "data-source-fallback",
+            "equals": "true"
+          }
+        },
+        {
+          "assertAttr": {
+            "selector": "[data-source-record=\"modrinth\"]",
+            "name": "data-source-fallback",
+            "equals": "false"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "[data-source-record=\"launcher-update\"]",
+            "includes": "gitee.com"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "[data-source-record=\"launcher-update\"]",
+            "includes": "已回退到备选"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "[data-source-record=\"launcher-update\"]",
+            "includes": "github.com"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "[data-source-record=\"launcher-update\"]",
+            "includes": "下载失败：HTTP 503"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "[data-source-record=\"launcher-update\"]",
+            "includes": "尝试 3 次"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "[data-source-record=\"modrinth\"]",
+            "includes": "api.modrinth.com"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "[data-source-record=\"modrinth\"]",
+            "includes": "（首选）"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "#v2DownloadSourcesPanel",
+            "includes": "被动记录 · 不主动探测"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "#v2DownloadSourcesPanel",
+            "includes": "不会为探测而发额外请求"
+          }
+        },
+        {
+          "eval": "document.documentElement.scrollWidth <= window.innerWidth",
+          "expect": true
+        },
+        {
+          "screenshot": "01-download-sources-dark.png"
+        },
+        {
+          "eval": "fetch('/api/_mock/reset',{method:'POST'}).then(r=>r.json()).then(j=>!!j.ok)",
+          "expect": true
+        }
+      ]
+    }
+  ]
+}

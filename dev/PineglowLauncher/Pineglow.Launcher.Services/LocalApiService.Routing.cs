@@ -166,6 +166,7 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("POST", 4, "新建实例恢复点", (ctx, s) => HandleCreateRecoveryPointAsync(ctx.Response, s[2]), (1, "instances"), (3, "recovery-points")));
 		r.Add(ApiRoute.Exact("POST", 5, "恢复到历史恢复点", (ctx, s) => HandleRestoreRecoveryPointAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "recovery-points"), (4, "restore")));
 		r.Add(ApiRoute.Exact("GET", 4, "最近一次启动步骤与进程对账", (ctx, s) => HandleGetLaunchPipelineAsync(ctx.Response, s[2]), (1, "instances"), (3, "launch-pipeline")));
+		r.Add(ApiRoute.Exact("GET", 3, "下载来源诊断", (ctx, _) => HandleDownloadSourcesDiagnosticsAsync(ctx.Response), (1, "diagnostics"), (2, "download-sources")));
 		// 2026-11-30 实机验证 D3：原本没有任何停止入口，用户只能去关游戏窗口或开任务管理器。
 		r.Add(ApiRoute.Exact("POST", 4, "结束游戏", (ctx, s) => HandleStopInstanceAsync(ctx.Response, s[2]), (1, "instances"), (3, "stop")));
 		// T-87：强制结束（直接杀整棵进程树，要求 confirm=true）。
