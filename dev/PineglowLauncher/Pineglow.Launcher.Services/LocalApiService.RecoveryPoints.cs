@@ -17,6 +17,9 @@ public static partial class LocalApiService
 	private static readonly ConcurrentDictionary<string, byte> RestoresInProgress = new(StringComparer.Ordinal);
 	internal static Action? BeforeRestoreExecuteForTest;
 
+	internal static bool IsRecoveryInProgress(string instanceId)
+		=> !string.IsNullOrWhiteSpace(instanceId) && RestoresInProgress.ContainsKey(instanceId);
+
 	internal static string RecoveryPointsRootFor(string instanceId)
 	{
 		if (string.IsNullOrWhiteSpace(instanceId) || instanceId.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || instanceId.Contains("..", StringComparison.Ordinal) || instanceId.Contains('/') || instanceId.Contains('\\'))

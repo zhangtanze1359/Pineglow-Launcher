@@ -125,6 +125,12 @@ public class RecoveryPointApiTests : IDisposable
 			(int secondStatus, string secondBody) = await h.SendAsync(HttpMethod.Post, "/api/instances/" + instId + "/recovery-points/restore", new { snapshotId = "snap-c1" });
 			Assert.Equal(409, secondStatus);
 			Assert.Contains("RECOVERY-ALREADY-IN-PROGRESS", secondBody);
+			(int launchStatus, string launchBody) = await h.SendAsync(HttpMethod.Post, "/api/instances/" + instId + "/launch", new { });
+			Assert.Equal(400, launchStatus);
+			using (JsonDocument launchDoc = JsonDocument.Parse(launchBody))
+			{
+				Assert.Contains("正在恢复恢复点", launchDoc.RootElement.GetProperty("error").GetString() ?? string.Empty);
+			}
 			release.Set();
 			(int firstStatus, string firstBody) = await first;
 			Assert.Equal(200, firstStatus);

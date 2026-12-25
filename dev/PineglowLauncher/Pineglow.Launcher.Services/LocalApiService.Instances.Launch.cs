@@ -98,6 +98,7 @@ public static partial class LocalApiService
 		// 修复前是「先 IsRunning 再 MarkRunning」，两次并发请求之间存在窗口，可能**都**通过检查
 		// → 同一实例起两个游戏进程同时写同一份存档。
 		// 位置刻意放在最前：在任何网络调用/进程派发**之前**就拒绝。
+		if (IsRecoveryInProgress(instanceId)) throw new InvalidOperationException("该实例正在恢复恢复点，请等待恢复完成后再启动。");
 		if (!RunningInstanceRegistry.TryBeginLaunch(instanceId, out int alreadyRunningPid))
 		{
 			throw new InvalidOperationException(alreadyRunningPid > 0
