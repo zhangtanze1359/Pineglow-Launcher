@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using Pineglow.Launcher.Models;
 using Pineglow.Launcher.Services;
@@ -29,6 +30,7 @@ public class RecoveryPointApiTests : IDisposable
 	public void Dispose()
 	{
 		LocalApiService.RecoveryPointsRootOverrideForTest = null;
+		LocalApiService.BeforeRestoreExecuteForTest = null;
 		RunningInstanceRegistry.MarkExited("inst-rec-1");
 		try { Directory.Delete(_root, true); } catch { }
 	}
@@ -102,5 +104,37 @@ public class RecoveryPointApiTests : IDisposable
 		(int miss, string missb) = await h.SendAsync(HttpMethod.Post, "/api/instances/" + instId + "/recovery-points/restore", new { snapshotId = "nope" });
 		Assert.Equal(404, miss);
 		Assert.Contains("RECOVERY-NOT-FOUND", missb);
+	}
+
+	[Fact]
+	public async Task RecoveryPoints_ConcurrentRestore_SecondIsRejected409_AndFirstCompletes()
+	{
+		string instId = "inst-rec-2";
+		var desired = new Dictionary<string, byte[]> { ["a.txt"] = Encoding.UTF8.GetBytes("new-a"), ["mods/keep.jar"] = Encoding.UTF8.GetBytes("same") };
+		InstanceTransaction.Apply(_gameDir, desired, Path.Combine(_snapRoot, instId), "snap-c1");
+		LocalApiService.RecoveryPointsRootOverrideForTest = _snapRoot;
+		var config = new AppConfig { GameDirectory = _gameDir, SelectedInstanceId = instId, Instances = new List<GameInstance> { new GameInstance { Id = instId, Name = "并发恢复", GameDirectory = _gameDir, MinecraftVersion = "1.20.4" } } };
+		await using LocalApiTestHarness h = await LocalApiTestHarness.StartAsync(config);
+		using var entered = new ManualResetEventSlim(false);
+		using var release = new ManualResetEventSlim(false);
+		LocalApiService.BeforeRestoreExecuteForTest = () => { entered.Set(); release.Wait(5000); };
+		try
+		{
+			Task<(int Status, string Body)> first = Task.Run(() => h.SendAsync(HttpMethod.Post, "/api/instances/" + instId + "/recovery-points/restore", new { snapshotId = "snap-c1" }));
+			Assert.True(entered.Wait(5000), "第一个恢复请求应进入执行钩子并持有互斥");
+			(int secondStatus, string secondBody) = await h.SendAsync(HttpMethod.Post, "/api/instances/" + instId + "/recovery-points/restore", new { snapshotId = "snap-c1" });
+			Assert.Equal(409, secondStatus);
+			Assert.Contains("RECOVERY-ALREADY-IN-PROGRESS", secondBody);
+			release.Set();
+			(int firstStatus, string firstBody) = await first;
+			Assert.Equal(200, firstStatus);
+			Assert.Contains("restoredSnapshotId", firstBody);
+			Assert.Equal("old-a", File.ReadAllText(Path.Combine(_gameDir, "a.txt"), Encoding.UTF8));
+		}
+		finally
+		{
+			release.Set();
+			LocalApiService.BeforeRestoreExecuteForTest = null;
+		}
 	}
 }

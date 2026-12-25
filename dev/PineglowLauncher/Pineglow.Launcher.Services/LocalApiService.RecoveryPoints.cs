@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -13,6 +14,8 @@ namespace Pineglow.Launcher.Services;
 public static partial class LocalApiService
 {
 	internal static string? RecoveryPointsRootOverrideForTest;
+	private static readonly ConcurrentDictionary<string, byte> RestoresInProgress = new(StringComparer.Ordinal);
+	internal static Action? BeforeRestoreExecuteForTest;
 
 	internal static string RecoveryPointsRootFor(string instanceId)
 	{
@@ -61,6 +64,15 @@ public static partial class LocalApiService
 			await WriteJsonAsync(response, 409, new { ok = false, errorCode = "RECOVERY-INSTANCE-RUNNING", message = "该实例正在运行，请先结束游戏进程再恢复恢复点。" });
 			return;
 		}
+		// 同一实例同一时刻只允许一个恢复在执行；并发第二个请求立即 409，不进入任何文件操作。
+		if (!RestoresInProgress.TryAdd(instanceId, 0))
+		{
+			await WriteJsonAsync(response, 409, new { ok = false, errorCode = "RECOVERY-ALREADY-IN-PROGRESS", message = "该实例已有恢复操作正在进行，请等待完成后再试。" });
+			return;
+		}
+		try
+		{
+		BeforeRestoreExecuteForTest?.Invoke();
 		string snapshotId;
 		try
 		{
@@ -112,6 +124,11 @@ public static partial class LocalApiService
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
 		{
 			await WriteJsonAsync(response, 500, new { ok = false, errorCode = "RECOVERY-IO", message = ex.Message });
+		}
+		}
+		finally
+		{
+			RestoresInProgress.TryRemove(instanceId, out _);
 		}
 	}
 }
