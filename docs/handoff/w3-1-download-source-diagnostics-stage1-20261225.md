@@ -59,3 +59,6 @@
 - 新增 MinecraftDownloadSourceDiagnosticsTests（[Collection("LocalApiService")]）：①真实 DownloadFileAsync 走假 HttpClient（返回 8 字节）→ 文件写出、Diagnostics.Get("minecraft-asset") Succeeded=true/Attempts=1/UsedFallback=false/HitSourceUrl=实际请求/CandidateUrls非空/HitHost非空/LastError=null；②ResourceClassForOutput 三分支断言。定向与 DownloadSourceDiagnosticsTests 合并 5 通过。
 - 全量门禁见 gates-w3-r8-stage4-baseline.txt。
 - 限制：仅记录每个资源类最后结果（全局单条记录，会被后续成功覆盖）；未对版本 JSON 在线列表/Modrinth/CurseForge/内容下载/Java 安装埋点；失败路径未写单测（14s退避，仅代码覆盖，成功路径已测）；RecordFailure Attempts 语义沿用原有计数（previous+1 而非本次尝试次数）；真实公网/429/镜像回退实机未验；阶段4未独立 QA。
+## 独立复核追加（含第四阶段 MinecraftDownloader 来源埋点 @ e4ad86c / 基线 4c97e2c）
+- 另起干净工作树 `pg-w3-r8-qa4-20261225`（临时分支 `qa/w3-r8-4-verify-20261225`，从 4c97e2c 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2168 通过 / 0 失败 / 0 跳过；前端 757 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 e4ad86c）。日志：`D:/Projects/_worktrees/pg-w3-r8-20261225-evidence/gates-w3-r8-stage4-qa-independent.txt`。
