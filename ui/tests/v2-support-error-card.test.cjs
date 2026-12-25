@@ -123,3 +123,13 @@ test('R10-UPDATE: 更新说明固定展示 SHA-256 / 来源 commit / tag / 验�
 	assert.ok(fetchBlock.includes('updateAvailable = assess.UpdateAvailable'), '失败分支不返回 sha256/tag/验签成功字段');
 	assert.equal(fetchBlock.includes('signatureVerified'), false);
 });
+
+test('W3-2-ACCOUNT-SESSION-UI: 账号卡与设置页渲染服务端 session 状态/摘要/可用范围/下一步', () => {
+	const js = read('ui/v2/v2-shell.js');
+	const mock = read('docs/design/v2-2026-12/scenarios/mock-server.cjs');
+	for (const anchor of ['data-account-session=', 'data-account-session-label=', 'data-account-next-action=', 'data-account-session-summary="true"', '可用范围：', '下一步：', 'const sessionLabel = acc && acc.session', "modeText + sessionLabel", "'needs_relogin', 'expired_refreshable', 'third_party_incomplete', 'access_expiring_relogin'", 'session.canLaunchOnline', 'session.canLaunchOffline', 'session.canRefresh', 'session.canRelogin']) assert.ok(js.includes(anchor), anchor);
+	assert.ok(mock.includes("state: 'offline_ready', label: '离线可用'"));
+	assert.ok(mock.includes("state: 'expired_refreshable', label: '会话已过期 · 可刷新'"));
+	assert.ok(mock.includes("nextAction: '刷新会话'"));
+	assert.ok(read('ui/js/api.js').includes('session: a.session || null'));
+});

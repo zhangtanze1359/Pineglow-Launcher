@@ -264,6 +264,8 @@ SG.api = (() => {
 			active: !!c.isActive,
 		})),
 		selected: a.id === selectedId,
+		// W3-2 R9：保留服务端给出的账号会话状态（只含状态/能力/时间，不引入令牌字段）。
+		session: a.session || null,
 		skins: (a.skins && a.skins.length ? a.skins : (a.skinUrl ? [{ id: a.id + '-skin', name: a.userName + ' 的皮肤', url: a.skinUrl, model: a.skinModel || 'classic', colors: { head: '#f0b98a', body: '#e8714f', arm: '#e8714f', leg: '#3d5a80' } }] : [])).map(s => ({
 			id: s.id || s.skinId,
 			name: s.name || '皮肤',

@@ -1187,8 +1187,9 @@
 		const name = (acc && (acc.userName || acc.name)) || STATE.config.playerName || 'Player';
 		const type = acc && acc.type;
 		const modeText = type === 'microsoft' ? '正版账户' : (type === 'authlib' ? '外置登录' : '离线模式');
+		const sessionLabel = acc && acc.session && acc.session.label ? ' · ' + acc.session.label : '';
 		$('#v2AccountName').textContent = name;
-		$('#v2AccountMode').textContent = modeText;
+		$('#v2AccountMode').textContent = modeText + sessionLabel;
 		$('#v2AccountAvatar').textContent = name.slice(0, 1).toUpperCase();
 	}
 
@@ -4178,14 +4179,26 @@
 					</div>
 					<span class="v2-chip"><span class="v2-num">${accounts.length}</span> 个</span>
 				</div>
-				${accounts.map(a => `
-					<div class="v2-set-row is-nested">
+				${accounts.map(a => {
+					const session = a.session || null;
+					const sessionState = session ? String(session.state || 'unknown') : 'unknown';
+					const warn = ['needs_relogin', 'expired_refreshable', 'third_party_incomplete', 'access_expiring_relogin'].includes(sessionState);
+					const scope = [];
+					if (session && session.canLaunchOnline) scope.push('可在线启动');
+					if (session && session.canLaunchOffline) scope.push('可离线启动');
+					if (session && session.canRefresh) scope.push('可刷新会话');
+					if (session && session.canRelogin) scope.push('可重新登录');
+					const next = session && session.nextAction ? ` · 下一步：${esc(session.nextAction)}` : '';
+					return `
+					<div class="v2-set-row is-nested" data-account-id="${esc(a.id || '')}" data-account-session="${esc(sessionState)}" data-account-session-label="${esc(session ? session.label || '' : '')}" data-account-next-action="${esc(session && session.nextAction ? session.nextAction : '')}">
 						<div>
 							<div class="v2-set-row-title">${esc(a.userName || a.name || '未命名账户')}</div>
 							<div class="v2-set-row-desc v2-mono">${esc(a.type || 'offline')}${a.uuid ? ' · ' + esc(String(a.uuid).slice(0, 12)) : ''}</div>
+							${session ? `<div class="v2-set-row-desc" data-account-session-summary="true"><span class="v2-chip${warn ? ' is-warn' : ' is-ok'}">${esc(session.label || sessionState)}</span> ${esc(session.summary || '')}${scope.length ? ' · 可用范围：' + esc(scope.join('、')) : ''}${next}</div>` : ''}
 						</div>
 						${a.selected ? '<span class="v2-chip is-accent">当前</span>' : ''}
-					</div>`).join('') || '<div class="v2-empty-inline">还没有账户</div>'}
+					</div>`;
+				}).join('') || '<div class="v2-empty-inline">还没有账户</div>'}
 			</div>`;
 	}
 

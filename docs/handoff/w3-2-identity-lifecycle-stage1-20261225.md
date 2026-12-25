@@ -26,3 +26,11 @@
 - 另起干净工作树 `pg-w3-r9-qa1-20261225`（临时分支 `qa/w3-r9-verify-20261225`，从 a702187 切出；完成后已移除并删除临时分支）。
 - `node scripts/gates.cjs` → exit 0：C# 2118 通过 / 0 失败 / 0 跳过；前端 755 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 16a29f6）。日志：`D:/Projects/_worktrees/pg-w3-r9-20261225-evidence/gates-w3-r9-stage1-qa-independent.txt`。
 - 复核范围仅自动门禁/单测；无账号 UI/刷新/重登/移除动作，未做真实微软 OAuth 刷新实机。
+## 第二阶段追加：账号会话状态接入 v2 账号卡/设置页 + live api 映射保留 session
+
+- ui/js/api.js `mapAccount` 新增 `session: a.session || null`（此前 live getState 映射会丢弃服务端 session；修复后真实 webview 才能显示状态）。
+- v2 侧栏 renderAccount：模式文案追加 session.label（如「离线模式 · 离线可用」）。
+- 设置→账号组 renderAccountGroup：每账号行新增 data-account-id/session/session-label/next-action；有 session 时显示状态 chip（需重登/过期/不完整为 is-warn）、服务端 summary、可用范围（可在线启动/可离线启动/可刷新会话/可重新登录）与「下一步：刷新会话」等；无 session 不显示该摘要。
+- Mock：api-mock.js 为 u1 离线/ u2 微软过期可刷新添加 session；mock-server goldenPath 账号也有 session；新增 account-session.json 场景（导航设置→账号，断言两账号状态/可用范围/下一步、侧栏「离线模式 · 离线可用」、无横向溢出、截图）。
+- 测试：v2-support-error-card 追加 W3-2-ACCOUNT-SESSION-UI 静态契约（6 通过）；真实 Edge smoke account-session-settings-dark-1440x900 1/1 PASS，截图 smoke-account/01-account-session-dark.png（已人工查看：状态 chip、摘要、可用范围、下一步折行清晰）。
+- 限制：仅展示状态；无一键刷新/重新登录按钮与真实动作；CTA 只是 NextAction 文本；无上次验证时间；窄屏长摘要折行为多行；阶段2未独立 QA。

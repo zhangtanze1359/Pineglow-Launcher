@@ -1,0 +1,119 @@
+{
+  "failOnConsoleError": true,
+  "failOnPageError": true,
+  "failOnRequestFailure": false,
+  "timeoutMs": 15000,
+  "evidenceNote": "W3-2 账号状态 UI smoke：mock /api/state 提供 offline_ready 与 expired_refreshable 两个账号 session；验证设置页账号组渲染状态 chip/摘要/可用范围/下一步与侧栏账号模式附注。真实认证刷新/重登未实现，不从 mock 推断真实 OAuth 行为。",
+  "scenarios": [
+    {
+      "name": "account-session-settings-dark-1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "steps": [
+        {
+          "goto": "/v2.html?theme=dark&accent=0078D4"
+        },
+        {
+          "eval": "fetch('/api/_mock/reset',{method:'POST'}).then(r=>r.json()).then(j=>!!j.ok)",
+          "expect": true
+        },
+        {
+          "goto": "/v2.html?theme=dark&accent=0078D4&accountSession=1"
+        },
+        {
+          "waitFor": "#v2InstTitle"
+        },
+        {
+          "eval": "window.__pgV2.nav('settings').then(v=>v==='settings')",
+          "expect": true
+        },
+        {
+          "waitFor": "[data-set-group-key='account']"
+        },
+        {
+          "click": "[data-set-group-key='account']"
+        },
+        {
+          "waitFor": "[data-set-group-body='account'] [data-account-id='acc-1']"
+        },
+        {
+          "assertAttr": {
+            "selector": "[data-account-id='acc-1']",
+            "name": "data-account-session",
+            "equals": "offline_ready"
+          }
+        },
+        {
+          "assertAttr": {
+            "selector": "[data-account-id='acc-1']",
+            "name": "data-account-session-label",
+            "equals": "离线可用"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "[data-account-id='acc-1']",
+            "includes": "离线可用"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "[data-account-id='acc-1']",
+            "includes": "可用范围：可离线启动、可重新登录"
+          }
+        },
+        {
+          "assertAttr": {
+            "selector": "[data-account-id='acc-2']",
+            "name": "data-account-session",
+            "equals": "expired_refreshable"
+          }
+        },
+        {
+          "assertAttr": {
+            "selector": "[data-account-id='acc-2']",
+            "name": "data-account-next-action",
+            "equals": "刷新会话"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "[data-account-id='acc-2']",
+            "includes": "会话已过期 · 可刷新"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "[data-account-id='acc-2']",
+            "includes": "下一步：刷新会话"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "[data-account-id='acc-2']",
+            "includes": "可用范围：可离线启动、可刷新会话、可重新登录"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "#v2AccountMode",
+            "includes": "离线模式 · 离线可用"
+          }
+        },
+        {
+          "eval": "document.documentElement.scrollWidth <= window.innerWidth",
+          "expect": true
+        },
+        {
+          "screenshot": "01-account-session-dark.png"
+        },
+        {
+          "eval": "fetch('/api/_mock/reset',{method:'POST'}).then(r=>r.json()).then(j=>!!j.ok)",
+          "expect": true
+        }
+      ]
+    }
+  ]
+}

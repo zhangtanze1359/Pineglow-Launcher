@@ -317,6 +317,7 @@ const server = http.createServer(async (req, res) => {
 			accounts: [
 				{
 					id: 'acc-1', type: 'offline', userName: 'Alex', uuid: 'a94f5b10-2f8d-4b6e-9c1a-3d7e2f8b5c1d',
+					session: { state: 'offline_ready', label: '离线可用', summary: '离线账号无需令牌，仅用于本地单人/离线服务器，不代表已登录微软服务。', canLaunchOnline: false, canLaunchOffline: true, canRefresh: false, canRelogin: true, expiresAt: null, nextAction: null },
 					skinCount: 2, capeCount: 0, capes: [],
 					skins: [
 						{ id: 'sk1', name: '经典 Alex', model: 'classic', url: '', colors: { head: '#f0b98a', body: '#e8714f', arm: '#e8714f', leg: '#3d5a80' } },
@@ -325,6 +326,7 @@ const server = http.createServer(async (req, res) => {
 				},
 				{
 					id: 'acc-2', type: 'microsoft', userName: 'Pineglow_Dev', uuid: 'f3c2e9d1-6a7b-4c5d-8e9f-0a1b2c3d4e5f',
+					session: { state: 'expired_refreshable', label: '会话已过期 · 可刷新', summary: '访问令牌已过期，但刷新凭据仍在；可一键刷新会话或重新登录。', canLaunchOnline: false, canLaunchOffline: true, canRefresh: true, canRelogin: true, expiresAt: '2026-12-25T06:00:00Z', nextAction: '刷新会话' },
 					skinCount: 3, capeCount: 1,
 					capes: [{ id: 'cp1', alias: '周年纪念披风', url: '', isActive: true }],
 					skins: [
