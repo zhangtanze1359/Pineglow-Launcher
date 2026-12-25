@@ -293,6 +293,7 @@
 		recoveryPointsLoading: false,
 		recoveryPointsError: '',
 		restoringSnapshotId: '',
+		recoveryLeftovers: null,
 	};
 
 	let tickTimer = null;
@@ -686,9 +687,11 @@
 		try {
 			const res = await sgJson('/api/instances/' + encodeURIComponent(inst.id) + '/recovery-points');
 			STATE.recoveryPoints = (res && res.ok !== false && Array.isArray(res.points)) ? res.points : [];
+			STATE.recoveryLeftovers = (res && res.leftovers) ? res.leftovers : null;
 			STATE.recoveryPointsLoaded = true;
 		} catch (err) {
 			STATE.recoveryPoints = [];
+			STATE.recoveryLeftovers = null;
 			STATE.recoveryPointsError = errText(err, '本地服务未返回恢复点');
 		} finally {
 			STATE.recoveryPointsLoading = false;
@@ -2823,7 +2826,16 @@
 			return `<div class="v2-update-panel v2-support-panel" id="v2RecoveryPointsPanel" role="alert">${head}<span class="v2-chip is-warn">读取失败</span></div><p class="v2-field-error">${esc(STATE.recoveryPointsError)}</p></div>`;
 		}
 		const points = STATE.recoveryPoints;
-		if (!points.length) return '';
+		const lo = STATE.recoveryLeftovers || {};
+		const tempFiles = Array.isArray(lo.tempFiles) ? lo.tempFiles : [];
+		const staging = Array.isArray(lo.stagingDirectories) ? lo.stagingDirectories : [];
+		const leftoverWarning = (tempFiles.length || staging.length)
+			? `<p class="v2-field-error" data-recovery-leftovers="true" role="alert">检测到上次异常退出的残留（临时文件 ${tempFiles.length} 个、未完成暂存 ${staging.length} 个）${tempFiles.concat(staging).length ? '：' + esc(tempFiles.concat(staging).slice(0, 4).join('、')) : ''}。建议先恢复到完整性已校验的恢复点，再重新启动或更新。</p>`
+			: '';
+		if (!points.length) {
+			if (!leftoverWarning) return '';
+			return `<div class="v2-update-panel v2-support-panel" id="v2RecoveryPointsPanel" role="alert" data-recovery-count="0">${head}<span class="v2-chip is-warn">有异常残留</span></div>${leftoverWarning}</div>`;
+		}
 		const rows = points.map(p => {
 			const busy = STATE.restoringSnapshotId === p.snapshotId;
 			const statusChip = p.valid ? '<span class="v2-chip is-ok">完整性已校验</span>' : '<span class="v2-chip is-warn">恢复点损坏</span>';
@@ -2838,6 +2850,7 @@
 		}).join('');
 		return `<div class="v2-update-panel v2-support-panel" id="v2RecoveryPointsPanel" role="status" data-recovery-count="${points.length}">
 			${head}<span class="v2-chip">${points.length} 个恢复点</span></div>
+			${leftoverWarning}
 			${rows}
 			<p class="v2-field-hint">恢复前会先校验恢复点完整性并另存当前状态为 pre-restore 恢复点，可再次恢复。</p>
 		</div>`;

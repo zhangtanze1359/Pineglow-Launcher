@@ -136,3 +136,13 @@ test('W2-3-RECOVERY-UI: v2 日志页列出恢复点，仅完整性校验通过�
 	assert.ok(mock.includes('/recovery-points$/.exec(p)'));
 	assert.ok(mock.includes('/recovery-points\\/restore$/.exec(p)'));
 });
+
+test('W2-3-RECOVERY-LEFTOVERS: 恢复点面板展示异常退出残留并建议恢复', () => {
+	const js = read('ui/v2/v2-shell.js');
+	const mock = read('docs/design/v2-2026-12/scenarios/mock-server.cjs');
+	for (const anchor of ['STATE.recoveryLeftovers', 'data-recovery-leftovers="true"', '检测到上次异常退出的残留', '建议先恢复到完整性已校验的恢复点', 'tempFiles.concat(staging)', 'stagingDirectories']) {
+		assert.ok(js.includes(anchor), anchor);
+	}
+	assert.ok(mock.includes('leftovers: { tempFiles:'));
+	assert.ok(mock.includes('crashed-update.staging'));
+});

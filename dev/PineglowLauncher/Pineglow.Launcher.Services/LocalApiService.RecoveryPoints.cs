@@ -32,9 +32,10 @@ public static partial class LocalApiService
 	{
 		AppConfig config = LoadConfig();
 		GameInstance instance = RequireInstance(config, instanceId);
-		_ = ResolveGameDirectory(config, instance);
+		string gameDir = ResolveGameDirectory(config, instance);
 		string root = RecoveryPointsRootFor(instanceId);
 		IReadOnlyList<InstanceTransaction.InstanceRecoveryPoint> points = InstanceTransaction.ListSnapshots(root);
+		InstanceTransaction.InstanceLeftovers leftovers = InstanceTransaction.ScanLeftovers(gameDir, root);
 		await WriteJsonAsync(response, 200, new
 		{
 			ok = true,
@@ -47,7 +48,13 @@ public static partial class LocalApiService
 				totalBytes = p.TotalBytes,
 				valid = p.Valid,
 				error = p.Error
-			})
+			}),
+			leftovers = new
+			{
+				tempFiles = leftovers.TempFiles,
+				stagingDirectories = leftovers.StagingDirectories,
+				recoverySuggested = leftovers.TempFiles.Count > 0 || leftovers.StagingDirectories.Count > 0
+			}
 		});
 	}
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -46,6 +47,8 @@ public class RecoveryPointApiTests : IDisposable
 			["mods/keep.jar"] = Encoding.UTF8.GetBytes("same")
 		};
 		InstanceTransaction.Apply(_gameDir, desired, Path.Combine(_snapRoot, instId), "snap-001");
+		File.WriteAllText(Path.Combine(_gameDir, "a.txt.pg-new"), "orphan-temp");
+		Directory.CreateDirectory(Path.Combine(_snapRoot, instId, "crashed-update.staging"));
 		LocalApiService.RecoveryPointsRootOverrideForTest = _snapRoot;
 		var config = new AppConfig
 		{
@@ -63,6 +66,10 @@ public class RecoveryPointApiTests : IDisposable
 			Assert.Equal("snap-001", arr[0].GetProperty("snapshotId").GetString());
 			Assert.True(arr[0].GetProperty("valid").GetBoolean());
 			Assert.Equal(3, arr[0].GetProperty("fileCount").GetInt32());
+			JsonElement leftovers = doc.RootElement.GetProperty("leftovers");
+			Assert.True(leftovers.GetProperty("recoverySuggested").GetBoolean());
+			Assert.Contains("a.txt.pg-new", leftovers.GetProperty("tempFiles").EnumerateArray().Select(e => e.GetString()).ToArray());
+			Assert.Contains("crashed-update.staging", leftovers.GetProperty("stagingDirectories").EnumerateArray().Select(e => e.GetString()).ToArray());
 		}
 
 		// 运行中的实例拒绝恢复（不触碰任何文件）

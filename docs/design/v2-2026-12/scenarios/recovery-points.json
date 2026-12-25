@@ -24,6 +24,8 @@
         { "assertVisible": "[data-recovery-point=\"snap-20261225-120000\"] [data-recovery-restore=\"snap-20261225-120000\"]" },
         { "assertCount": { "selector": "[data-recovery-point=\"snap-legacy-broken\"] [data-recovery-restore]", "equals": 0 } },
         { "assertText": { "selector": "#v2RecoveryPointsPanel", "includes": "恢复前会先校验恢复点完整性并另存当前状态为 pre-restore 恢复点" } },
+        { "assertText": { "selector": "#v2RecoveryPointsPanel", "includes": "检测到上次异常退出的残留" } },
+        { "assertText": { "selector": "#v2RecoveryPointsPanel", "includes": "mods/orphan.jar.pg-new" } },
         { "eval": "document.documentElement.scrollWidth <= window.innerWidth", "expect": true },
         { "screenshot": "01-recovery-points-dark.png" },
         { "click": "[data-recovery-point=\"snap-20261225-120000\"] [data-recovery-restore=\"snap-20261225-120000\"]" },
