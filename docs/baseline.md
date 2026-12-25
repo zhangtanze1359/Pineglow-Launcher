@@ -2,8 +2,8 @@
 
 <!-- 由 node scripts/gates.cjs --baseline 生成；手改会在下次生成时被覆盖。 -->
 
-- 分支：`feat/w3-offline-resilience-20261225` @ `891cc97`
-- 生成时间：2026-12-25T13:33:20.588Z
+- 分支：`feat/w3-offline-resilience-20261225` @ `4f519ca`
+- 生成时间：2026-12-25T13:54:23.885Z
 - 命令：`node scripts/gates.cjs --baseline`
 
 | 门槛 | 结果 |
