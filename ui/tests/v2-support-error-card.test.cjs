@@ -141,3 +141,10 @@ test('W3-2-REFRESH-ACTION: 账号卡仅对可刷新会话显示刷新按钮，�
 	assert.ok(mock.includes("/refresh-session$/.exec(p)"));
 	assert.ok(mock.includes("message: '会话已刷新；账号与存档保持不变。'"));
 });
+
+test('W3-2-REMOVE-ACCOUNT: 账号卡两步确认移除账号（保留存档），成功后刷新账号列表与提示', () => {
+	const js = read('ui/v2/v2-shell.js');
+	const mock = read('docs/design/v2-2026-12/scenarios/mock-server.cjs');
+	for (const anchor of ['data-account-remove=', "accounts.length > 1 ?", '移除账号（保留存档）', '再点一次确认移除', 'STATE.pendingRemoveAccountId', 'STATE.accountRemovingId', "closest('[data-account-remove]')", "'/api/accounts/' + encodeURIComponent(accountId), { method: 'DELETE' }", "toast('已移除账号，存档与实例保持不变')", "toast('移除账号失败：'"]) assert.ok(js.includes(anchor), anchor);
+	assert.ok(mock.includes("delAcc && req.method === 'DELETE'"));
+});

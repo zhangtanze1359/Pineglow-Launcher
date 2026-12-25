@@ -411,6 +411,8 @@ const server = http.createServer(async (req, res) => {
 		res.end(zip);
 		return;
 	}
+	const delAcc = /^\/api\/accounts\/([^/]+)$/.exec(p);
+	if (delAcc && req.method === 'DELETE') return json(res, 200, { ok: true, selectedAccountId: 'acc-1', accounts: [ { id: 'acc-1', type: 'offline', userName: 'Alex', uuid: 'a94f5b10-2f8d-4b6e-9c1a-3d7e2f8b5c1d', session: { state: 'offline_ready', label: '离线可用', summary: '离线账号无需令牌，仅用于本地单人/离线服务器，不代表已登录微软服务。', canLaunchOnline: false, canLaunchOffline: true, canRefresh: false, canRelogin: true, expiresAt: null, nextAction: null } } ] });
 	const refreshAcc = /^\/api\/accounts\/([^/]+)\/refresh-session$/.exec(p);
 	if (refreshAcc && req.method === 'POST') return json(res, 200, { ok: true, status: 'refreshed', message: '会话已刷新；账号与存档保持不变。', account: { id: decodeURIComponent(refreshAcc[1]), type: 'microsoft', userName: 'Pineglow_Dev', session: { state: 'active', label: '会话有效', summary: '访问令牌未过期，刷新凭据已保存。', canLaunchOnline: true, canLaunchOffline: true, canRefresh: true, canRelogin: true, expiresAt: '2026-12-25T09:00:00Z', nextAction: null } }, session: { state: 'active', label: '会话有效', summary: '访问令牌未过期，刷新凭据已保存。', canLaunchOnline: true, canLaunchOffline: true, canRefresh: true, canRelogin: true, expiresAt: '2026-12-25T09:00:00Z', nextAction: null } });
 	if (p === '/api/worlds' && req.method === 'GET') return json(res, 200, { worlds });

@@ -52,3 +52,9 @@
 - `node scripts/gates.cjs` → exit 0：C# 2120 通过 / 0 失败 / 0 跳过；前端 757 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 427b8b8）。日志：`D:/Projects/_worktrees/pg-w3-r9-20261225-evidence/gates-w3-r9-stage3-qa-independent.txt`。
 - 发布 EXE：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 empty=0 errorStates=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
 - 真实 Edge smoke（mock）：account-session-settings-dark 1/1 PASS（含点击刷新会话 toast/状态 active/nextAction 清空断言）。真实微软 OAuth 未实机，成功路径为 ExchangeForTest 假交换。
+## 第四阶段追加：账号卡两步确认移除账号（保留存档）+ 真实 API 测试
+
+- v2 设置账号卡：当账号数 >1 时每账号显示「移除账号（保留存档）」data-account-remove 按钮；第一次点击进入待确认（STATE.pendingRemoveAccountId，按钮文案「再点一次确认移除」），第二次点击 DELETE /api/accounts/{id}；移除中禁用/文案「移除中…」；成功用响应 accounts+selectedAccountId 合并 STATE（保留 selected 标志），toast「已移除账号，存档与实例保持不变」；失败 toast 原因；最后账号时按钮不显示（后端仍拒绝删除唯一账号）。
+- Mock-server 新增 DELETE /api/accounts/{id} 演示返回剩余 acc-1；account-session 场景追加两步确认移除/toast/acc-2 消失/acc-1 保留断言，真实 Edge smoke 1/1 PASS（新增截图 smoke-account/01-account-session-after-remove-dark.png，原截图保留）。
+- 测试：AccountSessionClassifierTests 新增 DeleteAccountApi_RemovesAccountButPreservesInstanceSaves（真实 LocalApiTestHarness：临时游戏目录含 saves/world/level.dat 7 字节、两个账号+实例；DELETE acc-drop 200 返回仅 acc-keep 且无 refreshToken；存档字节不变；/api/state 实例仍在、实例数 1）→ 定向 6 通过；v2 追加 W3-2-REMOVE-ACCOUNT 静态契约（8 通过）。
+- 限制：移除按钮在设置页，真实 EXE live 只七视图未实机点击；UI 合并删除响应 account summaries（非 mapAccount 完整形状，capes/skins 未重映射，仅本页账号摘要显示；重开/刷新后恢复完整数据）；SecretStore 删除语义由现有 AccountService/路由负责，测试未验证真实凭据存储键已清除；无重新登录动作/导出脱敏抽检；阶段4未独立 QA。

@@ -178,6 +178,8 @@
 		java: [],
 		selectedInstanceId: null,
 		accountRefreshingId: null,
+		accountRemovingId: null,
+		pendingRemoveAccountId: null,
 		activeView: 'instance', // instance | settings | content | downloads | skins | playtime | news
 		activeTab: 'mods',      // mods | saves | servers | packs | screenshots | logs | isettings
 		instSearch: '',
@@ -4198,6 +4200,7 @@
 							${session ? `<div class="v2-set-row-desc" data-account-session-summary="true"><span class="v2-chip${warn ? ' is-warn' : ' is-ok'}">${esc(session.label || sessionState)}</span> ${esc(session.summary || '')}${scope.length ? ' · 可用范围：' + esc(scope.join('、')) : ''}${next}</div>` : ''}
 						</div>
 						${session && session.canRefresh ? `<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" data-account-refresh="${esc(a.id || '')}" ${STATE.accountRefreshingId ? 'disabled' : ''}>${STATE.accountRefreshingId === a.id ? '刷新中…' : '刷新会话'}</button>` : ''}
+						${accounts.length > 1 ? `<button class="v2-btn v2-btn-danger-ghost v2-btn-sm" type="button" data-account-remove="${esc(a.id || '')}" ${STATE.accountRemovingId ? 'disabled' : ''}>${STATE.accountRemovingId === a.id ? '移除中…' : (STATE.pendingRemoveAccountId === a.id ? '再点一次确认移除' : '移除账号（保留存档）')}</button>` : ''}
 						${a.selected ? '<span class="v2-chip is-accent">当前</span>' : ''}
 					</div>`;
 				}).join('') || '<div class="v2-empty-inline">还没有账户</div>'}
@@ -6273,6 +6276,36 @@
 					toast('刷新会话失败：' + errText(err, '本地服务拒绝刷新') + '；账号与存档保持不变');
 				} finally {
 					STATE.accountRefreshingId = null;
+					renderStage();
+				}
+				return;
+			}
+			const removeAccountBtn = e.target.closest('[data-account-remove]');
+			if (removeAccountBtn) {
+				const accountId = removeAccountBtn.getAttribute('data-account-remove');
+				if (!accountId || STATE.accountRemovingId) return;
+				if (STATE.pendingRemoveAccountId !== accountId) {
+					STATE.pendingRemoveAccountId = accountId;
+					renderStage();
+					return;
+				}
+				STATE.pendingRemoveAccountId = null;
+				STATE.accountRemovingId = accountId;
+				renderStage();
+				try {
+					const res = await sgJson('/api/accounts/' + encodeURIComponent(accountId), { method: 'DELETE' });
+					if (res && Array.isArray(res.accounts)) {
+						STATE.accounts = res.accounts.map(a => Object.assign({}, a, { selected: a.id === res.selectedAccountId }));
+						STATE.selectedAccountId = res.selectedAccountId || (STATE.accounts[0] && STATE.accounts[0].id) || null;
+					} else {
+						STATE.accounts = STATE.accounts.filter(a => a.id !== accountId);
+					}
+					renderAccount();
+					toast('已移除账号，存档与实例保持不变');
+				} catch (err) {
+					toast('移除账号失败：' + errText(err, '本地服务拒绝移除'));
+				} finally {
+					STATE.accountRemovingId = null;
 					renderStage();
 				}
 				return;

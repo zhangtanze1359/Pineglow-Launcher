@@ -181,4 +181,40 @@ public class AccountSessionClassifierTests
 		}
 		finally { try { System.IO.Directory.Delete(dir, true); } catch { } }
 	}
+
+	[Fact]
+	public async Task DeleteAccountApi_RemovesAccountButPreservesInstanceSaves()
+	{
+		string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "pineglow-acct-delete-" + Guid.NewGuid().ToString("N"));
+		System.IO.Directory.CreateDirectory(System.IO.Path.Combine(dir, "saves", "world"));
+		byte[] saveBytes = { 1, 2, 3, 4, 5, 6, 7 };
+		System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "saves", "world", "level.dat"), saveBytes);
+		try
+		{
+			var keep = new LauncherAccount { Id = "acc-keep", Type = "offline", UserName = "KeepPlayer" };
+			var drop = new LauncherAccount { Id = "acc-drop", Type = "microsoft", UserName = "DropPlayer", Uuid = "uuid-drop" };
+			var instance = new GameInstance { Id = "inst-save", Name = "保留实例", GameDirectory = dir, MinecraftVersion = "1.20.4" };
+			var config = new AppConfig { GameDirectory = dir, SelectedAccountId = drop.Id, SelectedInstanceId = instance.Id, Accounts = new List<LauncherAccount> { keep, drop }, Instances = new List<GameInstance> { instance } };
+			await using LocalApiTestHarness h = await LocalApiTestHarness.StartAsync(config);
+			(int status, string body) = await h.SendAsync(HttpMethod.Delete, "/api/accounts/acc-drop");
+			Assert.Equal(200, status);
+			using (JsonDocument doc = JsonDocument.Parse(body))
+			{
+				Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
+				Assert.Equal("acc-keep", doc.RootElement.GetProperty("selectedAccountId").GetString());
+				Assert.Equal(1, doc.RootElement.GetProperty("accounts").GetArrayLength());
+				Assert.Equal("acc-keep", doc.RootElement.GetProperty("accounts")[0].GetProperty("id").GetString());
+				Assert.False(doc.RootElement.GetProperty("accounts")[0].TryGetProperty("refreshToken", out _));
+			}
+			Assert.Equal(saveBytes, System.IO.File.ReadAllBytes(System.IO.Path.Combine(dir, "saves", "world", "level.dat")));
+			(int stState, string stateBody) = await h.SendAsync(HttpMethod.Get, "/api/state");
+			Assert.Equal(200, stState);
+			using (JsonDocument st = JsonDocument.Parse(stateBody))
+			{
+				Assert.Contains("inst-save", stateBody);
+				Assert.Equal(1, st.RootElement.GetProperty("instances").GetArrayLength());
+			}
+		}
+		finally { try { System.IO.Directory.Delete(dir, true); } catch { } }
+	}
 }

@@ -145,6 +145,42 @@
           }
         },
         {
+          "assertCount": {
+            "selector": "[data-account-remove]",
+            "equals": 2
+          }
+        },
+        {
+          "click": "[data-account-id='acc-2'] [data-account-remove='acc-2']"
+        },
+        {
+          "waitForText": {
+            "selector": "[data-account-id='acc-2'] [data-account-remove='acc-2']",
+            "includes": "再点一次确认移除"
+          }
+        },
+        {
+          "click": "[data-account-id='acc-2'] [data-account-remove='acc-2']"
+        },
+        {
+          "waitForText": {
+            "selector": "#v2Toast",
+            "includes": "已移除账号，存档与实例保持不变"
+          }
+        },
+        {
+          "waitForGone": "[data-account-id='acc-2']"
+        },
+        {
+          "assertText": {
+            "selector": "[data-account-id='acc-1']",
+            "includes": "Alex"
+          }
+        },
+        {
+          "screenshot": "01-account-session-after-remove-dark.png"
+        },
+        {
           "screenshot": "01-account-session-dark.png"
         },
         {
