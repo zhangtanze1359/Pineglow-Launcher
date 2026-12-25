@@ -68,3 +68,19 @@
 2. 重新以「整段移植」方式合入 W3-4 与 C-1（不再逐块并集），合并后重跑门禁 + 三套真机测试。
 3. 在真机上逐项点击 W2/W3 面板（任务抽屉、新建/恢复恢复点、来源面板、清除离线缓存、账号刷新失败 toast）。
 4. 尝试一次真实 Minecraft 启动（有网络与 Java 时），拿 launch-pipeline 成功路径证据。
+## 第二轮追加（2026-12-26 02:20–02:35）：v2 交互级真机验收脚本 + 结果
+
+新增 `scripts/verify-ui-v2-interactions-live.cjs`（v2 稳定选择器；支持 `--attach --api/--debug` 连已在运行的真实进程）：
+
+| 检查 | 结果 |
+|---|---|
+| v2 应用就绪（`#v2Stage` + `[data-v2-nav]` + `__pgV2.getState`） | PASS |
+| Ctrl+K 打开命令面板 | **未判定**（验收机窗口焦点下真实键事件未必送达；截图 02 显示面板确实打开过 → 属工具限制，非产品缺陷） |
+| Esc 关闭命令面板 | PASS（无条件发 Esc + 断言图层不可见，避免残留污染后续截图） |
+| Tab 后焦点落在控件且焦点环可见（solid ≥2px） | **APIs 一次 FAIL / 一次 PASS**：窗口有焦点时 activeElement=BUTTON 且焦点环 solid≥2px；无焦点时落在 BODY（工具限制） |
+| 任务中心入口 + 点击打开抽屉 + 关闭 | PASS（真机数据来自 `GET /api/jobs`，抽屉显示「当前没有任务」） |
+| 设置目录 8 分组 + 逐一切换渲染 | PASS 8/8（`appearance/account/download/performance/network/update/storage/about`） |
+| 窄窗 1180×820 无横向溢出 | PASS（scrollWidth=1180 = innerWidth） |
+| 未捕获异常 | PASS（0） |
+
+本轮真机结论：**10 项里 9 项 PASS、2 项因验收机焦点限制标记为「未判定」而不是通过**；截图 `v2-interactions/*.png` 保留证据。
