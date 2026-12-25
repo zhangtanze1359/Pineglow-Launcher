@@ -94,3 +94,8 @@
 - 测试：v2-support-error-card 追加 W3-2-REMOVE-REFRESH-MAP 静态契约（共 10 通过）；account-session.json 真实 Edge 冒烟重跑 1/1 PASS（删除后 acc-1 仍显示完整卡片/选中项，截图更新）。
 - 全量门禁见 gates-w3-r9-stage7-baseline.txt。
 - 限制：getAccounts 刷新失败时仍回退 summary 形状（已知旧限制）；mock GET accounts 静态 fixtures 不反映 refresh/relogin 后动态状态，仅服务删除场景；真实 EXE 未实机点击删除；阶段7未独立 QA。
+## 独立复核追加（含第七阶段删除后完整映射刷新 @ e7cc346 / 基线 12b635a）
+- 另起干净工作树 `pg-w3-r9-qa7-20261225`（临时分支 `qa/w3-r9-7-verify-20261225`，从 12b635a 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2122 通过 / 0 失败 / 0 跳过；前端 760 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 e7cc346）。日志：`D:/Projects/_worktrees/pg-w3-r9-20261225-evidence/gates-w3-r9-stage7-qa-independent.txt`。
+- 发布 EXE：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 empty=0 errorStates=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
+- 真实 Edge smoke（mock）：account-session-settings-dark 1/1 PASS（重跑，删除后 acc-1 完整映射卡片/选中项）；真实 EXE 未实机点击删除。
