@@ -28,3 +28,9 @@
 - 另起干净工作树 `pg-w3-r8-qa1-20261225`（临时分支 `qa/w3-r8-verify-20261225`，从 c8b144c 切出；完成后已移除并删除临时分支）。
 - `node scripts/gates.cjs` → exit 0：C# 2166 通过 / 0 失败 / 0 跳过；前端 755 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 b481b6b）。日志：`D:/Projects/_worktrees/pg-w3-r8-20261225-evidence/gates-w3-r8-stage1-qa-independent.txt`。
 - 复核范围仅自动门禁/单测与 API 回环；无 UI 诊断面板、无其它资源类埋点、无真实网络多源探测。
+## 第二阶段追加：v2 日志与诊断页「下载来源诊断」面板 + 真实 Edge 冒烟
+
+- STATE.downloadSources{data,loading,error,loaded}；loadDownloadSources 消费 GET /api/diagnostics/download-sources（logs tab ensureTabData/刷新/retry-logs 触发）。
+- renderDownloadSourcesPanel（复用 v2-update-panel/v2-support-panel，零新 CSS）：标题 + 资源类计数 + 「被动记录 · 不主动探测」；每行 data-source-record/resource-succeeded/fallback：resourceClass、成功/失败 chip、命中来源 host（或未命中）、是否回退到备选、首选→备选 host、尝试次数、上次失败（若有）、更新时间、命中完整 URL；无记录显示「还没有真实下载记录…」；底部说明未下载资源类暂无记录、不会为探测发额外请求。
+- mock-server 新增 GET /api/diagnostics/download-sources 演示记录（launcher-update 回退 gitee + 上次503 + attempts3；modrinth 首选成功）；新增 download-sources.json 场景；v2-support-error-card 追加 W3-1-DIAGNOSTICS-UI 静态契约（6 通过）；真实 Edge smoke download-sources-panel 1/1 PASS（2 类资源/回退与首选差异/503/尝试3/被动说明/无横向溢出），截图 evidence/smoke-sources/01-download-sources-dark.png。
+- 限制：仍只有 launcher-update 生产埋点（mock 展示 modrinth 仅为 UI 布局演示）；无在线/离线徽标、无延迟测量/主动探测、无用户覆盖/恢复自动；时间显示原始 ISO；窄屏长行折行未测；阶段2未独立 QA。

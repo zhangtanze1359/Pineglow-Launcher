@@ -287,6 +287,8 @@
 		},
 		// R4 / W1-3：日志页的可解释错误卡与脱敏诊断包预览（仅本地，不上传）。
 		support: { bundlePreview: null, bundleBusy: false, bundleError: '' },
+		// W3-1 R8：下载来源诊断（只消费 GET /api/diagnostics/download-sources 的被动记录）。
+		downloadSources: { data: null, loading: false, error: '', loaded: false },
 	};
 
 	let tickTimer = null;
@@ -625,7 +627,7 @@
 		if (tab === 'packs' && !STATE.packsLoading && !STATE.packsError.shader && !STATE.packsError.resource
 			&& !STATE.packs.shader.length && !STATE.packs.resource.length) await loadInstancePacks(inst);
 		if (tab === 'screenshots' && !STATE.screenshotsLoading && !STATE.screenshotsError && !STATE.screenshots.length) await loadInstanceScreenshots(inst);
-		if (tab === 'logs') await loadLogTail();
+		if (tab === 'logs') { await loadLogTail(); await loadDownloadSources(); }
 		if (tab === 'saves' && !STATE.saves.length) await loadInstanceSaves(inst);
 		if (tab === 'isettings' && !STATE.isettingsDraft) STATE.isettingsDraft = buildSettingsDraft(inst);
 	}
@@ -670,6 +672,23 @@
 	}
 
 	/* ================= Phase 2 六视图：真实数据加载 ================= */
+
+	/** W3-1：读取被动记录的真实下载来源诊断（未发生下载的资源类没有记录，不主动探测）。 */
+	async function loadDownloadSources() {
+		STATE.downloadSources.loading = true;
+		STATE.downloadSources.error = '';
+		try {
+			const res = await sgJson('/api/diagnostics/download-sources');
+			STATE.downloadSources.data = (res && res.ok !== false) ? res : null;
+			STATE.downloadSources.loaded = true;
+		} catch (err) {
+			STATE.downloadSources.error = errText(err, '本地服务未返回下载来源诊断');
+			STATE.downloadSources.data = null;
+			STATE.downloadSources.loaded = true;
+		} finally {
+			STATE.downloadSources.loading = false;
+		}
+	}
 
 	function markViewReady(view) {
 		STATE.viewReady[view] = true;
@@ -2767,11 +2786,50 @@
 		}
 	}
 
+	/** W3-1 R8：下载来源诊断面板（被动记录的真实命中来源、回退、尝试次数、上次失败与更新时间）。 */
+	function renderDownloadSourcesPanel() {
+		const st = STATE.downloadSources;
+		const head = '<div class="v2-update-panel-head"><span class="v2-update-panel-title">下载来源诊断</span>';
+		if (st.loading && !st.loaded) {
+			return `<div class="v2-update-panel v2-support-panel" id="v2DownloadSourcesPanel" role="status">${head}<span class="v2-chip">正在读取…</span></div></div>`;
+		}
+		if (st.error) {
+			return `<div class="v2-update-panel v2-support-panel" id="v2DownloadSourcesPanel" role="alert">${head}<span class="v2-chip is-warn">读取失败</span></div><p class="v2-field-error">${esc(st.error)}</p></div>`;
+		}
+		const data = st.data;
+		if (!data) return '';
+		const records = Array.isArray(data.records) ? data.records : [];
+		const host = url => {
+			try { return new URL(String(url)).host || String(url); } catch (_) { return String(url || '—'); }
+		};
+		const rows = records.map(r => {
+			const ok = r.succeeded === true;
+			const candidates = Array.isArray(r.candidateUrls) ? r.candidateUrls : [];
+			const preferred = candidates.length ? host(candidates[0]) : '—';
+			const backups = candidates.slice(1).map(host).join('、') || '无';
+			const hit = r.hitHost || (r.hitSourceUrl ? host(r.hitSourceUrl) : '无（未命中）');
+			const attempts = (r.attempts === null || r.attempts === undefined) ? '未知' : String(r.attempts);
+			return `<div class="v2-field-hint" data-source-record="${esc(r.resourceClass)}" data-source-succeeded="${ok ? 'true' : 'false'}" data-source-fallback="${r.usedFallback ? 'true' : 'false'}">
+				<span class="v2-mono">${esc(r.resourceClass)}</span> · <span class="v2-chip${ok ? ' is-ok' : ' is-warn'}">${ok ? '下载成功' : '下载失败'}</span>
+				· 命中来源：<strong>${esc(hit)}</strong>${r.usedFallback ? '（已回退到备选）' : '（首选）'}
+				· 首选 ${esc(preferred)} → 备选 ${esc(backups)} · 尝试 <span class="v2-num">${esc(attempts)}</span> 次
+				${r.lastError ? ` · 上次失败：${esc(r.lastError)}` : ''} · 更新于 <span class="v2-mono">${esc(r.updatedAt || '—')}</span>
+				${r.hitSourceUrl ? `<div class="v2-mono">${esc(r.hitSourceUrl)}</div>` : ''}
+			</div>`;
+		}).join('');
+		return `<div class="v2-update-panel v2-support-panel" id="v2DownloadSourcesPanel" role="status" data-source-count="${records.length}" data-source-policy="${esc(data.sourcePolicy || 'passive')}">
+			${head}<span class="v2-chip">${records.length} 类资源</span><span class="v2-chip">被动记录 · 不主动探测</span></div>
+			${rows || '<p class="v2-field-hint">还没有真实下载记录：完成一次更新下载后，这里会出现命中来源与回退情况。</p>'}
+			<p class="v2-field-hint">来源由实际下载结果记录（含回退与失败），未下载的资源类暂无记录；不会为探测而发额外请求。</p>
+		</div>`;
+	}
+
 	function renderLogsTab(container) {
 		const lines = core.logLines(STATE.logTail);
 		const errorLine = core.firstErrorLine(STATE.logTail);
 		const supportCard = (errorLine && !STATE.logTailError) ? renderSupportErrorCard(errorLine) : '';
 		const bundlePanel = renderSupportBundlePanel();
+		const downloadSourcesPanel = renderDownloadSourcesPanel();
 		const body = STATE.logTailError ? stateBlock({
 			error: STATE.logTailError,
 			errorTitle: '无法读取运行日志',
@@ -2806,6 +2864,7 @@
 						<button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2BtnSupportBundle" type="button" ${STATE.support.bundleBusy ? 'disabled' : ''}>${STATE.support.bundleBusy ? '准备诊断包…' : '脱敏诊断包'}</button>
 					</div>
 				</div>
+				${downloadSourcesPanel}
 				${supportCard}
 				${bundlePanel}
 				${body}
@@ -5223,6 +5282,7 @@
 			}
 			if (action === 'retry-logs') {
 				await loadLogTail();
+				await loadDownloadSources();
 				renderStage();
 				return;
 			}
@@ -6679,6 +6739,7 @@
 			// 日志：刷新 / 打开目录 / 复制错误行
 			if (e.target.closest('#v2BtnRefreshLogs')) {
 				await loadLogTail();
+				await loadDownloadSources();
 				renderStage();
 				return;
 			}

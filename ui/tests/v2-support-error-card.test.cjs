@@ -123,3 +123,13 @@ test('R10-UPDATE: 更新说明固定展示 SHA-256 / 来源 commit / tag / 验�
 	assert.ok(fetchBlock.includes('updateAvailable = assess.UpdateAvailable'), '失败分支不返回 sha256/tag/验签成功字段');
 	assert.equal(fetchBlock.includes('signatureVerified'), false);
 });
+
+test('W3-1-DIAGNOSTICS-UI: 日志页下载来源诊断面板消费被动记录并显示命中/回退/尝试/失败/时间', () => {
+	const js = read('ui/v2/v2-shell.js');
+	const mock = read('docs/design/v2-2026-12/scenarios/mock-server.cjs');
+	for (const anchor of ['async function loadDownloadSources()', 'function renderDownloadSourcesPanel()', "sgJson('/api/diagnostics/download-sources')", 'id="v2DownloadSourcesPanel"', 'data-source-count=', 'data-source-policy=', 'data-source-record=', 'data-source-succeeded=', 'data-source-fallback=', '已回退到备选', '首选 ${esc(preferred)} → 备选', '被动记录 · 不主动探测', '不会为探测而发额外请求', "if (tab === 'logs') { await loadLogTail(); await loadDownloadSources(); }"]) {
+		assert.ok(js.includes(anchor), anchor);
+	}
+	assert.ok(js.includes('未下载的资源类暂无记录'));
+	assert.ok(mock.includes("p === '/api/diagnostics/download-sources'"));
+});
