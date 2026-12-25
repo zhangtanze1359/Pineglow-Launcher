@@ -25,3 +25,4 @@
 - 未改前端/CSS/版本号/工作流；未推送、未合入 main、未打 tag、未发 Release；`FormalPhaseApproval=NOT_GRANTED`。## 独立复核（第一阶段 @ d367a20 / 基线 3e5589b）
 - 另起干净工作树 `pg-c1-schema-qa1-20261225`（临时分支 `qa/c1-schema-verify-20261225`，从 3e5589b 切出；完成后已移除并删除临时分支）。
 - `node scripts/gates.cjs` → exit 0：C# 2118 通过 / 0 失败 / 0 跳过；前端 755 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 d367a20）。日志：`D:/Projects/_worktrees/pg-c1-schema-20261225-evidence/gates-c1-stage1-qa-independent.txt`。
+- 复核更正：上一次独立复核首次运行因 D 盘工作树 bin/obj 占满空间导致 C# 构建复制 libSkiaSharp 失败（MSB3027/3021），此前「exit 0」记录有误；清理各工作树 dev/PineglowLauncher bin/obj 后重跑 `node scripts/gates.cjs` 完整通过（C# 2118 / 前端 755 / CSS71 / closure / v15 6/6），日志已覆盖为真实通过结果。
