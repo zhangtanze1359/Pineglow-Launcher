@@ -206,7 +206,8 @@ async function main() {
 	}
 
 	// ---- 静态资源与 SPA 回退 ----
-	const css = await req(port, 'GET', '/css/figma.css', null);
+	// UI 已迁到 ui/v2 四张样式表；这里断言真实存在的资源（旧 /css/figma.css 早已删除）。
+  const css = await req(port, 'GET', '/v2/v2-tokens.css', null);
 	check('静态：CSS 以 text/css 提供', css.status === 200 && String(css.headers['content-type']).includes('text/css'), `status=${css.status} type=${css.headers['content-type']}`);
 
 	const deep = await req(port, 'GET', '/nonexistent-deep-link', null);

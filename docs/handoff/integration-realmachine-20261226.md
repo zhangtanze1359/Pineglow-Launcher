@@ -1,0 +1,70 @@
+# 集成分支真机测试报告（2026-12-26）
+
+> 分支 `test/integration-20261226`（工作树 `pg-integ-20261226`），从 Wave 1 验收线 `b239148` 切出，按 C-2 建议顺序合入 **W2-2 / W2-3 / W2-4 / W2-1 / W3-1 / W3-2 / W3-3**。
+> 未合入：**W3-4（可访问性）**（本轮合流时 `ui/v2/v2-shell.js` 出现未闭合块，已 `merge --abort` 回退，留待下一轮用整段移植方式重做）、**C-1（schemaVersion）**。
+> 未推送、未打 tag、未发 Release；`FormalPhaseApproval=NOT_GRANTED`。
+
+## 一、合流过程与门禁
+
+| 步骤 | 结果 |
+|---|---|
+| merge W2-2 下载链 | 干净合入（同时带入 W2-1 job 文件历史） |
+| merge W2-3 事务恢复点 | 仅 `docs/baseline.md` 冲突，取集成分支侧 |
+| merge W2-4 启动流水线 | `Routing.cs`/`mock-server.cjs`/`v2-shell.js`/静态契约 4 处冲突，取并集并补函数闭合 |
+| merge W2-1 任务中心 | `v2-shell.js` 2 处（状态字段、点击处理）取并集并补 `if (restoreEl)` 闭合；静态契约补块闭合 |
+| merge W3-1 下载来源 | `Tabs` 加载行合并为 `loadLogTail(); loadRecoveryPoints(); loadLaunchPipeline();` 单行，来源面板与恢复点/启动面板共存 |
+| merge W3-2 身份会话 | `mapAccount session`、errorCode toast 等按并集合入 |
+| merge W3-3 离线优先 | `UpdateService` 自动合入成功（离线清单缓存 + 来源埋点共存） |
+| 修复 600 行守卫 | `LocalApiService.Instances.Launch.cs` 因两包各加行达到 601 行 → 把 `AppendJvmArgument` 拆到新 partial `LocalApiService.Instances.LaunchArgs.cs`，主文件回到 596 行 |
+
+**门禁（`node scripts/gates.cjs`）**：C# **2234 通过 / 0 失败 / 0 跳过**；前端 **771 通过 / 0 失败**；CSS token 71；closure PASS；v15 6/6 PASS。随后 `--baseline` 刷新 `docs/baseline.md`。
+
+## 二、真机测试（真实单文件 EXE，非 mock）
+
+`dotnet publish` 单文件自包含 win-x64 → `evidence/publish/Pineglow.Launcher.exe`。
+
+| 测试 | 工具 | 结果 |
+|---|---|---|
+| 真实进程 + 31 项跨域 API 冒烟 | `scripts/api-smoke.cjs` | **PASS 31/31**（修复 1 处脚本 bug 后，见下） |
+| 真实 WebView2 七视图渲染 | `scripts/verify-ui-pages-live.cjs` | **PASS 7/7**，`externalPending=0 empty=0 errorStates=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0` |
+| 真实 WebView2 交互级验收 | `scripts/verify-ui-interactions-live.cjs` | **FAIL：启动 30s 内没等到 `nav-item[data-nav="installations"]`**（见发现 2） |
+
+## 三、发现（按严重度）
+
+### 发现 1（中，测试资产）：`api-smoke.cjs` 仍在请求已删除的 `/css/figma.css`
+- 现象：真机跑出 `[FAIL] 静态：CSS 以 text/css 提供 :: status=404 type=application/json`。
+- 现场实测（同一 EXE、同一端口）：`/v2.html` 200 text/html；`/v2/v2-tokens.css` **200 text/css**；`/v2/v2-shell.js` 200 application/javascript；`/css/figma.css` 404；`/ui/v2/v2-tokens.css` 404（非法前缀被正确拒绝）。
+- 结论：**产品侧 CSS 服务正常**，是冒烟脚本还写着旧的前端资源路径（UI 已迁到 `ui/v2` 四表）。
+- 处理：`scripts/api-smoke.cjs` 断言改为请求真实资源 `/v2/v2-tokens.css`，并加注释说明原因；重跑 **31/31 PASS**。
+
+### 发现 2（中，测试资产）：`verify-ui-interactions-live.cjs` 仍是 v1 选择器
+- 现象：启动后 30s 超时，`!!document.querySelector('.nav-item[data-nav=\"installations\"]')` 恒为 false。
+- 原因：v2 外壳用 `#v2Nav` / `[data-v2-view]` / `#v2InstTitle` 等选择器；脚本里的 `.nav-item[data-nav=…]`、`#view-installations` 属于 v1 页面。该脚本因此**无法覆盖**「命令面板 / 实例速览删除 / 灵动岛 / 设置 9 分区 / 主题重启持久化 / 窄窗高 DPI」这些交互项。
+- 影响：目前 v2 的交互级真机证据只有 W2/W3 各包自己的 Edge+mock 冒烟；**重启后主题/配置持久化、窄窗与高 DPI 无真机证据**。
+- 未处理（本轮时间用尽）：需按 `docs/feature-map.md` 的 v2 稳定选择器重写该脚本的入口与各步断言。
+
+### 发现 3（低，产品体验）：真机启动期重依赖首次拉取
+- `ui-pages` 记录 `/api/versions/remote` 首次 211ms 成功；七个视图 `settle` 408–423ms，无 console 错误。
+- 属可接受；但首启（无缓存）时的体感未测（本机已有缓存与配置）。
+
+## 四、用户可用性判定（基于本轮真机证据）
+
+**结论：可用性「基本可用、但交互深度未达标」。**
+
+支持「基本可用」的证据：
+- 31/31 API 全部 200 且错误语义正确（错误实例给业务 400 而非路由兜底 404；路径穿越 403；未知路径 404）。
+- 七视图真实 WebView2 全部渲染，0 异常 / 0 控制台错误 / 0 资源失败。
+- 实例创建 → 读取 → 删除闭环在真机通过；启动前自检返回结构化错误（「实例未关联游戏版本，请先在设置中…」）。
+
+不足（仍是体验风险点）：
+1. **完整键盘路径未真机验证**：交互脚本仍是 v1 选择器，键盘-only「新建实例 → 安装版本 → 启动」没有真机证据。
+2. **重启持久化无真机证据**：主题/可访问性偏好/配置在**进程完全重启**后的读回，只在旧脚本里有这一步，且该脚本现在跑不起来。
+3. **W2/W3 新增面板的真实点击未覆盖**：任务抽屉、恢复点（新建/恢复）、下载来源、离线更新缓存，只在真实 Edge + mock 后端下验证；真机里它们的数据来自真实 API，但「点下去会怎样」尚未逐项真机点击。
+4. **真实游戏进程未启动**：Java/Minecraft 实机启动（含 launch-pipeline 成功路径）仍未跑，只有失败路径与 cmd 子进程证据。
+
+## 五、下一轮动作（按优先级）
+
+1. 按 v2 选择器重写 `verify-ui-interactions-live.cjs`，恢复交互级真机验收（含重启持久化、窄窗、高 DPI）。
+2. 重新以「整段移植」方式合入 W3-4 与 C-1（不再逐块并集），合并后重跑门禁 + 三套真机测试。
+3. 在真机上逐项点击 W2/W3 面板（任务抽屉、新建/恢复恢复点、来源面板、清除离线缓存、账号刷新失败 toast）。
+4. 尝试一次真实 Minecraft 启动（有网络与 Java 时），拿 launch-pipeline 成功路径证据。
