@@ -22,4 +22,6 @@
 - 只覆盖配置 JSON；`/api/state` 等状态 DTO、Job/SSE 事件（JobCenter 本身已含 schemaVersion=1）之外的其它事件/快照尚未系统加 schemaVersion；无前端 schemaVersion 契约测试。
 - 未来版本配置只保留版本号不降级，但加载逻辑仍按当前版本类型反序列化/规范化，未知字段会丢失（若后续保存）；
 - 迁移目前只有 0→1 补版本号，没有多版本顺序迁移框架/迁移审计记录；迁移写回失败时仅原样返回内存配置（错误被现有 catch 路径处理），无显式告警；
-- 未改前端/CSS/版本号/工作流；未推送、未合入 main、未打 tag、未发 Release；`FormalPhaseApproval=NOT_GRANTED`。
+- 未改前端/CSS/版本号/工作流；未推送、未合入 main、未打 tag、未发 Release；`FormalPhaseApproval=NOT_GRANTED`。## 独立复核（第一阶段 @ d367a20 / 基线 3e5589b）
+- 另起干净工作树 `pg-c1-schema-qa1-20261225`（临时分支 `qa/c1-schema-verify-20261225`，从 3e5589b 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2118 通过 / 0 失败 / 0 跳过；前端 755 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 d367a20）。日志：`D:/Projects/_worktrees/pg-c1-schema-20261225-evidence/gates-c1-stage1-qa-independent.txt`。
