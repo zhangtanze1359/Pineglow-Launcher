@@ -59,3 +59,9 @@
 - v2 日志页新增「实例恢复点」面板（复用 v2-update-panel/v2-support-panel，零新 CSS）：loadRecoveryPoints 随 logs tab/刷新/retry-logs 拉取；列表显示 snapshotId、文件数、总字节、完整性已校验/恢复点损坏（损坏点附错误且无恢复按钮）；仅 valid 点有「恢复到此恢复点」按钮，restoringSnapshotId 标记防重复；点击 POST restore，成功 toast 含 restored ID 与 pre-restore ID，失败 toast 本地原因，之后刷新列表。mock-server 新增 GET/POST 路由演示（1 有效 1 损坏）；新增 recovery-points.json 场景。
 - 测试：新增 RecoveryPointApiTests 1 条（真实 LocalApiTestHarness + 临时实例/恢复点目录：InstanceTransaction.Apply 造 3 文件恢复点→GET 列 1 个 valid→POST restore 返回 200/pre-restore id→旧 a.txt/old-b/mods keep 恢复、new/c 删除、pre-restore 保存 new-a→GET 列 2 个→snapshotId ".." 400 RECOVERY-BAD-SNAPSHOT-ID、nope 404 RECOVERY-NOT-FOUND）；v2-support-error-card 追加 W2-3-RECOVERY-UI 静态契约（6 通过）；真实 Edge smoke recovery-points-panel 1/1 PASS（完整/损坏显示差异、仅有效点可恢复、点恢复 toast、无横向溢出），截图 evidence/smoke-recovery/01-recovery-points-dark.png。
 - 限制：仍无真实更新/安装流程创建恢复点（仅 API/UI/组件）；未提供手动新建恢复点/清理按钮（PruneSnapshots 仍仅单测）；恢复点根目录只在平台配置目录；恢复 API 不检查重启对账/运行中实例互斥（运行中恢复会与游戏写文件竞争，当前无锁）；无真实 EXE 上点恢复按钮的实机；阶段6未独立 QA。
+## 独立复核追加（含第六阶段恢复点 API/UI @ cd06045 / 基线 d2611bb）
+
+- 另起干净工作树 `pg-w2-txn-qa6-20261225`（临时分支 `qa/w2-txn6-verify-20261225`，从 d2611bb 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2184 通过 / 0 失败 / 0 跳过（含 RecoveryPointApiTests 真实 LocalApi+落盘恢复）；前端 756 通过 / 0 失败；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 cd06045，此后只改文档）。日志：`D:/Projects/_worktrees/pg-w2-txn-20261225-evidence/gates-w2-txn-stage6-qa-independent.txt`。
+- 发布 EXE 实机：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
+- 真实 Edge smoke（mock recovery-points）：recovery-points-panel 1/1 PASS，截图 smoke-recovery/01-recovery-points-dark.png；未在真实 EXE 上执行恢复点恢复（live 只七视图渲染），真实 API 恢复由 C# 测试覆盖；仍无真实更新流程自动创建恢复点/运行中互斥锁。
