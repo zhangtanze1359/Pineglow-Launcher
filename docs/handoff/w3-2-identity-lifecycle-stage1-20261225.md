@@ -84,3 +84,6 @@
   - 敏感文件 accounts.json（根与 config）、tokens.json、authlib-injector.json、credentials.json、private.key、mods/token.token 全部不在包内；
   - 遍历每个条目文本断言不含 SECRET-TOKEN-XYZ / player@example.com；IsSensitiveExportFile 大小写与普通文件判断正确。定向 7 通过。
 - 限制：仅按文件名/扩展名过滤导出内容，不扫描普通配置/存档文本内用户自行写入的邮箱或密钥；instance.json 仍导出白名单字段（含 CustomJvmArgs/CustomGameArgs，若用户自行把 token 写进 JVM 参数则不会被脱敏）；未验证通过 HTTP GET export 的下载路径（直接调用服务）；未实际检查外部 launcher 文件如 .mcm 旧格式；阶段6未独立 QA。
+## 独立复核追加（含第六阶段导出脱敏 @ 78b3212 / 基线 ec67554）
+- 另起干净工作树 `pg-w3-r9-qa6-20261225`（临时分支 `qa/w3-r9-6-verify-20261225`，从 ec67554 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2122 通过 / 0 失败 / 0 跳过；前端 759 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 78b3212）。日志：`D:/Projects/_worktrees/pg-w3-r9-20261225-evidence/gates-w3-r9-stage6-qa-independent.txt`。
