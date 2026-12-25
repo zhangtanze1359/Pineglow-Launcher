@@ -72,3 +72,9 @@
 ## 独立复核追加（含第五阶段迁移审计 @ b201ea7 / 基线 2495dc6）
 - 另起干净工作树 `pg-c1-qa5-20261225`（临时分支 `qa/c1-5-verify-20261225`，从 2495dc6 切出；完成后已移除并删除临时分支）。
 - `node scripts/gates.cjs` → exit 0：C# 2121 通过 / 0 失败 / 0 跳过；前端 757 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 b201ea7）。日志：`D:/Projects/_worktrees/pg-c1-schema-20261225-evidence/gates-c1-stage5-qa-independent.txt`。
+## 第六阶段追加：未来 schemaVersion 拒写事件写入审计（write-refused CONFIG-SCHEMA-FUTURE）
+
+- ConfigStore.AppendSchemaMigrationAudit 泛化为 AppendSchemaAudit(configPath, fromVersion, toVersion, result)；迁移写回仍记 "migrated"；EnsureSchemaWritable 在抛 CONFIG-SCHEMA-FUTURE 前追加一行 "schemaVersion 99 -> 1 | write-refused CONFIG-SCHEMA-FUTURE"（仅版本/时间/结果，不含配置字段/凭据；写日志异常静默）。
+- ConfigSchemaVersionTests 增强：Save_FutureSchemaConfig_IsRejectedAndFileBytesUnchanged 断言 config-migrations.log 存在、含 "schemaVersion 99 -> 1 | write-refused CONFIG-SCHEMA-FUTURE"、不含 futureField/mutated-by-old-launcher；Load_LegacySchemaMigration... 中未来配置只读加载若触发保存被拒则日志含 write-refused 且不含 migrated。定向 ConfigSchemaVersionTests 6 通过。
+- 全量门禁见 gates-c1-stage6-baseline.txt。
+- 限制：未来版本只读加载若内部触发保存被拒会每次追加 write-refused 审计（无去重/限流/轮转）；仍无多版本顺序迁移框架/更多 DTO schemaVersion 矩阵；真实 EXE 未实机；阶段6未独立 QA。

@@ -230,7 +230,7 @@ public static class ConfigStore
 			}
 			if (schemaMigrated && schemaAuditWritten)
 			{
-				AppendSchemaMigrationAudit(configPath, rawSchemaVersion, config.SchemaVersion);
+				AppendSchemaAudit(configPath, rawSchemaVersion, config.SchemaVersion, "migrated");
 			}
 			return config;
 		}
@@ -323,6 +323,7 @@ public static class ConfigStore
 	{
 		if (config != null && config.SchemaVersion > AppConfig.CurrentSchemaVersion)
 		{
+			AppendSchemaAudit(ResolveConfigPath(), config.SchemaVersion, AppConfig.CurrentSchemaVersion, "write-refused CONFIG-SCHEMA-FUTURE");
 			throw new InvalidOperationException("CONFIG-SCHEMA-FUTURE: 配置 schemaVersion=" + config.SchemaVersion + " 高于当前启动器支持的 " + AppConfig.CurrentSchemaVersion + "，为保护新版本字段，已拒绝覆盖写入；请升级启动器后再修改设置。");
 		}
 	}
@@ -369,14 +370,14 @@ public static class ConfigStore
 		throw new IOException("配置写入失败（文件被占用）：" + configPath);
 	}
 
-	/// <summary>C-1：schema 迁移成功写回后追加本机审计行（只记录版本/时间/结果，不写任何凭据或配置内容）。</summary>
-	private static void AppendSchemaMigrationAudit(string configPath, int fromVersion, int toVersion)
+	/// <summary>C-1：schema 迁移/拒写事件追加本机审计行（只记录版本/时间/结果，不写任何凭据或配置内容）。</summary>
+	private static void AppendSchemaAudit(string configPath, int fromVersion, int toVersion, string result)
 	{
 		try
 		{
 			string dir = Path.GetDirectoryName(Path.GetFullPath(configPath))!;
 			string logPath = Path.Combine(dir, "config-migrations.log");
-			string line = DateTimeOffset.UtcNow.ToString("o") + " | schemaVersion " + fromVersion + " -> " + toVersion + " | migrated" + Environment.NewLine;
+			string line = DateTimeOffset.UtcNow.ToString("o") + " | schemaVersion " + fromVersion + " -> " + toVersion + " | " + result + Environment.NewLine;
 			File.AppendAllText(logPath, line, new System.Text.UTF8Encoding(false));
 		}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)

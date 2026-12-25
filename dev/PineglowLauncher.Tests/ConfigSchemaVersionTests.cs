@@ -107,6 +107,12 @@ public class ConfigSchemaVersionTests : IDisposable
 		Assert.Contains("CONFIG-SCHEMA-FUTURE", ex2.Message);
 		Assert.Equal(before, File.ReadAllBytes(ConfigPath));
 		Assert.Contains("futureField", File.ReadAllText(ConfigPath, Encoding.UTF8));
+		string auditPath = Path.Combine(_dir, "config-migrations.log");
+		Assert.True(File.Exists(auditPath), "未来版本拒写应追加审计事件");
+		string audit = File.ReadAllText(auditPath, Encoding.UTF8);
+		Assert.Contains("schemaVersion 99 -> 1 | write-refused CONFIG-SCHEMA-FUTURE", audit);
+		Assert.DoesNotContain("futureField", audit);
+		Assert.DoesNotContain("mutated-by-old-launcher", audit);
 	}
 
 	[Fact]
@@ -125,6 +131,9 @@ public class ConfigSchemaVersionTests : IDisposable
 		File.WriteAllText(ConfigPath, LegacyJson(99), new UTF8Encoding(false));
 		AppConfig future = await ConfigStore.LoadAsync();
 		Assert.Equal(99, future.SchemaVersion);
-		Assert.False(File.Exists(logPath), "未来版本只读加载不应写迁移审计");
+		Assert.True(File.Exists(logPath), "未来版本若触发保存被拒，应记录 write-refused 审计");
+		string futureAudit = File.ReadAllText(logPath, Encoding.UTF8);
+		Assert.Contains("write-refused CONFIG-SCHEMA-FUTURE", futureAudit);
+		Assert.DoesNotContain("migrated", futureAudit);
 	}
 }
