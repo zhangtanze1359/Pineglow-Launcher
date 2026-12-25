@@ -6376,7 +6376,19 @@
 				renderStage();
 				try {
 					const res = await sgJson('/api/accounts/' + encodeURIComponent(accountId), { method: 'DELETE' });
-					if (res && Array.isArray(res.accounts)) {
+					let refreshedAccounts = null;
+					try {
+						if (window.SG.api && typeof window.SG.api.getAccounts === 'function') {
+							const data = await window.SG.api.getAccounts();
+							if (data && Array.isArray(data.accounts)) refreshedAccounts = data.accounts;
+						}
+					} catch (_) { refreshedAccounts = null; }
+					if (refreshedAccounts) {
+						// 优先用完整 getAccounts 映射（capes/skins/session/selected），避免删除后账号卡退化成服务端 summary 形状。
+						STATE.accounts = refreshedAccounts;
+						const selected = refreshedAccounts.find(a => a.selected) || refreshedAccounts.find(a => a.id === (res && res.selectedAccountId)) || refreshedAccounts[0] || null;
+						STATE.selectedAccountId = selected ? selected.id : null;
+					} else if (res && Array.isArray(res.accounts)) {
 						STATE.accounts = res.accounts.map(a => Object.assign({}, a, { selected: a.id === res.selectedAccountId }));
 						STATE.selectedAccountId = res.selectedAccountId || (STATE.accounts[0] && STATE.accounts[0].id) || null;
 					} else {

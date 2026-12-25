@@ -157,3 +157,10 @@ test('W3-2-RELOGIN-ACTION: 非 active 微软账号提供重新登录，设备码
 	assert.ok(mock.includes("p === '/api/accounts/microsoft/device/poll'"));
 	assert.ok(mock.includes('ABCD-1234'));
 });
+
+test('W3-2-REMOVE-REFRESH-MAP: 移除账号成功后优先用完整 getAccounts 映射刷新账号/选中项，mock GET /api/accounts 有状态', () => {
+	const js = read('ui/v2/v2-shell.js');
+	const mock = read('docs/design/v2-2026-12/scenarios/mock-server.cjs');
+	for (const anchor of ['let refreshedAccounts = null;', 'typeof window.SG.api.getAccounts === \'function\'', 'const data = await window.SG.api.getAccounts();', 'if (refreshedAccounts) {', '优先用完整 getAccounts 映射', 'STATE.selectedAccountId = selected ? selected.id : null;']) assert.ok(js.includes(anchor), anchor);
+	for (const anchor of ['let mockAccountRemoved = false;', 'function mockAccountFixtures()', "if (p === '/api/accounts' && req.method === 'GET')", 'mockAccountRemoved = true;']) assert.ok(mock.includes(anchor), anchor);
+});

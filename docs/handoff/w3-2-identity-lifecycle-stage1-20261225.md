@@ -87,3 +87,10 @@
 ## 独立复核追加（含第六阶段导出脱敏 @ 78b3212 / 基线 ec67554）
 - 另起干净工作树 `pg-w3-r9-qa6-20261225`（临时分支 `qa/w3-r9-6-verify-20261225`，从 ec67554 切出；完成后已移除并删除临时分支）。
 - `node scripts/gates.cjs` → exit 0：C# 2122 通过 / 0 失败 / 0 跳过；前端 759 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 78b3212）。日志：`D:/Projects/_worktrees/pg-w3-r9-20261225-evidence/gates-w3-r9-stage6-qa-independent.txt`。
+## 第七阶段追加：移除账号后改用完整 getAccounts 映射刷新 + mock 有状态删除/GET accounts
+
+- v2 删除账号成功处理：先尝试 `window.SG.api.getAccounts()` 取得完整 mapAccount 形状（capes/skins/session/selected）；成功则 STATE.accounts=refreshed、按 selected→res.selectedAccountId→首个选出 STATE.selectedAccountId；若 getAccounts 失败/不可用再回退原 DELETE 响应 summaries 合并逻辑。
+- Mock-server：新增 `let mockAccountRemoved=false` 与 `mockAccountFixtures()`（完整 acc-1 offline_ready / acc-2 expired_refreshable，含 capes/skins/session）；`resetMockState` 复位；DELETE `/api/accounts/{id}` 置 removed=true 返回剩余 acc-1；新增 GET `/api/accounts` 返回 `{ok:true,selectedAccountId:'acc-1',accounts:mockAccountFixtures()}`，删除后只返回 acc-1。
+- 测试：v2-support-error-card 追加 W3-2-REMOVE-REFRESH-MAP 静态契约（共 10 通过）；account-session.json 真实 Edge 冒烟重跑 1/1 PASS（删除后 acc-1 仍显示完整卡片/选中项，截图更新）。
+- 全量门禁见 gates-w3-r9-stage7-baseline.txt。
+- 限制：getAccounts 刷新失败时仍回退 summary 形状（已知旧限制）；mock GET accounts 静态 fixtures 不反映 refresh/relogin 后动态状态，仅服务删除场景；真实 EXE 未实机点击删除；阶段7未独立 QA。
