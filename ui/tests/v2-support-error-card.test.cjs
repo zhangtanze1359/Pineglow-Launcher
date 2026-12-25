@@ -347,3 +347,14 @@ test('W3-4-HC-CONTRAST: 高对比配色常量三档文本对五档表面均 >=4.
 		}
 	}
 });
+
+
+test('W3-4-LAYOUT-LIMITS: 紧凑+125% 下账号卡第二行与设置搜索框不折行/不截断提示', () => {
+	const css = read('ui/v2/v2-shell.css');
+	const js = read('ui/v2/v2-shell.js');
+	// 账号名与模式行共用省略号规则：任何一档字号/密度都不允许把「离线可用」拆成两行
+	assert.ok(css.includes('.v2-account-name,.v2-account-mode{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'), '账号名/模式行必须共用 nowrap + ellipsis 规则');
+	// 搜索框提示语要短到在紧凑侧栏里读得完，且仍能被用户理解
+	assert.ok(js.includes('placeholder="搜索设置分组"'), '设置搜索框 placeholder 必须是短文案');
+	assert.ok(!js.includes('placeholder="搜索设置分组（如 Java、下载源、主题）"'), '不允许回到会被截断的长提示');
+});

@@ -484,20 +484,9 @@ flex-shrink: 0;
 min-width: 0;
 flex: 1;
 }
-.v2-account-name {
-display: block;
-font-size: var(--v2-text-sm);
-font-weight: 500;
-color: var(--v2-fg);
-overflow: hidden;
-text-overflow: ellipsis;
-white-space: nowrap;
-}
-.v2-account-mode {
-display: block;
-font-size: var(--v2-text-xs);
-color: var(--v2-fg-3);
-}
+.v2-account-name,.v2-account-mode{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v2-account-name{font-size:var(--v2-text-sm);font-weight:500;color:var(--v2-fg)}
+.v2-account-mode{font-size:var(--v2-text-xs);color:var(--v2-fg-3)}
 .v2-splitter {
 cursor: col-resize;
 position: relative;

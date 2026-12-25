@@ -4320,7 +4320,7 @@
 					<div class="v2-settings-col">
 						<h1 class="v2-settings-h1">${esc(group.label)}</h1>
 						<p class="v2-settings-sub">${esc(group.desc)}</p>
-						<div class="v2-toolbar" role="search"><div class="v2-toolbar-left"><input class="v2-input" id="v2SettingsSearch" type="search" placeholder="搜索设置分组（如 Java、下载源、主题）" value="${esc(STATE.settingsSearch || '')}" aria-label="搜索设置分组"></div><div class="v2-toolbar-right"><button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" id="v2BtnClearSettingsSearch" ${query ? '' : 'disabled'}>清除搜索</button></div></div>
+						<div class="v2-toolbar" role="search"><div class="v2-toolbar-left"><input class="v2-input" id="v2SettingsSearch" type="search" placeholder="搜索设置分组" value="${esc(STATE.settingsSearch || '')}" aria-label="搜索设置分组"></div><div class="v2-toolbar-right"><button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" id="v2BtnClearSettingsSearch" ${query ? '' : 'disabled'}>清除搜索</button></div></div>
 						${renderSettingsQuickCard()}
 						${isFutureSchema() ? `<div class="v2-form-alert" role="alert" id="v2SchemaFutureBanner">配置来自更新版本的启动器（schemaVersion ${esc(String(STATE.configSchemaVersion))}，当前仅支持 ${esc(String(STATE.schemaVersion))}）。已启用只读保护：不会保存更改，请升级启动器后再修改设置。</div>` : ''}
 						${STATE.settingsAlert ? `<div class="v2-form-alert" role="alert">${esc(STATE.settingsAlert)}</div>` : ''}
