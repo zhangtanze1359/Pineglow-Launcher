@@ -93,3 +93,8 @@
 - `node scripts/gates.cjs` → exit 0：C# 2125 通过 / 0 失败 / 0 跳过；前端 756 通过 / 0 失败；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 d9b1b05，此后只改文档）。日志：`D:/Projects/_worktrees/pg-w2-job-20261225-evidence/gates-w2-job-stage5-qa-independent.txt`。
 - 发布 EXE 实机：单文件发布 + `verify-ui-pages-live.cjs` → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
 - 真实 Edge smoke（mock /api/jobs）：jobs-drawer 1/1 PASS（3 任务、能力按钮按字段出现、取消触发 toast、无横向溢出）；截图 smoke-jobs/01-jobs-drawer-dark.png。未在真实 EXE 上开抽屉点暂停/继续（live 验收只渲染七视图）；后端 pause API 已有真实测试，resume 仍无自动化实测。
+## 第六阶段追加：live-download resume 桥自动化测试（不再只有 pause 实测）
+
+- LocalApiService.Jobs.cs 增加 internal ResumeDownloadStarterForTest 可注入启动器（仅测试替换；生产为 null 时仍 Task.Run(RunDownloadTaskAsync)）。
+- JobCenterTests API 回环测试在 pause 断言后新增 resume 分支：注入捕获启动器 → POST /api/jobs/live-download-dl-live-1/resume 返回 200 {ok:true, job.phase=queued, paused=false}；旧条目 Status=queued、PauseRequested=false、BytesPerSecond=0、Message=继续下载、Cancellation 新且未取消；启动器恰好收到同一 entry/游戏目录/token；紧接着再次 resume 返回 409 JOB-NOT-PAUSABLE（不重复启动）；测试 finally 重置注入钩子。
+- 运行 JobCenterTests 过滤（含 API 回环集成）9 通过 / 0 失败。真实下载执行器未被启动（测试注入）；生产实际 resume 下载恢复仍需真实/回环下载执行证据。

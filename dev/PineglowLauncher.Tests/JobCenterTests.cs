@@ -542,6 +542,32 @@ public class JobCenterApiTests
 				using JsonDocument doc = JsonDocument.Parse(await pauseAgain.Content.ReadAsStringAsync());
 				Assert.Equal("JOB-NOT-PAUSABLE", doc.RootElement.GetProperty("errorCode").GetString());
 			}
+			// 继续桥：pause 后 resume 真正迁移旧条目状态并只启动一次下载执行器（测试注入启动器避免真实网络）
+			DownloadTaskEntry? startedEntry = null; string? startedDir = null; CancellationToken startedToken = default;
+			LocalApiService.ResumeDownloadStarterForTest = (e, d, t) => { startedEntry = e; startedDir = d; startedToken = t; };
+			try
+			{
+				using HttpResponseMessage resumeLive = await client.SendAsync(Req(HttpMethod.Post, "/api/jobs/live-download-dl-live-1/resume"));
+				Assert.Equal(HttpStatusCode.OK, resumeLive.StatusCode);
+				using JsonDocument doc = JsonDocument.Parse(await resumeLive.Content.ReadAsStringAsync());
+				Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
+				Assert.Equal("queued", doc.RootElement.GetProperty("job").GetProperty("phase").GetString());
+				Assert.False(doc.RootElement.GetProperty("job").GetProperty("paused").GetBoolean());
+				DownloadTaskEntry resumed = domains.DownloadTasks.Single(x => x.Id == "dl-live-1");
+				Assert.Equal("queued", resumed.Status);
+				Assert.False(resumed.PauseRequested);
+				Assert.Equal(0, resumed.BytesPerSecond);
+				Assert.Equal("继续下载", resumed.Message);
+				Assert.NotNull(resumed.Cancellation);
+				Assert.Same(resumed, startedEntry);
+				Assert.Equal(resumed.GameDirectory, startedDir);
+				Assert.False(startedToken.IsCancellationRequested);
+				using HttpResponseMessage resumeAgain = await client.SendAsync(Req(HttpMethod.Post, "/api/jobs/live-download-dl-live-1/resume"));
+				Assert.Equal(HttpStatusCode.Conflict, resumeAgain.StatusCode);
+				using JsonDocument againDoc = JsonDocument.Parse(await resumeAgain.Content.ReadAsStringAsync());
+				Assert.Equal("JOB-NOT-PAUSABLE", againDoc.RootElement.GetProperty("errorCode").GetString());
+			}
+			finally { LocalApiService.ResumeDownloadStarterForTest = null; }
 			using (HttpResponseMessage resumePaused = await client.SendAsync(Req(HttpMethod.Post, "/api/jobs/live-content-nope/pause")))
 			{
 				Assert.Equal(HttpStatusCode.NotFound, resumePaused.StatusCode); // 非 live-download 走 JobCenter，未知 id 404
@@ -564,6 +590,7 @@ public class JobCenterApiTests
 		finally
 		{
 			LocalApiService.Stop();
+			LocalApiService.ResumeDownloadStarterForTest = null;
 			apiScope?.Dispose();
 			dependenciesScope.Dispose();
 			JobStore.ResetSharedForTest(null);

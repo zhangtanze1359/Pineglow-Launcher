@@ -261,7 +261,11 @@ public static partial class LocalApiService
 		DownloadTaskEntry runningEntry = entry;
 		string gameDir = entry.GameDirectory;
 		CancellationToken token = cts!.Token;
-		_ = Task.Run(() => RunDownloadTaskAsync(runningEntry, gameDir, token));
+		// 可注入的续传启动器（仅测试替换，生产为 null 走真实下载执行器）
+		if (ResumeDownloadStarterForTest != null) ResumeDownloadStarterForTest(runningEntry, gameDir, token);
+		else _ = Task.Run(() => RunDownloadTaskAsync(runningEntry, gameDir, token));
 		return true;
 	}
+
+	internal static Action<DownloadTaskEntry, string, CancellationToken>? ResumeDownloadStarterForTest;
 }
