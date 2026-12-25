@@ -107,3 +107,6 @@
 - GET /api/instances/{id}/launch-pipeline 快照改用 GetOrLoad(instanceId, gameDir)：进程内重启清空后仍能返回上次启动步骤/失败步骤/错误码；journal 仍实时 Reconcile。
 - LaunchPipelineApiTests 增强：记录失败 assets 的 pipeline 后 Persist 到 temp gameDir → 确认 logs/.pineglow/launch-pipeline-last.json 存在 → ClearForTest 内存清空 → GET 仍 200 返回 phase=failed/failedStepId=assets/errorCode=PG-ASSETS-MISSING/5 步骤。与 LauncherService 集成测试定向 3 通过。
 - 限制：只保留最近一次（无历史多份）；仅带 InstanceId 的启动写入；文件在实例 logs 内，若实例目录不可写仅失去持久观测；重启回读的快照不表示进程仍在运行（仍以实时 journal 对账为准）；阶段10未独立 QA。
+## 独立复核追加（含第十阶段持久化最近启动快照 @ db4b7db / 基线 1eb2560）
+- 另起干净工作树 `pg-w2-launch-qa10-20261225`（临时分支 `qa/w2-launch10-verify-20261225`，从 1eb2560 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2211 通过 / 0 失败 / 0 跳过；前端 756 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 db4b7db）。日志：`D:/Projects/_worktrees/pg-w2-launch-20261225-evidence/gates-w2-launch-stage10-qa-independent.txt`。
