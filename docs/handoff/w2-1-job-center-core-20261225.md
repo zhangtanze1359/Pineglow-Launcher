@@ -87,3 +87,9 @@
 - mock-server 新增 GET /api/jobs（任务形状与真实一致，3 个演示 job：running 可暂停不可取消的 install、paused 可继续的 content_install、queued 可取消的 backup）及 POST /api/jobs/{id}/{pause|resume|cancel}；新增 jobs-drawer.json 场景。
 - 验证：v2-support-error-card 追加 W2-1-JOBS-DRAWER 静态契约（6 通过）；真实 Edge smoke jobs-drawer 1/1 PASS（3 个任务/能力按钮断言、点取消 toast「已请求取消」、无横向溢出），截图 evidence/smoke-jobs/01-jobs-drawer-dark.png。
 - 限制：面板复用窄侧栏抽屉宽度（约 218px），长标题会折行；未实现按任务类型的详情跳转/日志入口；live-download 暂停/继续仍走真实后端（smoke 为 mock，后端 pause 由 C# API 测试覆盖，resume 桥仍无自动测试）；抽屉渲染/轮询的交互由真实 Edge smoke 覆盖，未新增组件层单测。
+## 独立复核追加（含第五阶段任务抽屉 @ d9b1b05 / 基线 2556adc）
+
+- 另起干净工作树 `pg-w2-job-qa5-20261225`（临时分支 `qa/w2-job5-verify-20261225`，从 2556adc 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2125 通过 / 0 失败 / 0 跳过；前端 756 通过 / 0 失败；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 d9b1b05，此后只改文档）。日志：`D:/Projects/_worktrees/pg-w2-job-20261225-evidence/gates-w2-job-stage5-qa-independent.txt`。
+- 发布 EXE 实机：单文件发布 + `verify-ui-pages-live.cjs` → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
+- 真实 Edge smoke（mock /api/jobs）：jobs-drawer 1/1 PASS（3 任务、能力按钮按字段出现、取消触发 toast、无横向溢出）；截图 smoke-jobs/01-jobs-drawer-dark.png。未在真实 EXE 上开抽屉点暂停/继续（live 验收只渲染七视图）；后端 pause API 已有真实测试，resume 仍无自动化实测。
