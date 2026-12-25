@@ -248,3 +248,20 @@ test('W3-2-ERROR-CODE-TOAST: sgJson 保留服务端 errorCode，刷新/重登失
 	assert.ok(mock.includes('mockFlags.refreshFail'));
 	assert.ok(mock.includes("errorCode: 'ACCOUNT-REFRESH-FAILED'"));
 });
+
+test('W3-3-OFFLINE-UI: 浏览器离线事件显示非阻塞离线徽标与本地可用提示，恢复后清除', () => {
+	const js = read('ui/v2/v2-shell.js');
+	for (const anchor of ['networkOnline: true', "addEventListener('offline'", "addEventListener('online'", 'STATE.networkOnline = false;', 'STATE.networkOnline = true;', 'id="v2OfflineBadge"', '离线模式 · 本地可用', '本地实例仍可启动，远端内容与更新检查暂不可用', '网络已恢复：可重试远端内容、更新检查或下载操作', 'renderBreadcrumb();']) assert.ok(js.includes(anchor), anchor);
+});
+
+test('W3-3-UPDATE-CACHE-UI: 更新检查缓存回退显示时间戳并明确不代表当前在线', () => {
+	const js = read('ui/v2/v2-shell.js');
+	for (const anchor of ['data-update-cache="true"', '离线缓存：远端更新源暂不可达', '不代表当前在线，请恢复网络后重试', 'chk.fromCache', 'res.fromCache', '显示离线缓存清单', 'res.cachedAt']) assert.ok(js.includes(anchor), anchor);
+});
+
+test('W3-3-CLEAR-CACHE-UI: 更新页提供清除离线缓存按钮，调用 POST /api/update/cache/clear 并清理缓存提示', () => {
+	const js = read('ui/v2/v2-shell.js');
+	const mock = read('docs/design/v2-2026-12/scenarios/mock-server.cjs');
+	for (const anchor of ['id="v2BtnClearUpdateCache"', '清除离线缓存', '离线更新缓存', "sgJson('/api/update/cache/clear', { method: 'POST', body: '{}' })", '已清除本机离线更新清单缓存', 'STATE.updateCheck = null;']) assert.ok(js.includes(anchor), anchor);
+	assert.ok(mock.includes("p === '/api/update/cache/clear' && req.method === 'POST'"));
+});

@@ -253,7 +253,7 @@ public static partial class LocalApiService
 				manifestSource = UpdateService.Redact(fetch.SourceUrl), usedFallback = fetch.UsedFallback,
 				// 以下为 v1.6.5 t97 新增字段（只增不改：既有键的名字与语义保持原样）。
 				manifestVersion = manifest.Version, fallbackVersion = assess.FallbackVersion, fallbackUrl = assess.FallbackUrl,
-				fallbackReleasePageUrl = assess.FallbackReleasePageUrl, sourceUnreliable = assess.SourceUnreliable, sourceUnreliableReason = assess.SourceUnreliableReason, sha256 = manifest.Sha256, sourceCommit = manifest.SourceCommit, sourceTag = manifest.SourceTag, signatureVerified = true, signatureKeyId = manifest.KeyId // R10：只从已强制验签的清单带出来源与哈希（不静默降级）。
+				fallbackReleasePageUrl = assess.FallbackReleasePageUrl, sourceUnreliable = assess.SourceUnreliable, sourceUnreliableReason = assess.SourceUnreliableReason, sha256 = manifest.Sha256, sourceCommit = manifest.SourceCommit, sourceTag = manifest.SourceTag, signatureVerified = true, signatureKeyId = manifest.KeyId, fromCache = fetch.FromCache, cachedAt = fetch.CachedAt // R10：只从已强制验签的清单带出来源与哈希（不静默降级）。
 			});
 		}
 		catch (Exception ex)

@@ -177,6 +177,7 @@
 
 	const STATE = {
 		version: '',
+		networkOnline: true,
 		config: {},
 		instances: [],
 		accounts: [],
@@ -1367,8 +1368,9 @@
 	function renderBreadcrumb() {
 		const crumb = $('#v2Crumb');
 		const inst = currentInstance();
+		const offlineBadge = STATE.networkOnline === false ? '<span class="v2-chip is-warn" id="v2OfflineBadge" role="status">离线模式 · 本地可用</span>' : '';
 		if (STATE.activeView === 'instance') {
-			crumb.innerHTML = `<span>实例</span><span>/</span><strong id="v2CrumbCurrent">${esc(inst ? inst.name : '未选择')}</strong>`;
+			crumb.innerHTML = `<span>实例</span><span>/</span><strong id="v2CrumbCurrent">${esc(inst ? inst.name : '未选择')}</strong>${offlineBadge}`;
 			return;
 		}
 		const names = {
@@ -1379,7 +1381,7 @@
 			playtime: '游玩统计',
 			news: '资讯',
 		};
-		crumb.innerHTML = `<span>工作区</span><span>/</span><strong id="v2CrumbCurrent">${esc(names[STATE.activeView] || STATE.activeView)}</strong>`;
+		crumb.innerHTML = `<span>工作区</span><span>/</span><strong id="v2CrumbCurrent">${esc(names[STATE.activeView] || STATE.activeView)}</strong>${offlineBadge}`;
 	}
 
 	/* ================= 主画布渲染 ================= */
@@ -4658,6 +4660,7 @@
 					<div class="v2-set-row-desc">来自本机 /api/update/check；主源给不出更高版本时自动回退到 GitHub Releases。</div>
 				</div>
 				${unreliable ? `<p class="v2-form-alert" data-update-source-warning="true" role="status">${esc(unreliableText)}</p>` : ''}
+				${chk && chk.fromCache ? `<p class="v2-form-alert" data-update-cache="true" role="status">离线缓存：远端更新源暂不可达，当前显示 <span class="v2-mono">${esc(String(chk.cachedAt || '未知时间'))}</span> 保存的上次已验签清单；不代表当前在线，请恢复网络后重试。</p>` : ''}
 				${availableVersion ? `<div class="v2-set-control" data-update-available="${esc(availableVersion)}">
 					<span class="v2-mono v2-field-value">可用版本 ${esc(availableVersion)}</span>
 					${fallbackPage ? `<a class="v2-btn v2-btn-secondary v2-btn-sm" data-update-github-link="true" href="${esc(fallbackPage)}" target="_blank" rel="noopener noreferrer">打开 GitHub 发布页</a>` : ''}
@@ -4715,6 +4718,13 @@
 						<div class="v2-set-row-desc">向发布源查询并保存结果，不在本次点击内替换文件。</div>
 					</div>
 					<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" id="v2BtnCheckUpdateNow">检查更新</button>
+				</div>
+				<div class="v2-set-row">
+					<div>
+						<div class="v2-set-row-title">离线更新缓存</div>
+						<div class="v2-set-row-desc">清除本机上次已验签的更新清单缓存；不会删除已下载更新包、配置或存档。</div>
+					</div>
+					<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" id="v2BtnClearUpdateCache">清除离线缓存</button>
 				</div>
 			</div>`;
 	}
@@ -4885,7 +4895,9 @@
 			const res = await window.SG.api.checkUpdate();
 			STATE.updateCheck = res || null;
 			// t97：主源不可靠时提示改走 GitHub 发布页，**不得**再宣称「当前已是最新版本」。
-			if (res && res.updateAvailable) {
+			if (res && res.fromCache) {
+				toast('远端更新源不可达：显示离线缓存清单（' + String(res.cachedAt || '未知时间') + '）' + (res.updateAvailable ? '，可用版本 ' + String(res.latestVersion || res.fallbackVersion || '') : ''));
+			} else if (res && res.updateAvailable) {
 				toast('发现新版本：' + (res.latestVersion || res.fallbackVersion || ''));
 			} else if (res && res.sourceUnreliable) {
 				toast('更新源不可靠，已改用 GitHub 发布页' + (res.fallbackVersion ? '：' + res.fallbackVersion : ''));
@@ -6798,6 +6810,17 @@
 				await checkUpdateNow();
 				return;
 			}
+			if (e.target.closest('#v2BtnClearUpdateCache')) {
+				try {
+					const res = await sgJson('/api/update/cache/clear', { method: 'POST', body: '{}' });
+					if (STATE.updateCheck && STATE.updateCheck.fromCache) STATE.updateCheck = null;
+					toast((res && res.message) || '已清除本机离线更新清单缓存。');
+					renderStage();
+				} catch (err) {
+					toast('清除离线缓存失败：' + errText(err, '本地服务拒绝'));
+				}
+				return;
+			}
 			if (e.target.closest('#v2BtnOpenInstanceDir')) {
 				await runStateAction('open-instance-dir');
 				return;
@@ -7592,6 +7615,18 @@
 	initThemeFromUrlAndMedia();
 	bindEvents();
 	bindSettingsInputs();
+	// W3-3 R7：离线/弱网优先——浏览器断网事件只更新本地状态并给出非阻塞提示，不弹窗、不阻断本地实例操作。
+	STATE.networkOnline = (typeof navigator === 'undefined' || navigator.onLine !== false);
+	window.addEventListener('offline', () => {
+		STATE.networkOnline = false;
+		renderBreadcrumb();
+		toast('网络已断开：本地实例仍可启动，远端内容与更新检查暂不可用');
+	});
+	window.addEventListener('online', () => {
+		STATE.networkOnline = true;
+		renderBreadcrumb();
+		toast('网络已恢复：可重试远端内容、更新检查或下载操作');
+	});
 	loadInitialState();
 
 	// 供自动化烟雾与验收脚本读取当前派生对比度 / 驱动视图路由

@@ -49,7 +49,9 @@ public static class UpdateService
 		UpdateManifest? Manifest,
 		string SourceUrl,
 		bool UsedFallback,
-		IReadOnlyList<ManifestAttempt> Attempts)
+		IReadOnlyList<ManifestAttempt> Attempts,
+		bool FromCache = false,
+		DateTimeOffset? CachedAt = null)
 	{
 		public bool Ok => Manifest != null;
 
@@ -361,6 +363,13 @@ public static class UpdateService
 
 		if (winner == null)
 		{
+			// W3-3 R7：生产清单链全部失败时，允许回退到上次成功验签的清单（带抓取时间，明确标注来自缓存）。
+			if (ManifestFetcherForTest == null && HasProductionManifestHost(chain)
+				&& UpdateManifestCache.TryLoad(out UpdateManifest? cached, out string cachedSource, out DateTimeOffset cachedAt))
+			{
+				LauncherLog.Warn("[update] 远端更新源全部不可达，回退到上次已验签清单缓存 fetchedAt=" + cachedAt.ToString("o"));
+				return new ManifestFetchResult(cached, cachedSource, false, aggregated, FromCache: true, CachedAt: cachedAt);
+			}
 			// 失败只写一条聚合日志（原先每源每轮一条，一次检查能刷三行以上）。
 			string detail = string.Join("；", aggregated.Select(a => Redact(a.Url) + "=" + a.Reason));
 			LauncherLog.Error("[update] 并发取清单全部失败（每源 ≤" + maxAttemptsPerSource + " 次 / 单次 " +
@@ -373,7 +382,24 @@ public static class UpdateService
 		int winnerIndex = chainList.FindIndex(u => string.Equals(u, winner.SourceUrl, StringComparison.OrdinalIgnoreCase));
 		LauncherLog.Info("[update] 并发取清单：先到先用 source=" + Redact(winner.SourceUrl) +
 			"（链上第 " + (winnerIndex + 1) + "/" + chainList.Count + " 个源，尝试记录 " + aggregated.Length + " 条）");
+		if (ManifestFetcherForTest == null && HasProductionManifestHost(chain))
+		{
+			UpdateManifestCache.Save(winner.Manifest!, winner.SourceUrl, DateTimeOffset.UtcNow);
+		}
 		return winner with { Attempts = aggregated, UsedFallback = winnerIndex > 0 };
+	}
+
+	private static bool HasProductionManifestHost(IReadOnlyList<string> chain)
+	{
+		foreach (string url in chain)
+		{
+			if (Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
+				&& (string.Equals(uri.Host, "gitee.com", StringComparison.OrdinalIgnoreCase) || string.Equals(uri.Host, "github.com", StringComparison.OrdinalIgnoreCase)))
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/// <summary>匹配官方资产的 tag 后读取该 Release 正文；网络失败时保留清单自带说明。</summary>
