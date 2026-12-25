@@ -57,3 +57,8 @@
 - 新增 schema-future-readonly.json 场景（mock futureSchema flag）：首页顶部只读徽标含配置只读/99、STATE schemaVersion=1/configSchemaVersion=99、设置页警示含只读保护/请升级启动器、下载分组保存按钮 disabled、无横向溢出、截图 smoke-schema-future/01-schema-future-readonly-dark.png；真实 Edge smoke 1/1 PASS。
 - 全量门禁见 gates-c1-stage4-baseline.txt。
 - 限制：后端只拒绝 ConfigStore.SaveAsync/SaveConfigOnlyAsync 整包保存；若有代码绕过直接 WriteConfigFile 或 API 层其他自定义写入未逐一审计；LocalApi PUT/POST 保存请求失败会由各 handler 捕获并呈现错误，未新增专门 HTTP 状态/错误码响应字段；UI 保存按钮禁用只覆盖实例设置与全局设置主按钮，下载源切换/主题等独立动作仍可能调用后端并被拒（未逐个禁用/提示）；未来版本未知字段在只读下不丢，但界面无法编辑；未做多版本顺序迁移框架/审计日志；阶段4未独立 QA。
+## 独立复核追加（含第四阶段未来 schemaVersion 只读保护 @ 3b2ebb2 / 基线 4e1e023）
+- 另起干净工作树 `pg-c1-qa4-20261225`（临时分支 `qa/c1-4-verify-20261225`，从 4e1e023 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2120 通过 / 0 失败 / 0 跳过；前端 757 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 3b2ebb2）。日志：`D:/Projects/_worktrees/pg-c1-schema-20261225-evidence/gates-c1-stage4-qa-independent.txt`。
+- 发布 EXE：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 empty=0 errorStates=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
+- 真实 Edge smoke（mock）：schema-future-readonly-dark 1/1 PASS（顶部只读徽标/设置警示/保存按钮 disabled/STATE schemaVersion=1,configSchemaVersion=99），截图 smoke-schema-future/01-schema-future-readonly-dark.png；真实后端拒绝覆盖写由 C# 测试覆盖。未做真实 EXE 未来配置实机/HTTP API 错误响应字段验证。
