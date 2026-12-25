@@ -35,3 +35,8 @@
 - 前端静态契约 W3-3-UPDATE-CACHE-UI（v2-support-error-card 7通过）；新增 offline-cache-update.json 场景（mock flags updateCache true→GET/POST /api/update/check 返回 fromCache/cachedAt；设置→更新→检查更新→断言 data-update-cache 文本含离线缓存/2026-12-24T08:00:00Z/不代表当前在线、toast 含离线缓存清单、无横向溢出、截图 smoke-offline/01-offline-update-cache-dark.png），真实 Edge smoke 1/1 PASS。
 - 全量门禁见 gates-w3-r7-stage2-baseline.txt。
 - 限制：缓存单一全局清单（未按 URL/渠道分键），只对默认生产主机链生效（自定义/内网源无缓存回退）；缓存写失败静默；缓存保留期限不设（只要签名有效）；无缓存大小/版本清理；API 仍标记 signatureVerified=true（缓存加载已重新验签）；无真实断网/离线更新检查实机（仅 mock 与假 handler）；更新下载/安装仍需在线；无恢复后自动重试（用户可点检查更新）；阶段2未独立 QA。
+## 独立复核追加（含第二阶段更新清单离线缓存 @ b6133d7 / 基线 bab9d62）
+- 另起干净工作树 `pg-w3-r7-qa2-20261225`（临时分支 `qa/w3-r7-2-verify-20261225`，从 bab9d62 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2117 通过 / 0 失败 / 0 跳过；前端 757 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 b6133d7）。日志：`D:/Projects/_worktrees/pg-w3-r7-20261225-evidence/gates-w3-r7-stage2-qa-independent.txt`。
+- 发布 EXE：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 empty=0 errorStates=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
+- 真实 Edge smoke（mock）：offline-cache-update-dark 1/1 PASS（更新检查离线缓存徽标/时间戳/不代表当前在线/toast）；offline-flags-home-dark 1/1 PASS（重跑）；截图 smoke-offline/01-offline-update-cache-dark.png 未人工细查但报告通过。真实签名/缓存落盘由 C# 测试覆盖；无真实断网/真实 EXE 更新检查实机。
