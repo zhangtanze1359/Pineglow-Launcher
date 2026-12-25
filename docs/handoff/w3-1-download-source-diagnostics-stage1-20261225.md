@@ -48,3 +48,7 @@
 - v2 面板新增当前下载源 chip（data-source-setting，如「当前下载源：bmclapi（用户覆盖）」）；每行显示最近成功/最近失败时间与连续失败次数。
 - 测试：DownloadSourceDiagnosticsTests 3 条增强（成功后字段、失败保留成功时间/连续失败累加/记录尝试 +1、API 新字段与配置源）；W3-1-SOURCE-HISTORY 静态契约追加（v2-support-error-card 7 通过）；真实 Edge download-sources smoke 1/1 PASS（新增配置源 chip/最近成功断言）；全量门禁见 gates-w3-r8-stage3-baseline.txt。
 - 限制：仍是「最近一次结果 + 时间」而非实时在线探测；无各域名延迟/并发/限流状态；无用户逐资源类覆盖/恢复自动；时间仍原始 ISO；历史仅两条时间并非时间序列；记录仍单进程内存。
+## 独立复核追加（含第三阶段来源历史/配置源 @ c36ddf5 / 基线 c1ff8ca）
+- 另起干净工作树 `pg-w3-r8-qa3-20261225`（临时分支 `qa/w3-r8-3-verify-20261225`，从 c1ff8ca 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2166 通过 / 0 失败 / 0 跳过；前端 757 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 c36ddf5）。日志：`D:/Projects/_worktrees/pg-w3-r8-20261225-evidence/gates-w3-r8-stage3-qa-independent.txt`。
+- 发布 EXE：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
