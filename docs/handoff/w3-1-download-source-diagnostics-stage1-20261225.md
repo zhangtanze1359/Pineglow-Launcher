@@ -24,4 +24,7 @@
 - 无 UI「下载与网络」诊断面板；无按资源类（mojang、modrinth、curseforge、github 等）的真实记录，当前仅 `launcher-update` 生产埋点；无用户覆盖/首选恢复操作；无延迟/在线状态/主动探测（刻意被动，但 UI 也未展示在线/离线徽标）。
 - 记录仅进程内内存（重启丢失）；不跨进程；无按域并发隔离/限流（仍为 W2-2 全局上限 2）。
 - 测试 2 的断言在与其他更新下载测试并行时可能被同 key 覆盖（条件断言）；单独运行/顺序运行验证到真实记录。
-- 未改 CSS/前端/版本号/工作流；未推送、未合入 main、未打 tag、未发 Release；`FormalPhaseApproval=NOT_GRANTED`。
+- 未改 CSS/前端/版本号/工作流；未推送、未合入 main、未打 tag、未发 Release；`FormalPhaseApproval=NOT_GRANTED`。## 独立复核（第一阶段 @ b481b6b / 基线 c8b144c）
+- 另起干净工作树 `pg-w3-r8-qa1-20261225`（临时分支 `qa/w3-r8-verify-20261225`，从 c8b144c 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2166 通过 / 0 失败 / 0 跳过；前端 755 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 b481b6b）。日志：`D:/Projects/_worktrees/pg-w3-r8-20261225-evidence/gates-w3-r8-stage1-qa-independent.txt`。
+- 复核范围仅自动门禁/单测与 API 回环；无 UI 诊断面板、无其它资源类埋点、无真实网络多源探测。
