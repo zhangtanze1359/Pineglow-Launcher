@@ -226,3 +226,23 @@
 脚本按 `GAP` 语义记录（不冒充 PASS、也不误判成回归失败），输出 `LAUNCH-PIPELINE-LIVE RESULT=PASS passed=7/7 gaps=3`。证据：`launch-pipeline-live/launch-pipeline-第一次.json`（`snapshot:null`）、`launch-pipeline-重启后.json`。
 
 顺带纠了两处**我用错契约**的地方（记录下来免得下轮再踩）：创建实例的版本字段是 `version` 不是 `minecraftVersion`；删除实例是 `POST /api/instances/{id}/delete` 而不是 `DELETE /api/instances/{id}`。
+
+## 第十一轮追加（2026-12-26 04:20–04:45）：3 个 GAP 全部闭合，真机 10/10
+
+修复：`LocalApiService.Instances.Launch.cs` 在预检拒绝时调用新 partial `LocalApiService.Instances.LaunchPreflight.cs` 的 `RecordPreflightRejection`，把拒绝落成一份完整快照：
+
+- 步骤表仍是默认 5 步（`preflight/java/assets/args/process`），`preflight` 置为 `failed` 且带 `errorCode=PG-LAUNCH-PREFLIGHT` 与可读原因（「游戏版本文件缺失，无法启动。请先安装该版本。」）；
+- 后续步骤标 `skipped`（「前序步骤失败，未执行」），不留 pending 假装还会跑；
+- 同时 `Record` 到内存与 `Persist` 到实例 `logs/.pineglow/launch-pipeline-last.json`，重启后回读同一份。
+
+回归测试 `LaunchPreflightSnapshotTests`（2 条）：
+1. 预检拒绝后 `GET /launch-pipeline` 必须 `snapshot != null`、`phase=failed`、`failedStepId=preflight`、`errorCode=PG-LAUNCH-PREFLIGHT`、首步带 message、第二步 `skipped`，且 `launch-pipeline-last.json` 存在；
+2. 预检拒绝不得把实例留在「正在启动中/已在运行」（再点一次仍报预检原因）。
+
+真机复跑 `verify-launch-pipeline-live.cjs`：**10/10 PASS，gaps=0**（原先 3 个 GAP 全部变 PASS）：
+```
+[OK] launch-pipeline 记录预检失败（快照非空） :: steps=5
+[OK] 快照里有失败步骤与错误码 :: {"id":"preflight","status":"failed","errorCode":"PG-LAUNCH-PREFLIGHT",...}
+[OK] 重启后失败步骤/错误码仍可读 :: 同一份快照
+```
+门禁：**C# 2245 / 前端 782 / CSS71 / closure / v15 全绿**。
