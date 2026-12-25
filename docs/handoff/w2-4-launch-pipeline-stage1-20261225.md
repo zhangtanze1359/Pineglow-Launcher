@@ -80,3 +80,8 @@
 - MonitoredProcessRunner.StartAsync 的 journal 参数改为可空：无 InstanceId 的调用（如旧脚本导出路径）仍走 Pipeline 观测但不写 running.json。
 - 测试：LauncherServicePipelineIntegrationTests 2 条（真实 LauncherService 对无效版本目录 LaunchAsync → Registry 中 Phase=failed/FailedStepId=preflight/ErrorCode=PG-LAUNCH-BUILD/后续步骤 Skipped；SubjectKey 回退与 JournalFor 仅实实例、路径 logs/.pineglow/running.json）；既有 MonitoredProcessRunner/LaunchPipeline/InstanceLaunchGuard/ExportScript 测试过滤运行 15 与 1967 全通过。
 - 限制：Registry 目前仅进程内静态、无 LocalApi 查询端点/UI 展示；退出清理/重启自动 Reconcile 尚未接线（RunningProcessJournal 只登记）；未做真实 Minecraft/Java 启动实机/渲染/独立 QA 阶段8；LauncherService 真实成功启动仍依赖真实版本文件未自动测试。
+## 独立复核追加（含第八阶段真实 LauncherService 接入 @ 6c85823 / 基线 e7b6335）
+
+- 另起干净工作树 `pg-w2-launch-qa8-20261225`（临时分支 `qa/w2-launch8-verify-20261225`，从 e7b6335 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2210 通过 / 0 失败 / 0 跳过；前端 755 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 6c85823，此后只改文档）。日志：`D:/Projects/_worktrees/pg-w2-launch-20261225-evidence/gates-w2-launch-stage8-qa-independent.txt`。
+- 复核范围仅自动化门禁/单元测试；W2-4 仍 active：Registry 无 API/UI、退出清理/重启 Reconcile 未接、无真实 Minecraft/Java 成功启动实机或渲染证据。
