@@ -108,3 +108,8 @@
 - v2-support-error-card 追加 W3-2-ERROR-CODE-TOAST 静态契约（共 11 通过）。
 - 全量门禁见 gates-w3-r9-stage8-baseline.txt。
 - 限制：仅刷新/重登错误使用 errCodeText；其它 sgJson 调用方仍只用 errText；错误码为字符串前缀展示，未做可点击错误目录跳转；真实 OAuth 失败未实机（mock 注入）；阶段8未独立 QA。
+## 独立复核追加（含第八阶段结构化错误码 @ 0afc00d / 基线 9683125）
+- 另起干净工作树 `pg-w3-r9-qa8-20261225`（临时分支 `qa/w3-r9-8-verify-20261225`，从 9683125 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2122 通过 / 0 失败 / 0 跳过；前端 761 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 0afc00d）。日志：`D:/Projects/_worktrees/pg-w3-r9-20261225-evidence/gates-w3-r9-stage8-qa-independent.txt`。
+- 发布 EXE：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 empty=0 errorStates=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
+- 真实 Edge smoke（mock）：account-refresh-failure-dark 1/1 PASS（[ACCOUNT-REFRESH-FAILED] toast/保持不变/账号仍 expired_refreshable）；account-session 成功场景沿用上阶段证据；真实 EXE 未实机点击；真实 OAuth 失败未实机。
