@@ -199,3 +199,52 @@ test('W3-1-SOURCE-HISTORY: 下载来源面板显示配置源/用户覆盖/最近
 	assert.ok(mock.includes('downloadSource: \'bmclapi\''));
 	assert.ok(mock.includes('consecutiveFailures: 0'));
 });
+
+test('W3-2-ACCOUNT-SESSION-UI: 账号卡与设置页渲染服务端 session 状态/摘要/可用范围/下一步', () => {
+	const js = read('ui/v2/v2-shell.js');
+	const mock = read('docs/design/v2-2026-12/scenarios/mock-server.cjs');
+	for (const anchor of ['data-account-session=', 'data-account-session-label=', 'data-account-next-action=', 'data-account-session-summary="true"', '可用范围：', '下一步：', 'const sessionLabel = acc && acc.session', "modeText + sessionLabel", "'needs_relogin', 'expired_refreshable', 'third_party_incomplete', 'access_expiring_relogin'", 'session.canLaunchOnline', 'session.canLaunchOffline', 'session.canRefresh', 'session.canRelogin']) assert.ok(js.includes(anchor), anchor);
+	assert.ok(mock.includes("state: 'offline_ready', label: '离线可用'"));
+	assert.ok(mock.includes("state: 'expired_refreshable', label: '会话已过期 · 可刷新'"));
+	assert.ok(mock.includes("nextAction: '刷新会话'"));
+	assert.ok(read('ui/js/api.js').includes('session: a.session || null'));
+});
+
+test('W3-2-REFRESH-ACTION: 账号卡仅对可刷新会话显示刷新按钮，调用 POST refresh-session 并更新状态', () => {
+	const js = read('ui/v2/v2-shell.js');
+	const mock = read('docs/design/v2-2026-12/scenarios/mock-server.cjs');
+	for (const anchor of ['data-account-refresh=', "STATE.accountRefreshingId === a.id ? '刷新中…' : '刷新会话'", "session && session.canRefresh", "closest('[data-account-refresh]')", "'/refresh-session', { method: 'POST', body: '{}' }", "toast('刷新会话失败：'", '账号与存档保持不变', 'Object.assign({}, a, res.account)']) assert.ok(js.includes(anchor), anchor);
+	assert.ok(mock.includes("/refresh-session$/.exec(p)"));
+	assert.ok(mock.includes("message: '会话已刷新；账号与存档保持不变。'"));
+});
+
+test('W3-2-REMOVE-ACCOUNT: 账号卡两步确认移除账号（保留存档），成功后刷新账号列表与提示', () => {
+	const js = read('ui/v2/v2-shell.js');
+	const mock = read('docs/design/v2-2026-12/scenarios/mock-server.cjs');
+	for (const anchor of ['data-account-remove=', "accounts.length > 1 ?", '移除账号（保留存档）', '再点一次确认移除', 'STATE.pendingRemoveAccountId', 'STATE.accountRemovingId', "closest('[data-account-remove]')", "'/api/accounts/' + encodeURIComponent(accountId), { method: 'DELETE' }", "toast('已移除账号，存档与实例保持不变')", "toast('移除账号失败：'"]) assert.ok(js.includes(anchor), anchor);
+	assert.ok(mock.includes("delAcc && req.method === 'DELETE'"));
+});
+
+test('W3-2-RELOGIN-ACTION: 非 active 微软账号提供重新登录，设备码面板可打开授权页/检查状态/取消', () => {
+	const js = read('ui/v2/v2-shell.js');
+	const mock = read('docs/design/v2-2026-12/scenarios/mock-server.cjs');
+	for (const anchor of ['function renderAccountReloginBox()', 'data-account-relogin-start=', 'data-account-relogin=', 'data-account-relogin-code=', "session.state !== 'active' && session.state !== 'expiring'", '重新登录', '设备码：', '保留账号与存档', '打开验证页', '我已完成授权，检查状态', "sgJson('/api/accounts/microsoft/device', { method: 'POST', body: '{}' })", "sgJson('/api/accounts/microsoft/device/poll', { method: 'POST', body: '{}' })", "toast('重新登录成功；账号与存档保持不变')", "data-account-relogin-cancel"]) assert.ok(js.includes(anchor), anchor);
+	assert.ok(mock.includes("p === '/api/accounts/microsoft/device'"));
+	assert.ok(mock.includes("p === '/api/accounts/microsoft/device/poll'"));
+	assert.ok(mock.includes('ABCD-1234'));
+});
+
+test('W3-2-REMOVE-REFRESH-MAP: 移除账号成功后优先用完整 getAccounts 映射刷新账号/选中项，mock GET /api/accounts 有状态', () => {
+	const js = read('ui/v2/v2-shell.js');
+	const mock = read('docs/design/v2-2026-12/scenarios/mock-server.cjs');
+	for (const anchor of ['let refreshedAccounts = null;', 'typeof window.SG.api.getAccounts === \'function\'', 'const data = await window.SG.api.getAccounts();', 'if (refreshedAccounts) {', '优先用完整 getAccounts 映射', 'STATE.selectedAccountId = selected ? selected.id : null;']) assert.ok(js.includes(anchor), anchor);
+	for (const anchor of ['let mockAccountRemoved = false;', 'function mockAccountFixtures()', "if (p === '/api/accounts' && req.method === 'GET')", 'mockAccountRemoved = true;']) assert.ok(mock.includes(anchor), anchor);
+});
+
+test('W3-2-ERROR-CODE-TOAST: sgJson 保留服务端 errorCode，刷新/重登失败 toast 显示 [错误码]', () => {
+	const js = read('ui/v2/v2-shell.js');
+	const mock = read('docs/design/v2-2026-12/scenarios/mock-server.cjs');
+	for (const anchor of ['function errCodeText(err)', "err.code = (payload && (payload.errorCode || payload.code)) || '';", "err.status = res.status;", 'err.payload = payload;', "'刷新会话失败：' + errCodeText(err)", "'检查登录状态失败：' + errCodeText(err)", "'无法开始重新登录：' + errCodeText(err)"]) assert.ok(js.includes(anchor), anchor);
+	assert.ok(mock.includes('mockFlags.refreshFail'));
+	assert.ok(mock.includes("errorCode: 'ACCOUNT-REFRESH-FAILED'"));
+});

@@ -159,6 +159,12 @@ let goldenInstances = [];
 let goldenAccounts = [];
 let goldenSeq = 0;
 let mockRecoveryCreated = false;
+let mockAccountRemoved = false;
+function mockAccountFixtures() {
+	const a1 = { id: 'acc-1', type: 'offline', userName: 'Alex', uuid: 'a94f5b10-2f8d-4b6e-9c1a-3d7e2f8b5c1d', capes: [], skins: [], session: { state: 'offline_ready', label: '离线可用', summary: '离线账号无需令牌，仅用于本地单人/离线服务器，不代表已登录微软服务。', canLaunchOnline: false, canLaunchOffline: true, canRefresh: false, canRelogin: true, expiresAt: null, nextAction: null } };
+	const a2 = { id: 'acc-2', type: 'microsoft', userName: 'Pineglow_Dev', uuid: 'f3c2e9d1-6a7b-4c8d-9e0f-1a2b3c4d5e6f', capes: [], skins: [], session: { state: 'expired_refreshable', label: '会话已过期 · 可刷新', summary: '访问令牌已过期，但刷新凭据仍在；可一键刷新会话或重新登录。', canLaunchOnline: false, canLaunchOffline: true, canRefresh: true, canRelogin: true, expiresAt: null, nextAction: '刷新会话' } };
+	return mockAccountRemoved ? [a1] : [a1, a2];
+}
 let mockFlags = {
 	failContent: false, failVersions: false, failDownloads: false,
 	failStats: false, failNews: false, failSources: false, failStorage: false, failUpdate: false,
@@ -252,6 +258,7 @@ function advanceDownloads() {
 
 function resetMockState() {
 	mockRecoveryCreated = false;
+	mockAccountRemoved = false;
 	contentTasks = [];
 	downloadTasks = [];
 	goldenInstances = [];
@@ -279,6 +286,7 @@ const server = http.createServer(async (req, res) => {
 	const p = u.pathname;
 	if (!p.startsWith('/api/')) { serveStatic(req, res, p); return; }
 
+	if (p === '/api/accounts' && req.method === 'GET') return json(res, 200, { ok: true, selectedAccountId: 'acc-1', accounts: mockAccountFixtures() });
 	// ---- read-only ----
 	if (p === '/api/state' && req.method === 'GET') {
 		if (mockFlags.goldenPath) {
@@ -319,6 +327,7 @@ const server = http.createServer(async (req, res) => {
 			accounts: [
 				{
 					id: 'acc-1', type: 'offline', userName: 'Alex', uuid: 'a94f5b10-2f8d-4b6e-9c1a-3d7e2f8b5c1d',
+					session: { state: 'offline_ready', label: '离线可用', summary: '离线账号无需令牌，仅用于本地单人/离线服务器，不代表已登录微软服务。', canLaunchOnline: false, canLaunchOffline: true, canRefresh: false, canRelogin: true, expiresAt: null, nextAction: null },
 					skinCount: 2, capeCount: 0, capes: [],
 					skins: [
 						{ id: 'sk1', name: '经典 Alex', model: 'classic', url: '', colors: { head: '#f0b98a', body: '#e8714f', arm: '#e8714f', leg: '#3d5a80' } },
@@ -327,6 +336,7 @@ const server = http.createServer(async (req, res) => {
 				},
 				{
 					id: 'acc-2', type: 'microsoft', userName: 'Pineglow_Dev', uuid: 'f3c2e9d1-6a7b-4c5d-8e9f-0a1b2c3d4e5f',
+					session: { state: 'expired_refreshable', label: '会话已过期 · 可刷新', summary: '访问令牌已过期，但刷新凭据仍在；可一键刷新会话或重新登录。', canLaunchOnline: false, canLaunchOffline: true, canRefresh: true, canRelogin: true, expiresAt: '2026-12-25T06:00:00Z', nextAction: '刷新会话' },
 					skinCount: 3, capeCount: 1,
 					capes: [{ id: 'cp1', alias: '周年纪念披风', url: '', isActive: true }],
 					skins: [
@@ -422,6 +432,12 @@ const server = http.createServer(async (req, res) => {
 	const jobAct = /^\/api\/jobs\/([^/]+)\/(pause|resume|cancel)$/.exec(p);
 	if (jobAct && req.method === 'POST') return json(res, 200, { ok: true, job: { id: decodeURIComponent(jobAct[1]) } });
 	if (p === '/api/diagnostics/download-sources' && req.method === 'GET') return json(res, 200, { ok: true, generatedAt: '2026-12-25T07:02:00Z', sourcePolicy: 'passive', downloadSource: 'bmclapi', mirrorOverride: true, note: '只记录实际下载', records: [ { resourceClass: 'launcher-update', candidateUrls: [ 'https://github.com/zhangtanze1359/Pineglow-Launcher/releases/download/v2/l.exe', 'https://gitee.com/ztz1359/pineglow-launcher/raw/master/l.exe' ], hitSourceUrl: 'https://gitee.com/ztz1359/pineglow-launcher/raw/master/l.exe', hitHost: 'gitee.com', usedFallback: true, attempts: 3, lastError: '下载失败：HTTP 503', succeeded: true, updatedAt: '2026-12-25T07:00:00Z', lastSuccessAt: '2026-12-25T07:00:00Z', lastFailureAt: null, consecutiveFailures: 0 }, { resourceClass: 'modrinth', candidateUrls: [ 'https://api.modrinth.com/v2/project/iris' ], hitSourceUrl: 'https://api.modrinth.com/v2/project/iris', hitHost: 'api.modrinth.com', usedFallback: false, attempts: 1, lastError: null, succeeded: true, updatedAt: '2026-12-25T07:01:00Z', lastSuccessAt: '2026-12-25T07:01:00Z', lastFailureAt: null, consecutiveFailures: 0 } ] });
+	const delAcc = /^\/api\/accounts\/([^/]+)$/.exec(p);
+	if (delAcc && req.method === 'DELETE') { mockAccountRemoved = true; return json(res, 200, { ok: true, selectedAccountId: 'acc-1', accounts: mockAccountFixtures() }); }
+	if (p === '/api/accounts/microsoft/device' && req.method === 'POST') return json(res, 200, { ok: true, userCode: 'ABCD-1234', verificationUri: 'https://microsoft.com/devicelogin', verificationUriComplete: 'https://microsoft.com/devicelogin?code=ABCD-1234', expiresIn: 900, interval: 5 });
+	if (p === '/api/accounts/microsoft/device/poll' && req.method === 'POST') return json(res, 200, { ok: true, status: 'completed', account: { id: 'acc-2', type: 'microsoft', userName: 'Pineglow_Dev', session: { state: 'active', label: '会话有效', summary: '访问令牌未过期，刷新凭据已保存。', canLaunchOnline: true, canLaunchOffline: true, canRefresh: true, canRelogin: true, expiresAt: '2026-12-25T10:00:00Z', nextAction: null } } });
+	const refreshAcc = /^\/api\/accounts\/([^/]+)\/refresh-session$/.exec(p);
+	if (refreshAcc && req.method === 'POST') { if (mockFlags.refreshFail) return json(res, 502, { ok: false, status: 'failed', errorCode: 'ACCOUNT-REFRESH-FAILED', message: '刷新失败：invalid_grant；账号与存档保持不变。' }); return json(res, 200, { ok: true, status: 'refreshed', message: '会话已刷新；账号与存档保持不变。', account: { id: decodeURIComponent(refreshAcc[1]), type: 'microsoft', userName: 'Pineglow_Dev', session: { state: 'active', label: '会话有效', summary: '访问令牌未过期，刷新凭据已保存。', canLaunchOnline: true, canLaunchOffline: true, canRefresh: true, canRelogin: true, expiresAt: '2026-12-25T09:00:00Z', nextAction: null } }, session: { state: 'active', label: '会话有效', summary: '访问令牌未过期，刷新凭据已保存。', canLaunchOnline: true, canLaunchOffline: true, canRefresh: true, canRelogin: true, expiresAt: '2026-12-25T09:00:00Z', nextAction: null } }); }
 	if (p === '/api/worlds' && req.method === 'GET') return json(res, 200, { worlds });
 	if (p === '/api/servers' && req.method === 'GET') return json(res, 200, { servers });
 

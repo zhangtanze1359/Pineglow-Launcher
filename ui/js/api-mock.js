@@ -77,11 +77,11 @@ SG.mock = {
 		{ id: 'c12', title: '精致像素资源包', desc: '全方块高清重绘，保留原版风格的高清纹理。', author: 'PixelPainter', downloads: '1.2M', icon: '🖌️', iconBg: 'linear-gradient(135deg,#e2d5ff,#7c3aed)', versions: ['1.21.x', '1.20.x'], loader: 'Resource', category: 'resourcepack', rating: 4.5 },
 	],
 	accounts: [
-		{ id: 'u1', type: 'offline', userName: 'Alex', uuid: 'a94f5b10-2f8d-4b6e-9c1a-3d7e2f8b5c1d', skinCount: 2, capeCount: 0, capes: [], selected: true, skins: [
+		{ id: 'u1', type: 'offline', userName: 'Alex', uuid: 'a94f5b10-2f8d-4b6e-9c1a-3d7e2f8b5c1d', session: { state: 'offline_ready', label: '离线可用', summary: '离线账号无需令牌，仅用于本地单人/离线服务器，不代表已登录微软服务。', canLaunchOnline: false, canLaunchOffline: true, canRefresh: false, canRelogin: true, expiresAt: null, nextAction: null }, skinCount: 2, capeCount: 0, capes: [], selected: true, skins: [
 			{ id: 'sk1', name: '经典 Alex', colors: { head: '#f0b98a', body: '#e8714f', arm: '#e8714f', leg: '#3d5a80' } },
 			{ id: 'sk2', name: '丛林行者', colors: { head: '#d9a066', body: '#4d7c2f', arm: '#3d6b28', leg: '#2f4f1f' } },
 		]},
-		{ id: 'u2', type: 'microsoft', userName: 'Pineglow_Dev', uuid: 'f3c2e9d1-6a7b-4c5d-8e9f-0a1b2c3d4e5f', skinCount: 3, capeCount: 2, capes: [
+		{ id: 'u2', type: 'microsoft', userName: 'Pineglow_Dev', uuid: 'f3c2e9d1-6a7b-4c5d-8e9f-0a1b2c3d4e5f', session: { state: 'expired_refreshable', label: '会话已过期 · 可刷新', summary: '访问令牌已过期，但刷新凭据仍在；可一键刷新会话或重新登录。', canLaunchOnline: false, canLaunchOffline: true, canRefresh: true, canRelogin: true, expiresAt: '2026-12-25T06:00:00Z', nextAction: '刷新会话' }, skinCount: 3, capeCount: 2, capes: [
 			{ id: 'cp1', alias: '周年纪念披风', url: 'https://textures.minecraft.net/texture/mock-cape-1', isActive: true },
 			{ id: 'cp2', alias: '', url: 'https://textures.minecraft.net/texture/mock-cape-2', isActive: false },
 		], selected: false, skins: [

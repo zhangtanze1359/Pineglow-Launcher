@@ -1,0 +1,80 @@
+{
+  "failOnConsoleError": true,
+  "failOnPageError": true,
+  "failOnRequestFailure": false,
+  "timeoutMs": 15000,
+  "evidenceNote": "W3-2 R9 刷新失败结构化错误 smoke：mock flags refreshFail=true → POST refresh-session 返回 502 errorCode=ACCOUNT-REFRESH-FAILED；验证 toast 含错误码与账号保持不变提示、账号卡仍在且状态未变；成功路径见 account-session.json，真实 OAuth 未实机。",
+  "scenarios": [
+    {
+      "name": "account-refresh-failure-dark-1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "steps": [
+        {
+          "goto": "/v2.html?theme=dark&accent=0078D4"
+        },
+        {
+          "eval": "fetch('/api/_mock/reset',{method:'POST'}).then(r=>r.json()).then(j=>!!j.ok)",
+          "expect": true
+        },
+        {
+          "eval": "fetch('/api/_mock/flags',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({refreshFail:true})}).then(r=>r.json()).then(j=>!!j.ok)",
+          "expect": true
+        },
+        {
+          "goto": "/v2.html?theme=dark&accent=0078D4&refreshFail=1"
+        },
+        {
+          "waitFor": "#v2InstTitle"
+        },
+        {
+          "eval": "window.__pgV2.nav('settings').then(v=>v==='settings')",
+          "expect": true
+        },
+        {
+          "waitFor": "[data-set-group-key='account']"
+        },
+        {
+          "click": "[data-set-group-key='account']"
+        },
+        {
+          "waitFor": "[data-account-id='acc-2'] [data-account-refresh='acc-2']"
+        },
+        {
+          "click": "[data-account-id='acc-2'] [data-account-refresh='acc-2']"
+        },
+        {
+          "waitForText": {
+            "selector": "#v2Toast",
+            "includes": "[ACCOUNT-REFRESH-FAILED]"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "#v2Toast",
+            "includes": "账号与存档保持不变"
+          }
+        },
+        {
+          "assertVisible": "[data-account-id='acc-2']"
+        },
+        {
+          "assertAttr": {
+            "selector": "[data-account-id='acc-2']",
+            "name": "data-account-session",
+            "equals": "expired_refreshable"
+          }
+        },
+        {
+          "screenshot": "01-account-refresh-failure-dark.png"
+        },
+        {
+          "eval": "fetch('/api/_mock/reset',{method:'POST'}).then(r=>r.json()).then(j=>!!j.ok)",
+          "expect": true
+        }
+      ]
+    }
+  ]
+}

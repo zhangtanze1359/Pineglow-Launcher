@@ -43,6 +43,11 @@
 		return cleaned || fallback || '未知错误';
 	}
 
+	/** W3-2 R9：服务端结构化错误码前缀（仅错误 toast/面板使用，不改变 errText 的通用输出）。 */
+	function errCodeText(err) {
+		return err && err.code ? '[' + String(err.code) + '] ' : '';
+	}
+
 	/** 只用于启动器本机接口的 POST（启停包）：与 api.js 一样带会话令牌，避免裸 fetch 丢鉴权。 */
 	async function postLocalApi(path, body) {
 		const res = await fetch(path, {
@@ -177,6 +182,10 @@
 		accounts: [],
 		java: [],
 		selectedInstanceId: null,
+		accountRefreshingId: null,
+		accountRemovingId: null,
+		pendingRemoveAccountId: null,
+		accountRelogin: null,
 		activeView: 'instance', // instance | settings | content | downloads | skins | playtime | news
 		activeTab: 'mods',      // mods | saves | servers | packs | screenshots | logs | isettings
 		instSearch: '',
@@ -1298,8 +1307,9 @@
 		const name = (acc && (acc.userName || acc.name)) || STATE.config.playerName || 'Player';
 		const type = acc && acc.type;
 		const modeText = type === 'microsoft' ? '正版账户' : (type === 'authlib' ? '外置登录' : '离线模式');
+		const sessionLabel = acc && acc.session && acc.session.label ? ' · ' + acc.session.label : '';
 		$('#v2AccountName').textContent = name;
-		$('#v2AccountMode').textContent = modeText;
+		$('#v2AccountMode').textContent = modeText + sessionLabel;
 		$('#v2AccountAvatar').textContent = name.slice(0, 1).toUpperCase();
 	}
 
@@ -4391,11 +4401,32 @@
 			</div>`;
 	}
 
+	function renderAccountReloginBox() {
+		const r = STATE.accountRelogin;
+		if (!r) return '';
+		const target = STATE.accounts.find(a => a.id === r.accountId);
+		const label = target ? (target.userName || target.name || r.accountId) : r.accountId;
+		const link = r.verificationUriComplete || r.verificationUri || '';
+		return `<div class="v2-update-panel v2-support-panel" id="v2AccountRelogin" role="status" data-account-relogin="${esc(r.accountId)}" data-account-relogin-code="${esc(r.userCode || '')}">
+			<div class="v2-update-panel-head"><span class="v2-update-panel-title">重新登录微软账号：${esc(label)}</span><span class="v2-chip">保留账号与存档</span></div>
+			<p class="v2-field-hint">请在浏览器打开验证页并输入下方设备码；授权完成后回到这里检查状态。不会删除账号、存档或缓存文件。</p>
+			<p>设备码：<strong class="v2-mono" data-account-relogin-usercode="true">${esc(r.userCode || '')}</strong></p>
+			<p class="v2-field-hint">验证地址：<span class="v2-mono">${esc(r.verificationUri || '')}</span></p>
+			${r.message ? `<p class="v2-field-hint" role="status">${esc(r.message)}</p>` : ''}
+			<div class="v2-dock-pop-actions">
+				<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" data-account-relogin-open="true" ${link ? '' : 'disabled'}>打开验证页</button>
+				<button class="v2-btn v2-btn-primary v2-btn-sm" type="button" data-account-relogin-check="true" ${r.checking ? 'disabled' : ''}>${r.checking ? '检查中…' : '我已完成授权，检查状态'}</button>
+				<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" data-account-relogin-cancel="true">取消</button>
+			</div>
+		</div>`;
+	}
+
 	function renderAccountGroup() {
 		const cfg = STATE.config || {};
 		const accounts = STATE.accounts || [];
 		return `
 			<div class="v2-set-group" data-set-group-body="account">
+				${renderAccountReloginBox()}
 				<div class="v2-set-row">
 					<div>
 						<div class="v2-set-row-title">玩家名</div>
@@ -4412,14 +4443,29 @@
 					</div>
 					<span class="v2-chip"><span class="v2-num">${accounts.length}</span> 个</span>
 				</div>
-				${accounts.map(a => `
-					<div class="v2-set-row is-nested">
+				${accounts.map(a => {
+					const session = a.session || null;
+					const sessionState = session ? String(session.state || 'unknown') : 'unknown';
+					const warn = ['needs_relogin', 'expired_refreshable', 'third_party_incomplete', 'access_expiring_relogin'].includes(sessionState);
+					const scope = [];
+					if (session && session.canLaunchOnline) scope.push('可在线启动');
+					if (session && session.canLaunchOffline) scope.push('可离线启动');
+					if (session && session.canRefresh) scope.push('可刷新会话');
+					if (session && session.canRelogin) scope.push('可重新登录');
+					const next = session && session.nextAction ? ` · 下一步：${esc(session.nextAction)}` : '';
+					return `
+					<div class="v2-set-row is-nested" data-account-id="${esc(a.id || '')}" data-account-session="${esc(sessionState)}" data-account-session-label="${esc(session ? session.label || '' : '')}" data-account-next-action="${esc(session && session.nextAction ? session.nextAction : '')}">
 						<div>
 							<div class="v2-set-row-title">${esc(a.userName || a.name || '未命名账户')}</div>
 							<div class="v2-set-row-desc v2-mono">${esc(a.type || 'offline')}${a.uuid ? ' · ' + esc(String(a.uuid).slice(0, 12)) : ''}</div>
+							${session ? `<div class="v2-set-row-desc" data-account-session-summary="true"><span class="v2-chip${warn ? ' is-warn' : ' is-ok'}">${esc(session.label || sessionState)}</span> ${esc(session.summary || '')}${scope.length ? ' · 可用范围：' + esc(scope.join('、')) : ''}${next}</div>` : ''}
 						</div>
+						${session && session.canRefresh ? `<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" data-account-refresh="${esc(a.id || '')}" ${STATE.accountRefreshingId ? 'disabled' : ''}>${STATE.accountRefreshingId === a.id ? '刷新中…' : '刷新会话'}</button>` : ''}
+						${a.type === 'microsoft' && session && session.state !== 'active' && session.state !== 'expiring' ? `<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" data-account-relogin-start="${esc(a.id || '')}" ${STATE.accountRelogin ? 'disabled' : ''}>重新登录</button>` : ''}
+						${accounts.length > 1 ? `<button class="v2-btn v2-btn-danger-ghost v2-btn-sm" type="button" data-account-remove="${esc(a.id || '')}" ${STATE.accountRemovingId ? 'disabled' : ''}>${STATE.accountRemovingId === a.id ? '移除中…' : (STATE.pendingRemoveAccountId === a.id ? '再点一次确认移除' : '移除账号（保留存档）')}</button>` : ''}
 						${a.selected ? '<span class="v2-chip is-accent">当前</span>' : ''}
-					</div>`).join('') || '<div class="v2-empty-inline">还没有账户</div>'}
+					</div>`;
+				}).join('') || '<div class="v2-empty-inline">还没有账户</div>'}
 			</div>`;
 	}
 
@@ -5158,7 +5204,13 @@
 		}));
 		let payload = null;
 		try { payload = await res.json(); } catch (_) { }
-		if (!res.ok) throw new Error((payload && (payload.message || payload.error)) || ('HTTP ' + res.status));
+		if (!res.ok) {
+			const err = new Error((payload && (payload.message || payload.error)) || ('HTTP ' + res.status));
+			err.code = (payload && (payload.errorCode || payload.code)) || '';
+			err.status = res.status;
+			err.payload = payload;
+			throw err;
+		}
 		return payload || {};
 	}
 
@@ -6583,6 +6635,128 @@
 			}
 
 			// ---- 全局设置：目录分组 / 保存 / 下载源 / 开关 / 检查更新 ----
+			const reloginStartBtn = e.target.closest('[data-account-relogin-start]');
+			if (reloginStartBtn) {
+				if (STATE.accountRelogin) return;
+				const id = reloginStartBtn.getAttribute('data-account-relogin-start');
+				try {
+					const res = await sgJson('/api/accounts/microsoft/device', { method: 'POST', body: '{}' });
+					if (!res || res.ok === false) throw new Error((res && res.message) || '无法开始微软设备码登录');
+					STATE.accountRelogin = {
+						accountId: id || '',
+						userCode: res.userCode || '',
+						verificationUri: res.verificationUri || '',
+						verificationUriComplete: res.verificationUriComplete || '',
+						message: '',
+						checking: false,
+					};
+					renderStage();
+				} catch (err) {
+					toast('无法开始重新登录：' + errCodeText(err) + errText(err, '本地服务拒绝'));
+				}
+				return;
+			}
+			if (e.target.closest('[data-account-relogin-open]')) {
+				const r = STATE.accountRelogin;
+				const link = r && (r.verificationUriComplete || r.verificationUri);
+				if (link) window.open(link, '_blank', 'noopener,noreferrer');
+				return;
+			}
+			if (e.target.closest('[data-account-relogin-cancel]')) {
+				STATE.accountRelogin = null;
+				renderStage();
+				return;
+			}
+			if (e.target.closest('[data-account-relogin-check]')) {
+				const r = STATE.accountRelogin;
+				if (!r || r.checking) return;
+				r.checking = true;
+				renderStage();
+				try {
+					const res = await sgJson('/api/accounts/microsoft/device/poll', { method: 'POST', body: '{}' });
+					if (res && res.ok !== false && res.status === 'completed') {
+						if (res.account && res.account.id) {
+							STATE.accounts = STATE.accounts.map(a => a.id === res.account.id ? Object.assign({}, a, res.account) : a);
+						}
+						STATE.accountRelogin = null;
+						renderAccount();
+						toast('重新登录成功；账号与存档保持不变');
+					} else if (res && res.status === 'pending') {
+						r.message = '尚未完成授权，请在浏览器完成后再检查。';
+					} else {
+						r.message = (res && res.message) || '登录状态未完成，请重新开始登录。';
+					}
+				} catch (err) {
+					r.message = '检查登录状态失败：' + errCodeText(err) + errText(err, '本地服务拒绝');
+				} finally {
+					if (STATE.accountRelogin) STATE.accountRelogin.checking = false;
+					renderStage();
+				}
+				return;
+			}
+			const refreshAccountBtn = e.target.closest('[data-account-refresh]');
+			if (refreshAccountBtn) {
+				const accountId = refreshAccountBtn.getAttribute('data-account-refresh');
+				if (!accountId || STATE.accountRefreshingId) return;
+				STATE.accountRefreshingId = accountId;
+				renderStage();
+				try {
+					const res = await sgJson('/api/accounts/' + encodeURIComponent(accountId) + '/refresh-session', { method: 'POST', body: '{}' });
+					if (res && res.account) {
+						STATE.accounts = STATE.accounts.map(a => a.id === accountId ? Object.assign({}, a, res.account) : a);
+					}
+					renderAccount();
+					toast((res && res.message) || '会话已刷新');
+				} catch (err) {
+					toast('刷新会话失败：' + errCodeText(err) + errText(err, '本地服务拒绝刷新') + '；账号与存档保持不变');
+				} finally {
+					STATE.accountRefreshingId = null;
+					renderStage();
+				}
+				return;
+			}
+			const removeAccountBtn = e.target.closest('[data-account-remove]');
+			if (removeAccountBtn) {
+				const accountId = removeAccountBtn.getAttribute('data-account-remove');
+				if (!accountId || STATE.accountRemovingId) return;
+				if (STATE.pendingRemoveAccountId !== accountId) {
+					STATE.pendingRemoveAccountId = accountId;
+					renderStage();
+					return;
+				}
+				STATE.pendingRemoveAccountId = null;
+				STATE.accountRemovingId = accountId;
+				renderStage();
+				try {
+					const res = await sgJson('/api/accounts/' + encodeURIComponent(accountId), { method: 'DELETE' });
+					let refreshedAccounts = null;
+					try {
+						if (window.SG.api && typeof window.SG.api.getAccounts === 'function') {
+							const data = await window.SG.api.getAccounts();
+							if (data && Array.isArray(data.accounts)) refreshedAccounts = data.accounts;
+						}
+					} catch (_) { refreshedAccounts = null; }
+					if (refreshedAccounts) {
+						// 优先用完整 getAccounts 映射（capes/skins/session/selected），避免删除后账号卡退化成服务端 summary 形状。
+						STATE.accounts = refreshedAccounts;
+						const selected = refreshedAccounts.find(a => a.selected) || refreshedAccounts.find(a => a.id === (res && res.selectedAccountId)) || refreshedAccounts[0] || null;
+						STATE.selectedAccountId = selected ? selected.id : null;
+					} else if (res && Array.isArray(res.accounts)) {
+						STATE.accounts = res.accounts.map(a => Object.assign({}, a, { selected: a.id === res.selectedAccountId }));
+						STATE.selectedAccountId = res.selectedAccountId || (STATE.accounts[0] && STATE.accounts[0].id) || null;
+					} else {
+						STATE.accounts = STATE.accounts.filter(a => a.id !== accountId);
+					}
+					renderAccount();
+					toast('已移除账号，存档与实例保持不变');
+				} catch (err) {
+					toast('移除账号失败：' + errText(err, '本地服务拒绝移除'));
+				} finally {
+					STATE.accountRemovingId = null;
+					renderStage();
+				}
+				return;
+			}
 			const groupBtn = e.target.closest('[data-set-group-key]');
 			if (groupBtn) {
 				STATE.settingsGroup = groupBtn.getAttribute('data-set-group-key');
