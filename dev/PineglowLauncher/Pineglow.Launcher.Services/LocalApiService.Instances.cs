@@ -95,8 +95,7 @@ public static partial class LocalApiService
 	private static async Task<object> BuildInstanceSummary(AppConfig config, GameInstance instance)
 	{
 		string gameDir = ResolveGameDirectory(config, instance);
-		int savesCount = 0;
-		int modsCount = 0;
+		int savesCount = 0, modsCount = 0;
 		int resourcePacksCount = 0;
 		int shaderPacksCount = 0;
 		try
