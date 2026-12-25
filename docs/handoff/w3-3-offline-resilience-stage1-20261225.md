@@ -55,3 +55,6 @@
 - UpdateManifestCacheTests Cache_ExpiredBeyondMaxAge_IsRejected 增强：TryLoad 过期拒绝后断言 manifest.json 已被删除；重新保存旧日期后自定义 MaxAge=60 天可读；最后 Clear() 后文件不存在。定向 3 通过。
 - 全量门禁见 gates-w3-r7-stage4-baseline.txt。
 - 限制：Clear() 尚无 UI/API 入口；签名无效/损坏 JSON 的缓存文件仍不自动删除（保留诊断/后续覆盖）；过期检查仍用 UtcNow 无时钟注入（测试通过保存旧日期）；阶段4未独立 QA。
+## 独立复核追加（含第四阶段过期缓存清理 @ 4f519ca / 基线 c617115）
+- 另起干净工作树 `pg-w3-r7-qa4-20261225`（临时分支 `qa/w3-r7-4-verify-20261225`，从 c617115 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2118 通过 / 0 失败 / 0 跳过；前端 757 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 4f519ca）。日志：`D:/Projects/_worktrees/pg-w3-r7-20261225-evidence/gates-w3-r7-stage4-qa-independent.txt`。
