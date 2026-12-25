@@ -295,6 +295,10 @@
 		restoringSnapshotId: '',
 		creatingRecoveryPoint: false,
 		recoveryLeftovers: null,
+		// W2-4：日志页最近一次真实启动步骤（LaunchPipeline 快照）与进程对账摘要。
+		launchPipeline: null,
+		launchPipelineLoading: false,
+		launchPipelineError: '',
 	};
 
 	let tickTimer = null;
@@ -633,7 +637,7 @@
 		if (tab === 'packs' && !STATE.packsLoading && !STATE.packsError.shader && !STATE.packsError.resource
 			&& !STATE.packs.shader.length && !STATE.packs.resource.length) await loadInstancePacks(inst);
 		if (tab === 'screenshots' && !STATE.screenshotsLoading && !STATE.screenshotsError && !STATE.screenshots.length) await loadInstanceScreenshots(inst);
-		if (tab === 'logs') { await loadLogTail(); await loadRecoveryPoints(); }
+		if (tab === 'logs') { await loadLogTail(); await loadRecoveryPoints(); await loadLaunchPipeline(); }
 		if (tab === 'saves' && !STATE.saves.length) await loadInstanceSaves(inst);
 		if (tab === 'isettings' && !STATE.isettingsDraft) STATE.isettingsDraft = buildSettingsDraft(inst);
 	}
@@ -734,6 +738,24 @@
 		} finally {
 			STATE.creatingRecoveryPoint = false;
 			await loadRecoveryPoints();
+		}
+	}
+
+	/** W2-4：读取当前实例最近一次真实启动步骤快照与运行进程对账（GET /api/instances/{id}/launch-pipeline）。 */
+	async function loadLaunchPipeline() {
+		const inst = currentInstance();
+		if (!inst) { STATE.launchPipeline = null; STATE.launchPipelineError = ''; return; }
+		STATE.launchPipelineLoading = true;
+		STATE.launchPipelineError = '';
+		try {
+			const res = await sgJson('/api/instances/' + encodeURIComponent(inst.id) + '/launch-pipeline');
+			STATE.launchPipeline = (res && res.ok !== false) ? res : null;
+			if (!res || res.ok === false) STATE.launchPipelineError = '无法读取启动步骤：' + String((res && (res.message || res.error)) || '本地服务未返回数据');
+		} catch (err) {
+			STATE.launchPipeline = null;
+			STATE.launchPipelineError = '无法读取启动步骤：' + errText(err, '本地服务无响应');
+		} finally {
+			STATE.launchPipelineLoading = false;
 		}
 	}
 
@@ -2875,12 +2897,46 @@
 		</div>`;
 	}
 
+	/** W2-4：最近一次真实启动的步骤条与失败定位（读取 LaunchPipeline 快照 + running.json 对账结果）。 */
+	function renderLaunchPipelinePanel() {
+		const panelHead = '<div class="v2-update-panel-head"><span class="v2-update-panel-title">最近一次启动步骤</span>';
+		if (STATE.launchPipelineLoading && !STATE.launchPipeline) {
+			return `<div class="v2-update-panel v2-support-panel" id="v2LaunchPipelinePanel" role="status"><div class="v2-update-panel-head"><span class="v2-update-panel-title">最近一次启动步骤</span><span class="v2-chip">正在读取…</span></div></div>`;
+		}
+		if (STATE.launchPipelineError) {
+			return `<div class="v2-update-panel v2-support-panel" id="v2LaunchPipelinePanel" role="alert"><div class="v2-update-panel-head"><span class="v2-update-panel-title">最近一次启动步骤</span><span class="v2-chip is-warn">读取失败</span></div><p class="v2-field-error">${esc(STATE.launchPipelineError)}</p></div>`;
+		}
+		const res = STATE.launchPipeline;
+		const snap = res && res.snapshot;
+		if (!snap) return '';
+		const labels = { pending: '待执行', running: '进行中', succeeded: '成功', failed: '失败', skipped: '未执行' };
+		const phaseText = snap.phase === 'failed' ? '失败' : (snap.phase === 'succeeded' ? '启动成功' : '进行中');
+		const phaseCls = snap.phase === 'failed' ? ' is-warn' : (snap.phase === 'succeeded' ? ' is-ok' : '');
+		const steps = (snap.steps || []).map(s => {
+			const label = labels[s.status] || s.status;
+			const code = s.errorCode ? '（' + s.errorCode + '）' : '';
+			return `<span data-launch-step="${esc(s.id)}" data-launch-status="${esc(s.status)}">${esc(s.label || s.id)} · ${esc(label)}${esc(code)}</span>`;
+		}).join(' → ');
+		const failed = (snap.steps || []).find(s => s.status === 'failed');
+		const failedMsg = failed && failed.message ? ' · ' + failed.message : '';
+		const journal = res.processJournal || {};
+		const alive = Array.isArray(journal.alive) ? journal.alive.length : 0;
+		const stale = Array.isArray(journal.stale) ? journal.stale.length : 0;
+		return `<div class="v2-update-panel v2-support-panel" id="v2LaunchPipelinePanel" role="status" data-launch-phase="${esc(snap.phase || '')}" data-launch-failed-step="${esc(snap.failedStepId || '')}" data-launch-error-code="${esc(snap.errorCode || '')}">
+			${panelHead}<span class="v2-chip${phaseCls}">${esc(phaseText)}</span></div>
+			<p class="v2-field-hint" data-launch-steps="true">${steps}</p>
+			${snap.errorCode ? `<p class="v2-field-error" data-launch-error="true">失败步骤：${esc(snap.failedStepId || '—')} · ${esc(snap.errorCode)}${esc(failedMsg)}</p>` : ''}
+			<p class="v2-field-hint">进程登记对账：<span class="v2-num">${alive}</span> 个存活 / <span class="v2-num">${stale}</span> 个已过期（pid + 启动时间精确匹配）</p>
+		</div>`;
+	}
+
 	function renderLogsTab(container) {
 		const lines = core.logLines(STATE.logTail);
 		const errorLine = core.firstErrorLine(STATE.logTail);
 		const supportCard = (errorLine && !STATE.logTailError) ? renderSupportErrorCard(errorLine) : '';
 		const bundlePanel = renderSupportBundlePanel();
 		const recoveryPanel = renderRecoveryPointsPanel();
+		const launchPanel = renderLaunchPipelinePanel();
 		const body = STATE.logTailError ? stateBlock({
 			error: STATE.logTailError,
 			errorTitle: '无法读取运行日志',
@@ -2916,6 +2972,7 @@
 					</div>
 				</div>
 				${recoveryPanel}
+				${launchPanel}
 				${supportCard}
 				${bundlePanel}
 				${body}
@@ -5334,6 +5391,7 @@
 			if (action === 'retry-logs') {
 				await loadLogTail();
 				await loadRecoveryPoints();
+				await loadLaunchPipeline();
 				renderStage();
 				return;
 			}
@@ -6791,6 +6849,7 @@
 			if (e.target.closest('#v2BtnRefreshLogs')) {
 				await loadLogTail();
 				await loadRecoveryPoints();
+				await loadLaunchPipeline();
 				renderStage();
 				return;
 			}
