@@ -128,6 +128,7 @@ test('C-1-STATE-SCHEMA: /api/state 与服务端配置带 schemaVersion，v2 加�
 	const js = read('ui/v2/v2-shell.js');
 	const api = read('dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Instances.cs');
 	const model = read('dev/PineglowLauncher/Pineglow.Launcher.Models/AppConfig.cs');
+	const apiJs = read('ui/js/api.js');
 	assert.ok(js.includes("STATE.schemaVersion = Number(data.schemaVersion) || 0;"));
 	assert.ok(js.includes("STATE.configSchemaVersion = Number(data.config && data.config.schemaVersion) || 0;"));
 	assert.ok(js.includes('schemaVersion: 0,'));
@@ -135,4 +136,6 @@ test('C-1-STATE-SCHEMA: /api/state 与服务端配置带 schemaVersion，v2 加�
 	assert.ok(api.includes('schemaVersion = config.SchemaVersion,'));
 	assert.ok(model.includes('public const int CurrentSchemaVersion = 1;'));
 	assert.ok(model.includes('[JsonPropertyName("schemaVersion")]'));
+	assert.ok(apiJs.includes('schemaVersion: Number(data.schemaVersion) || 0,'));
+	assert.ok(apiJs.includes('schemaVersion: Number(data.config.schemaVersion) || 0,'));
 });

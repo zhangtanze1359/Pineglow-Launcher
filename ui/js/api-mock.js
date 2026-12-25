@@ -13,6 +13,7 @@
 /* ================= mock 数据（验收 / 降级兜底） ================= */
 SG.mock = {
 	settings: {
+		schemaVersion: 1,
 		gameDirectory: 'D:\\games\\.minecraft',
 		javaPath: '',
 		playerName: 'Player',
@@ -272,7 +273,7 @@ SG.createMockApi = function (delay) {
 	const mock = {
 		async _mock(value) { await new Promise(r => setTimeout(r, delay)); return value; },
 		async getState() {
-			return this._mock({ config: SG.mock.settings, memory: SG.mock.memoryRecommendation, instances: SG.mock.instances, accounts: SG.mock.accounts, java: SG.mock.java });
+			return this._mock({ schemaVersion: 1, config: SG.mock.settings, memory: SG.mock.memoryRecommendation, instances: SG.mock.instances, accounts: SG.mock.accounts, java: SG.mock.java });
 		},
 		async getGameStatus() {
 			// N09-09 补充（游戏退出显式提示）：mock 世界里没有游戏在跑，也没有退出记录。

@@ -466,7 +466,9 @@ SG.api = (() => {
 		async getState() {
 			const data = await _req('/api/state');
 			return {
+				schemaVersion: Number(data.schemaVersion) || 0,
 				config: {
+					schemaVersion: Number(data.config.schemaVersion) || 0,
 					gameDirectory: data.config.gameDirectory || '',
 					javaPath: data.config.javaPath || '',
 					playerName: data.config.playerName || 'Player',
