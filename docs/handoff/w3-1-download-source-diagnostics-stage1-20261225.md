@@ -52,3 +52,10 @@
 - 另起干净工作树 `pg-w3-r8-qa3-20261225`（临时分支 `qa/w3-r8-3-verify-20261225`，从 c1ff8ca 切出；完成后已移除并删除临时分支）。
 - `node scripts/gates.cjs` → exit 0：C# 2166 通过 / 0 失败 / 0 跳过；前端 757 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 c36ddf5）。日志：`D:/Projects/_worktrees/pg-w3-r8-20261225-evidence/gates-w3-r8-stage3-qa-independent.txt`。
 - 发布 EXE：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
+## 第四阶段追加：MinecraftDownloader 生产来源埋点（minecraft-asset / minecraft-library / minecraft-version）
+
+- MinecraftDownloader.DownloadFileAsync 改为 internal（测试可直接驱动，行为不变）：新增诊断局部变量；成功 File.Move 后记录 hit URL 与实际 attempt；循环内最终失败（attempt>=4 的 HttpRequestException/TaskCanceledException/IOException/InvalidDataException）新增专用 catch：记录失败并清理损坏 temp 后 rethrow；循环结束后若有 hit → DownloadSourceDiagnostics.RecordSuccess(resourceClass, candidateUrls, hitUrl, attempts, lastError, UtcNow)，否则 RecordFailure（兜底）。用户取消 OperationCanceledException when ct.IsCancellationRequested 仍原样抛出、不记失败。
+- 新增 internal static ResourceClassForOutput(outputPath)：路径含 /assets/ → minecraft-asset；含 /libraries/ → minecraft-library；否则 minecraft-version。
+- 新增 MinecraftDownloadSourceDiagnosticsTests（[Collection("LocalApiService")]）：①真实 DownloadFileAsync 走假 HttpClient（返回 8 字节）→ 文件写出、Diagnostics.Get("minecraft-asset") Succeeded=true/Attempts=1/UsedFallback=false/HitSourceUrl=实际请求/CandidateUrls非空/HitHost非空/LastError=null；②ResourceClassForOutput 三分支断言。定向与 DownloadSourceDiagnosticsTests 合并 5 通过。
+- 全量门禁见 gates-w3-r8-stage4-baseline.txt。
+- 限制：仅记录每个资源类最后结果（全局单条记录，会被后续成功覆盖）；未对版本 JSON 在线列表/Modrinth/CurseForge/内容下载/Java 安装埋点；失败路径未写单测（14s退避，仅代码覆盖，成功路径已测）；RecordFailure Attempts 语义沿用原有计数（previous+1 而非本次尝试次数）；真实公网/429/镜像回退实机未验；阶段4未独立 QA。

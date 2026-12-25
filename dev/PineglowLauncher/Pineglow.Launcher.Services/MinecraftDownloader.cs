@@ -384,7 +384,7 @@ public sealed class MinecraftDownloader
 		return MinecraftUtils.SelectNativeClassifier(library);
 	}
 
-	private async Task DownloadFileAsync(string url, string outputPath, string? expectedSha1, CancellationToken ct, bool quiet = false)
+	internal async Task DownloadFileAsync(string url, string outputPath, string? expectedSha1, CancellationToken ct, bool quiet = false)
 	{
 		if (File.Exists(outputPath) && (string.IsNullOrWhiteSpace(expectedSha1) || Sha1Matches(outputPath, expectedSha1)))
 		{
@@ -407,6 +407,9 @@ public sealed class MinecraftDownloader
 			return;
 		}
 		bool flag = default(bool);
+		string? diagnosticsHitUrl = null;
+		int diagnosticsAttempts = 0;
+		string? diagnosticsLastError = null;
 		for (int attempt = 1; attempt <= 4; attempt++)
 		{
 			try
@@ -457,6 +460,8 @@ public sealed class MinecraftDownloader
 					throw new InvalidDataException("SHA1 校验失败：" + outputPath);
 				}
 				File.Move(temp, outputPath, overwrite: true);
+				diagnosticsHitUrl = requestUri;
+				diagnosticsAttempts = attempt;
 				break;
 			}
 			catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -478,6 +483,7 @@ public sealed class MinecraftDownloader
 				return flag;
 			}).Invoke())
 			{
+				diagnosticsLastError = ex2.Message;
 				if (ex2 is InvalidDataException && File.Exists(temp))
 				{
 					File.Delete(temp);
@@ -489,11 +495,39 @@ public sealed class MinecraftDownloader
 				}
 				await Task.Delay(delay, ct);
 			}
+			catch (Exception exFinal) when (attempt >= 4 && (exFinal is HttpRequestException || exFinal is TaskCanceledException || exFinal is IOException || exFinal is InvalidDataException))
+			{
+				diagnosticsLastError = exFinal.Message;
+				if (exFinal is InvalidDataException && File.Exists(temp))
+				{
+					try { File.Delete(temp); } catch { }
+				}
+				DownloadSourceDiagnostics.RecordFailure(ResourceClassForOutput(outputPath), candidateUrls, exFinal.Message, DateTimeOffset.UtcNow);
+				throw;
+			}
 			catch
 			{
 				throw;
 			}
 		}
+		string resourceClass = ResourceClassForOutput(outputPath);
+		if (diagnosticsHitUrl != null)
+		{
+			DownloadSourceDiagnostics.RecordSuccess(resourceClass, candidateUrls, diagnosticsHitUrl, diagnosticsAttempts, diagnosticsLastError, DateTimeOffset.UtcNow);
+		}
+		else
+		{
+			DownloadSourceDiagnostics.RecordFailure(resourceClass, candidateUrls, diagnosticsLastError ?? "下载失败", DateTimeOffset.UtcNow);
+		}
+	}
+
+	/// <summary>W3-1 R8：按输出路径归类 Minecraft 下载资源，供来源诊断面板展示。</summary>
+	internal static string ResourceClassForOutput(string outputPath)
+	{
+		string p = (outputPath ?? string.Empty).Replace('\\', '/').ToLowerInvariant();
+		if (p.Contains("/assets/")) return "minecraft-asset";
+		if (p.Contains("/libraries/")) return "minecraft-library";
+		return "minecraft-version";
 	}
 
 	private static bool Sha1Matches(string path, string sha1)
