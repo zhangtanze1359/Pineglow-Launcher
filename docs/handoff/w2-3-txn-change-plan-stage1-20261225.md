@@ -122,3 +122,7 @@
 - 测试 RecoveryPointApiTests 新增 AutoRecoveryPoint_CreatesSnapshotBeforeMutation_AndSkipsWhenOverCaps：自动点 id 以 auto- 开头、ListSnapshots 中 valid 且 fileCount=3、安装前实例 a.txt 未变；AutoRecoveryPointMaxBytes=1 → 返回 null（超限跳过）；MarkRunningForTest → null；不存在目录 → null；finally 恢复上限。定向 4 通过。
 - 全量门禁见 gates-w2-txn-stage12-baseline.txt。
 - 限制：自动点只接在「版本下载安装进已有实例」这一条路径；内容安装（mod/整合包）、加载器安装、真实更新包替换仍不自动快照；超限直接跳过不留提示给用户（仅日志）；未接 UI（下载任务只透出 recoveryPointId，界面未展示/未提供一键回滚）；真实大实例未实测；阶段12未独立 QA。
+## 独立复核追加（含第十二阶段自动恢复点 @ 3508d46 / 基线 a7914a5）
+- 另起干净工作树 `pg-w2-txn-qa12-20261225`（临时分支 `qa/w2-txn-12-verify-20261225`，从 a7914a5 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2187 通过 / 0 失败 / 0 跳过；前端 758 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 3508d46）。日志：`D:/Projects/_worktrees/pg-w2-txn-20261225-evidence/gates-w2-txn-stage12-qa-independent.txt`。
+- 本轮未改 UI/CSS，未重新发布 EXE；真实大实例安装与真实更新包替换未实机验证。
