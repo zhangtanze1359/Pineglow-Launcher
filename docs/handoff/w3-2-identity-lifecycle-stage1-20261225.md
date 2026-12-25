@@ -63,3 +63,11 @@
 - `node scripts/gates.cjs` → exit 0：C# 2121 通过 / 0 失败 / 0 跳过；前端 758 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 b4a00d8）。日志：`D:/Projects/_worktrees/pg-w3-r9-20261225-evidence/gates-w3-r9-stage4-qa-independent.txt`。
 - 发布 EXE：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 empty=0 errorStates=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
 - 真实 Edge smoke（mock）：account-session-settings-dark 1/1 PASS（新增两步确认移除/toast/账号消失/保留断言）；真实本地 API 删除保留存档由 C# 测试覆盖，真实 EXE 未实机点击。
+## 第五阶段追加：微软账号重新登录入口（现有设备码流程接入）
+
+- v2 账号卡：非 active/expiring 的微软账号（needs_relogin/refreshable/access_only/expired_refreshable等）显示「重新登录」data-account-relogin-start；已有登录会话时禁用；离线/第三方/active 不显示。
+- 点击 POST /api/accounts/microsoft/device 开始现有设备码流程：STATE.accountRelogin 保存目标账号/deviceCode 展示信息；设置页顶部渲染 #v2AccountRelogin 面板（data-account-relogin/account-relogin-code）：标题「重新登录微软账号：<名>」+ chip「保留账号与存档」、设备码 data-account-relogin-usercode（如 ABCD-1234）、验证地址、提示不删账号/存档/缓存；按钮「打开验证页」window.open（noopener,noreferrer）、「我已完成授权，检查状态」POST /api/accounts/microsoft/device/poll、「取消」清除会话。
+- 检查：poll {status:completed, account} → 合并响应 account 到 STATE.accounts（按 id）、清理 relogin、renderAccount、toast「重新登录成功；账号与存档保持不变」；pending → 面板提示尚未完成授权；其它/错误 → 面板 message 或错误文案；检查中禁用按钮。
+- Mock-server 新增 POST /api/accounts/microsoft/device（返回 userCode ABCD-1234/verificationUri/complete/expiresIn/interval）与 /poll（completed + acc-2 active 账号摘要）；account-session.json 场景在刷新/移除前插入重新登录步骤（按钮可见、离线无按钮、点击展开面板、设备码/保留账号与存档文本、截图 account-relogin-box、检查后 toast/面板消失/状态 active/按钮消失、再继续刷新与两步移除）；真实 Edge smoke 1/1 PASS，新截图 evidence/smoke-account/01-account-session-after-relogin-dark.png 与 01-account-relogin-box-dark.png。
+- 测试：v2 追加 W3-2-RELOGIN-ACTION 静态契约（9 通过）；未新增 C# 测试（设备码后端已有路线未改；真实客户端需 Microsoft ClientId+网络）。
+- 限制：仅复用现有开始/单次检查（不自动按 interval 轮询；无倒计时/过期自动处理）；打开验证页真实窗口外链未在冒烟点击；重新登录成功后不强制切换为当前选中账号（按既有 DevicePoll 行为）；真实微软 OAuth 设备码流程未实机；导出脱敏抽检仍未做；阶段5未独立QA。

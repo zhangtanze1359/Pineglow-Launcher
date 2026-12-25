@@ -107,6 +107,71 @@
           "expect": true
         },
         {
+          "assertVisible": "[data-account-id='acc-2'] [data-account-relogin-start='acc-2']"
+        },
+        {
+          "assertCount": {
+            "selector": "[data-account-id='acc-1'] [data-account-relogin-start]",
+            "equals": 0
+          }
+        },
+        {
+          "click": "[data-account-id='acc-2'] [data-account-relogin-start='acc-2']"
+        },
+        {
+          "waitFor": "#v2AccountRelogin"
+        },
+        {
+          "assertAttr": {
+            "selector": "#v2AccountRelogin",
+            "name": "data-account-relogin",
+            "equals": "acc-2"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "#v2AccountRelogin",
+            "includes": "ABCD-1234"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "#v2AccountRelogin",
+            "includes": "保留账号与存档"
+          }
+        },
+        {
+          "screenshot": "01-account-relogin-box-dark.png"
+        },
+        {
+          "click": "[data-account-relogin-check]"
+        },
+        {
+          "waitForText": {
+            "selector": "#v2Toast",
+            "includes": "重新登录成功；账号与存档保持不变"
+          }
+        },
+        {
+          "waitForGone": "#v2AccountRelogin"
+        },
+        {
+          "assertAttr": {
+            "selector": "[data-account-id='acc-2']",
+            "name": "data-account-session",
+            "equals": "active"
+          }
+        },
+        {
+          "assertCount": {
+            "selector": "[data-account-id='acc-2'] [data-account-relogin-start]",
+            "equals": 0
+          }
+        },
+        {
+          "screenshot": "01-account-session-after-relogin-dark.png"
+        },
+        {
           "assertVisible": "[data-account-id='acc-2'] [data-account-refresh='acc-2']"
         },
         {

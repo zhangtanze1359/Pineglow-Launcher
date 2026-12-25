@@ -148,3 +148,12 @@ test('W3-2-REMOVE-ACCOUNT: 账号卡两步确认移除账号（保留存档）�
 	for (const anchor of ['data-account-remove=', "accounts.length > 1 ?", '移除账号（保留存档）', '再点一次确认移除', 'STATE.pendingRemoveAccountId', 'STATE.accountRemovingId', "closest('[data-account-remove]')", "'/api/accounts/' + encodeURIComponent(accountId), { method: 'DELETE' }", "toast('已移除账号，存档与实例保持不变')", "toast('移除账号失败：'"]) assert.ok(js.includes(anchor), anchor);
 	assert.ok(mock.includes("delAcc && req.method === 'DELETE'"));
 });
+
+test('W3-2-RELOGIN-ACTION: 非 active 微软账号提供重新登录，设备码面板可打开授权页/检查状态/取消', () => {
+	const js = read('ui/v2/v2-shell.js');
+	const mock = read('docs/design/v2-2026-12/scenarios/mock-server.cjs');
+	for (const anchor of ['function renderAccountReloginBox()', 'data-account-relogin-start=', 'data-account-relogin=', 'data-account-relogin-code=', "session.state !== 'active' && session.state !== 'expiring'", '重新登录', '设备码：', '保留账号与存档', '打开验证页', '我已完成授权，检查状态', "sgJson('/api/accounts/microsoft/device', { method: 'POST', body: '{}' })", "sgJson('/api/accounts/microsoft/device/poll', { method: 'POST', body: '{}' })", "toast('重新登录成功；账号与存档保持不变')", "data-account-relogin-cancel"]) assert.ok(js.includes(anchor), anchor);
+	assert.ok(mock.includes("p === '/api/accounts/microsoft/device'"));
+	assert.ok(mock.includes("p === '/api/accounts/microsoft/device/poll'"));
+	assert.ok(mock.includes('ABCD-1234'));
+});

@@ -180,6 +180,7 @@
 		accountRefreshingId: null,
 		accountRemovingId: null,
 		pendingRemoveAccountId: null,
+		accountRelogin: null,
 		activeView: 'instance', // instance | settings | content | downloads | skins | playtime | news
 		activeTab: 'mods',      // mods | saves | servers | packs | screenshots | logs | isettings
 		instSearch: '',
@@ -4161,11 +4162,32 @@
 			</div>`;
 	}
 
+	function renderAccountReloginBox() {
+		const r = STATE.accountRelogin;
+		if (!r) return '';
+		const target = STATE.accounts.find(a => a.id === r.accountId);
+		const label = target ? (target.userName || target.name || r.accountId) : r.accountId;
+		const link = r.verificationUriComplete || r.verificationUri || '';
+		return `<div class="v2-update-panel v2-support-panel" id="v2AccountRelogin" role="status" data-account-relogin="${esc(r.accountId)}" data-account-relogin-code="${esc(r.userCode || '')}">
+			<div class="v2-update-panel-head"><span class="v2-update-panel-title">重新登录微软账号：${esc(label)}</span><span class="v2-chip">保留账号与存档</span></div>
+			<p class="v2-field-hint">请在浏览器打开验证页并输入下方设备码；授权完成后回到这里检查状态。不会删除账号、存档或缓存文件。</p>
+			<p>设备码：<strong class="v2-mono" data-account-relogin-usercode="true">${esc(r.userCode || '')}</strong></p>
+			<p class="v2-field-hint">验证地址：<span class="v2-mono">${esc(r.verificationUri || '')}</span></p>
+			${r.message ? `<p class="v2-field-hint" role="status">${esc(r.message)}</p>` : ''}
+			<div class="v2-dock-pop-actions">
+				<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" data-account-relogin-open="true" ${link ? '' : 'disabled'}>打开验证页</button>
+				<button class="v2-btn v2-btn-primary v2-btn-sm" type="button" data-account-relogin-check="true" ${r.checking ? 'disabled' : ''}>${r.checking ? '检查中…' : '我已完成授权，检查状态'}</button>
+				<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" data-account-relogin-cancel="true">取消</button>
+			</div>
+		</div>`;
+	}
+
 	function renderAccountGroup() {
 		const cfg = STATE.config || {};
 		const accounts = STATE.accounts || [];
 		return `
 			<div class="v2-set-group" data-set-group-body="account">
+				${renderAccountReloginBox()}
 				<div class="v2-set-row">
 					<div>
 						<div class="v2-set-row-title">玩家名</div>
@@ -4200,6 +4222,7 @@
 							${session ? `<div class="v2-set-row-desc" data-account-session-summary="true"><span class="v2-chip${warn ? ' is-warn' : ' is-ok'}">${esc(session.label || sessionState)}</span> ${esc(session.summary || '')}${scope.length ? ' · 可用范围：' + esc(scope.join('、')) : ''}${next}</div>` : ''}
 						</div>
 						${session && session.canRefresh ? `<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" data-account-refresh="${esc(a.id || '')}" ${STATE.accountRefreshingId ? 'disabled' : ''}>${STATE.accountRefreshingId === a.id ? '刷新中…' : '刷新会话'}</button>` : ''}
+						${a.type === 'microsoft' && session && session.state !== 'active' && session.state !== 'expiring' ? `<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" data-account-relogin-start="${esc(a.id || '')}" ${STATE.accountRelogin ? 'disabled' : ''}>重新登录</button>` : ''}
 						${accounts.length > 1 ? `<button class="v2-btn v2-btn-danger-ghost v2-btn-sm" type="button" data-account-remove="${esc(a.id || '')}" ${STATE.accountRemovingId ? 'disabled' : ''}>${STATE.accountRemovingId === a.id ? '移除中…' : (STATE.pendingRemoveAccountId === a.id ? '再点一次确认移除' : '移除账号（保留存档）')}</button>` : ''}
 						${a.selected ? '<span class="v2-chip is-accent">当前</span>' : ''}
 					</div>`;
@@ -6259,6 +6282,65 @@
 			}
 
 			// ---- 全局设置：目录分组 / 保存 / 下载源 / 开关 / 检查更新 ----
+			const reloginStartBtn = e.target.closest('[data-account-relogin-start]');
+			if (reloginStartBtn) {
+				if (STATE.accountRelogin) return;
+				const id = reloginStartBtn.getAttribute('data-account-relogin-start');
+				try {
+					const res = await sgJson('/api/accounts/microsoft/device', { method: 'POST', body: '{}' });
+					if (!res || res.ok === false) throw new Error((res && res.message) || '无法开始微软设备码登录');
+					STATE.accountRelogin = {
+						accountId: id || '',
+						userCode: res.userCode || '',
+						verificationUri: res.verificationUri || '',
+						verificationUriComplete: res.verificationUriComplete || '',
+						message: '',
+						checking: false,
+					};
+					renderStage();
+				} catch (err) {
+					toast('无法开始重新登录：' + errText(err, '本地服务拒绝'));
+				}
+				return;
+			}
+			if (e.target.closest('[data-account-relogin-open]')) {
+				const r = STATE.accountRelogin;
+				const link = r && (r.verificationUriComplete || r.verificationUri);
+				if (link) window.open(link, '_blank', 'noopener,noreferrer');
+				return;
+			}
+			if (e.target.closest('[data-account-relogin-cancel]')) {
+				STATE.accountRelogin = null;
+				renderStage();
+				return;
+			}
+			if (e.target.closest('[data-account-relogin-check]')) {
+				const r = STATE.accountRelogin;
+				if (!r || r.checking) return;
+				r.checking = true;
+				renderStage();
+				try {
+					const res = await sgJson('/api/accounts/microsoft/device/poll', { method: 'POST', body: '{}' });
+					if (res && res.ok !== false && res.status === 'completed') {
+						if (res.account && res.account.id) {
+							STATE.accounts = STATE.accounts.map(a => a.id === res.account.id ? Object.assign({}, a, res.account) : a);
+						}
+						STATE.accountRelogin = null;
+						renderAccount();
+						toast('重新登录成功；账号与存档保持不变');
+					} else if (res && res.status === 'pending') {
+						r.message = '尚未完成授权，请在浏览器完成后再检查。';
+					} else {
+						r.message = (res && res.message) || '登录状态未完成，请重新开始登录。';
+					}
+				} catch (err) {
+					r.message = '检查登录状态失败：' + errText(err, '本地服务拒绝');
+				} finally {
+					if (STATE.accountRelogin) STATE.accountRelogin.checking = false;
+					renderStage();
+				}
+				return;
+			}
 			const refreshAccountBtn = e.target.closest('[data-account-refresh]');
 			if (refreshAccountBtn) {
 				const accountId = refreshAccountBtn.getAttribute('data-account-refresh');
