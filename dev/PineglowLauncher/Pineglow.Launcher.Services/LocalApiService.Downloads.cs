@@ -323,6 +323,11 @@ public static partial class LocalApiService
 				}
 			});
 
+			// W2-3 第十二阶段：往**已有实例**安装版本会改实例目录，先自动落一个恢复点；失败不影响安装。
+			if (!string.IsNullOrWhiteSpace(entry.InstanceId))
+			{
+				entry.RecoveryPointId = TryCreateAutoRecoveryPoint(entry.InstanceId, gameDir, "版本安装前自动恢复点") ?? string.Empty;
+			}
 			await downloader.InstallVersionAsync(gameDir, entry.VersionId, ct);
 			// N10-01：下载完成后把目标实例关联到新版本（请求时指定了 instanceId 才做）。
 			// 只在实例当前没有版本时才顺带补 BaseMinecraftVersion，避免覆盖加载器信息。
@@ -538,6 +543,7 @@ public static partial class LocalApiService
 					task.VersionId,
 					task.InstanceId,
 					task.ResultInstanceId,
+					recoveryPointId = task.RecoveryPointId,
 					name = "Minecraft " + task.VersionId + " 客户端",
 					task.Status,
 					task.Progress,

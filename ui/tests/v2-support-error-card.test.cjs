@@ -123,3 +123,34 @@ test('R10-UPDATE: 更新说明固定展示 SHA-256 / 来源 commit / tag / 验�
 	assert.ok(fetchBlock.includes('updateAvailable = assess.UpdateAvailable'), '失败分支不返回 sha256/tag/验签成功字段');
 	assert.equal(fetchBlock.includes('signatureVerified'), false);
 });
+
+test('W2-3-RECOVERY-UI: v2 日志页列出恢复点，仅完整性校验通过的点可一键恢复并提示 pre-restore', () => {
+	const js = read('ui/v2/v2-shell.js');
+	const mock = read('docs/design/v2-2026-12/scenarios/mock-server.cjs');
+	for (const anchor of ['async function loadRecoveryPoints()', 'async function restoreRecoveryPoint(snapshotId)', 'function renderRecoveryPointsPanel()', "sgJson('/api/instances/' + encodeURIComponent(inst.id) + '/recovery-points')", '/recovery-points/restore', 'data-recovery-restore=', 'data-recovery-valid=', 'data-recovery-point=', '恢复前会先校验恢复点完整性并另存当前状态为 pre-restore 恢复点', "if (tab === 'logs') { await loadLogTail(); await loadRecoveryPoints(); }", "const restoreEl = e.target.closest('[data-recovery-restore]')"]) {
+		assert.ok(js.includes(anchor), anchor);
+	}
+	assert.ok(js.includes("const btn = p.valid"));
+	assert.ok(js.includes("? `${busy ? '恢复中…' : '恢复到此恢复点'}`") || js.includes("'恢复到此恢复点'"));
+	assert.ok(js.includes("${recoveryPanel}"));
+	assert.ok(mock.includes('/recovery-points$/.exec(p)'));
+	assert.ok(mock.includes('/recovery-points\\/restore$/.exec(p)'));
+});
+
+test('W2-3-RECOVERY-LEFTOVERS: 恢复点面板展示异常退出残留并建议恢复', () => {
+	const js = read('ui/v2/v2-shell.js');
+	const mock = read('docs/design/v2-2026-12/scenarios/mock-server.cjs');
+	for (const anchor of ['STATE.recoveryLeftovers', 'data-recovery-leftovers="true"', '检测到上次异常退出的残留', '建议先恢复到完整性已校验的恢复点', 'tempFiles.concat(staging)', 'stagingDirectories']) {
+		assert.ok(js.includes(anchor), anchor);
+	}
+	assert.ok(mock.includes('leftovers: { tempFiles:'));
+	assert.ok(mock.includes('crashed-update.staging'));
+});
+
+test('W2-3-RECOVERY-CREATE-UI: 恢复点面板提供新建恢复点按钮（只快照），成功 toast 并刷新列表', () => {
+	const js = read('ui/v2/v2-shell.js');
+	const mock = read('docs/design/v2-2026-12/scenarios/mock-server.cjs');
+	for (const anchor of ['data-recovery-create="true"', '新建恢复点', 'async function createRecoveryPoint()', 'creatingRecoveryPoint', "'/recovery-points', { method: 'POST', body: '{}' }", '已新建恢复点：', '暂无恢复点']) assert.ok(js.includes(anchor), anchor);
+	assert.ok(mock.includes("recoveryMatch && req.method === 'POST'"));
+	assert.ok(mock.includes('manual-20261225-120000000'));
+});
