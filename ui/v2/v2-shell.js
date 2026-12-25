@@ -172,6 +172,7 @@
 
 	const STATE = {
 		version: '',
+		networkOnline: true,
 		config: {},
 		instances: [],
 		accounts: [],
@@ -1246,8 +1247,9 @@
 	function renderBreadcrumb() {
 		const crumb = $('#v2Crumb');
 		const inst = currentInstance();
+		const offlineBadge = STATE.networkOnline === false ? '<span class="v2-chip is-warn" id="v2OfflineBadge" role="status">离线模式 · 本地可用</span>' : '';
 		if (STATE.activeView === 'instance') {
-			crumb.innerHTML = `<span>实例</span><span>/</span><strong id="v2CrumbCurrent">${esc(inst ? inst.name : '未选择')}</strong>`;
+			crumb.innerHTML = `<span>实例</span><span>/</span><strong id="v2CrumbCurrent">${esc(inst ? inst.name : '未选择')}</strong>${offlineBadge}`;
 			return;
 		}
 		const names = {
@@ -1258,7 +1260,7 @@
 			playtime: '游玩统计',
 			news: '资讯',
 		};
-		crumb.innerHTML = `<span>工作区</span><span>/</span><strong id="v2CrumbCurrent">${esc(names[STATE.activeView] || STATE.activeView)}</strong>`;
+		crumb.innerHTML = `<span>工作区</span><span>/</span><strong id="v2CrumbCurrent">${esc(names[STATE.activeView] || STATE.activeView)}</strong>${offlineBadge}`;
 	}
 
 	/* ================= 主画布渲染 ================= */
@@ -7041,6 +7043,18 @@
 	initThemeFromUrlAndMedia();
 	bindEvents();
 	bindSettingsInputs();
+	// W3-3 R7：离线/弱网优先——浏览器断网事件只更新本地状态并给出非阻塞提示，不弹窗、不阻断本地实例操作。
+	STATE.networkOnline = (typeof navigator === 'undefined' || navigator.onLine !== false);
+	window.addEventListener('offline', () => {
+		STATE.networkOnline = false;
+		renderBreadcrumb();
+		toast('网络已断开：本地实例仍可启动，远端内容与更新检查暂不可用');
+	});
+	window.addEventListener('online', () => {
+		STATE.networkOnline = true;
+		renderBreadcrumb();
+		toast('网络已恢复：可重试远端内容、更新检查或下载操作');
+	});
 	loadInitialState();
 
 	// 供自动化烟雾与验收脚本读取当前派生对比度 / 驱动视图路由

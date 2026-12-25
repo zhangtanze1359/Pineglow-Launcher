@@ -1,0 +1,91 @@
+{
+  "failOnConsoleError": true,
+  "failOnPageError": true,
+  "failOnRequestFailure": false,
+  "timeoutMs": 15000,
+  "evidenceNote": "W3-3 R7 基线冒烟：mock 注入 content/versions/downloads/stats/news/sources/storage/update 全失败，验证本地首页与已装实例入口仍渲染且无阻塞模态；不是实际断网/真实启动实机。",
+  "scenarios": [
+    {
+      "name": "offline-flags-home-dark-1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "steps": [
+        {
+          "goto": "/v2.html?theme=dark&accent=0078D4"
+        },
+        {
+          "eval": "fetch('/api/_mock/reset',{method:'POST'}).then(r=>r.json()).then(j=>!!j.ok)",
+          "expect": true
+        },
+        {
+          "eval": "fetch('/api/_mock/flags',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({failContent:true,failVersions:true,failDownloads:true,failStats:true,failNews:true,failSources:true,failStorage:true,failUpdate:true})}).then(r=>r.json()).then(j=>!!j.ok)",
+          "expect": true
+        },
+        {
+          "goto": "/v2.html?theme=dark&accent=0078D4&offline=1"
+        },
+        {
+          "waitFor": "#v2InstTitle"
+        },
+        {
+          "assertVisible": "#v2BtnLaunch"
+        },
+        {
+          "assertText": {
+            "selector": "#v2InstTitle",
+            "includes": "Fabric"
+          }
+        },
+        {
+          "eval": "document.querySelectorAll('[role=\"dialog\"]:not([hidden])').length === 0",
+          "expect": true
+        },
+        {
+          "eval": "document.documentElement.scrollWidth <= window.innerWidth",
+          "expect": true
+        },
+        {
+          "screenshot": "01-offline-home-dark.png"
+        },
+        {
+          "eval": "(()=>{window.dispatchEvent(new Event('offline'));return window.__pgV2.getState().networkOnline===false;})()",
+          "expect": true
+        },
+        {
+          "waitFor": "#v2OfflineBadge"
+        },
+        {
+          "assertText": {
+            "selector": "#v2OfflineBadge",
+            "includes": "离线模式 · 本地可用"
+          }
+        },
+        {
+          "assertVisible": "#v2BtnLaunch"
+        },
+        {
+          "screenshot": "02-offline-badge-dark.png"
+        },
+        {
+          "eval": "(()=>{window.dispatchEvent(new Event('online'));return window.__pgV2.getState().networkOnline===true;})()",
+          "expect": true
+        },
+        {
+          "waitForGone": "#v2OfflineBadge"
+        },
+        {
+          "waitForText": {
+            "selector": "#v2Toast",
+            "includes": "网络已恢复"
+          }
+        },
+        {
+          "eval": "fetch('/api/_mock/reset',{method:'POST'}).then(r=>r.json()).then(j=>!!j.ok)",
+          "expect": true
+        }
+      ]
+    }
+  ]
+}

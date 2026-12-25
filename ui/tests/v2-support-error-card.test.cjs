@@ -123,3 +123,8 @@ test('R10-UPDATE: 更新说明固定展示 SHA-256 / 来源 commit / tag / 验�
 	assert.ok(fetchBlock.includes('updateAvailable = assess.UpdateAvailable'), '失败分支不返回 sha256/tag/验签成功字段');
 	assert.equal(fetchBlock.includes('signatureVerified'), false);
 });
+
+test('W3-3-OFFLINE-UI: 浏览器离线事件显示非阻塞离线徽标与本地可用提示，恢复后清除', () => {
+	const js = read('ui/v2/v2-shell.js');
+	for (const anchor of ['networkOnline: true', "addEventListener('offline'", "addEventListener('online'", 'STATE.networkOnline = false;', 'STATE.networkOnline = true;', 'id="v2OfflineBadge"', '离线模式 · 本地可用', '本地实例仍可启动，远端内容与更新检查暂不可用', '网络已恢复：可重试远端内容、更新检查或下载操作', 'renderBreadcrumb();']) assert.ok(js.includes(anchor), anchor);
+});
