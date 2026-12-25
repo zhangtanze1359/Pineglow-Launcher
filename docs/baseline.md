@@ -2,8 +2,8 @@
 
 <!-- 由 node scripts/gates.cjs --baseline 生成；手改会在下次生成时被覆盖。 -->
 
-- 分支：`feat/c1-schema-version-migration-20261225` @ `b201ea7`
-- 生成时间：2026-12-25T14:37:05.628Z
+- 分支：`feat/c1-schema-version-migration-20261225` @ `4c10ec6`
+- 生成时间：2026-12-25T14:43:16.639Z
 - 命令：`node scripts/gates.cjs --baseline`
 
 | 门槛 | 结果 |
