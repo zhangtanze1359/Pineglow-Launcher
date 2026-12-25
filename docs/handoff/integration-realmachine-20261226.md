@@ -274,3 +274,29 @@ processJournal alive=1 stale=0
 **五步全部 succeeded，进程真实存活** —— 这是 W2-4「启动流水线」成功路径的第一份真机证据，也是本计划里一直缺的「真实 Minecraft 成功启动」。
 
 证据文件：`real-launch-success.json`、`real-download-probe.json`。
+
+## 第十三轮追加（2026-12-26 04:30–04:55）：真机「断网仍能启动」验收 11/11 PASS
+
+新增 `scripts/verify-offline-launch-live.cjs`：同一 portable 目录两阶段——
+- **阶段 A（联网）**：建 1.20.4 实例 → 自动装 Java 17 → 下载版本（真机 **746,359,201 字节**）；
+- **阶段 B（断网）**：结束进程，重启并把 `HTTP(S)_PROXY/ALL_PROXY` 指到死端口 `127.0.0.1:1`（进程级外网不可达，不改防火墙），再启动同一实例。
+
+结果：
+```
+[OK] 阶段A 应用启动 / 取到令牌 / 建实例 / 自动装 Java 17 / 下载完成(746,359,201 B)
+[OK] 阶段B（断网）应用仍能启动、页面仍能渲染（取到会话令牌）
+[GAP] 后端 /api/state 暴露外网连通性（供离线提示用）
+[OK] 断网启动返回 200（不是网络错误）
+[OK] 断网启动：流水线五步全部成功 phase=succeeded（preflight/java/assets/args/process）
+[OK] 断网启动：游戏进程真实存活 alive=1
+
+OFFLINE-LAUNCH RESULT=PASS passed=11/11 gaps=1
+```
+
+### 本轮 GAP（真实能力缺口，已记录）
+
+- `/api/state` **不暴露外网连通性**；前端 `STATE.networkOnline` 来自 `navigator.onLine`（`ui/v2/v2-shell.js:7841`）。
+- 后果：**「有网络适配器但外网不可达」**（代理坏了、DNS 挂了、被墙）时，`navigator.onLine` 仍是 `true`，界面不会进入「离线模式 · 本地可用」提示——恰好是弱网场景最需要提示的时候。
+- 修法（下一轮）：后端把「最近一次外呼结果」被动暴露成字段（不做主动探测，符合 W3-1「不为探测发额外请求」的约束），前端据此在连续失败时点亮离线徽标。
+
+结论：**离线时启动能力本身是成立的（五步成功 + 进程存活），缺的是「离线要告诉用户」这条通道。**
