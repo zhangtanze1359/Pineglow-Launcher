@@ -246,3 +246,31 @@
 [OK] 重启后失败步骤/错误码仍可读 :: 同一份快照
 ```
 门禁：**C# 2245 / 前端 782 / CSS71 / closure / v15 全绿**。
+
+## 第十二轮追加（2026-12-26 04:25–04:45）：真实 Java + 真实 Minecraft 成功启动 —— 拿到达成证据
+
+本机原本**没有 JDK**（`java` 不在 PATH、无 Adoptium 目录）。用产品自己的能力走完整链路：
+
+### ① 自动安装 Java（真机）
+`POST /api/instances/{id}/java/install-required` → **200**
+```json
+{"ok":true,"requiredMajor":17,"javaPath":"...\\data\\runtimes\\java-17-windows-x64\\jdk-17.0.21.1+2-jre\\bin\\java.exe","versionMajor":17}
+```
+`GET /api/java` 随后报告 `openjdk version "17.0.21.1"`、`vendor=Eclipse Adoptium` —— 下载、解包、识别三步都在真机完成。
+
+### ② 下载 Minecraft 1.20.4（真机，712MB）
+`POST /api/versions/download`（字段是 `versionId`，不是 `version`）→ 200 queued
+轮询 `/api/downloads`：`downloading` 0.05 → 0.98 → **completed**，`downloadedBytes=746,359,201`，并自动产生恢复点 `auto-20261225-202628664`（W2-3 自动恢复点真机生效）。
+
+### ③ 真实启动（真机）
+`POST /api/instances/{id}/launch` → **200** `{"ok":true,"pid":45752,"minimizeOnLaunch":true}`
+
+`GET /launch-pipeline` 快照：
+```
+phase=succeeded  failedStepId=null  errorCode=null
+preflight succeeded → java succeeded → assets succeeded → args succeeded → process succeeded
+processJournal alive=1 stale=0
+```
+**五步全部 succeeded，进程真实存活** —— 这是 W2-4「启动流水线」成功路径的第一份真机证据，也是本计划里一直缺的「真实 Minecraft 成功启动」。
+
+证据文件：`real-launch-success.json`、`real-download-probe.json`。
