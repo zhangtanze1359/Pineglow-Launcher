@@ -76,3 +76,11 @@
 - `node scripts/gates.cjs` → exit 0：C# 2121 通过 / 0 失败 / 0 跳过；前端 759 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 afd2abc）。日志：`D:/Projects/_worktrees/pg-w3-r9-20261225-evidence/gates-w3-r9-stage5-qa-independent.txt`。
 - 发布 EXE：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 empty=0 errorStates=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
 - 真实 Edge smoke（mock）：account-session-settings-dark 1/1 PASS（含重新登录面板/检查/toast/active/面板消失；人工查看 01-account-relogin-box-dark.png 面板与按钮可读）；未点击打开验证页外链，真实微软 OAuth 设备码流程未实机。
+## 第六阶段追加：实例导出凭据脱敏（.mcm/.mrpack 跳过敏感文件）+ 导出包审计测试
+
+- InstancePackService 新增 internal static IsSensitiveExportFile(relativePath)：按文件名（不区分大小写）跳过 accounts.json / account.json / credentials.json / tokens.json / token.json / secrets.json / authlib-injector.json / launcher_accounts.json / launcher_accounts.json.bak 及 *.token/*.key/*.pfx/*.p12；用于 AddFolderToArchive（.mcm）与 AddFolderToArchiveFiltered（.mrpack overrides），防止账号/令牌文件随实例包导出。
+- 测试 AccountSessionClassifierTests 新增 InstanceExports_OmitCredentialFilesAndContainNoTokenOrEmail（真实临时游戏目录导出 .mcm 与 .mrpack 并用 ZipArchive 检查）：
+  - 保留 saves/world/level.dat、config/keep.txt（mrpack overrides 对应路径）、instance.json；
+  - 敏感文件 accounts.json（根与 config）、tokens.json、authlib-injector.json、credentials.json、private.key、mods/token.token 全部不在包内；
+  - 遍历每个条目文本断言不含 SECRET-TOKEN-XYZ / player@example.com；IsSensitiveExportFile 大小写与普通文件判断正确。定向 7 通过。
+- 限制：仅按文件名/扩展名过滤导出内容，不扫描普通配置/存档文本内用户自行写入的邮箱或密钥；instance.json 仍导出白名单字段（含 CustomJvmArgs/CustomGameArgs，若用户自行把 token 写进 JVM 参数则不会被脱敏）；未验证通过 HTTP GET export 的下载路径（直接调用服务）；未实际检查外部 launcher 文件如 .mcm 旧格式；阶段6未独立 QA。

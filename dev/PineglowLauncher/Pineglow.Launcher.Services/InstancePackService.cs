@@ -171,6 +171,7 @@ public sealed class InstancePackService
 		{
 			string relative = Path.GetRelativePath(text, item).Replace('\\', '/');
 			if (IsMrpackExcludedRelativePath(relative)) continue;
+			if (IsSensitiveExportFile(relative)) continue;
 			archive.CreateEntryFromFile(item, entryPrefix + "/" + relative);
 		}
 	}
@@ -816,9 +817,20 @@ public sealed class InstancePackService
 		}
 		foreach (string item in Directory.EnumerateFiles(text, "*", SearchOption.AllDirectories))
 		{
-			string entryName = entryPrefix + "/" + Path.GetRelativePath(text, item).Replace('\\', '/');
+			string relative = Path.GetRelativePath(text, item).Replace('\\', '/');
+			if (IsSensitiveExportFile(relative)) continue;
+			string entryName = entryPrefix + "/" + relative;
 			archive.CreateEntryFromFile(item, entryName);
 		}
+	}
+
+	/// <summary>W3-2 R9：导出实例包时跳过常见凭据/令牌文件（不把账号机密带进 .mcm/.mrpack）。</summary>
+	internal static bool IsSensitiveExportFile(string relativePath)
+	{
+		string name = Path.GetFileName((relativePath ?? string.Empty).Replace('\\', '/')).ToLowerInvariant();
+		if (name is "accounts.json" or "account.json" or "credentials.json" or "tokens.json" or "token.json" or "secrets.json" or "authlib-injector.json" or "launcher_accounts.json" or "launcher_accounts.json.bak") return true;
+		return name.EndsWith(".token", StringComparison.Ordinal) || name.EndsWith(".key", StringComparison.Ordinal)
+			|| name.EndsWith(".pfx", StringComparison.Ordinal) || name.EndsWith(".p12", StringComparison.Ordinal);
 	}
 
 	private static void ExtractFolderFromArchive(ZipArchive archive, string entryPrefix, string targetDir)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO.Compression;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
@@ -214,6 +215,61 @@ public class AccountSessionClassifierTests
 				Assert.Contains("inst-save", stateBody);
 				Assert.Equal(1, st.RootElement.GetProperty("instances").GetArrayLength());
 			}
+		}
+		finally { try { System.IO.Directory.Delete(dir, true); } catch { } }
+	}
+
+	[Fact]
+	public async Task InstanceExports_OmitCredentialFilesAndContainNoTokenOrEmail()
+	{
+		string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "pineglow-export-audit-" + Guid.NewGuid().ToString("N"));
+		System.IO.Directory.CreateDirectory(System.IO.Path.Combine(dir, "saves", "world"));
+		System.IO.Directory.CreateDirectory(System.IO.Path.Combine(dir, "config"));
+		System.IO.Directory.CreateDirectory(System.IO.Path.Combine(dir, "mods"));
+		System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "saves", "world", "level.dat"), "SAVE-DATA");
+		System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "config", "keep.txt"), "hello-config");
+		string secret = "{\"email\":\"player@example.com\",\"accessToken\":\"SECRET-TOKEN-XYZ\",\"refreshToken\":\"SECRET-REFRESH-ABC\"}";
+		foreach (string rel in new[] { "accounts.json", "config/accounts.json", "config/tokens.json", "config/authlib-injector.json", "config/credentials.json", "config/private.key", "mods/token.token" })
+			System.IO.File.WriteAllText(System.IO.Path.Combine(dir, rel.Replace('/', System.IO.Path.DirectorySeparatorChar)), secret);
+		try
+		{
+			var instance = new GameInstance { Id = "exp-1", Name = "导出审计", GameDirectory = dir, MinecraftVersion = "1.20.4" };
+			var svc = new InstancePackService(new HttpClient(), dir, _ => { });
+			string mcm = System.IO.Path.Combine(dir, "out.mcm");
+			await svc.ExportInstanceAsync(instance, mcm);
+			using (ZipArchive zip = ZipFile.OpenRead(mcm))
+			{
+				var names = zip.Entries.Select(e => e.FullName).ToList();
+				Assert.Contains("instance.json", names);
+				Assert.Contains("config/keep.txt", names);
+				Assert.Contains("saves/world/level.dat", names);
+				Assert.DoesNotContain(names, n => InstancePackService.IsSensitiveExportFile(n));
+				foreach (ZipArchiveEntry e in zip.Entries)
+				{
+					using var reader = new System.IO.StreamReader(e.Open(), System.Text.Encoding.UTF8);
+					string text = reader.ReadToEnd();
+					Assert.DoesNotContain("SECRET-TOKEN-XYZ", text);
+					Assert.DoesNotContain("player@example.com", text);
+				}
+			}
+			string mrpack = System.IO.Path.Combine(dir, "out.mrpack");
+			await svc.ExportModrinthPackAsync(instance, mrpack);
+			using (ZipArchive zip = ZipFile.OpenRead(mrpack))
+			{
+				var names = zip.Entries.Select(e => e.FullName).ToList();
+				Assert.Contains("overrides/config/keep.txt", names);
+				Assert.Contains("overrides/saves/world/level.dat", names);
+				Assert.DoesNotContain(names, n => InstancePackService.IsSensitiveExportFile(n));
+				foreach (ZipArchiveEntry e in zip.Entries)
+				{
+					using var reader = new System.IO.StreamReader(e.Open(), System.Text.Encoding.UTF8);
+					string text = reader.ReadToEnd();
+					Assert.DoesNotContain("SECRET-TOKEN-XYZ", text);
+					Assert.DoesNotContain("player@example.com", text);
+				}
+			}
+			Assert.True(InstancePackService.IsSensitiveExportFile("config/Accounts.JSON"));
+			Assert.False(InstancePackService.IsSensitiveExportFile("config/keep.txt"));
 		}
 		finally { try { System.IO.Directory.Delete(dir, true); } catch { } }
 	}
