@@ -112,7 +112,10 @@ public static partial class LocalApiService
 			LaunchPreflightResult preflight = await LaunchPreflightGuard.CheckAsync(
 				launchScope.Config, launchScope.Instance!, launchScope.GameDirectory);
 			if (!preflight.Ok)
+			{
+				RecordPreflightRejection(instanceId, launchScope.GameDirectory, preflight.Message);
 				throw new InvalidOperationException(preflight.Message);
+			}
 			await LaunchBodyAsync(response, launchScope, skipServer);
 		}
 		finally
