@@ -69,3 +69,6 @@
 - 测试 ConfigSchemaVersionTests 新增 Load_LegacySchemaMigration_AppendsAuditLineWithoutConfigContent_FutureDoesNot：旧配置无 schemaVersion→Load→日志存在且含 "schemaVersion 0 -> 1 | migrated"、不含实例 id/名称；删除日志后加载 schemaVersion=99 未来配置→日志不重新创建。定向 ConfigSchemaVersionTests 6 通过。
 - 全量门禁见 gates-c1-stage5-baseline.txt。
 - 限制：审计文件仅追加、不轮转/不清理/无上限；不记录未来版本跳过读取、不记录 Save 被拒（CONFIG-SCHEMA-FUTURE）事件；无多版本顺序迁移步骤（当前仅 0/缺失→1 直接迁移）；写日志失败静默；真实 EXE 未实机验证审计文件；阶段5未独立 QA。
+## 独立复核追加（含第五阶段迁移审计 @ b201ea7 / 基线 2495dc6）
+- 另起干净工作树 `pg-c1-qa5-20261225`（临时分支 `qa/c1-5-verify-20261225`，从 2495dc6 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2121 通过 / 0 失败 / 0 跳过；前端 757 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 b201ea7）。日志：`D:/Projects/_worktrees/pg-c1-schema-20261225-evidence/gates-c1-stage5-qa-independent.txt`。
