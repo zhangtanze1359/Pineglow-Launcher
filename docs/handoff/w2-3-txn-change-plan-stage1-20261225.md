@@ -110,3 +110,8 @@
 - 测试：RecoveryPointApiTests 新增 CreateRecoveryPoint_PostSnapshotsCurrentFilesWithoutModifyingInstance_AndRefusesWhileRunning（真实 LocalApiHarness：POST 200 manual-/fileCount3→GET 含该点 valid/fileCount3→a.txt/b.txt/mods/keep.jar 字节不变；MarkRunningForTest 后 POST 409 RECOVERY-INSTANCE-RUNNING）→定向 3 通过；W2-3-RECOVERY-CREATE-UI 静态契约（v2-support-error-card 追加，测试总数 12）。
 - 全量门禁见 gates-w2-txn-stage11-baseline.txt。
 - 限制：手动创建恢复点在实例运行中/正在恢复时被拒，无进度条/取消；快照读取全部文件到内存（大实例占用高，与 Apply 相同）；不自动清理旧恢复点；真实更新/安装流程仍未自动调用 CreateSnapshot/Apply；真实 EXE 未实机点击新建；阶段11未独立 QA。
+## 独立复核追加（含第十一阶段手动新建恢复点 @ cc49a2e / 基线 6e7506f）
+- 另起干净工作树 `pg-w2-txn-qa11-20261225`（临时分支 `qa/w2-txn-11-verify-20261225`，从 6e7506f 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2186 通过 / 0 失败 / 0 跳过；前端 758 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 cc49a2e）。日志：`D:/Projects/_worktrees/pg-w2-txn-20261225-evidence/gates-w2-txn-stage11-qa-independent.txt`。
+- 发布 EXE：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 empty=0 errorStates=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
+- 真实 Edge smoke（mock）：recovery-points-panel-dark 1/1 PASS（含新建恢复点按钮/点击/toast/新点出现 valid=true/截图 smoke-recovery/02-recovery-created-dark.png）；真实落盘与运行中拒绝由 C# 测试覆盖；真实 EXE 未实机点击新建。
