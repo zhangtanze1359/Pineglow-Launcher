@@ -97,3 +97,7 @@
 - v2「实例恢复点」面板：STATE.recoveryLeftovers；当 tempFiles/stagingDirectories 非空时显示 role=alert 的 data-recovery-leftovers 警告（检测到上次异常退出的残留 N 个/未完成暂存 M 个，列出前 4 个名称，建议先恢复到完整性已校验的恢复点再启动/更新）；即使没有恢复点也显示告警面板（data-recovery-count=0、chip 有异常残留）。
 - RecoveryPointApiTests 增强：Apply 后放 a.txt.pg-new 与 crash.staging → GET leftovers.recoverySuggested=true、tempFiles 含 a.txt.pg-new、stagingDirectories 含 crash.staging；定向 RecoveryPointApiTests 2 通过；v2-support-error-card 追加 W2-3-RECOVERY-LEFTOVERS 静态契约（7 通过）；真实 Edge recovery-points smoke 1/1 PASS（新增 leftovers 文本断言、截图更新）。
 - 仍只是提示，不自动清理/自动恢复；.pg-new 在恢复 Apply 时可能因不在目标快照中作为 removed 删除，无用户数据保护判断（仅启动器临时命名）；不识别非标准命名的崩溃残留。
+## 独立复核追加（含第十阶段异常残留告警 @ 9c92d9d / 基线 93dd12a）
+- 另起干净工作树 `pg-w2-txn-qa10-20261225`（临时分支 `qa/w2-txn10-verify-20261225`，从 93dd12a 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2185 通过 / 0 失败 / 0 跳过；前端 757 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 9c92d9d）。日志：`D:/Projects/_worktrees/pg-w2-txn-20261225-evidence/gates-w2-txn-stage10-qa-independent.txt`。
+- 发布 EXE 实机：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
