@@ -1,0 +1,27 @@
+# W3-1（R8 多下载源按域透明、可核验、可回退）第一阶段交付记录
+
+> 工作树 `pg-w3-r8-20261225`，分支 `feat/w3-download-source-diagnostics-20261225`（从 W2-2 最新 `c598314` 切出，包含 W2-2 生产更新接入）。状态：**第一阶段完成；无 UI 诊断面板/无其他资源类生产埋点**。
+
+## 已交付
+
+- `DownloadSourceDiagnostics.cs`（被动记录，绝不主动探测）：
+  - `DownloadSourceRecord(ResourceClass, CandidateUrls, HitSourceUrl, HitHost, UsedFallback, Attempts, LastError, Succeeded, UpdatedAt)`；
+  - `RecordSuccess(resourceClass, candidates, hitUrl, attempts, lastError, at)`：计算 `HitHost`；`UsedFallback` = 命中 URL 与候选首位不相同（忽略大小写）；记录上次失败与 UTC 时间；
+  - `RecordFailure(resourceClass, candidates, error, at)`：`Succeeded=false`、`HitSourceUrl/Host=null`，保留错误与时间；若已有记录尝试数 +1，否则 null；
+  - `List()` 按 ResourceClass 排序；`Get`；`ResetForTest`。
+- 生产更新下载 `UpdateService.DownloadUpdateAsync`：
+  - 成功：`RecordSuccess("launcher-update", urls, result.SourceUrl, result.Attempts, result.LastError, now)`；
+  - 失败（非取消）：`RecordFailure("launcher-update", urls, ex.Message, now)`。
+- LocalApi：`GET /api/diagnostics/download-sources`（新文件 `LocalApiService.DownloadSources.cs` + Routing）返回 `{ok, generatedAt, sourcePolicy:"passive", note, records:[resourceClass,candidateUrls,hitSourceUrl,hitHost,usedFallback,attempts,lastError,succeeded,updatedAt]}`。
+- 测试 `DownloadSourceDiagnosticsTests` 3 条：
+  1. 纯记录：回退命中 mirror 时 `UsedFallback=true`、host、attempts、lastError、时间与 candidates 正确；首选命中 `UsedFallback=false`；失败记录 `Succeeded=false/Hit=null`；List 排序；
+  2. 真实 `UpdateService.DownloadUpdateAsync`（主源 404 → 备源成功，临时 updates 目录）走生产接口后 `launcher-update` 记录为命中备源、`UsedFallback=true`、`Attempts>=2`、`Succeeded=true`；另验失败记录语义；
+  3. 真实 LocalApiTestHarness GET `/api/diagnostics/download-sources` 返回 passive、候选 2 个、命中 host/回退/尝试次数/错误码与记录一致。
+- 定向 3 通过；全量门禁见 `gates-w3-r8-stage1-baseline.txt`（待填）。
+
+## 未完成 / 限制
+
+- 无 UI「下载与网络」诊断面板；无按资源类（mojang、modrinth、curseforge、github 等）的真实记录，当前仅 `launcher-update` 生产埋点；无用户覆盖/首选恢复操作；无延迟/在线状态/主动探测（刻意被动，但 UI 也未展示在线/离线徽标）。
+- 记录仅进程内内存（重启丢失）；不跨进程；无按域并发隔离/限流（仍为 W2-2 全局上限 2）。
+- 测试 2 的断言在与其他更新下载测试并行时可能被同 key 覆盖（条件断言）；单独运行/顺序运行验证到真实记录。
+- 未改 CSS/前端/版本号/工作流；未推送、未合入 main、未打 tag、未发 Release；`FormalPhaseApproval=NOT_GRANTED`。

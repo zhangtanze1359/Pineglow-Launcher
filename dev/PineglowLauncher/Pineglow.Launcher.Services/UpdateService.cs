@@ -989,12 +989,14 @@ public static class UpdateService
 				ct,
 				progress).ConfigureAwait(false);
 			progress?.Report(1.0);
+			DownloadSourceDiagnostics.RecordSuccess("launcher-update", urls, result.SourceUrl, result.Attempts, result.LastError, DateTimeOffset.UtcNow);
 			LauncherLog.Info("[update] 下载完成，来源=" + result.SourceUrl + "，尝试=" + result.Attempts + "，字节=" + result.Bytes + "，上次失败=" + (result.LastError ?? "无"));
 			return result.Path;
 		}
 		catch (OperationCanceledException) { throw; }
 		catch (Exception ex) when (ex is InvalidOperationException or IOException or HttpRequestException)
 		{
+			DownloadSourceDiagnostics.RecordFailure("launcher-update", urls, ex.Message, DateTimeOffset.UtcNow);
 			// 更新包失败（截断/哈希不符/候选源耗尽）不留下 part 残留：旧版更新目录必须保持干净。
 			try { if (File.Exists(dest + ".part")) File.Delete(dest + ".part"); } catch { }
 			throw new InvalidOperationException("更新包下载失败：" + ex.Message, ex);
