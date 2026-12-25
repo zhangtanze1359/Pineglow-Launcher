@@ -80,3 +80,6 @@
 - HandleRestoreRecoveryPointAsync 在运行中检查之后通过 ConcurrentDictionary RestoresInProgress.TryAdd 获取同实例互斥；已有恢复执行时第二个请求立即 409 RECOVERY-ALREADY-IN-PROGRESS（文案「该实例已有恢复操作正在进行，请等待完成后再试。」），不触碰文件；finally 必定移除，成功/校验失败/IO/回滚后都释放。BeforeRestoreExecuteForTest 仅测试钩子（在持有互斥后调用）。
 - RecoveryPointApiTests 新增并发用例：真实 LocalApi + Task 并发请求，第一恢复持钩子阻塞时第二恢复 409 并含错误码，释放后第一恢复 200 并从 new-a 恢复为 old-a；钩子/屏障在 finally 清理。定向 RecoveryPointApiTests 2 通过。
 - 限制：互斥为单进程内存态，不跨启动器进程；不阻止「启动预检尚未 MarkRunning」与恢复并发；重启后无持久恢复中标记；无 UI 对 RECOVERY-ALREADY-IN-PROGRESS 的专门提示（通用恢复失败 toast）。
+## 独立复核追加（含第八阶段并发恢复互斥 @ 32821f9 / 基线 f931d3a）
+- 另起干净工作树 `pg-w2-txn-qa8-20261225`（临时分支 `qa/w2-txn8-verify-20261225`，从 f931d3a 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2185 通过 / 0 失败 / 0 跳过；前端 756 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 32821f9）。日志：`D:/Projects/_worktrees/pg-w2-txn-20261225-evidence/gates-w2-txn-stage8-qa-independent.txt`。
