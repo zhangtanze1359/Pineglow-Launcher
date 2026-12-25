@@ -101,3 +101,12 @@
 - 另起干净工作树 `pg-w2-txn-qa10-20261225`（临时分支 `qa/w2-txn10-verify-20261225`，从 93dd12a 切出；完成后已移除并删除临时分支）。
 - `node scripts/gates.cjs` → exit 0：C# 2185 通过 / 0 失败 / 0 跳过；前端 757 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 9c92d9d）。日志：`D:/Projects/_worktrees/pg-w2-txn-20261225-evidence/gates-w2-txn-stage10-qa-independent.txt`。
 - 发布 EXE 实机：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
+## 第十一阶段追加：手动新建恢复点 API + 日志页按钮（只快照不改实例）
+
+- InstanceTransaction 新增 public static CreateSnapshot(instanceRoot,snapshotRoot,snapshotId)：读取当前实例全部文件为 desired（与现状相同），复用 Apply 的完整拷贝/manifest/原子改名/路径校验；plan 无需写→只创建恢复点，不修改任何实例文件。
+- 新增 partial LocalApiService.RecoveryPoints.Create.cs：POST /api/instances/{id}/recovery-points → 校验实例/目录存在→运行中 409 RECOVERY-INSTANCE-RUNNING→RestoresInProgress 互斥 409 RECOVERY-ALREADY-IN-PROGRESS→snapshotId manual-yyyyMMdd-HHmmssfff（冲突加 -n）→Task.Run CreateSnapshot→200 {ok,snapshotId,fileCount=result.Unchanged,message}；异常 500 RECOVERY-CREATE-FAILED；finally 释放互斥。Routing.cs 注册 POST Exact 4 recovery-points。
+- v2：STATE.creatingRecoveryPoint；renderRecoveryPointsPanel head 始终带 data-recovery-create 按钮「新建恢复点」（创建中/恢复中 disabled）；无恢复点时也渲染面板（「暂无恢复点」+说明）便于首次创建；createRecoveryPoint() POST → toast 服务端 message（已新建恢复点：…）→ finally loadRecoveryPoints；点击处理接入。
+- Mock-server：mockRecoveryCreated 状态+reset；POST recovery-points 置 true 返回 manual-20261225-120000000；GET points concat 手动恢复点；recovery-points.json 场景追加按钮可见/点击/toast/新点出现 valid=true/截图 02-recovery-created-dark.png；真实 Edge smoke 1/1 PASS。
+- 测试：RecoveryPointApiTests 新增 CreateRecoveryPoint_PostSnapshotsCurrentFilesWithoutModifyingInstance_AndRefusesWhileRunning（真实 LocalApiHarness：POST 200 manual-/fileCount3→GET 含该点 valid/fileCount3→a.txt/b.txt/mods/keep.jar 字节不变；MarkRunningForTest 后 POST 409 RECOVERY-INSTANCE-RUNNING）→定向 3 通过；W2-3-RECOVERY-CREATE-UI 静态契约（v2-support-error-card 追加，测试总数 12）。
+- 全量门禁见 gates-w2-txn-stage11-baseline.txt。
+- 限制：手动创建恢复点在实例运行中/正在恢复时被拒，无进度条/取消；快照读取全部文件到内存（大实例占用高，与 Apply 相同）；不自动清理旧恢复点；真实更新/安装流程仍未自动调用 CreateSnapshot/Apply；真实 EXE 未实机点击新建；阶段11未独立 QA。

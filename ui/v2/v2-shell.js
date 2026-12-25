@@ -293,6 +293,7 @@
 		recoveryPointsLoading: false,
 		recoveryPointsError: '',
 		restoringSnapshotId: '',
+		creatingRecoveryPoint: false,
 		recoveryLeftovers: null,
 	};
 
@@ -715,6 +716,23 @@
 			toast('恢复失败：' + errText(err, '本地服务拒绝恢复'));
 		} finally {
 			STATE.restoringSnapshotId = '';
+			await loadRecoveryPoints();
+		}
+	}
+
+	/** W2-3：手动新建当前实例恢复点（只快照，不改实例文件）。 */
+	async function createRecoveryPoint() {
+		const inst = currentInstance();
+		if (!inst || STATE.creatingRecoveryPoint || STATE.restoringSnapshotId) return;
+		STATE.creatingRecoveryPoint = true;
+		renderStage();
+		try {
+			const res = await sgJson('/api/instances/' + encodeURIComponent(inst.id) + '/recovery-points', { method: 'POST', body: '{}' });
+			toast((res && res.message) || ('已新建恢复点：' + String((res && res.snapshotId) || '')));
+		} catch (err) {
+			toast('新建恢复点失败：' + errText(err, '本地服务拒绝创建恢复点'));
+		} finally {
+			STATE.creatingRecoveryPoint = false;
 			await loadRecoveryPoints();
 		}
 	}
@@ -2818,7 +2836,8 @@
 	/** W2-3：实例恢复点面板——列出服务端校验过的恢复点；仅有效点提供一键恢复。 */
 	function renderRecoveryPointsPanel() {
 		if (!currentInstance()) return '';
-		const head = '<div class="v2-update-panel-head"><span class="v2-update-panel-title">实例恢复点</span>';
+		const createBtn = `<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" data-recovery-create="true" ${STATE.creatingRecoveryPoint || STATE.restoringSnapshotId ? 'disabled' : ''}>${STATE.creatingRecoveryPoint ? '创建中…' : '新建恢复点'}</button>`;
+		const head = '<div class="v2-update-panel-head"><span class="v2-update-panel-title">实例恢复点</span>' + createBtn;
 		if (STATE.recoveryPointsLoading && !STATE.recoveryPointsLoaded) {
 			return `<div class="v2-update-panel v2-support-panel" id="v2RecoveryPointsPanel" role="status">${head}<span class="v2-chip">正在读取…</span></div></div>`;
 		}
@@ -2833,7 +2852,7 @@
 			? `<p class="v2-field-error" data-recovery-leftovers="true" role="alert">检测到上次异常退出的残留（临时文件 ${tempFiles.length} 个、未完成暂存 ${staging.length} 个）${tempFiles.concat(staging).length ? '：' + esc(tempFiles.concat(staging).slice(0, 4).join('、')) : ''}。建议先恢复到完整性已校验的恢复点，再重新启动或更新。</p>`
 			: '';
 		if (!points.length) {
-			if (!leftoverWarning) return '';
+			if (!leftoverWarning) return `<div class="v2-update-panel v2-support-panel" id="v2RecoveryPointsPanel" role="status" data-recovery-count="0">${head}<span class="v2-chip">暂无恢复点</span><p class="v2-field-hint">可随时新建恢复点：只快照当前实例，不修改任何文件；恢复前还会另存 pre-restore 恢复点。</p></div>`;
 			return `<div class="v2-update-panel v2-support-panel" id="v2RecoveryPointsPanel" role="alert" data-recovery-count="0">${head}<span class="v2-chip is-warn">有异常残留</span></div>${leftoverWarning}</div>`;
 		}
 		const rows = points.map(p => {
@@ -6891,6 +6910,11 @@
 				return;
 			}
 
+			const createRecoveryEl = e.target.closest('[data-recovery-create]');
+			if (createRecoveryEl) {
+				await createRecoveryPoint();
+				return;
+			}
 			const restoreEl = e.target.closest('[data-recovery-restore]');
 			if (restoreEl) {
 				await restoreRecoveryPoint(restoreEl.getAttribute('data-recovery-restore'));

@@ -7,31 +7,146 @@
   "scenarios": [
     {
       "name": "recovery-points-panel-dark-1440x900",
-      "viewport": { "width": 1440, "height": 900 },
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
       "steps": [
-        { "goto": "/v2.html?theme=dark&accent=0078D4" },
-        { "eval": "fetch('/api/_mock/reset',{method:'POST'}).then(r=>r.json()).then(j=>!!j.ok)", "expect": true },
-        { "goto": "/v2.html?theme=dark&accent=0078D4&recovery=1" },
-        { "waitFor": "#v2InstTitle" },
-        { "click": "[data-v2-tab='logs']" },
-        { "waitFor": "#v2RecoveryPointsPanel" },
-        { "assertAttr": { "selector": "#v2RecoveryPointsPanel", "name": "data-recovery-count", "equals": "2" } },
-        { "assertText": { "selector": "#v2RecoveryPointsPanel", "includes": "实例恢复点" } },
-        { "assertText": { "selector": "#v2RecoveryPointsPanel", "includes": "snap-20261225-120000" } },
-        { "assertText": { "selector": "#v2RecoveryPointsPanel", "includes": "完整性已校验" } },
-        { "assertText": { "selector": "#v2RecoveryPointsPanel", "includes": "恢复点损坏" } },
-        { "assertAttr": { "selector": "[data-recovery-point=\"snap-20261225-120000\"]", "name": "data-recovery-valid", "equals": "true" } },
-        { "assertVisible": "[data-recovery-point=\"snap-20261225-120000\"] [data-recovery-restore=\"snap-20261225-120000\"]" },
-        { "assertCount": { "selector": "[data-recovery-point=\"snap-legacy-broken\"] [data-recovery-restore]", "equals": 0 } },
-        { "assertText": { "selector": "#v2RecoveryPointsPanel", "includes": "恢复前会先校验恢复点完整性并另存当前状态为 pre-restore 恢复点" } },
-        { "assertText": { "selector": "#v2RecoveryPointsPanel", "includes": "检测到上次异常退出的残留" } },
-        { "assertText": { "selector": "#v2RecoveryPointsPanel", "includes": "mods/orphan.jar.pg-new" } },
-        { "eval": "document.documentElement.scrollWidth <= window.innerWidth", "expect": true },
-        { "screenshot": "01-recovery-points-dark.png" },
-        { "click": "[data-recovery-point=\"snap-20261225-120000\"] [data-recovery-restore=\"snap-20261225-120000\"]" },
-        { "waitForText": { "selector": "#v2Toast", "includes": "已恢复到 snap-20261225-120000" } },
-        { "waitForText": { "selector": "#v2Toast", "includes": "pre-restore-mock" } },
-        { "eval": "fetch('/api/_mock/reset',{method:'POST'}).then(r=>r.json()).then(j=>!!j.ok)", "expect": true }
+        {
+          "goto": "/v2.html?theme=dark&accent=0078D4"
+        },
+        {
+          "eval": "fetch('/api/_mock/reset',{method:'POST'}).then(r=>r.json()).then(j=>!!j.ok)",
+          "expect": true
+        },
+        {
+          "goto": "/v2.html?theme=dark&accent=0078D4&recovery=1"
+        },
+        {
+          "waitFor": "#v2InstTitle"
+        },
+        {
+          "click": "[data-v2-tab='logs']"
+        },
+        {
+          "waitFor": "#v2RecoveryPointsPanel"
+        },
+        {
+          "assertAttr": {
+            "selector": "#v2RecoveryPointsPanel",
+            "name": "data-recovery-count",
+            "equals": "2"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "#v2RecoveryPointsPanel",
+            "includes": "实例恢复点"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "#v2RecoveryPointsPanel",
+            "includes": "snap-20261225-120000"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "#v2RecoveryPointsPanel",
+            "includes": "完整性已校验"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "#v2RecoveryPointsPanel",
+            "includes": "恢复点损坏"
+          }
+        },
+        {
+          "assertAttr": {
+            "selector": "[data-recovery-point=\"snap-20261225-120000\"]",
+            "name": "data-recovery-valid",
+            "equals": "true"
+          }
+        },
+        {
+          "assertVisible": "[data-recovery-point=\"snap-20261225-120000\"] [data-recovery-restore=\"snap-20261225-120000\"]"
+        },
+        {
+          "assertCount": {
+            "selector": "[data-recovery-point=\"snap-legacy-broken\"] [data-recovery-restore]",
+            "equals": 0
+          }
+        },
+        {
+          "assertText": {
+            "selector": "#v2RecoveryPointsPanel",
+            "includes": "恢复前会先校验恢复点完整性并另存当前状态为 pre-restore 恢复点"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "#v2RecoveryPointsPanel",
+            "includes": "检测到上次异常退出的残留"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "#v2RecoveryPointsPanel",
+            "includes": "mods/orphan.jar.pg-new"
+          }
+        },
+        {
+          "eval": "document.documentElement.scrollWidth <= window.innerWidth",
+          "expect": true
+        },
+        {
+          "screenshot": "01-recovery-points-dark.png"
+        },
+        {
+          "click": "[data-recovery-point=\"snap-20261225-120000\"] [data-recovery-restore=\"snap-20261225-120000\"]"
+        },
+        {
+          "waitForText": {
+            "selector": "#v2Toast",
+            "includes": "已恢复到 snap-20261225-120000"
+          }
+        },
+        {
+          "waitForText": {
+            "selector": "#v2Toast",
+            "includes": "pre-restore-mock"
+          }
+        },
+        {
+          "assertVisible": "[data-recovery-create=\"true\"]"
+        },
+        {
+          "click": "[data-recovery-create=\"true\"]"
+        },
+        {
+          "waitForText": {
+            "selector": "#v2Toast",
+            "includes": "已新建恢复点：manual-20261225-120000000"
+          }
+        },
+        {
+          "waitFor": "[data-recovery-point=\"manual-20261225-120000000\"]"
+        },
+        {
+          "assertAttr": {
+            "selector": "[data-recovery-point=\"manual-20261225-120000000\"]",
+            "name": "data-recovery-valid",
+            "equals": "true"
+          }
+        },
+        {
+          "screenshot": "02-recovery-created-dark.png"
+        },
+        {
+          "eval": "fetch('/api/_mock/reset',{method:'POST'}).then(r=>r.json()).then(j=>!!j.ok)",
+          "expect": true
+        }
       ]
     }
   ]

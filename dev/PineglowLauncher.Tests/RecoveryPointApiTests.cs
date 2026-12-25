@@ -150,4 +150,52 @@ public class RecoveryPointApiTests : IDisposable
 			LocalApiService.BeforeRestoreExecuteForTest = null;
 		}
 	}
+
+	[Fact]
+	public async Task CreateRecoveryPoint_PostSnapshotsCurrentFilesWithoutModifyingInstance_AndRefusesWhileRunning()
+	{
+		string instId = "inst-rec-1";
+		LocalApiService.RecoveryPointsRootOverrideForTest = _snapRoot;
+		var config = new AppConfig
+		{
+			GameDirectory = _gameDir,
+			SelectedInstanceId = instId,
+			Instances = new List<GameInstance> { new GameInstance { Id = instId, Name = "事务实例", GameDirectory = _gameDir, MinecraftVersion = "1.20.4" } }
+		};
+		byte[] beforeA = File.ReadAllBytes(Path.Combine(_gameDir, "a.txt"));
+		byte[] beforeB = File.ReadAllBytes(Path.Combine(_gameDir, "b.txt"));
+		byte[] beforeKeep = File.ReadAllBytes(Path.Combine(_gameDir, "mods", "keep.jar"));
+		await using LocalApiTestHarness h = await LocalApiTestHarness.StartAsync(config);
+		(int st, string body) = await h.SendAsync(HttpMethod.Post, "/api/instances/" + instId + "/recovery-points", new { });
+		Assert.Equal(200, st);
+		string snapshotId;
+		using (JsonDocument doc = JsonDocument.Parse(body))
+		{
+			Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
+			snapshotId = doc.RootElement.GetProperty("snapshotId").GetString()!;
+			Assert.StartsWith("manual-", snapshotId);
+			Assert.Equal(3, doc.RootElement.GetProperty("fileCount").GetInt32());
+		}
+		(int listSt, string listBody) = await h.SendAsync(HttpMethod.Get, "/api/instances/" + instId + "/recovery-points");
+		Assert.Equal(200, listSt);
+		using (JsonDocument doc = JsonDocument.Parse(listBody))
+		{
+			JsonElement point = doc.RootElement.GetProperty("points").EnumerateArray().Single(p => p.GetProperty("snapshotId").GetString() == snapshotId);
+			Assert.True(point.GetProperty("valid").GetBoolean());
+			Assert.Equal(3, point.GetProperty("fileCount").GetInt32());
+		}
+		Assert.Equal(beforeA, File.ReadAllBytes(Path.Combine(_gameDir, "a.txt")));
+		Assert.Equal(beforeB, File.ReadAllBytes(Path.Combine(_gameDir, "b.txt")));
+		Assert.Equal(beforeKeep, File.ReadAllBytes(Path.Combine(_gameDir, "mods", "keep.jar")));
+
+		RunningInstanceRegistry.MarkRunningForTest(instId, Environment.ProcessId);
+		try
+		{
+			(int runSt, string runBody) = await h.SendAsync(HttpMethod.Post, "/api/instances/" + instId + "/recovery-points", new { });
+			Assert.Equal(409, runSt);
+			using JsonDocument runDoc = JsonDocument.Parse(runBody);
+			Assert.Equal("RECOVERY-INSTANCE-RUNNING", runDoc.RootElement.GetProperty("errorCode").GetString());
+		}
+		finally { RunningInstanceRegistry.MarkExited(instId); }
+	}
 }

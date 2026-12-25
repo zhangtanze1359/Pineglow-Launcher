@@ -146,3 +146,11 @@ test('W2-3-RECOVERY-LEFTOVERS: 恢复点面板展示异常退出残留并建议�
 	assert.ok(mock.includes('leftovers: { tempFiles:'));
 	assert.ok(mock.includes('crashed-update.staging'));
 });
+
+test('W2-3-RECOVERY-CREATE-UI: 恢复点面板提供新建恢复点按钮（只快照），成功 toast 并刷新列表', () => {
+	const js = read('ui/v2/v2-shell.js');
+	const mock = read('docs/design/v2-2026-12/scenarios/mock-server.cjs');
+	for (const anchor of ['data-recovery-create="true"', '新建恢复点', 'async function createRecoveryPoint()', 'creatingRecoveryPoint', "'/recovery-points', { method: 'POST', body: '{}' }", '已新建恢复点：', '暂无恢复点']) assert.ok(js.includes(anchor), anchor);
+	assert.ok(mock.includes("recoveryMatch && req.method === 'POST'"));
+	assert.ok(mock.includes('manual-20261225-120000000'));
+});

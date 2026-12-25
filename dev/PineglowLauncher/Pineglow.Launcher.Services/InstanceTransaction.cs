@@ -113,6 +113,21 @@ public static class InstanceTransaction
 
 	public sealed record InstanceRecoveryPoint(string SnapshotId, DateTimeOffset CreatedAt, int FileCount, long TotalBytes, bool Valid, string? Error);
 
+	/// <summary>W2-3：只读快照当前实例为手动恢复点（不修改任何实例文件）；复用 Apply 的完整拷贝/manifest/原子改名/路径校验。</summary>
+	public static InstanceTransactionResult CreateSnapshot(string instanceRoot, string snapshotRoot, string snapshotId)
+	{
+		if (string.IsNullOrWhiteSpace(instanceRoot)) throw new ArgumentException("实例目录不能为空", nameof(instanceRoot));
+		string root = Path.GetFullPath(instanceRoot);
+		if (!Directory.Exists(root)) throw new DirectoryNotFoundException("实例目录不存在：" + root);
+		var desired = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+		foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+		{
+			string rel = InstanceChangePlanner.NormalizePath(Path.GetRelativePath(root, file).Replace('\\', '/'));
+			desired[rel] = File.ReadAllBytes(file);
+		}
+		return Apply(root, desired, snapshotRoot, snapshotId);
+	}
+
 	public sealed record InstanceLeftovers(IReadOnlyList<string> TempFiles, IReadOnlyList<string> StagingDirectories);
 
 	/// <summary>第五阶段：扫描上次异常退出可能留下的实例内 *.pg-new 临时文件与恢复点根下 *.staging 未完成目录（只读，不删除）。</summary>
