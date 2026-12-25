@@ -368,3 +368,17 @@ test('W3-4-APPEARANCE-SAVE: 外观分组也必须有「保存设置」，否则�
 	assert.ok(!js.includes("${key === 'appearance' ? '' : `"), '不允许再让外观分组跳过保存按钮');
 	assert.ok(js.includes('draft.appearance = STATE.themeOverride;'), '保存草稿要带上主题覆盖');
 });
+
+
+test('W3-4-MOTION: 交互动效到位——行按压/指标卡 hover/列表 stagger 用 JS 序号 + calc 驱动', () => {
+	const views = read('ui/v2/v2-views.css');
+	const shell = read('ui/v2/v2-shell.js');
+	const audit = read('scripts/check-css-tokens.cjs');
+	assert.ok(views.includes(':is(.v2-mod-row,.v2-world-row,.v2-content-row,.v2-version-row,.v2-news-item,.v2-server-row,.v2-pack-row):active{transform:translateY(1px)}'), '列表行按压反馈');
+	assert.ok(views.includes('.v2-metric:hover{transform:translateY(-1px);border-color:var(--v2-border-strong)}'), '指标卡 hover 上浮');
+	assert.ok(views.includes('animation:v2-stagger-in var(--v2-dur-medium) var(--v2-ease-entry) both'), 'stagger 基础动画规则');
+	assert.ok(!views.includes(':nth-child(2) { animation-delay: 30ms'), '旧的逐条 delay 规则应已移除');
+	assert.ok(shell.includes("el.style.animationDelay = (Math.min(i, 7) * 30) + 'ms';"), 'JS 按序号写 animation-delay（不引入运行时 token）');
+	assert.ok(audit.includes('const RUNTIME_ONLY_TOKENS = new Set();'), '审计无运行态豁免（CT-02 契约）');
+	assert.ok(read('ui/v2/v2-tokens.css').includes('animation-name: none !important'), '减少动效守卫仍在');
+});

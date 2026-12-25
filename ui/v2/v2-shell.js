@@ -1541,6 +1541,11 @@
 			&& (STATE.activeView !== 'news' || lastRenderScope.newsDetail === (STATE.news && STATE.news.selectedId));
 		const scrollSnap = sameScope ? core.captureScrollMap(stage) : null;
 		stage.dataset.v2Motion = sameScope ? 'steady' : 'enter';
+		// 列表 stagger 序号交给 CSS 的 calc()：进入态只给前 8 个可见项编号，避免长列表整体变慢。
+		if (!sameScope) {
+			const staggerItems = stage.querySelectorAll('.v2-metric,.v2-news-item,.v2-set-group,.v2-mod-row,.v2-content-row,.v2-version-row,.v2-world-row,.v2-server-row,.v2-pack-row,.v2-rank-row,.v2-session-row');
+			staggerItems.forEach((el, i) => { el.style.animationDelay = (Math.min(i, 7) * 30) + 'ms'; });
+		}
 
 		if (STATE.activeView === 'instance') {
 			renderInstanceWorkspace(stage);
