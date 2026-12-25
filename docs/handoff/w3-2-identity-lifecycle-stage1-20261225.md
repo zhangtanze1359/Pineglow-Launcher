@@ -22,4 +22,7 @@
 - 无 v2 账号卡状态/上次验证/可用范围 UI；状态每次计算不持久「上次验证时间」；无 `refreshing` 瞬态/并发刷新锁。
 - 无一键刷新会话按钮后端动作、无一键重新登录流程接线、无移除账号并保留存档（现状未动）、无导出包脱敏抽检（导出功能未改）。
 - Authlib AccessToken 在 ConfigStore 加载时从 SecretStore 读取；测试中用内存 LauncherAccount 调用纯分类；API 测试只覆盖离线账号（Authlib/Microsoft 的真实 SecretStore 凭据布局未在 API 回环测）。
-- 未改前端/CSS/版本号/工作流；未推送、未合入 main、未打 tag、未发 Release；`FormalPhaseApproval=NOT_GRANTED`。
+- 未改前端/CSS/版本号/工作流；未推送、未合入 main、未打 tag、未发 Release；`FormalPhaseApproval=NOT_GRANTED`。## 独立复核（第一阶段 @ 16a29f6 / 基线 a702187）
+- 另起干净工作树 `pg-w3-r9-qa1-20261225`（临时分支 `qa/w3-r9-verify-20261225`，从 a702187 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2118 通过 / 0 失败 / 0 跳过；前端 755 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 16a29f6）。日志：`D:/Projects/_worktrees/pg-w3-r9-20261225-evidence/gates-w3-r9-stage1-qa-independent.txt`。
+- 复核范围仅自动门禁/单测；无账号 UI/刷新/重登/移除动作，未做真实微软 OAuth 刷新实机。
