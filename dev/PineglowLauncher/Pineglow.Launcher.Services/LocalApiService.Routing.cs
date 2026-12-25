@@ -237,6 +237,7 @@ public static partial class LocalApiService
 
 		r.Add(ApiRoute.Exact("GET", 2, "更新状态", (ctx, _) => HandleUpdateStatusAsync(ctx.Response), (1, "update")));
 		r.Add(ApiRoute.Exact("GET", 3, "检查更新", (ctx, _) => HandleCheckUpdateAsync(ctx.Response), (1, "update"), (2, "check")));
+		r.Add(ApiRoute.Exact("POST", 4, "清除更新清单缓存", (ctx, _) => HandleClearUpdateCacheAsync(ctx.Response), (1, "update"), (2, "cache"), (3, "clear")));
 		r.Add(ApiRoute.Exact("POST", 3, "下载更新", (ctx, _) => HandleStartUpdateDownloadAsync(ctx.Response), (1, "update"), (2, "download")));
 		r.Add(ApiRoute.Exact("POST", 3, "应用更新", (ctx, _) => HandleApplyUpdateAsync(ctx.Response), (1, "update"), (2, "apply")));
 

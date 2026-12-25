@@ -80,6 +80,25 @@
           "screenshot": "01-offline-update-cache-dark.png"
         },
         {
+          "assertVisible": "#v2BtnClearUpdateCache"
+        },
+        {
+          "click": "#v2BtnClearUpdateCache"
+        },
+        {
+          "waitForText": {
+            "selector": "#v2Toast",
+            "includes": "已清除本机离线更新清单缓存"
+          }
+        },
+        {
+          "waitForGone": "[data-update-cache=\"true\"]"
+        },
+        {
+          "eval": "window.__pgV2.getState().updateCheck === null",
+          "expect": true
+        },
+        {
           "eval": "fetch('/api/_mock/reset',{method:'POST'}).then(r=>r.json()).then(j=>!!j.ok)",
           "expect": true
         }

@@ -58,3 +58,11 @@
 ## 独立复核追加（含第四阶段过期缓存清理 @ 4f519ca / 基线 c617115）
 - 另起干净工作树 `pg-w3-r7-qa4-20261225`（临时分支 `qa/w3-r7-4-verify-20261225`，从 c617115 切出；完成后已移除并删除临时分支）。
 - `node scripts/gates.cjs` → exit 0：C# 2118 通过 / 0 失败 / 0 跳过；前端 757 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 4f519ca）。日志：`D:/Projects/_worktrees/pg-w3-r7-20261225-evidence/gates-w3-r7-stage4-qa-independent.txt`。
+## 第五阶段追加：清除离线更新清单缓存 API + 更新页按钮
+
+- 新增 LocalApiService.UpdateCache.cs（partial 新文件，LocalApiServiceSplit 守卫按磁盘枚举）：POST /api/update/cache/clear → UpdateManifestCache.Clear() → 200 {ok:true,message:"已清除本机离线更新清单缓存。"}；Routing.cs 在检查更新路由后注册 Exact("POST",4,... update/cache/clear)；只删 update-cache/manifest.json，不删下载包/配置/存档。
+- v2 renderUpdateGroup 新增「离线更新缓存」行 + #v2BtnClearUpdateCache「清除离线缓存」按钮（说明不会删已下载更新包/配置/存档）；点击 POST /api/update/cache/clear → 成功若 STATE.updateCheck.fromCache 则清为 null、toast 服务端 message、renderStage；失败 toast「清除离线缓存失败：…」。
+- Mock-server 新增 POST /api/update/cache/clear 演示路由；offline-cache-update.json 场景追加按钮可见/点击/成功 toast/fromCache 警告消失/updateCheck===null 断言；真实 Edge smoke 1/1 PASS（截图 01-offline-update-cache-dark.png 更新）。
+- 测试：新增 UpdateCacheApiTests（真实 LocalApiTestHarness：保存已签名清单→TryLoad true→POST /api/update/cache/clear→200 ok=true/message→缓存文件删除/TryLoad false）1 通过；W3-3-CLEAR-CACHE-UI 静态契约（v2-support-error-card 8通过）；与 UpdateManifestCacheTests 合并定向 4 通过。
+- 全量门禁见 gates-w3-r7-stage5-baseline.txt。
+- 限制：Clear() 仍只删清单缓存，不清浏览器 localStorage/其它资源缓存；无二次确认（直接清除可恢复缓存，不影响已下载文件）；无 API 鉴权/CSRF 现状同本地其它 POST 路由；真实 EXE 未实机点击；阶段5未独立 QA。

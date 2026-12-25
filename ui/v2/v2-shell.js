@@ -4439,6 +4439,13 @@
 					</div>
 					<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" id="v2BtnCheckUpdateNow">检查更新</button>
 				</div>
+				<div class="v2-set-row">
+					<div>
+						<div class="v2-set-row-title">离线更新缓存</div>
+						<div class="v2-set-row-desc">清除本机上次已验签的更新清单缓存；不会删除已下载更新包、配置或存档。</div>
+					</div>
+					<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" id="v2BtnClearUpdateCache">清除离线缓存</button>
+				</div>
 			</div>`;
 	}
 
@@ -6285,6 +6292,17 @@
 			}
 			if (e.target.closest('#v2BtnCheckUpdateNow')) {
 				await checkUpdateNow();
+				return;
+			}
+			if (e.target.closest('#v2BtnClearUpdateCache')) {
+				try {
+					const res = await sgJson('/api/update/cache/clear', { method: 'POST', body: '{}' });
+					if (STATE.updateCheck && STATE.updateCheck.fromCache) STATE.updateCheck = null;
+					toast((res && res.message) || '已清除本机离线更新清单缓存。');
+					renderStage();
+				} catch (err) {
+					toast('清除离线缓存失败：' + errText(err, '本地服务拒绝'));
+				}
 				return;
 			}
 			if (e.target.closest('#v2BtnOpenInstanceDir')) {
