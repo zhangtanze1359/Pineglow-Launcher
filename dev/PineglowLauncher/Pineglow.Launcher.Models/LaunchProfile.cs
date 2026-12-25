@@ -2,6 +2,9 @@ namespace Pineglow.Launcher.Models;
 
 public sealed class LaunchProfile
 {
+	/// <summary>启动来源实例 ID（可选；仅用于启动管线/进程对账的观测与登记，不参与游戏参数构建）。</summary>
+	public string InstanceId { get; set; } = string.Empty;
+
 	public string GameDirectory { get; set; }
 
 	public string JavaPath { get; set; }

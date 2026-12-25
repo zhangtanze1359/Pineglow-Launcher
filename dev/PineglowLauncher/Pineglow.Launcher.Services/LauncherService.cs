@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -109,23 +109,46 @@ public sealed class LauncherService
 
 	public async Task<Process> LaunchAsync(LaunchProfile profile, CancellationToken ct = default(CancellationToken))
 	{
-		LaunchCommand launchCommand = await BuildCommandAsync(profile, ct);
+		// W2-4 第八阶段：真实启动接入 LaunchPipeline（失败步骤可定位）+ MonitoredProcessRunner（ArgumentList 逐参、
+		// 启动即登记 pid/准确启动时间到实例 running.json）；不改变后续 stdout/stderr 管道与退出快照缓存。
+		LaunchPipeline pipeline = new LaunchPipeline(LaunchSessionRegistry.SubjectKey(profile));
+		DateTimeOffset startedAt = DateTimeOffset.UtcNow;
+		pipeline.Start(startedAt);
+		LaunchCommand launchCommand;
+		try
+		{
+			launchCommand = await BuildCommandAsync(profile, ct);
+		}
+		catch (Exception ex)
+		{
+			pipeline.FailStep("preflight", "PG-LAUNCH-BUILD", ex.Message, DateTimeOffset.UtcNow);
+			LaunchSessionRegistry.Record(pipeline.InstanceId, pipeline.Snapshot());
+			throw;
+		}
+		foreach (string stepId in new[] { "preflight", "java", "assets", "args" })
+		{
+			if (stepId != "preflight") pipeline.BeginStep(stepId, DateTimeOffset.UtcNow);
+			pipeline.CompleteStep(stepId, DateTimeOffset.UtcNow);
+		}
 		_log("启动命令：");
 		_log(launchCommand.ToDisplayString());
-		ProcessStartInfo processStartInfo = new ProcessStartInfo
+		MonitoredLaunchResult launched;
+		try
 		{
-			FileName = launchCommand.JavaPath,
-			WorkingDirectory = launchCommand.WorkingDirectory,
-			RedirectStandardOutput = true,
-			RedirectStandardError = true,
-			UseShellExecute = false,
-			CreateNoWindow = true
-		};
-		foreach (string argument in launchCommand.Arguments)
-		{
-			processStartInfo.ArgumentList.Add(argument);
+			launched = await MonitoredProcessRunner.StartAsync(
+				pipeline,
+				LaunchSessionRegistry.JournalFor(profile),
+				launchCommand.JavaPath,
+				launchCommand.Arguments,
+				launchCommand.WorkingDirectory,
+				DateTimeOffset.UtcNow,
+				ct);
 		}
-		Process process = Process.Start(processStartInfo) ?? throw new InvalidOperationException("Java 进程启动失败。");
+		finally
+		{
+			LaunchSessionRegistry.Record(pipeline.InstanceId, pipeline.Snapshot());
+		}
+		Process process = launched.Process;
 		// T-100：返回前先为进程建好退出快照槽（cell），退出码/退出时间由等待任务在 Dispose 之前固化，
 		// 上层（LocalApiService.Launch.cs）通过 WaitForExitSnapshotAsync 读取，不再与 Dispose 竞态。
 		GetOrCreateExitCell(process);

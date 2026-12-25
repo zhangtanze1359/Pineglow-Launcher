@@ -210,6 +210,7 @@ public static partial class LocalApiService
 		string javaPath = await ResolveJavaPathAsync(config, instance, instance.MinecraftVersion);
 		LaunchProfile profile = new LaunchProfile
 		{
+			InstanceId = instanceId,
 			GameDirectory = gameDir,
 			JavaPath = javaPath,
 			VersionId = instance.MinecraftVersion,

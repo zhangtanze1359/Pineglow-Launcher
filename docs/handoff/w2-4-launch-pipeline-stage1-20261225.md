@@ -68,3 +68,15 @@
 - 另起干净工作树 `pg-w2-launch-qa7-20261225`（临时分支 `qa/w2-launch7-verify-20261225`，从 80a67ec 切出；完成后已移除并删除临时分支）。
 - `node scripts/gates.cjs` → exit 0：C# 2208 通过 / 0 失败 / 0 跳过（含真实 Windows 子进程的 MonitoredProcessRunner 启动→Pipeline Succeeded→Journal 登记→Alive→Kill→Stale 测试，以及不存在命令→PG-LAUNCH-PROCESS 测试）；前端 755 通过 / 0 失败；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 d5e6566，此后只改文档）。日志：`D:/Projects/_worktrees/pg-w2-launch-20261225-evidence/gates-w2-launch-stage7-qa-independent.txt`。
 - 复核范围仅自动化门禁与测试；MonitoredProcessRunner 仍未替换现有启动服务，W2-4 整包 active。
+## 第八阶段追加：真实 LauncherService.LaunchAsync 接入 LaunchPipeline + Registry + MonitoredProcessRunner/Journal
+
+- LaunchProfile 新增可选 InstanceId（仅观测/进程登记，不参与参数构建）；LocalApiService.Instances.Launch.cs 的启动 profile 填 InstanceId（文件仍 ≤600 行）。
+- 新增 LaunchSessionRegistry：按实例键保存最近 LaunchPipelineSnapshot；SubjectKey 优先 InstanceId 回退 VersionId；JournalFor 仅当有 InstanceId 时返回游戏目录下 logs/.pineglow/running.json 的 RunningProcessJournal（避免污染用户存档根）。
+- LauncherService.LaunchAsync 真实启动流程改造：
+  - 启动前创建 LaunchPipeline 并 Start；BuildCommandAsync 失败 → preflight 步骤 FailStep(PG-LAUNCH-BUILD, message) 并记录 Registry 后原样抛出；
+  - BuildCommandAsync 成功 → 顺序标记 preflight/java/assets/args 步骤 Succeeded；
+  - 用 MonitoredProcessRunner.StartAsync（ArgumentList 逐参启动、读取真实进程 StartTime、注册 RunningProcessJournal、完成 process 步骤）替代原 Process.Start 块；失败时 runner 标 PG-LAUNCH-PROCESS 并清理；finally 把最新 Pipeline Snapshot 写入 Registry；
+  - 后续既有 stdout/stderr PipeAsync、退出快照 cell、WaitAndCacheExitAsync 逻辑保持不变。
+- MonitoredProcessRunner.StartAsync 的 journal 参数改为可空：无 InstanceId 的调用（如旧脚本导出路径）仍走 Pipeline 观测但不写 running.json。
+- 测试：LauncherServicePipelineIntegrationTests 2 条（真实 LauncherService 对无效版本目录 LaunchAsync → Registry 中 Phase=failed/FailedStepId=preflight/ErrorCode=PG-LAUNCH-BUILD/后续步骤 Skipped；SubjectKey 回退与 JournalFor 仅实实例、路径 logs/.pineglow/running.json）；既有 MonitoredProcessRunner/LaunchPipeline/InstanceLaunchGuard/ExportScript 测试过滤运行 15 与 1967 全通过。
+- 限制：Registry 目前仅进程内静态、无 LocalApi 查询端点/UI 展示；退出清理/重启自动 Reconcile 尚未接线（RunningProcessJournal 只登记）；未做真实 Minecraft/Java 启动实机/渲染/独立 QA 阶段8；LauncherService 真实成功启动仍依赖真实版本文件未自动测试。

@@ -20,10 +20,9 @@ public static class MonitoredProcessRunner
 	public const string ProcessStepId = "process";
 	public const string LaunchErrorCode = "PG-LAUNCH-PROCESS";
 
-	public static Task<MonitoredLaunchResult> StartAsync(LaunchPipeline pipeline, RunningProcessJournal journal, string command, IReadOnlyList<string> arguments, string workingDirectory, DateTimeOffset now, CancellationToken ct = default)
+	public static Task<MonitoredLaunchResult> StartAsync(LaunchPipeline pipeline, RunningProcessJournal? journal, string command, IReadOnlyList<string> arguments, string workingDirectory, DateTimeOffset now, CancellationToken ct = default)
 	{
 		if (pipeline == null) throw new ArgumentNullException(nameof(pipeline));
-		if (journal == null) throw new ArgumentNullException(nameof(journal));
 		if (string.IsNullOrWhiteSpace(command)) throw new ArgumentException("启动命令不能为空", nameof(command));
 		if (string.IsNullOrWhiteSpace(workingDirectory) || !Directory.Exists(workingDirectory)) throw new DirectoryNotFoundException("工作目录不存在：" + workingDirectory);
 		ct.ThrowIfCancellationRequested();
@@ -52,7 +51,7 @@ public static class MonitoredProcessRunner
 			ct.ThrowIfCancellationRequested();
 			p = Process.Start(psi) ?? throw new InvalidOperationException("进程未能启动");
 			DateTimeOffset startUtc = new(p.StartTime.ToUniversalTime(), TimeSpan.Zero);
-			journal.Register(new RunningProcessEntry(p.Id, startUtc, pipeline.InstanceId), now);
+			journal?.Register(new RunningProcessEntry(p.Id, startUtc, pipeline.InstanceId), now);
 			pipeline.CompleteStep(ProcessStepId, now);
 			return Task.FromResult(new MonitoredLaunchResult(p, p.Id, startUtc));
 		}
