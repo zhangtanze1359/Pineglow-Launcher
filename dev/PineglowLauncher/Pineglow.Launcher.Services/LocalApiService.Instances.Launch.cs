@@ -593,9 +593,4 @@ public static partial class LocalApiService
 				$"该实例需要 Java {requiredMajor}，自动安装失败：{ex.Message}。请重试或在设置中选择兼容的 Java。", ex);
 		}
 	}
-
-	private static string AppendJvmArgument(string existing, string argument)
-	{
-		return string.IsNullOrWhiteSpace(existing) ? argument.Trim() : existing.Trim() + " " + argument.Trim();
-	}
 }
