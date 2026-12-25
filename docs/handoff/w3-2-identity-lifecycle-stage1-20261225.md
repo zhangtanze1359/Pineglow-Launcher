@@ -71,3 +71,8 @@
 - Mock-server 新增 POST /api/accounts/microsoft/device（返回 userCode ABCD-1234/verificationUri/complete/expiresIn/interval）与 /poll（completed + acc-2 active 账号摘要）；account-session.json 场景在刷新/移除前插入重新登录步骤（按钮可见、离线无按钮、点击展开面板、设备码/保留账号与存档文本、截图 account-relogin-box、检查后 toast/面板消失/状态 active/按钮消失、再继续刷新与两步移除）；真实 Edge smoke 1/1 PASS，新截图 evidence/smoke-account/01-account-session-after-relogin-dark.png 与 01-account-relogin-box-dark.png。
 - 测试：v2 追加 W3-2-RELOGIN-ACTION 静态契约（9 通过）；未新增 C# 测试（设备码后端已有路线未改；真实客户端需 Microsoft ClientId+网络）。
 - 限制：仅复用现有开始/单次检查（不自动按 interval 轮询；无倒计时/过期自动处理）；打开验证页真实窗口外链未在冒烟点击；重新登录成功后不强制切换为当前选中账号（按既有 DevicePoll 行为）；真实微软 OAuth 设备码流程未实机；导出脱敏抽检仍未做；阶段5未独立QA。
+## 独立复核追加（含第五阶段重新登录设备码面板 @ afd2abc / 基线 9a6f7ad）
+- 另起干净工作树 `pg-w3-r9-qa5-20261225`（临时分支 `qa/w3-r9-5-verify-20261225`，从 9a6f7ad 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2121 通过 / 0 失败 / 0 跳过；前端 759 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 afd2abc）。日志：`D:/Projects/_worktrees/pg-w3-r9-20261225-evidence/gates-w3-r9-stage5-qa-independent.txt`。
+- 发布 EXE：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 empty=0 errorStates=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
+- 真实 Edge smoke（mock）：account-session-settings-dark 1/1 PASS（含重新登录面板/检查/toast/active/面板消失；人工查看 01-account-relogin-box-dark.png 面板与按钮可读）；未点击打开验证页外链，真实微软 OAuth 设备码流程未实机。
