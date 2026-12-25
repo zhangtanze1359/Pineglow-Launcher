@@ -78,3 +78,6 @@
 - ConfigSchemaVersionTests 增强：Save_FutureSchemaConfig_IsRejectedAndFileBytesUnchanged 断言 config-migrations.log 存在、含 "schemaVersion 99 -> 1 | write-refused CONFIG-SCHEMA-FUTURE"、不含 futureField/mutated-by-old-launcher；Load_LegacySchemaMigration... 中未来配置只读加载若触发保存被拒则日志含 write-refused 且不含 migrated。定向 ConfigSchemaVersionTests 6 通过。
 - 全量门禁见 gates-c1-stage6-baseline.txt。
 - 限制：未来版本只读加载若内部触发保存被拒会每次追加 write-refused 审计（无去重/限流/轮转）；仍无多版本顺序迁移框架/更多 DTO schemaVersion 矩阵；真实 EXE 未实机；阶段6未独立 QA。
+## 独立复核追加（含第六阶段拒写审计 @ 4c10ec6 / 基线 20a9da0）
+- 另起干净工作树 `pg-c1-qa6-20261225`（临时分支 `qa/c1-6-verify-20261225`，从 20a9da0 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2121 通过 / 0 失败 / 0 跳过；前端 757 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 4c10ec6）。日志：`D:/Projects/_worktrees/pg-c1-schema-20261225-evidence/gates-c1-stage6-qa-independent.txt`。
