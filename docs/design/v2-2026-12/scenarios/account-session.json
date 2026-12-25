@@ -107,6 +107,44 @@
           "expect": true
         },
         {
+          "assertVisible": "[data-account-id='acc-2'] [data-account-refresh='acc-2']"
+        },
+        {
+          "assertCount": {
+            "selector": "[data-account-id='acc-1'] [data-account-refresh]",
+            "equals": 0
+          }
+        },
+        {
+          "click": "[data-account-id='acc-2'] [data-account-refresh='acc-2']"
+        },
+        {
+          "waitForText": {
+            "selector": "#v2Toast",
+            "includes": "会话已刷新"
+          }
+        },
+        {
+          "assertAttr": {
+            "selector": "[data-account-id='acc-2']",
+            "name": "data-account-session",
+            "equals": "active"
+          }
+        },
+        {
+          "assertAttr": {
+            "selector": "[data-account-id='acc-2']",
+            "name": "data-account-next-action",
+            "equals": ""
+          }
+        },
+        {
+          "assertText": {
+            "selector": "[data-account-id='acc-2']",
+            "includes": "会话有效"
+          }
+        },
+        {
           "screenshot": "01-account-session-dark.png"
         },
         {

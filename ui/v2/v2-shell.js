@@ -177,6 +177,7 @@
 		accounts: [],
 		java: [],
 		selectedInstanceId: null,
+		accountRefreshingId: null,
 		activeView: 'instance', // instance | settings | content | downloads | skins | playtime | news
 		activeTab: 'mods',      // mods | saves | servers | packs | screenshots | logs | isettings
 		instSearch: '',
@@ -4196,6 +4197,7 @@
 							<div class="v2-set-row-desc v2-mono">${esc(a.type || 'offline')}${a.uuid ? ' · ' + esc(String(a.uuid).slice(0, 12)) : ''}</div>
 							${session ? `<div class="v2-set-row-desc" data-account-session-summary="true"><span class="v2-chip${warn ? ' is-warn' : ' is-ok'}">${esc(session.label || sessionState)}</span> ${esc(session.summary || '')}${scope.length ? ' · 可用范围：' + esc(scope.join('、')) : ''}${next}</div>` : ''}
 						</div>
+						${session && session.canRefresh ? `<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" data-account-refresh="${esc(a.id || '')}" ${STATE.accountRefreshingId ? 'disabled' : ''}>${STATE.accountRefreshingId === a.id ? '刷新中…' : '刷新会话'}</button>` : ''}
 						${a.selected ? '<span class="v2-chip is-accent">当前</span>' : ''}
 					</div>`;
 				}).join('') || '<div class="v2-empty-inline">还没有账户</div>'}
@@ -6254,6 +6256,27 @@
 			}
 
 			// ---- 全局设置：目录分组 / 保存 / 下载源 / 开关 / 检查更新 ----
+			const refreshAccountBtn = e.target.closest('[data-account-refresh]');
+			if (refreshAccountBtn) {
+				const accountId = refreshAccountBtn.getAttribute('data-account-refresh');
+				if (!accountId || STATE.accountRefreshingId) return;
+				STATE.accountRefreshingId = accountId;
+				renderStage();
+				try {
+					const res = await sgJson('/api/accounts/' + encodeURIComponent(accountId) + '/refresh-session', { method: 'POST', body: '{}' });
+					if (res && res.account) {
+						STATE.accounts = STATE.accounts.map(a => a.id === accountId ? Object.assign({}, a, res.account) : a);
+					}
+					renderAccount();
+					toast((res && res.message) || '会话已刷新');
+				} catch (err) {
+					toast('刷新会话失败：' + errText(err, '本地服务拒绝刷新') + '；账号与存档保持不变');
+				} finally {
+					STATE.accountRefreshingId = null;
+					renderStage();
+				}
+				return;
+			}
 			const groupBtn = e.target.closest('[data-set-group-key]');
 			if (groupBtn) {
 				STATE.settingsGroup = groupBtn.getAttribute('data-set-group-key');

@@ -411,6 +411,8 @@ const server = http.createServer(async (req, res) => {
 		res.end(zip);
 		return;
 	}
+	const refreshAcc = /^\/api\/accounts\/([^/]+)\/refresh-session$/.exec(p);
+	if (refreshAcc && req.method === 'POST') return json(res, 200, { ok: true, status: 'refreshed', message: '会话已刷新；账号与存档保持不变。', account: { id: decodeURIComponent(refreshAcc[1]), type: 'microsoft', userName: 'Pineglow_Dev', session: { state: 'active', label: '会话有效', summary: '访问令牌未过期，刷新凭据已保存。', canLaunchOnline: true, canLaunchOffline: true, canRefresh: true, canRelogin: true, expiresAt: '2026-12-25T09:00:00Z', nextAction: null } }, session: { state: 'active', label: '会话有效', summary: '访问令牌未过期，刷新凭据已保存。', canLaunchOnline: true, canLaunchOffline: true, canRefresh: true, canRelogin: true, expiresAt: '2026-12-25T09:00:00Z', nextAction: null } });
 	if (p === '/api/worlds' && req.method === 'GET') return json(res, 200, { worlds });
 	if (p === '/api/servers' && req.method === 'GET') return json(res, 200, { servers });
 

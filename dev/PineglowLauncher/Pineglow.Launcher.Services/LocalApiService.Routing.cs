@@ -186,6 +186,7 @@ public static partial class LocalApiService
 
 		r.Add(ApiRoute.Exact("GET", 2, "账号列表", (ctx, _) => HandleListAccountsAsync(ctx.Response), (1, "accounts")));
 		r.Add(ApiRoute.Exact("DELETE", 3, "删除账号", (ctx, s) => HandleDeleteAccountAsync(ctx.Response, s[2]), (1, "accounts")));
+		r.Add(ApiRoute.Exact("POST", 4, "刷新微软账号会话", (ctx, s) => HandleRefreshAccountSessionAsync(ctx.Response, s[2]), (1, "accounts"), (3, "refresh-session")));
 
 		// 微软登录：device / poll 必须先于通用 microsoft 匹配（通用项是 3~Any 段）。
 		r.Add(ApiRoute.Exact("POST", 4, "微软设备码登录开始", (ctx, _) => HandleMicrosoftDeviceStartAsync(ctx.Response), (1, "accounts"), (2, "microsoft"), (3, "device")));

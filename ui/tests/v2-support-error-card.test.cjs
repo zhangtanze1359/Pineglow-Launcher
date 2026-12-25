@@ -133,3 +133,11 @@ test('W3-2-ACCOUNT-SESSION-UI: 账号卡与设置页渲染服务端 session 状�
 	assert.ok(mock.includes("nextAction: '刷新会话'"));
 	assert.ok(read('ui/js/api.js').includes('session: a.session || null'));
 });
+
+test('W3-2-REFRESH-ACTION: 账号卡仅对可刷新会话显示刷新按钮，调用 POST refresh-session 并更新状态', () => {
+	const js = read('ui/v2/v2-shell.js');
+	const mock = read('docs/design/v2-2026-12/scenarios/mock-server.cjs');
+	for (const anchor of ['data-account-refresh=', "STATE.accountRefreshingId === a.id ? '刷新中…' : '刷新会话'", "session && session.canRefresh", "closest('[data-account-refresh]')", "'/refresh-session', { method: 'POST', body: '{}' }", "toast('刷新会话失败：'", '账号与存档保持不变', 'Object.assign({}, a, res.account)']) assert.ok(js.includes(anchor), anchor);
+	assert.ok(mock.includes("/refresh-session$/.exec(p)"));
+	assert.ok(mock.includes("message: '会话已刷新；账号与存档保持不变。'"));
+});

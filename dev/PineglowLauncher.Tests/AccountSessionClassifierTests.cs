@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Net.Http;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using Pineglow.Launcher.Models;
 using Pineglow.Launcher.Services;
@@ -101,6 +102,82 @@ public class AccountSessionClassifierTests
 			Assert.False(acc.TryGetProperty("accessToken", out _));
 			Assert.False(acc.TryGetProperty("refreshToken", out _));
 			Assert.DoesNotContain("TOPSECRET", body);
+		}
+		finally { try { System.IO.Directory.Delete(dir, true); } catch { } }
+	}
+
+	[Fact]
+	public async Task RefreshMicrosoft_SuccessUpdatesSessionAndFailureOrTimeoutPreservesAccount()
+	{
+		var config = new AppConfig { GameDirectory = System.IO.Path.GetTempPath(), MicrosoftClientId = "cid-1" };
+		var account = new LauncherAccount { Id = "ms-1", Type = "microsoft", UserName = "OldName", Uuid = "uuid-1", RefreshToken = "refresh-secret", ClientId = "cid-1", AccessTokenExpiresAt = Now.AddMinutes(-1) };
+		config.Accounts.Add(account);
+		AccountSessionRecoveryService.ExchangeForTest = (cid, rt, ct) =>
+		{
+			Assert.Equal("cid-1", cid);
+			Assert.Equal("refresh-secret", rt);
+			return Task.FromResult(new MinecraftAccount { UserName = "NewName", Uuid = "uuid-1", AccessToken = "new-access-secret", RefreshToken = "new-refresh-secret", AccessTokenExpiresAt = Now.AddHours(2) });
+		};
+		try
+		{
+			AccountSessionRefreshOutcome ok = await AccountSessionRecoveryService.RefreshMicrosoftAsync(config, account, Now);
+			Assert.True(ok.Ok);
+			Assert.Equal("refreshed", ok.Status);
+			Assert.Equal("active", ok.Session.State);
+			Assert.Equal("NewName", config.Accounts.Single(a => a.Id == "ms-1").UserName);
+			Assert.DoesNotContain("new-access-secret", ok.Session.ToString());
+			Assert.DoesNotContain("new-refresh-secret", ok.Session.Summary);
+
+			AccountSessionRecoveryService.ExchangeForTest = (_, _, _) => throw new InvalidOperationException("invalid_grant");
+			var failedAccount = new LauncherAccount { Id = "ms-2", Type = "microsoft", UserName = "KeepMe", RefreshToken = "r", ClientId = "cid-1", AccessTokenExpiresAt = Now.AddMinutes(-1) };
+			config.Accounts.Add(failedAccount);
+			AccountSessionRefreshOutcome failed = await AccountSessionRecoveryService.RefreshMicrosoftAsync(config, failedAccount, Now);
+			Assert.False(failed.Ok);
+			Assert.Equal("failed", failed.Status);
+			Assert.Equal("ACCOUNT-REFRESH-FAILED", failed.ErrorCode);
+			Assert.Equal("expired_refreshable", failed.Session.State);
+			Assert.Contains("invalid_grant", failed.Message);
+			Assert.Contains("账号与存档保持不变", failed.Message);
+			Assert.Equal("KeepMe", config.Accounts.Single(a => a.Id == "ms-2").UserName);
+
+			AccountSessionRecoveryService.RefreshTimeoutForTest = TimeSpan.FromMilliseconds(20);
+			AccountSessionRecoveryService.ExchangeForTest = async (_, _, ct) => { await Task.Delay(500, ct); return new MinecraftAccount(); };
+			AccountSessionRefreshOutcome timedOut = await AccountSessionRecoveryService.RefreshMicrosoftAsync(config, failedAccount, Now);
+			Assert.False(timedOut.Ok);
+			Assert.Equal("timeout", timedOut.Status);
+			Assert.Equal("ACCOUNT-REFRESH-TIMEOUT", timedOut.ErrorCode);
+			Assert.Equal("expired_refreshable", timedOut.Session.State);
+			Assert.Equal(2, config.Accounts.Count);
+		}
+		finally { AccountSessionRecoveryService.ExchangeForTest = null; AccountSessionRecoveryService.RefreshTimeoutForTest = TimeSpan.FromSeconds(60); }
+	}
+
+	[Fact]
+	public async Task RefreshSessionApi_RejectsOfflineOrMissingCredentialsWithoutRemovingAccount()
+	{
+		string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "pineglow-acct-refresh-" + Guid.NewGuid().ToString("N"));
+		System.IO.Directory.CreateDirectory(dir);
+		try
+		{
+			var offline = new LauncherAccount { Id = "acc-off", Type = "offline", UserName = "LocalPlayer" };
+			var microsoft = new LauncherAccount { Id = "acc-ms", Type = "microsoft", UserName = "MSPlayer" };
+			var config = new AppConfig { GameDirectory = dir, SelectedAccountId = offline.Id, Accounts = new List<LauncherAccount> { offline, microsoft } };
+			await using LocalApiTestHarness h = await LocalApiTestHarness.StartAsync(config);
+			(int stOff, string bodyOff) = await h.SendAsync(HttpMethod.Post, "/api/accounts/acc-off/refresh-session", new { });
+			Assert.Equal(400, stOff);
+			using (JsonDocument d = JsonDocument.Parse(bodyOff)) Assert.Equal("ACCOUNT-NOT-REFRESHABLE", d.RootElement.GetProperty("errorCode").GetString());
+			(int stMs, string bodyMs) = await h.SendAsync(HttpMethod.Post, "/api/accounts/acc-ms/refresh-session", new { });
+			Assert.Equal(400, stMs);
+			using (JsonDocument d = JsonDocument.Parse(bodyMs))
+			{
+				Assert.Equal("ACCOUNT-REFRESH-UNAVAILABLE", d.RootElement.GetProperty("errorCode").GetString());
+				Assert.Contains("保持不变", d.RootElement.GetProperty("message").GetString());
+				Assert.Equal("needs_relogin", d.RootElement.GetProperty("session").GetProperty("state").GetString());
+			}
+			(int stMiss, string bodyMiss) = await h.SendAsync(HttpMethod.Post, "/api/accounts/no-such/refresh-session", new { });
+			Assert.Equal(404, stMiss);
+			using (JsonDocument d = JsonDocument.Parse(bodyMiss)) Assert.Equal("ACCOUNT-NOT-FOUND", d.RootElement.GetProperty("errorCode").GetString());
+			Assert.False(bodyOff.Contains("accessToken", StringComparison.Ordinal) && bodyOff.Contains("\"accessToken\":", StringComparison.Ordinal));
 		}
 		finally { try { System.IO.Directory.Delete(dir, true); } catch { } }
 	}

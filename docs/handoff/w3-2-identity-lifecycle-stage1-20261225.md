@@ -39,3 +39,11 @@
 - `node scripts/gates.cjs` → exit 0：C# 2118 通过 / 0 失败 / 0 跳过；前端 756 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 88cfa94）。日志：`D:/Projects/_worktrees/pg-w3-r9-20261225-evidence/gates-w3-r9-stage2-qa-independent.txt`。
 - 发布 EXE：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
 - 真实 Edge smoke（mock）：account-session-settings-dark 1/1 PASS，截图 smoke-account/01-account-session-dark.png；未在真实 EXE 打开账号组（live只七视图），未实现刷新/重登动作。
+## 第三阶段追加：微软账号一键刷新会话（后端服务/API + 账号卡按钮）
+
+- 新增 AccountSessionRecoveryService：RefreshMicrosoftAsync(config, account, now, ct, exchange?) —— 非微软返回 ACCOUNT-NOT-REFRESHABLE（第三方提示认证服务器管理/离线无可刷新会话）；微软从 account.RefreshToken 或 SecretStore.AccountToken/MicrosoftAccountToken 载入刷新凭据、clientId 取账号或 config.MicrosoftClientId，缺失→ACCOUNT-REFRESH-UNAVAILABLE「缺少…请重新登录；账号与存档保持不变」；60s 超时（RefreshTimeoutForTest 可调）+ exchange 注入（ExchangeForTest 仅测试）；成功调用 MicrosoftAuthService.LoginWithRefreshTokenAsync → AccountService.UpsertMicrosoft/Select → 重新分类 session（active）；失败返回 ACCOUNT-REFRESH-FAILED/包含原因且 v2 账号仍存在（不删除账号/存档/缓存）；超时 ACCOUNT-REFRESH-TIMEOUT。
+- 新增 LocalApiService.AccountSession.cs + 路由 POST /api/accounts/{id}/refresh-session：调用服务（生产 exchange = MicrosoftAuthService(Outbound.Api).LoginWithRefreshTokenAsync）；成功 SaveConfig 并 200 {ok,status,message,account(含 session),session}；400 not_refreshable/unavailable，504 timeout，502 failed，404 ACCOUNT-NOT-FOUND；响应仅汇总不含 token 值。
+- v2 设置账号卡：仅 session.canRefresh 显示「刷新会话」按钮（data-account-refresh，刷新中禁用/文案）；点击 POST，成功后用响应 account 合并更新 STATE.accounts、renderAccount、toast 返回 message；失败 toast 含「刷新会话失败…；账号与存档保持不变」；无刷新凭据的离线账号无按钮。
+- Mock-server 新增 POST /api/accounts/{id}/refresh-session 演示返回 active；account-session.json 场景增加按钮可见性/离线无按钮/点击/toast/状态变 active/nextAction 清空断言；真实 Edge smoke 1/1 PASS（截图更新）。
+- 测试：AccountSessionClassifierTests 新增 2 条（共 5 通过）：服务成功 active/用户名更新且不泄露 token、失败/超时保留账号（两个账号仍在）、离线/无凭据 API 400 与缺失 404；v2 追加 W3-2-REFRESH-ACTION 静态契约（7 通过）。
+- 限制：仅微软 refresh；成功路径在测试用 ExchangeForTest 假交换，真实 MicrosoftAuthService/OAuth 刷新未实机；未实现重新登录/移除保留存档/导出脱敏；失败 UI 只取通用 error message（丢 errorCode 结构化）；刷新未持久 lastVerifiedAt；按钮成功后 active 仍可刷新（可重复刷新）；超时/失败会保留账号但仍需重登；阶段3未独立 QA。
