@@ -66,3 +66,8 @@
 - 测试：新增 UpdateCacheApiTests（真实 LocalApiTestHarness：保存已签名清单→TryLoad true→POST /api/update/cache/clear→200 ok=true/message→缓存文件删除/TryLoad false）1 通过；W3-3-CLEAR-CACHE-UI 静态契约（v2-support-error-card 8通过）；与 UpdateManifestCacheTests 合并定向 4 通过。
 - 全量门禁见 gates-w3-r7-stage5-baseline.txt。
 - 限制：Clear() 仍只删清单缓存，不清浏览器 localStorage/其它资源缓存；无二次确认（直接清除可恢复缓存，不影响已下载文件）；无 API 鉴权/CSRF 现状同本地其它 POST 路由；真实 EXE 未实机点击；阶段5未独立 QA。
+## 独立复核追加（含第五阶段清除离线缓存 API/UI @ c8bcc65 / 基线 aa701d5）
+- 另起干净工作树 `pg-w3-r7-qa5-20261225`（临时分支 `qa/w3-r7-5-verify-20261225`，从 aa701d5 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2119 通过 / 0 失败 / 0 跳过；前端 758 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 c8bcc65）。日志：`D:/Projects/_worktrees/pg-w3-r7-20261225-evidence/gates-w3-r7-stage5-qa-independent.txt`。
+- 发布 EXE：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 empty=0 errorStates=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
+- 真实 Edge smoke（mock）：offline-cache-update-dark 1/1 PASS（含点击清除离线缓存/toast/警告消失/updateCheck null）；真实 EXE 未实机点击；真实断网启动未验。
