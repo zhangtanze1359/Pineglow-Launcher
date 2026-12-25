@@ -85,3 +85,11 @@
 - 另起干净工作树 `pg-w2-launch-qa8-20261225`（临时分支 `qa/w2-launch8-verify-20261225`，从 e7b6335 切出；完成后已移除并删除临时分支）。
 - `node scripts/gates.cjs` → exit 0：C# 2210 通过 / 0 失败 / 0 跳过；前端 755 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 6c85823，此后只改文档）。日志：`D:/Projects/_worktrees/pg-w2-launch-20261225-evidence/gates-w2-launch-stage8-qa-independent.txt`。
 - 复核范围仅自动化门禁/单元测试；W2-4 仍 active：Registry 无 API/UI、退出清理/重启 Reconcile 未接、无真实 Minecraft/Java 成功启动实机或渲染证据。
+## 第九阶段追加：启动管线 API + v2 日志页可观测面板 + 退出对账收口
+
+- 退出清理：LauncherService 启动成功后保留 RunningProcessJournal 引用；后台 WaitAndCacheExitAsync 完成后调用 journal.Reconcile(LaunchSessionRegistry.ProbeProcess)，真实退出进程条目从 running.json 清除（仅保留仍同 pid 同启动时间存活者）；对账异常只记日志不影响退出流程。
+- LaunchSessionRegistry.ProbeProcess(pid)：真实 Process.GetProcessById(pid).StartTime UTC，进程不存在/无权限返回 null（用于判定 stale）。
+- 新增 API GET /api/instances/{id}/launch-pipeline（LocalApiService.LaunchPipeline.cs + Routing）：解析实例真实游戏目录，对 logs/.pineglow/running.json 执行 Reconcile；返回 { ok, instanceId, snapshot:{instanceId,phase,failedStepId,errorCode,steps:[id,label,status小写,errorCode,message,startedAt,finishedAt]}|null, processJournal:{alive,stale,fileCorrupt,note} }；读 journal 失败 500 JOB-RUNNING-JOURNAL。
+- v2 日志页新增「最近一次启动步骤」面板（复用 v2-update-panel/v2-support-panel，零新增 CSS）：loadLaunchPipeline 随日志页 ensureTabData/刷新/retry-logs 拉取，渲染整体 phase chip、逐步骤 label·status（含错误码）、失败步骤与错误码/消息、进程登记存活/过期计数；错误显示读取失败。mock-server 新增同路由演示返回（供画面冒烟）。
+- 测试：新增 LaunchPipelineApiTests 1 条（真实 LocalApiTestHarness：记录失败在 assets 的 snapshot + 注册当前进程真实启动时间 → GET 200，snapshot phase=failed/failedStepId=assets/errorCode=PG-ASSETS-MISSING/5 步骤最后一步 skipped，processJournal.alive 命中当前 pid/inst-api-1）；v2-support-error-card 追加 W2-4-LAUNCH-UI 静态契约（6 通过）；真实 Edge smoke support-error-card 仍 PASS（1/1，截图含启动步骤面板成功状态与进程对账 1 存活）；定向 API/集成测试 3 通过。
+- 限制：面板仅日志页签、仅最近一次启动快照（进程内静态，重启后清空）；无历史启动步骤列表；RuntimeRepairExecutor/LaunchArgumentBuilder 未并入 LauncherService（仍走既有参数/修复路径）；无真实 Minecraft/Java 成功启动实机/发布 EXE 渲染验证（阶段9未独立 QA）。

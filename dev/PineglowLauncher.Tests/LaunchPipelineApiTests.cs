@@ -1,0 +1,62 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Text.Json;
+using System.Threading.Tasks;
+using Pineglow.Launcher.Models;
+using Pineglow.Launcher.Services;
+using Xunit;
+
+namespace Pineglow.Launcher.Tests;
+
+[Collection("LocalApiService")]
+public class LaunchPipelineApiTests : IDisposable
+{
+	private readonly string _dir = Path.Combine(Path.GetTempPath(), "pineglow-launch-api-" + Guid.NewGuid().ToString("N"));
+	public LaunchPipelineApiTests() { Directory.CreateDirectory(_dir); LaunchSessionRegistry.ClearForTest(); }
+	public void Dispose() { LaunchSessionRegistry.ClearForTest(); try { Directory.Delete(_dir, true); } catch { } }
+
+	[Fact]
+	public async Task GetLaunchPipeline_ReturnsSnapshotAndReconcilesRealAliveProcess()
+	{
+		var config = new AppConfig
+		{
+			GameDirectory = _dir,
+			SelectedInstanceId = "inst-api-1",
+			Instances = new List<GameInstance> { new GameInstance { Id = "inst-api-1", Name = "测试实例", GameDirectory = _dir, MinecraftVersion = "1.20.4" } }
+		};
+		var pipeline = new LaunchPipeline("inst-api-1");
+		DateTimeOffset now = DateTimeOffset.UtcNow;
+		pipeline.Start(now);
+		pipeline.CompleteStep("preflight", now.AddMilliseconds(1));
+		pipeline.BeginStep("java", now.AddMilliseconds(2));
+		pipeline.CompleteStep("java", now.AddMilliseconds(3));
+		pipeline.BeginStep("assets", now.AddMilliseconds(4));
+		pipeline.FailStep("assets", "PG-ASSETS-MISSING", "资源缺失", now.AddMilliseconds(5));
+		LaunchSessionRegistry.Record("inst-api-1", pipeline.Snapshot());
+		DateTimeOffset startUtc;
+		using (Process self = Process.GetCurrentProcess()) startUtc = new DateTimeOffset(self.StartTime.ToUniversalTime(), TimeSpan.Zero);
+		var journal = new RunningProcessJournal(Path.Combine(_dir, "logs", ".pineglow"));
+		journal.Register(new RunningProcessEntry(Environment.ProcessId, startUtc, "inst-api-1"), now);
+
+		await using LocalApiTestHarness h = await LocalApiTestHarness.StartAsync(config);
+		(int status, string body) = await h.SendAsync(HttpMethod.Get, "/api/instances/inst-api-1/launch-pipeline");
+		Assert.Equal(200, status);
+		using JsonDocument doc = JsonDocument.Parse(body);
+		JsonElement root = doc.RootElement;
+		Assert.True(root.GetProperty("ok").GetBoolean());
+		JsonElement snap = root.GetProperty("snapshot");
+		Assert.Equal("failed", snap.GetProperty("phase").GetString());
+		Assert.Equal("assets", snap.GetProperty("failedStepId").GetString());
+		Assert.Equal("PG-ASSETS-MISSING", snap.GetProperty("errorCode").GetString());
+		Assert.Equal(5, snap.GetProperty("steps").GetArrayLength());
+		Assert.Equal("skipped", snap.GetProperty("steps")[3].GetProperty("status").GetString());
+		JsonElement alive = root.GetProperty("processJournal").GetProperty("alive");
+		Assert.Equal(1, alive.GetArrayLength());
+		Assert.Equal(Environment.ProcessId, alive[0].GetProperty("pid").GetInt32());
+		Assert.Equal("inst-api-1", alive[0].GetProperty("instanceId").GetString());
+	}
+}

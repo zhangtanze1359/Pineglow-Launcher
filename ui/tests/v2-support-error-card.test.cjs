@@ -123,3 +123,17 @@ test('R10-UPDATE: 更新说明固定展示 SHA-256 / 来源 commit / tag / 验�
 	assert.ok(fetchBlock.includes('updateAvailable = assess.UpdateAvailable'), '失败分支不返回 sha256/tag/验签成功字段');
 	assert.equal(fetchBlock.includes('signatureVerified'), false);
 });
+
+test('W2-4-LAUNCH-UI: 日志页读取最近一次启动步骤并对账，失败可定位步骤与错误码', () => {
+	const js = read('ui/v2/v2-shell.js');
+	const mock = read('docs/design/v2-2026-12/scenarios/mock-server.cjs');
+	assert.ok(js.includes("sgJson('/api/instances/' + encodeURIComponent(inst.id) + '/launch-pipeline')"));
+	assert.ok(js.includes('async function loadLaunchPipeline()'));
+	assert.ok(js.includes("if (tab === 'logs') { await loadLogTail(); await loadLaunchPipeline(); }"));
+	assert.ok(js.includes('function renderLaunchPipelinePanel()'));
+	for (const anchor of ['id="v2LaunchPipelinePanel"', 'data-launch-step=', 'data-launch-status=', 'data-launch-error-code=', 'data-launch-failed-step=', 'data-launch-error="true"', '进程登记对账']) assert.ok(js.includes(anchor), anchor);
+	assert.ok(js.includes("failedStepId || '—'"));
+	assert.ok(js.includes('pid + 启动时间精确匹配'));
+	assert.ok(js.includes("await loadLaunchPipeline();") && js.includes('${launchPanel}'));
+	assert.ok(mock.includes('/launch-pipeline$/.exec(p)'));
+});

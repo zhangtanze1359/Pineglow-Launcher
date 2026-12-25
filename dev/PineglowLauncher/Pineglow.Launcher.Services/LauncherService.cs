@@ -132,12 +132,13 @@ public sealed class LauncherService
 		}
 		_log("启动命令：");
 		_log(launchCommand.ToDisplayString());
+		RunningProcessJournal? processJournal = LaunchSessionRegistry.JournalFor(profile);
 		MonitoredLaunchResult launched;
 		try
 		{
 			launched = await MonitoredProcessRunner.StartAsync(
 				pipeline,
-				LaunchSessionRegistry.JournalFor(profile),
+				processJournal,
 				launchCommand.JavaPath,
 				launchCommand.Arguments,
 				launchCommand.WorkingDirectory,
@@ -165,6 +166,11 @@ public sealed class LauncherService
 			try
 			{
 				await WaitAndCacheExitAsync(process, _log);
+				// 进程退出后对账：只保留仍真实存活（同 pid 同启动时间）的登记，本条退出后从 running.json 清掉。
+				if (processJournal != null)
+				{
+					try { processJournal.Reconcile(LaunchSessionRegistry.ProbeProcess); } catch (Exception ex3) { _log("退出后进程对账失败：" + ex3.Message); }
+				}
 			}
 			catch (Exception ex2)
 			{

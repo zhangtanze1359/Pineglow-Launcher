@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.IO;
 using Pineglow.Launcher.Models;
 
@@ -30,6 +31,20 @@ public static class LaunchSessionRegistry
 
 	public static string SubjectKey(LaunchProfile profile)
 		=> !string.IsNullOrWhiteSpace(profile.InstanceId) ? profile.InstanceId : profile.VersionId ?? string.Empty;
+
+	/// <summary>真实 OS 进程启动时间（UTC）探测器：同 pid 必须启动时间完全相等才算同一进程。</summary>
+	public static DateTimeOffset? ProbeProcess(int pid)
+	{
+		try
+		{
+			using Process p = Process.GetProcessById(pid);
+			return new DateTimeOffset(p.StartTime.ToUniversalTime(), TimeSpan.Zero);
+		}
+		catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+		{
+			return null;
+		}
+	}
 
 	internal static void ClearForTest() => Latest.Clear();
 }

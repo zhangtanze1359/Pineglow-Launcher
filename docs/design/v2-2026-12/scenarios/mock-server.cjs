@@ -409,6 +409,8 @@ const server = http.createServer(async (req, res) => {
 		res.end(zip);
 		return;
 	}
+	routeMatch = /^\/api\/instances\/([^/]+)\/launch-pipeline$/.exec(p);
+	if (routeMatch && req.method === 'GET') return json(res, 200, { ok: true, instanceId: routeMatch[1], snapshot: { instanceId: routeMatch[1], phase: 'succeeded', failedStepId: null, errorCode: null, steps: [ { id: 'preflight', label: '启动前检查', status: 'succeeded', errorCode: null, message: null }, { id: 'java', label: '定位 Java 运行时', status: 'succeeded', errorCode: null, message: null }, { id: 'assets', label: '校验/补齐运行资源', status: 'succeeded', errorCode: null, message: null }, { id: 'args', label: '构建启动参数', status: 'succeeded', errorCode: null, message: null }, { id: 'process', label: '启动游戏进程', status: 'succeeded', errorCode: null, message: null } ] }, processJournal: { alive: [ { pid: 4242, instanceId: routeMatch[1] } ], stale: [], fileCorrupt: false, note: null } });
 	if (p === '/api/worlds' && req.method === 'GET') return json(res, 200, { worlds });
 	if (p === '/api/servers' && req.method === 'GET') return json(res, 200, { servers });
 
