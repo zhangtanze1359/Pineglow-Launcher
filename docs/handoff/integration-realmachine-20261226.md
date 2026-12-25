@@ -163,3 +163,18 @@
 - 真机：新发布单文件 EXE 跑 `verify-ui-restart-persist-live.cjs`（同目录启动 → 浅色+保存 → 125% → Browser.close 优雅退出 → 再启动）→ **RESTART-PERSIST RESULT=PASS passed=8/8**；断言含「重启后仍为 125/light」与「外观：浅色（已保存）」。
 - 期间发现测试脚本自身不稳定（同名进程残留时会拿到 blank 页面导致全 FAIL），已加固：就绪条件加上实例标题、每个控件先 waitFor、退出改为 Browser.close + 等端口释放 + `taskkill /IM` 清残留。
 - 门禁：**C# 2243 / 前端 781 / CSS71 / closure / v15 全绿**（`d4cffd3` 刷新基线）。
+
+## 第八轮追加（2026-12-26 03:30–03:55）：交互动效补全（复用设计库动效配方）
+
+设计库（动效域）命中四条可直接复用的配方，逐条对照本项目：
+- **Hover Micro-interaction（Subtle，150–200ms，≤2px）** → 已具备（按钮 `translateY(-1px)` + `--v2-dur-fast`）；本轮把同一配方补到**指标卡**：`.v2-metric:hover{translateY(-1px)+border-strong}`，并补 `:active{translateY(0)}` 满足既有 TR-7 四态契约。
+- **按压反馈** → 新增列表行 `:active{transform:translateY(1px)}`（只动 transform，不碰布局），并让行过渡覆盖 transform。
+- **Stagger List（250–350ms，0.02–0.04s/项）** → 原来靠 8 条 `:nth-child(n)` delay 规则（约 1KB CSS）；改为 CSS 单条规则 + **JS 按序号写 `animationDelay`（30ms/项、封顶 7 档）**，省下 **1014B** CSS 预算。
+- **Complex hover（磁吸/large scale）** → 不采用：库自身标注「每屏最多 1–2 个，否则噪音」，与高密度列表冲突。
+
+连带处理：
+- 删除后被 ASTRYX-2 契约拦下的 `@keyframes v2-enter-scale` 已恢复（一次性入场原语不能少）。
+- 我的 calc 变量写法触发 CT-02「引用了未定义的 token」与 css-tokens 审计，最终改为 **JS 写 `animationDelay`**，审计恢复「运行态豁免 0 个」。
+
+门禁：C# 2243 / 前端 782 / CSS71（四表 **76571/76800B**，余 229B）/ closure / v15 全绿；提交 `4cd4299`、`04acef9`。
+真机复验（新发布 EXE，v2 交互脚本）：**11/12 PASS**（1 项仍为验收机焦点限制），任务抽屉/9 分组/窄窗/零异常均 PASS。
