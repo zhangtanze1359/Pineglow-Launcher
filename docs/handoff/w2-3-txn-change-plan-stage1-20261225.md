@@ -71,3 +71,7 @@
 - POST /api/instances/{id}/recovery-points/restore 在触碰任何文件/读取请求体前检查 RunningInstanceRegistry.IsRunning(instanceId)：实例正在运行时返回 409 RECOVERY-INSTANCE-RUNNING（msg「该实例正在运行，请先结束游戏进程再恢复恢复点。」）；恢复完成后由既有退出监听/注册表自然解除。
 - RecoveryPointApiTests 增强：在有效恢复点存在且实例为 changed 状态时，先 MarkRunningForTest(instId, 当前真实存活 pid) → POST 恢复返回 409 且 a.txt 仍 new-a、new/c.txt 仍在（未触碰）→ finally MarkExited → 再次 POST 恢复成功返回 200 并恢复旧态。Dispose 兜底 MarkExited。定向 1 通过。
 - 限制：只阻止正在运行（registry 自愈后已退出 pid 不拦）；不阻止并发两次恢复请求互相竞争（无进程内恢复锁/恢复中状态）；不阻止启动流程与恢复并发（仅启动后 registry running 才拦），真正事务级互斥仍待做。
+## 独立复核追加（含第七阶段运行中互斥保护 @ 119154b / 基线 34974db）
+
+- 另起干净工作树 `pg-w2-txn-qa7-20261225`（临时分支 `qa/w2-txn7-verify-20261225`，从 34974db 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2184 通过 / 0 失败 / 0 跳过；前端 756 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 119154b，此后只改文档）。日志：`D:/Projects/_worktrees/pg-w2-txn-20261225-evidence/gates-w2-txn-stage7-qa-independent.txt`。
