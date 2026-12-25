@@ -32,9 +32,11 @@ public static partial class LocalApiService
 		await WriteJsonAsync(response, 200, new
 		{
 			version = LauncherService.LauncherVersion,
+			schemaVersion = AppConfig.CurrentSchemaVersion,
 			pid = Environment.ProcessId,
 			config = new
 			{
+				schemaVersion = config.SchemaVersion,
 				config.GameDirectory,
 				config.JavaPath,
 				config.PlayerName,
@@ -93,8 +95,7 @@ public static partial class LocalApiService
 	private static async Task<object> BuildInstanceSummary(AppConfig config, GameInstance instance)
 	{
 		string gameDir = ResolveGameDirectory(config, instance);
-		int savesCount = 0;
-		int modsCount = 0;
+		int savesCount = 0, modsCount = 0;
 		int resourcePacksCount = 0;
 		int shaderPacksCount = 0;
 		try

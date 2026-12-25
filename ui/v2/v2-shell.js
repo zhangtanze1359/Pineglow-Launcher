@@ -177,6 +177,8 @@
 
 	const STATE = {
 		version: '',
+		schemaVersion: 0,
+		configSchemaVersion: 0,
 		networkOnline: true,
 		config: {},
 		instances: [],
@@ -448,6 +450,8 @@
 		try {
 			const data = await window.SG.api.getState();
 			STATE.version = data.version || '';
+			STATE.schemaVersion = Number(data.schemaVersion) || 0;
+			STATE.configSchemaVersion = Number(data.config && data.config.schemaVersion) || 0;
 			STATE.config = data.config || {};
 			// v1.6.5：外观（深浅 + 强调色）从配置恢复，重启不再回「跟随系统」；
 			// 缺字段 = 旧配置 → 纯函数侧回落 system，不抛错。URL 测试覆盖优先。
@@ -1365,12 +1369,21 @@
 		}).join('');
 	}
 
+	/** C-1：配置由更新版本创建（schemaVersion 高于当前启动器支持）时，界面只读保护。 */
+	function isFutureSchema() {
+		const current = Number(STATE.schemaVersion) || 0;
+		const configVersion = Number(STATE.configSchemaVersion) || 0;
+		return current > 0 && configVersion > current;
+	}
+
 	function renderBreadcrumb() {
 		const crumb = $('#v2Crumb');
 		const inst = currentInstance();
+		const futureBadge = isFutureSchema() ? `<span class="v2-chip is-warn" id="v2SchemaFutureBadge" role="status">配置只读 · schemaVersion ${esc(String(STATE.configSchemaVersion))}</span>` : '';
 		const offlineBadge = STATE.networkOnline === false ? '<span class="v2-chip is-warn" id="v2OfflineBadge" role="status">离线模式 · 本地可用</span>' : '';
+		const badges = futureBadge + offlineBadge;
 		if (STATE.activeView === 'instance') {
-			crumb.innerHTML = `<span>实例</span><span>/</span><strong id="v2CrumbCurrent">${esc(inst ? inst.name : '未选择')}</strong>${offlineBadge}`;
+			crumb.innerHTML = `<span>实例</span><span>/</span><strong id="v2CrumbCurrent">${esc(inst ? inst.name : '未选择')}</strong>${badges}`;
 			return;
 		}
 		const names = {
@@ -1381,7 +1394,7 @@
 			playtime: '游玩统计',
 			news: '资讯',
 		};
-		crumb.innerHTML = `<span>工作区</span><span>/</span><strong id="v2CrumbCurrent">${esc(names[STATE.activeView] || STATE.activeView)}</strong>${offlineBadge}`;
+		crumb.innerHTML = `<span>工作区</span><span>/</span><strong id="v2CrumbCurrent">${esc(names[STATE.activeView] || STATE.activeView)}</strong>${badges}`;
 	}
 
 	/* ================= 主画布渲染 ================= */
@@ -2530,7 +2543,7 @@
 
 					<div class="v2-settings-actions">
 						<button class="v2-btn v2-btn-secondary" id="v2BtnResetSettings" type="button">还原</button>
-						<button class="v2-btn v2-btn-primary" id="v2BtnSaveSettings" type="button" ${STATE.isettingsSaving ? 'disabled' : ''}>
+					<button class="v2-btn v2-btn-primary" id="v2BtnSaveSettings" type="button" ${STATE.isettingsSaving || isFutureSchema() ? 'disabled' : ''}>
 							${STATE.isettingsSaving ? '正在保存…' : '保存设置'}
 						</button>
 					</div>
@@ -4230,12 +4243,13 @@
 					<div class="v2-settings-col">
 						<h1 class="v2-settings-h1">${esc(group.label)}</h1>
 						<p class="v2-settings-sub">${esc(group.desc)}</p>
+						${isFutureSchema() ? `<div class="v2-form-alert" role="alert" id="v2SchemaFutureBanner">配置来自更新版本的启动器（schemaVersion ${esc(String(STATE.configSchemaVersion))}，当前仅支持 ${esc(String(STATE.schemaVersion))}）。已启用只读保护：不会保存更改，请升级启动器后再修改设置。</div>` : ''}
 						${STATE.settingsAlert ? `<div class="v2-form-alert" role="alert">${esc(STATE.settingsAlert)}</div>` : ''}
 						${STATE.settingsSaved ? `<p class="v2-field-hint" role="status">${esc(STATE.settingsSaved)}</p>` : ''}
 						${renderSettingsGroupBody(key)}
 						${key === 'appearance' ? '' : `
 							<div class="v2-settings-actions">
-								<button class="v2-btn v2-btn-primary" type="button" id="v2BtnSaveGlobal" ${STATE.settingsSaving ? 'disabled' : ''}>
+								<button class="v2-btn v2-btn-primary" type="button" id="v2BtnSaveGlobal" ${STATE.settingsSaving || isFutureSchema() ? 'disabled' : ''}>
 									${STATE.settingsSaving ? '正在保存…' : '保存设置'}
 								</button>
 							</div>`}
@@ -6794,6 +6808,7 @@
 				return;
 			}
 			if (e.target.closest('#v2BtnSaveGlobal')) {
+				if (isFutureSchema()) { toast('配置来自更新版本，已启用只读保护：请升级启动器后再保存。'); return; }
 				await saveGlobalSettings();
 				return;
 			}
@@ -7254,6 +7269,7 @@
 				return;
 			}
 			if (e.target.closest('#v2BtnSaveSettings')) {
+				if (isFutureSchema()) { toast('配置来自更新版本，已启用只读保护：请升级启动器后再保存。'); return; }
 				await saveInstanceSettings();
 				return;
 			}

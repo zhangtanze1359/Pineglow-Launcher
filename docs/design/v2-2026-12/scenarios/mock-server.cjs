@@ -294,7 +294,9 @@ const server = http.createServer(async (req, res) => {
 			const gAccount = goldenAccounts.find(a => a.selected) || goldenAccounts[0] || null;
 			return json(res, 200, {
 				version: '2.0.0',
+				schemaVersion: 1,
 				config: {
+					schemaVersion: mockFlags.futureSchema ? 99 : 1,
 					gameDirectory: 'D:/games/.minecraft', javaPath: '', playerName: configState.playerName, selectedVersion: '',
 					maxMemoryMb: configState.maxMemoryMb, useAutoMemory: configState.useAutoMemory,
 					windowWidth: configState.windowWidth, windowHeight: configState.windowHeight,
@@ -314,7 +316,9 @@ const server = http.createServer(async (req, res) => {
 		}
 		return json(res, 200, {
 			version: '2.0.0',
+			schemaVersion: 1,
 			config: {
+				schemaVersion: mockFlags.futureSchema ? 99 : 1,
 				gameDirectory: 'D:/games/.minecraft', javaPath: '', playerName: configState.playerName, selectedVersion: '1.21.1',
 				maxMemoryMb: configState.maxMemoryMb, useAutoMemory: configState.useAutoMemory,
 				windowWidth: configState.windowWidth, windowHeight: configState.windowHeight,

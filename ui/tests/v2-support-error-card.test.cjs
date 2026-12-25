@@ -265,3 +265,24 @@ test('W3-3-CLEAR-CACHE-UI: 更新页提供清除离线缓存按钮，调用 POST
 	for (const anchor of ['id="v2BtnClearUpdateCache"', '清除离线缓存', '离线更新缓存', "sgJson('/api/update/cache/clear', { method: 'POST', body: '{}' })", '已清除本机离线更新清单缓存', 'STATE.updateCheck = null;']) assert.ok(js.includes(anchor), anchor);
 	assert.ok(mock.includes("p === '/api/update/cache/clear' && req.method === 'POST'"));
 });
+
+test('C-1-STATE-SCHEMA: /api/state 与服务端配置带 schemaVersion，v2 加载时记录顶层与配置版本', () => {
+	const js = read('ui/v2/v2-shell.js');
+	const api = read('dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Instances.cs');
+	const model = read('dev/PineglowLauncher/Pineglow.Launcher.Models/AppConfig.cs');
+	const apiJs = read('ui/js/api.js');
+	assert.ok(js.includes("STATE.schemaVersion = Number(data.schemaVersion) || 0;"));
+	assert.ok(js.includes("STATE.configSchemaVersion = Number(data.config && data.config.schemaVersion) || 0;"));
+	assert.ok(js.includes('schemaVersion: 0,'));
+	assert.ok(api.includes('schemaVersion = AppConfig.CurrentSchemaVersion,'));
+	assert.ok(api.includes('schemaVersion = config.SchemaVersion,'));
+	assert.ok(model.includes('public const int CurrentSchemaVersion = 1;'));
+	assert.ok(model.includes('[JsonPropertyName("schemaVersion")]'));
+	assert.ok(apiJs.includes('schemaVersion: Number(data.schemaVersion) || 0,'));
+	assert.ok(apiJs.includes('schemaVersion: Number(data.config.schemaVersion) || 0,'));
+});
+
+test('C-1-FUTURE-READONLY: 未来 schemaVersion 配置显示只读徽标/警示并禁用保存', () => {
+	const js = read('ui/v2/v2-shell.js');
+	for (const anchor of ['function isFutureSchema()', 'configVersion > current', 'id="v2SchemaFutureBadge"', '配置只读 · schemaVersion', 'id="v2SchemaFutureBanner"', '已启用只读保护：不会保存更改，请升级启动器后再修改设置', 'STATE.settingsSaving || isFutureSchema()', 'STATE.isettingsSaving || isFutureSchema()', "if (isFutureSchema()) { toast('配置来自更新版本，已启用只读保护：请升级启动器后再保存。'); return; }"]) assert.ok(js.includes(anchor), anchor);
+});

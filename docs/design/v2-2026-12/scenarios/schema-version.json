@@ -1,0 +1,46 @@
+{
+  "failOnConsoleError": true,
+  "failOnPageError": true,
+  "failOnRequestFailure": false,
+  "timeoutMs": 15000,
+  "evidenceNote": "C-1 schemaVersion UI smoke：mock getState 返回 schemaVersion=1 与 config.schemaVersion=1，验证 v2 loadInitialState 将顶层与配置版本记录入 STATE；真实 /api/state 值由 ConfigSchemaVersionTests 的真实 LocalApi 回环覆盖，live api.js 映射由静态契约覆盖。",
+  "scenarios": [
+    {
+      "name": "schema-version-loaded-dark-1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "steps": [
+        {
+          "goto": "/v2.html?theme=dark&accent=0078D4"
+        },
+        {
+          "eval": "fetch('/api/_mock/reset',{method:'POST'}).then(r=>r.json()).then(j=>!!j.ok)",
+          "expect": true
+        },
+        {
+          "goto": "/v2.html?theme=dark&accent=0078D4&schema=1"
+        },
+        {
+          "waitFor": "#v2InstTitle"
+        },
+        {
+          "eval": "window.__pgV2.getState().schemaVersion === 1",
+          "expect": true
+        },
+        {
+          "eval": "window.__pgV2.getState().configSchemaVersion === 1",
+          "expect": true
+        },
+        {
+          "screenshot": "01-schema-version-dark.png"
+        },
+        {
+          "eval": "fetch('/api/_mock/reset',{method:'POST'}).then(r=>r.json()).then(j=>!!j.ok)",
+          "expect": true
+        }
+      ]
+    }
+  ]
+}
