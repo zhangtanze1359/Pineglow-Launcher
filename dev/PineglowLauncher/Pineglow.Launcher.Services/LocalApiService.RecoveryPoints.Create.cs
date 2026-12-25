@@ -55,4 +55,56 @@ public static partial class LocalApiService
 			RestoresInProgress.TryRemove(instanceId, out _);
 		}
 	}
+
+	/// <summary>自动恢复点的体积/文件数上限（默认 512 MB / 20000 个文件）；超过则跳过并记日志，避免安装前把大实例整份复制。</summary>
+	internal static long AutoRecoveryPointMaxBytes = 512L * 1024 * 1024;
+	internal static int AutoRecoveryPointMaxFiles = 20000;
+
+	/// <summary>
+	/// W2-3 第十二阶段：修改实例目录前自动落恢复点（非致命）。返回恢复点 id；跳过/失败返回 null，
+	/// 调用方继续原流程。跳过原因只写日志，不改变安装结果。
+	/// </summary>
+	internal static string? TryCreateAutoRecoveryPoint(string instanceId, string gameDir, string reason)
+	{
+		if (string.IsNullOrWhiteSpace(instanceId) || string.IsNullOrWhiteSpace(gameDir) || !Directory.Exists(gameDir)) return null;
+		if (RunningInstanceRegistry.IsRunning(instanceId)) return null;
+		if (!RestoresInProgress.TryAdd(instanceId, 0)) return null;
+		try
+		{
+			long totalBytes = 0;
+			int fileCount = 0;
+			foreach (string file in Directory.EnumerateFiles(gameDir, "*", SearchOption.AllDirectories))
+			{
+				fileCount++;
+				if (fileCount > AutoRecoveryPointMaxFiles) break;
+				try { totalBytes += new FileInfo(file).Length; } catch (IOException) { }
+				if (totalBytes > AutoRecoveryPointMaxBytes) break;
+			}
+			if (fileCount > AutoRecoveryPointMaxFiles || totalBytes > AutoRecoveryPointMaxBytes)
+			{
+				LauncherLog.Warn("[recovery] 跳过自动恢复点（" + reason + "）：实例过大 files=" + fileCount + " bytes=" + totalBytes);
+				return null;
+			}
+			string root = RecoveryPointsRootFor(instanceId);
+			string stamp = DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmssfff");
+			string snapshotId = "auto-" + stamp;
+			int suffix = 1;
+			while (Directory.Exists(Path.Combine(root, snapshotId)) || File.Exists(Path.Combine(root, snapshotId)))
+			{
+				snapshotId = "auto-" + stamp + "-" + suffix++;
+			}
+			InstanceTransactionResult result = InstanceTransaction.CreateSnapshot(gameDir, root, snapshotId);
+			LauncherLog.Info("[recovery] 已自动创建恢复点 " + result.SnapshotId + "（" + reason + "，files=" + result.Unchanged + "）");
+			return result.SnapshotId;
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or InstanceTransactionException or ArgumentException)
+		{
+			LauncherLog.Warn("[recovery] 自动恢复点失败（" + reason + "），继续原流程：" + ex.Message);
+			return null;
+		}
+		finally
+		{
+			RestoresInProgress.TryRemove(instanceId, out _);
+		}
+	}
 }

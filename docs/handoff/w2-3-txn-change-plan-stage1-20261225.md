@@ -115,3 +115,10 @@
 - `node scripts/gates.cjs` → exit 0：C# 2186 通过 / 0 失败 / 0 跳过；前端 758 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 cc49a2e）。日志：`D:/Projects/_worktrees/pg-w2-txn-20261225-evidence/gates-w2-txn-stage11-qa-independent.txt`。
 - 发布 EXE：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 empty=0 errorStates=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
 - 真实 Edge smoke（mock）：recovery-points-panel-dark 1/1 PASS（含新建恢复点按钮/点击/toast/新点出现 valid=true/截图 smoke-recovery/02-recovery-created-dark.png）；真实落盘与运行中拒绝由 C# 测试覆盖；真实 EXE 未实机点击新建。
+## 第十二阶段追加：往已有实例安装版本前自动创建恢复点
+
+- LocalApiService 新增 TryCreateAutoRecoveryPoint(instanceId, gameDir, reason)（在 RecoveryPoints.Create.cs）：非致命自动恢复点——实例目录不存在/实例运行中/已有恢复在执行 → 跳过；预估 files/size 超上限（AutoRecoveryPointMaxBytes 默认 512MB、AutoRecoveryPointMaxFiles 默认 20000，internal 可测）→ 记日志跳过；否则 manual 同款 CreateSnapshot 生成 `auto-yyyyMMdd-HHmmssfff`（冲突加 -n）并记日志；异常（IO/权限/InvalidOperation/InstanceTransactionException/Argument）只 Warn 返回 null，不改安装结果。
+- LocalApiService.Downloads.cs：版本下载任务在 `InstallVersionAsync` 之前，若 `entry.InstanceId` 非空（=往已有实例安装，会改实例目录）调用 TryCreateAutoRecoveryPoint；结果写入新字段 DownloadTaskEntry.RecoveryPointId 并在 GET /api/downloads/tasks 投影为 recoveryPointId（空字符串表示未创建/不适用）。
+- 测试 RecoveryPointApiTests 新增 AutoRecoveryPoint_CreatesSnapshotBeforeMutation_AndSkipsWhenOverCaps：自动点 id 以 auto- 开头、ListSnapshots 中 valid 且 fileCount=3、安装前实例 a.txt 未变；AutoRecoveryPointMaxBytes=1 → 返回 null（超限跳过）；MarkRunningForTest → null；不存在目录 → null；finally 恢复上限。定向 4 通过。
+- 全量门禁见 gates-w2-txn-stage12-baseline.txt。
+- 限制：自动点只接在「版本下载安装进已有实例」这一条路径；内容安装（mod/整合包）、加载器安装、真实更新包替换仍不自动快照；超限直接跳过不留提示给用户（仅日志）；未接 UI（下载任务只透出 recoveryPointId，界面未展示/未提供一键回滚）；真实大实例未实测；阶段12未独立 QA。

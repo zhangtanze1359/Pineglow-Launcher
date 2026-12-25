@@ -198,4 +198,36 @@ public class RecoveryPointApiTests : IDisposable
 		}
 		finally { RunningInstanceRegistry.MarkExited(instId); }
 	}
+
+	[Fact]
+	public async Task AutoRecoveryPoint_CreatesSnapshotBeforeMutation_AndSkipsWhenOverCaps()
+	{
+		string instId = "inst-auto-1";
+		LocalApiService.RecoveryPointsRootOverrideForTest = _snapRoot;
+		long prevBytes = LocalApiService.AutoRecoveryPointMaxBytes;
+		try
+		{
+			string snapId = LocalApiService.TryCreateAutoRecoveryPoint(instId, _gameDir, "版本安装前自动恢复点")!;
+			Assert.StartsWith("auto-", snapId);
+			InstanceTransaction.InstanceRecoveryPoint point = InstanceTransaction.ListSnapshots(Path.Combine(_snapRoot, instId))
+				.Single(p => p.SnapshotId == snapId);
+			Assert.True(point.Valid);
+			Assert.Equal(3, point.FileCount);
+			// 安装前自动点不修改实例
+			Assert.Equal("old-a", File.ReadAllText(Path.Combine(_gameDir, "a.txt"), Encoding.UTF8));
+
+			LocalApiService.AutoRecoveryPointMaxBytes = 1;
+			Assert.Null(LocalApiService.TryCreateAutoRecoveryPoint(instId, _gameDir, "超限跳过"));
+			RunningInstanceRegistry.MarkRunningForTest(instId, Environment.ProcessId);
+			LocalApiService.AutoRecoveryPointMaxBytes = prevBytes;
+			Assert.Null(LocalApiService.TryCreateAutoRecoveryPoint(instId, _gameDir, "运行中跳过"));
+			RunningInstanceRegistry.MarkExited(instId);
+			Assert.Null(LocalApiService.TryCreateAutoRecoveryPoint("inst-missing", Path.Combine(_root, "no-such"), "无目录"));
+		}
+		finally
+		{
+			LocalApiService.AutoRecoveryPointMaxBytes = prevBytes;
+			RunningInstanceRegistry.MarkExited(instId);
+		}
+	}
 }
