@@ -2,8 +2,8 @@
 
 <!-- 由 node scripts/gates.cjs --baseline 生成；手改会在下次生成时被覆盖。 -->
 
-- 分支：`feat/w2-txn-change-plan-20261225` @ `cd06045`
-- 生成时间：2026-12-25T07:06:25.337Z
+- 分支：`feat/w2-txn-change-plan-20261225` @ `119154b`
+- 生成时间：2026-12-25T07:17:42.704Z
 - 命令：`node scripts/gates.cjs --baseline`
 
 | 门槛 | 结果 |
