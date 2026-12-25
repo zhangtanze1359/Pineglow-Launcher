@@ -47,6 +47,25 @@
         },
         {
           "assertAttr": {
+            "selector": "#v2DownloadSourcesPanel [data-source-setting]",
+            "name": "data-source-setting",
+            "equals": "bmclapi"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "#v2DownloadSourcesPanel",
+            "includes": "当前下载源：bmclapi（用户覆盖）"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "[data-source-record=\"launcher-update\"]",
+            "includes": "最近成功"
+          }
+        },
+        {
+          "assertAttr": {
             "selector": "[data-source-record=\"launcher-update\"]",
             "name": "data-source-fallback",
             "equals": "true"

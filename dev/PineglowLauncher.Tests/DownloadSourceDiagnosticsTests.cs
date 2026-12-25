@@ -60,6 +60,9 @@ public class DownloadSourceDiagnosticsTests : IDisposable
 		Assert.Equal(3, r.Attempts);
 		Assert.Equal("HTTP 404", r.LastError);
 		Assert.Equal(t0, r.UpdatedAt);
+		Assert.Equal(t0, r.LastSuccessAt);
+		Assert.Null(r.LastFailureAt);
+		Assert.Equal(0, r.ConsecutiveFailures);
 		Assert.Equal(urls, r.CandidateUrls);
 		DownloadSourceDiagnostics.RecordSuccess("modrinth", new[] { "https://api.modrinth.com/v2/project" }, "https://api.modrinth.com/v2/project", 1, null, t0.AddMinutes(1));
 		Assert.False(DownloadSourceDiagnostics.Get("modrinth")!.UsedFallback);
@@ -68,6 +71,18 @@ public class DownloadSourceDiagnosticsTests : IDisposable
 		Assert.False(f.Succeeded);
 		Assert.Null(f.HitSourceUrl);
 		Assert.Equal("timeout", f.LastError);
+		Assert.Equal(t0.AddMinutes(2), f.LastFailureAt);
+		Assert.Equal(1, f.ConsecutiveFailures);
+		DownloadSourceDiagnostics.RecordFailure("modrinth", new[] { "https://api.modrinth.com/v2/project" }, "502", t0.AddMinutes(3));
+		DownloadSourceRecord mf = DownloadSourceDiagnostics.Get("modrinth")!;
+		Assert.False(mf.Succeeded);
+		Assert.Equal("502", mf.LastError);
+		Assert.Equal(t0.AddMinutes(1), mf.LastSuccessAt); // 失败不清掉最近成功时间
+		Assert.Equal(t0.AddMinutes(3), mf.LastFailureAt);
+		Assert.Equal(1, mf.ConsecutiveFailures);
+		DownloadSourceDiagnostics.RecordFailure("modrinth", new[] { "https://api.modrinth.com/v2/project" }, "503", t0.AddMinutes(4));
+		Assert.Equal(2, DownloadSourceDiagnostics.Get("modrinth")!.ConsecutiveFailures);
+		Assert.Equal(3, DownloadSourceDiagnostics.Get("modrinth")!.Attempts);
 		Assert.Equal(3, DownloadSourceDiagnostics.List().Count);
 		Assert.Equal("curseforge", DownloadSourceDiagnostics.List()[0].ResourceClass);
 	}
@@ -118,5 +133,9 @@ public class DownloadSourceDiagnosticsTests : IDisposable
 		Assert.Equal(2, rec.GetProperty("attempts").GetInt32());
 		Assert.Equal("503", rec.GetProperty("lastError").GetString());
 		Assert.Equal(2, rec.GetProperty("candidateUrls").GetArrayLength());
+		Assert.Equal(t0, rec.GetProperty("lastSuccessAt").GetDateTimeOffset());
+		Assert.Equal(0, rec.GetProperty("consecutiveFailures").GetInt32());
+		Assert.False(string.IsNullOrWhiteSpace(root.GetProperty("downloadSource").GetString()));
+		Assert.True(root.TryGetProperty("mirrorOverride", out _));
 	}
 }

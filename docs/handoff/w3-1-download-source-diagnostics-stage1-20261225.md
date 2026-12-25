@@ -39,3 +39,12 @@
 - `node scripts/gates.cjs` → exit 0：C# 2166 通过 / 0 失败 / 0 跳过；前端 756 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 fce26ff）。日志：`D:/Projects/_worktrees/pg-w3-r8-20261225-evidence/gates-w3-r8-stage2-qa-independent.txt`。
 - 发布 EXE 实机：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
 - 真实 Edge smoke（mock diagnostics）：download-sources-panel 1/1 PASS，截图 smoke-sources/01-download-sources-dark.png；未在真实 EXE 上打开日志页验证诊断面板（EXE live 只七视图渲染），面板数据来自 mock；生产埋点仅 launcher-update。
+## 第三阶段追加：来源历史（最近成功/最近失败/连续失败）与当前下载源配置展示
+
+- DownloadSourceRecord 新增 LastSuccessAt / LastFailureAt / ConsecutiveFailures：
+  - RecordSuccess 保留上次失败时间、写 LastSuccessAt=本次 UTC、连续失败清零；
+  - RecordFailure 保留上次成功时间、写 LastFailureAt=本次 UTC、连续失败 +1、Attempts 既有 +1；不丢最近成功历史。
+- GET /api/diagnostics/download-sources 顶层新增 downloadSource=config.DownloadSource 规范化值（official/bmclapi/...）与 mirrorOverride（非 official 即用户选择镜像）；每条记录新增 lastSuccessAt/lastFailureAt/consecutiveFailures。
+- v2 面板新增当前下载源 chip（data-source-setting，如「当前下载源：bmclapi（用户覆盖）」）；每行显示最近成功/最近失败时间与连续失败次数。
+- 测试：DownloadSourceDiagnosticsTests 3 条增强（成功后字段、失败保留成功时间/连续失败累加/记录尝试 +1、API 新字段与配置源）；W3-1-SOURCE-HISTORY 静态契约追加（v2-support-error-card 7 通过）；真实 Edge download-sources smoke 1/1 PASS（新增配置源 chip/最近成功断言）；全量门禁见 gates-w3-r8-stage3-baseline.txt。
+- 限制：仍是「最近一次结果 + 时间」而非实时在线探测；无各域名延迟/并发/限流状态；无用户逐资源类覆盖/恢复自动；时间仍原始 ISO；历史仅两条时间并非时间序列；记录仍单进程内存。

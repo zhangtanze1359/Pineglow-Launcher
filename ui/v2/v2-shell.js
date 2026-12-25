@@ -2813,12 +2813,16 @@
 				<span class="v2-mono">${esc(r.resourceClass)}</span> · <span class="v2-chip${ok ? ' is-ok' : ' is-warn'}">${ok ? '下载成功' : '下载失败'}</span>
 				· 命中来源：<strong>${esc(hit)}</strong>${r.usedFallback ? '（已回退到备选）' : '（首选）'}
 				· 首选 ${esc(preferred)} → 备选 ${esc(backups)} · 尝试 <span class="v2-num">${esc(attempts)}</span> 次
-				${r.lastError ? ` · 上次失败：${esc(r.lastError)}` : ''} · 更新于 <span class="v2-mono">${esc(r.updatedAt || '—')}</span>
+				${r.lastError ? ` · 上次失败：${esc(r.lastError)}` : ''}
+				${r.lastSuccessAt ? ` · 最近成功 <span class="v2-mono">${esc(r.lastSuccessAt)}</span>` : ''}
+				${r.lastFailureAt ? ` · 最近失败 <span class="v2-mono">${esc(r.lastFailureAt)}</span>` : ''}
+				${Number(r.consecutiveFailures) > 0 ? ` · 连续失败 <span class="v2-num">${esc(String(r.consecutiveFailures))}</span> 次` : ''}
+				· 更新于 <span class="v2-mono">${esc(r.updatedAt || '—')}</span>
 				${r.hitSourceUrl ? `<div class="v2-mono">${esc(r.hitSourceUrl)}</div>` : ''}
 			</div>`;
 		}).join('');
 		return `<div class="v2-update-panel v2-support-panel" id="v2DownloadSourcesPanel" role="status" data-source-count="${records.length}" data-source-policy="${esc(data.sourcePolicy || 'passive')}">
-			${head}<span class="v2-chip">${records.length} 类资源</span><span class="v2-chip">被动记录 · 不主动探测</span></div>
+			${head}<span class="v2-chip">${records.length} 类资源</span>${data.downloadSource ? `<span class="v2-chip" data-source-setting="${esc(data.downloadSource)}">当前下载源：${esc(data.downloadSource)}${data.mirrorOverride ? '（用户覆盖）' : ''}</span>` : ''}<span class="v2-chip">被动记录 · 不主动探测</span></div>
 			${rows || '<p class="v2-field-hint">还没有真实下载记录：完成一次更新下载后，这里会出现命中来源与回退情况。</p>'}
 			<p class="v2-field-hint">来源由实际下载结果记录（含回退与失败），未下载的资源类暂无记录；不会为探测而发额外请求。</p>
 		</div>`;

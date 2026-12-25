@@ -14,7 +14,10 @@ public sealed record DownloadSourceRecord(
 	int? Attempts,
 	string? LastError,
 	bool Succeeded,
-	DateTimeOffset UpdatedAt);
+	DateTimeOffset UpdatedAt,
+	DateTimeOffset? LastSuccessAt,
+	DateTimeOffset? LastFailureAt,
+	int ConsecutiveFailures);
 
 /// <summary>
 /// W3-1 R8 第一阶段：被动记录真实下载各资源类命中的来源、是否回退、尝试次数、上次失败与时间。
@@ -30,8 +33,10 @@ public static class DownloadSourceDiagnostics
 		List<string> candidates = (candidateUrls ?? Array.Empty<string>()).Where(u => !string.IsNullOrWhiteSpace(u)).ToList();
 		string? preferred = candidates.FirstOrDefault();
 		bool usedFallback = preferred != null && !string.Equals(preferred, hitSourceUrl, StringComparison.OrdinalIgnoreCase);
+		Records.TryGetValue(resourceClass, out DownloadSourceRecord? prev);
 		Records[resourceClass] = new DownloadSourceRecord(
-			resourceClass, candidates, hitSourceUrl, HostOf(hitSourceUrl), usedFallback, attempts, lastError, true, at.ToUniversalTime());
+			resourceClass, candidates, hitSourceUrl, HostOf(hitSourceUrl), usedFallback, attempts, lastError, true, at.ToUniversalTime(),
+			at.ToUniversalTime(), prev?.LastFailureAt, 0);
 	}
 
 	public static void RecordFailure(string resourceClass, IEnumerable<string> candidateUrls, string? error, DateTimeOffset at)
@@ -40,9 +45,10 @@ public static class DownloadSourceDiagnostics
 		List<string> candidates = (candidateUrls ?? Array.Empty<string>()).Where(u => !string.IsNullOrWhiteSpace(u)).ToList();
 		Records.TryGetValue(resourceClass, out DownloadSourceRecord? prev);
 		int? attempts = prev != null && prev.Attempts.HasValue ? prev.Attempts + 1 : null;
+		DateTimeOffset utc = at.ToUniversalTime();
 		Records[resourceClass] = new DownloadSourceRecord(
 			resourceClass, candidates, null, null, false, attempts, string.IsNullOrWhiteSpace(error) ? "unknown" : error,
-			false, at.ToUniversalTime());
+			false, utc, prev?.LastSuccessAt, utc, (prev?.ConsecutiveFailures ?? 0) + 1);
 	}
 
 	public static IReadOnlyList<DownloadSourceRecord> List()
