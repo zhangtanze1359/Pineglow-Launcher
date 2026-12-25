@@ -98,3 +98,7 @@
 - LocalApiService.Jobs.cs 增加 internal ResumeDownloadStarterForTest 可注入启动器（仅测试替换；生产为 null 时仍 Task.Run(RunDownloadTaskAsync)）。
 - JobCenterTests API 回环测试在 pause 断言后新增 resume 分支：注入捕获启动器 → POST /api/jobs/live-download-dl-live-1/resume 返回 200 {ok:true, job.phase=queued, paused=false}；旧条目 Status=queued、PauseRequested=false、BytesPerSecond=0、Message=继续下载、Cancellation 新且未取消；启动器恰好收到同一 entry/游戏目录/token；紧接着再次 resume 返回 409 JOB-NOT-PAUSABLE（不重复启动）；测试 finally 重置注入钩子。
 - 运行 JobCenterTests 过滤（含 API 回环集成）9 通过 / 0 失败。真实下载执行器未被启动（测试注入）；生产实际 resume 下载恢复仍需真实/回环下载执行证据。
+## 独立复核追加（含第六阶段 resume 桥测试 @ 8b5d925 / 基线 a029b28）
+
+- 另起干净工作树 `pg-w2-job-qa6-20261225`（临时分支 `qa/w2-job6-verify-20261225`，从 a029b28 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2125 通过 / 0 失败 / 0 跳过；前端 756；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 8b5d925，此后只改文档）。日志：`D:/Projects/_worktrees/pg-w2-job-20261225-evidence/gates-w2-job-stage6-qa-independent.txt`。
