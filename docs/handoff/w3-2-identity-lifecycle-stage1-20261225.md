@@ -99,3 +99,12 @@
 - `node scripts/gates.cjs` → exit 0：C# 2122 通过 / 0 失败 / 0 跳过；前端 760 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 e7cc346）。日志：`D:/Projects/_worktrees/pg-w3-r9-20261225-evidence/gates-w3-r9-stage7-qa-independent.txt`。
 - 发布 EXE：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 empty=0 errorStates=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
 - 真实 Edge smoke（mock）：account-session-settings-dark 1/1 PASS（重跑，删除后 acc-1 完整映射卡片/选中项）；真实 EXE 未实机点击删除。
+## 第八阶段追加：sgJson 保留结构化 errorCode + 刷新/重登失败 toast 显示 [错误码]
+
+- v2 sgJson 在 !res.ok 时创建 Error 并附加 err.code = payload.errorCode||payload.code||''、err.status=res.status、err.payload=payload；新增 errCodeText(err) 返回 "[CODE] " 前缀（不改 errText 通用输出）。
+- 刷新失败 toast：'刷新会话失败：' + errCodeText(err) + errText(...) + '；账号与存档保持不变'；重新登录开始失败 toast 与检查登录状态失败面板 message 同样加 errCodeText。
+- Mock-server refresh-session 路由支持 mockFlags.refreshFail → 502 {ok:false,status:'failed',errorCode:'ACCOUNT-REFRESH-FAILED',message:'刷新失败：invalid_grant；账号与存档保持不变。'}；修复该路由新增分支的花括号位置（node --check 通过）。
+- 新增 account-refresh-failure.json 场景（flags refreshFail=true→进入设置→账号分组→点击 acc-2 刷新会话→toast 含 [ACCOUNT-REFRESH-FAILED] 与「账号与存档保持不变」→acc-2 仍在且 data-account-session 仍为 expired_refreshable→截图 smoke-account/01-account-refresh-failure-dark.png）；真实 Edge smoke 1/1 PASS。
+- v2-support-error-card 追加 W3-2-ERROR-CODE-TOAST 静态契约（共 11 通过）。
+- 全量门禁见 gates-w3-r9-stage8-baseline.txt。
+- 限制：仅刷新/重登错误使用 errCodeText；其它 sgJson 调用方仍只用 errText；错误码为字符串前缀展示，未做可点击错误目录跳转；真实 OAuth 失败未实机（mock 注入）；阶段8未独立 QA。

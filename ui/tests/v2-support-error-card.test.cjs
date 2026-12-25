@@ -164,3 +164,11 @@ test('W3-2-REMOVE-REFRESH-MAP: 移除账号成功后优先用完整 getAccounts 
 	for (const anchor of ['let refreshedAccounts = null;', 'typeof window.SG.api.getAccounts === \'function\'', 'const data = await window.SG.api.getAccounts();', 'if (refreshedAccounts) {', '优先用完整 getAccounts 映射', 'STATE.selectedAccountId = selected ? selected.id : null;']) assert.ok(js.includes(anchor), anchor);
 	for (const anchor of ['let mockAccountRemoved = false;', 'function mockAccountFixtures()', "if (p === '/api/accounts' && req.method === 'GET')", 'mockAccountRemoved = true;']) assert.ok(mock.includes(anchor), anchor);
 });
+
+test('W3-2-ERROR-CODE-TOAST: sgJson 保留服务端 errorCode，刷新/重登失败 toast 显示 [错误码]', () => {
+	const js = read('ui/v2/v2-shell.js');
+	const mock = read('docs/design/v2-2026-12/scenarios/mock-server.cjs');
+	for (const anchor of ['function errCodeText(err)', "err.code = (payload && (payload.errorCode || payload.code)) || '';", "err.status = res.status;", 'err.payload = payload;', "'刷新会话失败：' + errCodeText(err)", "'检查登录状态失败：' + errCodeText(err)", "'无法开始重新登录：' + errCodeText(err)"]) assert.ok(js.includes(anchor), anchor);
+	assert.ok(mock.includes('mockFlags.refreshFail'));
+	assert.ok(mock.includes("errorCode: 'ACCOUNT-REFRESH-FAILED'"));
+});

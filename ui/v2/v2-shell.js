@@ -43,6 +43,11 @@
 		return cleaned || fallback || '未知错误';
 	}
 
+	/** W3-2 R9：服务端结构化错误码前缀（仅错误 toast/面板使用，不改变 errText 的通用输出）。 */
+	function errCodeText(err) {
+		return err && err.code ? '[' + String(err.code) + '] ' : '';
+	}
+
 	/** 只用于启动器本机接口的 POST（启停包）：与 api.js 一样带会话令牌，避免裸 fetch 丢鉴权。 */
 	async function postLocalApi(path, body) {
 		const res = await fetch(path, {
@@ -4860,7 +4865,13 @@
 		}));
 		let payload = null;
 		try { payload = await res.json(); } catch (_) { }
-		if (!res.ok) throw new Error((payload && (payload.message || payload.error)) || ('HTTP ' + res.status));
+		if (!res.ok) {
+			const err = new Error((payload && (payload.message || payload.error)) || ('HTTP ' + res.status));
+			err.code = (payload && (payload.errorCode || payload.code)) || '';
+			err.status = res.status;
+			err.payload = payload;
+			throw err;
+		}
 		return payload || {};
 	}
 
@@ -6299,7 +6310,7 @@
 					};
 					renderStage();
 				} catch (err) {
-					toast('无法开始重新登录：' + errText(err, '本地服务拒绝'));
+					toast('无法开始重新登录：' + errCodeText(err) + errText(err, '本地服务拒绝'));
 				}
 				return;
 			}
@@ -6334,7 +6345,7 @@
 						r.message = (res && res.message) || '登录状态未完成，请重新开始登录。';
 					}
 				} catch (err) {
-					r.message = '检查登录状态失败：' + errText(err, '本地服务拒绝');
+					r.message = '检查登录状态失败：' + errCodeText(err) + errText(err, '本地服务拒绝');
 				} finally {
 					if (STATE.accountRelogin) STATE.accountRelogin.checking = false;
 					renderStage();
@@ -6355,7 +6366,7 @@
 					renderAccount();
 					toast((res && res.message) || '会话已刷新');
 				} catch (err) {
-					toast('刷新会话失败：' + errText(err, '本地服务拒绝刷新') + '；账号与存档保持不变');
+					toast('刷新会话失败：' + errCodeText(err) + errText(err, '本地服务拒绝刷新') + '；账号与存档保持不变');
 				} finally {
 					STATE.accountRefreshingId = null;
 					renderStage();
