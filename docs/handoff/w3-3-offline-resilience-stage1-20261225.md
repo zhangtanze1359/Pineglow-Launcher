@@ -46,3 +46,6 @@
 - UpdateManifestCacheTests 新增 Cache_ExpiredBeyondMaxAge_IsRejected：保存 31 天前的已签名清单 → TryLoad false；全 404 离线 FetchFirst 返回失败/非缓存；把 MaxAge 调到 60 天后同缓存可读且 fetchedAt 超 30 天；构造/Dispose 保存恢复原 MaxAge。定向 3 通过。
 - 全量门禁见 gates-w3-r7-stage3-baseline.txt。
 - 限制：仅固定 30 天常量（测试可调），无用户配置/按版本号/下载地址变化主动失效；过期缓存文件不清理；无后台定时清理；仍只对生产主机链生效；阶段3未独立 QA。
+## 独立复核追加（含第三阶段缓存有效期 @ 891cc97 / 基线 2f51ced）
+- 另起干净工作树 `pg-w3-r7-qa3-20261225`（临时分支 `qa/w3-r7-3-verify-20261225`，从 2f51ced 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2118 通过 / 0 失败 / 0 跳过；前端 757 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 891cc97）。日志：`D:/Projects/_worktrees/pg-w3-r7-20261225-evidence/gates-w3-r7-stage3-qa-independent.txt`。
