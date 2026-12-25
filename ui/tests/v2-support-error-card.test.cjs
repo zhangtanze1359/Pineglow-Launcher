@@ -128,3 +128,8 @@ test('W3-3-OFFLINE-UI: 浏览器离线事件显示非阻塞离线徽标与本地
 	const js = read('ui/v2/v2-shell.js');
 	for (const anchor of ['networkOnline: true', "addEventListener('offline'", "addEventListener('online'", 'STATE.networkOnline = false;', 'STATE.networkOnline = true;', 'id="v2OfflineBadge"', '离线模式 · 本地可用', '本地实例仍可启动，远端内容与更新检查暂不可用', '网络已恢复：可重试远端内容、更新检查或下载操作', 'renderBreadcrumb();']) assert.ok(js.includes(anchor), anchor);
 });
+
+test('W3-3-UPDATE-CACHE-UI: 更新检查缓存回退显示时间戳并明确不代表当前在线', () => {
+	const js = read('ui/v2/v2-shell.js');
+	for (const anchor of ['data-update-cache="true"', '离线缓存：远端更新源暂不可达', '不代表当前在线，请恢复网络后重试', 'chk.fromCache', 'res.fromCache', '显示离线缓存清单', 'res.cachedAt']) assert.ok(js.includes(anchor), anchor);
+});

@@ -1,0 +1,89 @@
+{
+  "failOnConsoleError": true,
+  "failOnPageError": true,
+  "failOnRequestFailure": false,
+  "timeoutMs": 15000,
+  "evidenceNote": "W3-3 R7 离线更新缓存 UI smoke：mock /api/update/check 返回 fromCache=true/cachedAt（模拟远端失败后使用已验签缓存）；验证更新页显示离线缓存时间与不冒充在线，toast 提示离线缓存；真实签名校验/缓存落盘由 UpdateManifestCacheTests 覆盖。",
+  "scenarios": [
+    {
+      "name": "offline-update-cache-dark-1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "steps": [
+        {
+          "goto": "/v2.html?theme=dark&accent=0078D4"
+        },
+        {
+          "eval": "fetch('/api/_mock/reset',{method:'POST'}).then(r=>r.json()).then(j=>!!j.ok)",
+          "expect": true
+        },
+        {
+          "eval": "fetch('/api/_mock/flags',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({updateCache:true})}).then(r=>r.json()).then(j=>!!j.ok)",
+          "expect": true
+        },
+        {
+          "goto": "/v2.html?theme=dark&accent=0078D4&updateCache=1"
+        },
+        {
+          "waitFor": "#v2InstTitle"
+        },
+        {
+          "eval": "window.__pgV2.nav('settings').then(v=>v==='settings')",
+          "expect": true
+        },
+        {
+          "waitFor": "[data-set-group-key='update']"
+        },
+        {
+          "click": "[data-set-group-key='update']"
+        },
+        {
+          "waitFor": "#v2BtnCheckUpdateNow"
+        },
+        {
+          "click": "#v2BtnCheckUpdateNow"
+        },
+        {
+          "waitFor": "[data-update-cache=\"true\"]"
+        },
+        {
+          "assertText": {
+            "selector": "[data-update-cache=\"true\"]",
+            "includes": "离线缓存"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "[data-update-cache=\"true\"]",
+            "includes": "2026-12-24T08:00:00Z"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "[data-update-cache=\"true\"]",
+            "includes": "不代表当前在线"
+          }
+        },
+        {
+          "waitForText": {
+            "selector": "#v2Toast",
+            "includes": "离线缓存清单"
+          }
+        },
+        {
+          "eval": "document.documentElement.scrollWidth <= window.innerWidth",
+          "expect": true
+        },
+        {
+          "screenshot": "01-offline-update-cache-dark.png"
+        },
+        {
+          "eval": "fetch('/api/_mock/reset',{method:'POST'}).then(r=>r.json()).then(j=>!!j.ok)",
+          "expect": true
+        }
+      ]
+    }
+  ]
+}

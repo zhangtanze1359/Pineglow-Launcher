@@ -4380,6 +4380,7 @@
 					<div class="v2-set-row-desc">来自本机 /api/update/check；主源给不出更高版本时自动回退到 GitHub Releases。</div>
 				</div>
 				${unreliable ? `<p class="v2-form-alert" data-update-source-warning="true" role="status">${esc(unreliableText)}</p>` : ''}
+				${chk && chk.fromCache ? `<p class="v2-form-alert" data-update-cache="true" role="status">离线缓存：远端更新源暂不可达，当前显示 <span class="v2-mono">${esc(String(chk.cachedAt || '未知时间'))}</span> 保存的上次已验签清单；不代表当前在线，请恢复网络后重试。</p>` : ''}
 				${availableVersion ? `<div class="v2-set-control" data-update-available="${esc(availableVersion)}">
 					<span class="v2-mono v2-field-value">可用版本 ${esc(availableVersion)}</span>
 					${fallbackPage ? `<a class="v2-btn v2-btn-secondary v2-btn-sm" data-update-github-link="true" href="${esc(fallbackPage)}" target="_blank" rel="noopener noreferrer">打开 GitHub 发布页</a>` : ''}
@@ -4607,7 +4608,9 @@
 			const res = await window.SG.api.checkUpdate();
 			STATE.updateCheck = res || null;
 			// t97：主源不可靠时提示改走 GitHub 发布页，**不得**再宣称「当前已是最新版本」。
-			if (res && res.updateAvailable) {
+			if (res && res.fromCache) {
+				toast('远端更新源不可达：显示离线缓存清单（' + String(res.cachedAt || '未知时间') + '）' + (res.updateAvailable ? '，可用版本 ' + String(res.latestVersion || res.fallbackVersion || '') : ''));
+			} else if (res && res.updateAvailable) {
 				toast('发现新版本：' + (res.latestVersion || res.fallbackVersion || ''));
 			} else if (res && res.sourceUnreliable) {
 				toast('更新源不可靠，已改用 GitHub 发布页' + (res.fallbackVersion ? '：' + res.fallbackVersion : ''));

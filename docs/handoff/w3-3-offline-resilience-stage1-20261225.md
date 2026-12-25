@@ -25,3 +25,13 @@
 - `node scripts/gates.cjs` → exit 0：C# 2115 通过 / 0 失败 / 0 跳过；前端 756 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 2a5a33d）。日志：`D:/Projects/_worktrees/pg-w3-r7-20261225-evidence/gates-w3-r7-stage1-qa-independent.txt`。
 - 发布 EXE：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 empty=0 errorStates=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
 - 真实 Edge smoke（mock flags + 浏览器 offline/online 事件）：offline-flags-home-dark 1/1 PASS，截图 smoke-offline/01-offline-home-dark.png、02-offline-badge-dark.png（已人工查看）。未做真实断网启动游戏/真实 EXE 离线点击；未测远端缓存时间戳。
+## 第二阶段追加：更新清单离线缓存回退（验签后才使用）+ 更新时间戳徽标
+
+- 新增 UpdateManifestCache：保存上次成功验签的 UpdateManifest 到配置目录 update-cache/manifest.json（schemaVersion=1/fetchedAtUtc/sourceUrl/manifest，原子写；失败不影响在线结果）；TryLoad 重新执行 UpdateSignatureVerifier.Verify（篡改/未签/损坏 JSON 一律拒绝），返回 cachedAt。DirectoryOverrideForTest 仅测试。
+- UpdateService.ManifestFetchResult 新增可选 FromCache/CachedAt（默认 false/null，既有四参构造/with 兼容）。
+- FetchManifestFirstAsync：仅当 ManifestFetcherForTest==null 且链包含生产清单主机（gitee.com/github.com）时，成功保存缓存；全部源失败时若缓存存在且通过验签 → 返回缓存清单 FromCache=true/CachedAt（日志标注）；非生产链/测试注入 fetcher 不读写缓存；缓存拒绝时保持原失败路径。
+- LocalApiService.Update.cs 更新检查成功 JSON 在同一行追加 fromCache/cachedAt（保持 600 行内）；v2 checkUpdateNow：fromCache 时 toast「远端更新源不可达：显示离线缓存清单（cachedAt）」；renderUpdateGroup 在 channelRow 显示 data-update-cache 警告「离线缓存：远端更新源暂不可达，当前显示 <cachedAt> 保存的上次已验签清单；不代表当前在线，请恢复网络后重试。」
+- 测试：新增 UpdateManifestCacheTests 2 条（真实 HttpClient+假 handler+测试签名清单）：①生产链 gitee URL 在线成功 → 缓存文件存在；改用全 404 handler → FetchManifestFirstAsync 返回 Ok/FromCache=true/CachedAt非空/版本9.9.9/SourceUrl 原值/含失败 attempts；②篡改缓存 version 不重签 → TryLoad false 且离线 Fetch 返回失败；损坏 JSON 拒绝；非生产链不读缓存仍失败。定向2通过。
+- 前端静态契约 W3-3-UPDATE-CACHE-UI（v2-support-error-card 7通过）；新增 offline-cache-update.json 场景（mock flags updateCache true→GET/POST /api/update/check 返回 fromCache/cachedAt；设置→更新→检查更新→断言 data-update-cache 文本含离线缓存/2026-12-24T08:00:00Z/不代表当前在线、toast 含离线缓存清单、无横向溢出、截图 smoke-offline/01-offline-update-cache-dark.png），真实 Edge smoke 1/1 PASS。
+- 全量门禁见 gates-w3-r7-stage2-baseline.txt。
+- 限制：缓存单一全局清单（未按 URL/渠道分键），只对默认生产主机链生效（自定义/内网源无缓存回退）；缓存写失败静默；缓存保留期限不设（只要签名有效）；无缓存大小/版本清理；API 仍标记 signatureVerified=true（缓存加载已重新验签）；无真实断网/离线更新检查实机（仅 mock 与假 handler）；更新下载/安装仍需在线；无恢复后自动重试（用户可点检查更新）；阶段2未独立 QA。

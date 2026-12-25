@@ -740,7 +740,8 @@ const server = http.createServer(async (req, res) => {
 		if (mockFlags.failUpdate) return json(res, 502, { ok: false, error: '更新状态不可读（mock 故障注入）' });
 		return json(res, 200, { version: '2.0.0', latestVersion: '2.0.0', trustNote: '更新包需通过签名校验后才会替换本地文件。', lastApplyResult: null });
 	}
-	if (p === '/api/update/check' && req.method === 'POST') {
+	if (p === '/api/update/check' && (req.method === 'GET' || req.method === 'POST')) {
+		if (mockFlags.updateCache) return json(res, 200, { ok: true, enabled: true, updateAvailable: false, latestVersion: '2.0.0', fallbackVersion: '', sourceUnreliable: false, fromCache: true, cachedAt: '2026-12-24T08:00:00Z', signatureVerified: true, signatureKeyId: 'pg-update-2026a', sourceTag: 'v2.0.0', sourceCommit: 'abc1234', sha256: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', notes: '离线缓存清单演示' });
 		return json(res, 200, { ok: true, hasUpdate: false, latestVersion: '2.0.0' });
 	}
 
