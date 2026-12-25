@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 /*
  * v2-support-error-card.test.cjs —— R4 / W1-3 前端契约：
  *   可解释错误目录（与 C# SupportErrorCatalog 同码） + 日志页错误卡 + 脱敏诊断包本地预览/下载接线。
@@ -138,4 +138,9 @@ test('C-1-STATE-SCHEMA: /api/state 与服务端配置带 schemaVersion，v2 加�
 	assert.ok(model.includes('[JsonPropertyName("schemaVersion")]'));
 	assert.ok(apiJs.includes('schemaVersion: Number(data.schemaVersion) || 0,'));
 	assert.ok(apiJs.includes('schemaVersion: Number(data.config.schemaVersion) || 0,'));
+});
+
+test('C-1-FUTURE-READONLY: 未来 schemaVersion 配置显示只读徽标/警示并禁用保存', () => {
+	const js = read('ui/v2/v2-shell.js');
+	for (const anchor of ['function isFutureSchema()', 'configVersion > current', 'id="v2SchemaFutureBadge"', '配置只读 · schemaVersion', 'id="v2SchemaFutureBanner"', '已启用只读保护：不会保存更改，请升级启动器后再修改设置', 'STATE.settingsSaving || isFutureSchema()', 'STATE.isettingsSaving || isFutureSchema()', "if (isFutureSchema()) { toast('配置来自更新版本，已启用只读保护：请升级启动器后再保存。'); return; }"]) assert.ok(js.includes(anchor), anchor);
 });

@@ -273,6 +273,7 @@ public static class ConfigStore
 	{
 		lock (ConfigGate)
 		{
+			EnsureSchemaWritable(config);
 			// 旧凭据尚未转存成功时，整包重写会把 [JsonIgnore] 的旧字段丢掉；
 			// 跳过本次写回，等凭据后端恢复后由下一次 LoadAsync 完成转存，再持久化下载源。
 			if (!config.SecretMigrationPending)
@@ -286,6 +287,7 @@ public static class ConfigStore
 
 	private static void SaveCore(AppConfig config)
 	{
+		EnsureSchemaWritable(config);
 		AccountService.ApplySelectedToLegacy(config);
 		foreach (LauncherAccount item in config.Accounts.Where((LauncherAccount account) => account.IsMicrosoft || account.IsThirdParty))
 		{
@@ -304,6 +306,18 @@ public static class ConfigStore
 
 		string configPath = ResolveConfigPath();
 		WriteConfigFile(configPath, config);
+	}
+
+	/// <summary>
+	/// C-1：未来 schemaVersion 配置对当前启动器只读——旧代码不理解新字段，任何保存都可能把未知字段静默丢掉。
+	/// 抛出的消息带错误码 CONFIG-SCHEMA-FUTURE，供 API/界面呈现；配置与凭据均不落盘。
+	/// </summary>
+	private static void EnsureSchemaWritable(AppConfig config)
+	{
+		if (config != null && config.SchemaVersion > AppConfig.CurrentSchemaVersion)
+		{
+			throw new InvalidOperationException("CONFIG-SCHEMA-FUTURE: 配置 schemaVersion=" + config.SchemaVersion + " 高于当前启动器支持的 " + AppConfig.CurrentSchemaVersion + "，为保护新版本字段，已拒绝覆盖写入；请升级启动器后再修改设置。");
+		}
 	}
 
 	internal static int ReadSchemaVersion(JsonElement root)

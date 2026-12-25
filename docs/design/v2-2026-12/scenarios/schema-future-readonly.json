@@ -1,0 +1,94 @@
+{
+  "failOnConsoleError": true,
+  "failOnPageError": true,
+  "failOnRequestFailure": false,
+  "timeoutMs": 15000,
+  "evidenceNote": "C-1 未来 schemaVersion 只读保护 smoke：mock /api/state 顶层 schemaVersion=1、config.schemaVersion=99；断言顶部只读徽标/设置警示/保存按钮 disabled 与状态读取。后端 ConfigStore 拒绝写回由 C# 测试覆盖。",
+  "scenarios": [
+    {
+      "name": "schema-future-readonly-dark-1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "steps": [
+        {
+          "goto": "/v2.html?theme=dark&accent=0078D4"
+        },
+        {
+          "eval": "fetch('/api/_mock/reset',{method:'POST'}).then(r=>r.json()).then(j=>!!j.ok)",
+          "expect": true
+        },
+        {
+          "eval": "fetch('/api/_mock/flags',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({futureSchema:true})}).then(r=>r.json()).then(j=>!!j.ok)",
+          "expect": true
+        },
+        {
+          "goto": "/v2.html?theme=dark&accent=0078D4&futureSchema=1"
+        },
+        {
+          "waitFor": "#v2InstTitle"
+        },
+        {
+          "waitFor": "#v2SchemaFutureBadge"
+        },
+        {
+          "assertText": {
+            "selector": "#v2SchemaFutureBadge",
+            "includes": "配置只读"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "#v2SchemaFutureBadge",
+            "includes": "99"
+          }
+        },
+        {
+          "eval": "window.__pgV2.getState().schemaVersion === 1 && window.__pgV2.getState().configSchemaVersion === 99",
+          "expect": true
+        },
+        {
+          "eval": "window.__pgV2.nav('settings').then(v=>v==='settings')",
+          "expect": true
+        },
+        {
+          "waitFor": "#v2SchemaFutureBanner"
+        },
+        {
+          "assertText": {
+            "selector": "#v2SchemaFutureBanner",
+            "includes": "只读保护"
+          }
+        },
+        {
+          "assertText": {
+            "selector": "#v2SchemaFutureBanner",
+            "includes": "请升级启动器"
+          }
+        },
+        {
+          "click": "[data-set-group-key='download']"
+        },
+        {
+          "waitFor": "#v2BtnSaveGlobal"
+        },
+        {
+          "eval": "document.querySelector('#v2BtnSaveGlobal').disabled === true",
+          "expect": true
+        },
+        {
+          "eval": "document.documentElement.scrollWidth <= window.innerWidth",
+          "expect": true
+        },
+        {
+          "screenshot": "01-schema-future-readonly-dark.png"
+        },
+        {
+          "eval": "fetch('/api/_mock/reset',{method:'POST'}).then(r=>r.json()).then(j=>!!j.ok)",
+          "expect": true
+        }
+      ]
+    }
+  ]
+}

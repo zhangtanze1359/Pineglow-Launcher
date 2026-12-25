@@ -91,4 +91,21 @@ public class ConfigSchemaVersionTests : IDisposable
 		Assert.Equal(AppConfig.CurrentSchemaVersion, doc.RootElement.GetProperty("schemaVersion").GetInt32());
 		Assert.Equal(AppConfig.CurrentSchemaVersion, doc.RootElement.GetProperty("config").GetProperty("schemaVersion").GetInt32());
 	}
+
+	[Fact]
+	public async Task Save_FutureSchemaConfig_IsRejectedAndFileBytesUnchanged()
+	{
+		string original = LegacyJson(99).Insert(1, "\"futureField\":{\"keep\":true},");
+		File.WriteAllText(ConfigPath, original, new UTF8Encoding(false));
+		byte[] before = File.ReadAllBytes(ConfigPath);
+		AppConfig cfg = await ConfigStore.LoadAsync();
+		Assert.Equal(99, cfg.SchemaVersion);
+		cfg.SelectedInstanceId = "mutated-by-old-launcher";
+		InvalidOperationException ex1 = await Assert.ThrowsAsync<InvalidOperationException>(() => ConfigStore.SaveAsync(cfg));
+		Assert.Contains("CONFIG-SCHEMA-FUTURE", ex1.Message);
+		InvalidOperationException ex2 = await Assert.ThrowsAsync<InvalidOperationException>(() => ConfigStore.SaveConfigOnlyAsync(cfg));
+		Assert.Contains("CONFIG-SCHEMA-FUTURE", ex2.Message);
+		Assert.Equal(before, File.ReadAllBytes(ConfigPath));
+		Assert.Contains("futureField", File.ReadAllText(ConfigPath, Encoding.UTF8));
+	}
 }
