@@ -88,3 +88,6 @@
 - LocalApiService 公开 internal IsRecoveryInProgress(instanceId)；LocalApiService.Instances.Launch.cs 在 TryBeginLaunch 之前检查：若该实例有恢复在执行，立即抛 InvalidOperationException「该实例正在恢复恢复点，请等待恢复完成后再启动。」（400 error，不创建启动预约）；该文件仍为 600 行上限内。恢复结束 finally 释放后，启动恢复正常。
 - RecoveryPointApiTests 并发用例增强：第一恢复持钩子时，同时 POST /api/instances/{id}/launch 返回 400 且解码 error 含「正在恢复恢复点」；释放后第一恢复 200 成功。LocalApiServiceSplitTests + RecoveryPointApiTests 定向 6 通过。
 - 限制：启动方只在预约前检查一次，恢复在启动通过检查、TryBeginLaunch 成功后启动 IsRunning 检查仍会拦住（RECOVERY-INSTANCE-RUNNING）；反向极小窗口（启动检查通过后、预约前恢复 TryAdd）仍未由同一原子临界区覆盖；互斥仍单进程内存态。
+## 独立复核追加（含第九阶段启动-恢复互斥 @ d18da6c / 基线 b4d7b37）
+- 另起干净工作树 `pg-w2-txn-qa9-20261225`（临时分支 `qa/w2-txn9-verify-20261225`，从 b4d7b37 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2185 通过 / 0 失败 / 0 跳过；前端 756 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 d18da6c）。日志：`D:/Projects/_worktrees/pg-w2-txn-20261225-evidence/gates-w2-txn-stage9-qa-independent.txt`。
