@@ -2,14 +2,14 @@
 
 <!-- 由 node scripts/gates.cjs --baseline 生成；手改会在下次生成时被覆盖。 -->
 
-- 分支：`feat/w3-identity-lifecycle-20261225` @ `16a29f6`
-- 生成时间：2026-12-25T08:26:46.603Z
+- 分支：`feat/w3-identity-lifecycle-20261225` @ `88cfa94`
+- 生成时间：2026-12-25T08:36:29.131Z
 - 命令：`node scripts/gates.cjs --baseline`
 
 | 门槛 | 结果 |
 | --- | --- |
 | C# 全量测试 | 2118 条通过 / 跳过 0 条 |
-| 前端全量 + 清单 | 755 条通过 |
+| 前端全量 + 清单 | 756 条通过 |
 | CSS token | 71 个 token |
 | UI 资源闭包 | 通过 |
 
