@@ -1,0 +1,25 @@
+# C-1（schemaVersion 与版本化迁移）第一阶段交付记录
+
+> 工作树 `pg-c1-schema-20261225`，分支 `feat/c1-schema-version-migration-20261225`（从 Wave 1 验收线 `b239148` 新开）。状态：**仅配置 JSON schemaVersion/迁移**；其它状态/事件 DTO 与前端契约未开始。
+
+## 已交付
+
+- `AppConfig`：`public const int CurrentSchemaVersion = 1;` 与 `[JsonPropertyName("schemaVersion")] public int SchemaVersion { get; set; } = CurrentSchemaVersion;`。
+- `ConfigStore.LoadAsync`：
+  - 读取原始 JSON 的 schemaVersion（大小写不敏感；缺失/非数字/负数→0）；
+  - 缺失或低于当前版本 → `SchemaVersion=1` 且写回配置（无其它迁移时直接 `WriteConfigFile`，不触碰 SecretStore；若同时有旧密钥迁移由既有 SaveAsync 写回）；
+  - 等于当前版本 → 保持；
+  - **高于当前版本 → 保留原版本数值，不降级不重写为当前版本**。
+- `ConfigStore.ReadSchemaVersion(JsonElement)` internal 辅助。
+- 测试 `ConfigSchemaVersionTests`（3 条，真实 `ConfigStore.LoadAsync` + `ConfigPathOverrideForTest` 临时目录）：
+  1. 旧配置无 schemaVersion → 加载后 `SchemaVersion=1`，文件写回 `"schemaVersion":1`，原有实例/选中 ID 保留；
+  2. 当前 schemaVersion=1 → 加载保留 1；
+  3. 未来 schemaVersion=99 → 加载保留 99，文件仍为 99，不降级；并验证 `ReadSchemaVersion` 对 `{}`/PascalCase 7/负数 -1 的结果。
+- 定向 ConfigSchemaVersionTests + ConfigPreservationTests 8 通过；全量门禁见 `gates-c1-stage1-baseline.txt`。
+
+## 未完成 / 限制
+
+- 只覆盖配置 JSON；`/api/state` 等状态 DTO、Job/SSE 事件（JobCenter 本身已含 schemaVersion=1）之外的其它事件/快照尚未系统加 schemaVersion；无前端 schemaVersion 契约测试。
+- 未来版本配置只保留版本号不降级，但加载逻辑仍按当前版本类型反序列化/规范化，未知字段会丢失（若后续保存）；
+- 迁移目前只有 0→1 补版本号，没有多版本顺序迁移框架/迁移审计记录；迁移写回失败时仅原样返回内存配置（错误被现有 catch 路径处理），无显式告警；
+- 未改前端/CSS/版本号/工作流；未推送、未合入 main、未打 tag、未发 Release；`FormalPhaseApproval=NOT_GRANTED`。

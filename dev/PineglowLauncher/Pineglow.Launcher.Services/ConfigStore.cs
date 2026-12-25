@@ -89,6 +89,11 @@ public static class ConfigStore
 				};
 			}
 			using JsonDocument legacyDocument = JsonDocument.Parse(json);
+			// C-1：配置 schemaVersion —— 缺失/旧版升级到当前版本并写回；未来版本保留原值，绝不降级覆盖。
+			int rawSchemaVersion = ReadSchemaVersion(legacyDocument.RootElement);
+			bool schemaIsFuture = rawSchemaVersion > AppConfig.CurrentSchemaVersion;
+			bool schemaMigrated = !schemaIsFuture && rawSchemaVersion < AppConfig.CurrentSchemaVersion;
+			config.SchemaVersion = schemaIsFuture ? rawSchemaVersion : AppConfig.CurrentSchemaVersion;
 			string text = ReadLegacySecret(legacyDocument.RootElement, "MicrosoftRefreshToken");
 			string text2 = ReadLegacySecret(legacyDocument.RootElement, "CurseForgeApiKey");
 			try
@@ -213,7 +218,7 @@ public static class ConfigStore
 					}
 				}
 			}
-			else if (needsDefaultInstance)
+			else if (needsDefaultInstance || schemaMigrated)
 			{
 				lock (ConfigGate)
 				{
@@ -299,6 +304,22 @@ public static class ConfigStore
 
 		string configPath = ResolveConfigPath();
 		WriteConfigFile(configPath, config);
+	}
+
+	internal static int ReadSchemaVersion(JsonElement root)
+	{
+		if (root.ValueKind != JsonValueKind.Object) return 0;
+		foreach (JsonProperty prop in root.EnumerateObject())
+		{
+			if (string.Equals(prop.Name, "schemaVersion", StringComparison.OrdinalIgnoreCase)
+				&& prop.Value.ValueKind == JsonValueKind.Number
+				&& prop.Value.TryGetInt32(out int value)
+				&& value >= 0)
+			{
+				return value;
+			}
+		}
+		return 0;
 	}
 
 	private static void WriteConfigFile(string configPath, AppConfig config)

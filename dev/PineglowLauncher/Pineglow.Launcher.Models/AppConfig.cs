@@ -7,6 +7,12 @@ namespace Pineglow.Launcher.Models;
 
 public sealed class AppConfig
 {
+	/// <summary>C-1：当前配置 JSON 架构版本（旧配置缺失时加载迁移到该版本；更高版本不被降级覆盖）。</summary>
+	public const int CurrentSchemaVersion = 1;
+
+	[JsonPropertyName("schemaVersion")]
+	public int SchemaVersion { get; set; } = CurrentSchemaVersion;
+
 	public string GameDirectory { get; set; } = string.Empty;
 
 	public string JavaPath { get; set; } = string.Empty;
