@@ -32,9 +32,11 @@ public static partial class LocalApiService
 		await WriteJsonAsync(response, 200, new
 		{
 			version = LauncherService.LauncherVersion,
+			schemaVersion = AppConfig.CurrentSchemaVersion,
 			pid = Environment.ProcessId,
 			config = new
 			{
+				schemaVersion = config.SchemaVersion,
 				config.GameDirectory,
 				config.JavaPath,
 				config.PlayerName,

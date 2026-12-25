@@ -26,3 +26,9 @@
 - 另起干净工作树 `pg-c1-schema-qa1-20261225`（临时分支 `qa/c1-schema-verify-20261225`，从 3e5589b 切出；完成后已移除并删除临时分支）。
 - `node scripts/gates.cjs` → exit 0：C# 2118 通过 / 0 失败 / 0 跳过；前端 755 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 d367a20）。日志：`D:/Projects/_worktrees/pg-c1-schema-20261225-evidence/gates-c1-stage1-qa-independent.txt`。
 - 复核更正：上一次独立复核首次运行因 D 盘工作树 bin/obj 占满空间导致 C# 构建复制 libSkiaSharp 失败（MSB3027/3021），此前「exit 0」记录有误；清理各工作树 dev/PineglowLauncher bin/obj 后重跑 `node scripts/gates.cjs` 完整通过（C# 2118 / 前端 755 / CSS71 / closure / v15 6/6），日志已覆盖为真实通过结果。
+## 第二阶段追加：/api/state 与前端 schemaVersion 贯通
+
+- LocalApiService.HandleGetStateAsync：顶层新增 `schemaVersion = AppConfig.CurrentSchemaVersion`；`config` 对象新增 `schemaVersion = config.SchemaVersion`。
+- v2 STATE 新增 `schemaVersion` / `configSchemaVersion` 初始 0；loadInitialState 读取 `data.schemaVersion` 与 `data.config.schemaVersion` 并保存（不使用其阻断 UI）。
+- 测试：ConfigSchemaVersionTests 新增 StateEndpoint_ExposesSchemaVersionAtTopLevelAndConfigObject（真实 LocalApiTestHarness GET /api/state → 顶层 1、config.schemaVersion 1），定向 4 通过；v2-support-error-card 追加 C-1-STATE-SCHEMA 静态契约（确认 API 源码/AppConfig/前端读取贯通）；全量门禁见 `gates-c1-stage2-baseline.txt`。
+- 限制：前端只读取保存未展示/未做版本兼容提示；其它状态/事件 DTO（除 Job snapshot 已有）未逐个加 schemaVersion；无多版本顺序迁移框架/前端契约矩阵。

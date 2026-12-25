@@ -123,3 +123,16 @@ test('R10-UPDATE: 更新说明固定展示 SHA-256 / 来源 commit / tag / 验�
 	assert.ok(fetchBlock.includes('updateAvailable = assess.UpdateAvailable'), '失败分支不返回 sha256/tag/验签成功字段');
 	assert.equal(fetchBlock.includes('signatureVerified'), false);
 });
+
+test('C-1-STATE-SCHEMA: /api/state 与服务端配置带 schemaVersion，v2 加载时记录顶层与配置版本', () => {
+	const js = read('ui/v2/v2-shell.js');
+	const api = read('dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Instances.cs');
+	const model = read('dev/PineglowLauncher/Pineglow.Launcher.Models/AppConfig.cs');
+	assert.ok(js.includes("STATE.schemaVersion = Number(data.schemaVersion) || 0;"));
+	assert.ok(js.includes("STATE.configSchemaVersion = Number(data.config && data.config.schemaVersion) || 0;"));
+	assert.ok(js.includes('schemaVersion: 0,'));
+	assert.ok(api.includes('schemaVersion = AppConfig.CurrentSchemaVersion,'));
+	assert.ok(api.includes('schemaVersion = config.SchemaVersion,'));
+	assert.ok(model.includes('public const int CurrentSchemaVersion = 1;'));
+	assert.ok(model.includes('[JsonPropertyName("schemaVersion")]'));
+});

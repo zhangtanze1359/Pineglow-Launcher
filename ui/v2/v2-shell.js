@@ -172,6 +172,8 @@
 
 	const STATE = {
 		version: '',
+		schemaVersion: 0,
+		configSchemaVersion: 0,
 		config: {},
 		instances: [],
 		accounts: [],
@@ -422,6 +424,8 @@
 		try {
 			const data = await window.SG.api.getState();
 			STATE.version = data.version || '';
+			STATE.schemaVersion = Number(data.schemaVersion) || 0;
+			STATE.configSchemaVersion = Number(data.config && data.config.schemaVersion) || 0;
 			STATE.config = data.config || {};
 			// v1.6.5：外观（深浅 + 强调色）从配置恢复，重启不再回「跟随系统」；
 			// 缺字段 = 旧配置 → 纯函数侧回落 system，不抛错。URL 测试覆盖优先。

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -77,5 +78,17 @@ public class ConfigSchemaVersionTests : IDisposable
 		Assert.Equal(0, ConfigStore.ReadSchemaVersion(JsonDocument.Parse("{}").RootElement));
 		Assert.Equal(7, ConfigStore.ReadSchemaVersion(JsonDocument.Parse("{\"SchemaVersion\":7}").RootElement));
 		Assert.Equal(0, ConfigStore.ReadSchemaVersion(JsonDocument.Parse("{\"schemaVersion\":-1}").RootElement));
+	}
+
+	[Fact]
+	public async Task StateEndpoint_ExposesSchemaVersionAtTopLevelAndConfigObject()
+	{
+		var config = new AppConfig { GameDirectory = _dir, SelectedInstanceId = "i-schema", Instances = new System.Collections.Generic.List<GameInstance>() };
+		await using LocalApiTestHarness h = await LocalApiTestHarness.StartAsync(config);
+		(int status, string body) = await h.SendAsync(HttpMethod.Get, "/api/state");
+		Assert.Equal(200, status);
+		using JsonDocument doc = JsonDocument.Parse(body);
+		Assert.Equal(AppConfig.CurrentSchemaVersion, doc.RootElement.GetProperty("schemaVersion").GetInt32());
+		Assert.Equal(AppConfig.CurrentSchemaVersion, doc.RootElement.GetProperty("config").GetProperty("schemaVersion").GetInt32());
 	}
 }
