@@ -4326,12 +4326,12 @@
 						${STATE.settingsAlert ? `<div class="v2-form-alert" role="alert">${esc(STATE.settingsAlert)}</div>` : ''}
 						${STATE.settingsSaved ? `<p class="v2-field-hint" role="status">${esc(STATE.settingsSaved)}</p>` : ''}
 						${renderSettingsGroupBody(key)}
-						${key === 'appearance' ? '' : `
-							<div class="v2-settings-actions">
-								<button class="v2-btn v2-btn-primary" type="button" id="v2BtnSaveGlobal" ${STATE.settingsSaving || isFutureSchema() ? 'disabled' : ''}>
-									${STATE.settingsSaving ? '正在保存…' : '保存设置'}
-								</button>
-							</div>`}
+						<div class="v2-settings-actions">
+							<button class="v2-btn v2-btn-primary" type="button" id="v2BtnSaveGlobal" ${STATE.settingsSaving || isFutureSchema() ? 'disabled' : ''}>
+								${STATE.settingsSaving ? '正在保存…' : '保存设置'}
+							</button>
+						</div>
+						${key === 'appearance' ? '<p class="v2-field-hint" data-appearance-save-hint="true">外观改动会作为「自定义预览」即时生效；点「保存设置」后写入配置，重启仍生效。</p>' : ''}
 					</div>
 				</div>
 			</div>`;

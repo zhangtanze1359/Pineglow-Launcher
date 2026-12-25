@@ -358,3 +358,13 @@ test('W3-4-LAYOUT-LIMITS: 紧凑+125% 下账号卡第二行与设置搜索框不
 	assert.ok(js.includes('placeholder="搜索设置分组"'), '设置搜索框 placeholder 必须是短文案');
 	assert.ok(!js.includes('placeholder="搜索设置分组（如 Java、下载源、主题）"'), '不允许回到会被截断的长提示');
 });
+
+
+test('W3-4-APPEARANCE-SAVE: 外观分组也必须有「保存设置」，否则浅色只是预览、重启丢失', () => {
+	const js = read('ui/v2/v2-shell.js');
+	// 外观页曾经刻意不渲染保存按钮，导致用户点了「浅色」却没有落盘入口（真机重启验证时发现）。
+	assert.ok(js.includes('data-appearance-save-hint="true"'), '外观分组需要保存说明');
+	assert.ok(js.includes('外观改动会作为「自定义预览」即时生效；点「保存设置」后写入配置，重启仍生效。'), '需要明确告知预览与保存的区别');
+	assert.ok(!js.includes("${key === 'appearance' ? '' : `"), '不允许再让外观分组跳过保存按钮');
+	assert.ok(js.includes('draft.appearance = STATE.themeOverride;'), '保存草稿要带上主题覆盖');
+});
