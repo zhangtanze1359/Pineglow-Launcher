@@ -409,6 +409,9 @@ const server = http.createServer(async (req, res) => {
 		res.end(zip);
 		return;
 	}
+	if (p === '/api/jobs' && req.method === 'GET') return json(res, 200, { schemaVersion: 1, generatedAt: '2026-12-25T06:00:00Z', revision: 7, activeCount: 2, recoveredInterrupted: 0, persistenceError: null, jobs: [ { id: 'live-download-1', type: 'install', subjectId: '1.21.4', subjectName: 'Minecraft 1.21.4', phase: 'running', progress: 0.45, bytes: 4500, totalBytes: 10000, speed: 2048, eta: 3, cancellable: false, pausable: true, paused: false, cancelRequested: false, errorCode: null, message: '正在下载' }, { id: 'live-content-2', type: 'content_install', subjectId: 'pack-2', subjectName: '光影包 · 均衡', phase: 'paused', progress: 0.2, bytes: 200, totalBytes: 1000, speed: 0, eta: null, cancellable: false, pausable: true, paused: true, cancelRequested: false, errorCode: null, message: '已暂停，可继续下载' }, { id: 'job-backup-3', type: 'backup', subjectId: 'inst-a', subjectName: 'Fabric 优化包', phase: 'queued', progress: null, bytes: 0, totalBytes: null, speed: null, eta: null, cancellable: true, pausable: false, paused: false, cancelRequested: false, errorCode: null, message: '排队等待' } ] });
+	const jobAct = /^\/api\/jobs\/([^/]+)\/(pause|resume|cancel)$/.exec(p);
+	if (jobAct && req.method === 'POST') return json(res, 200, { ok: true, job: { id: decodeURIComponent(jobAct[1]) } });
 	if (p === '/api/worlds' && req.method === 'GET') return json(res, 200, { worlds });
 	if (p === '/api/servers' && req.method === 'GET') return json(res, 200, { servers });
 

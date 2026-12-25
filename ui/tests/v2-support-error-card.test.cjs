@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 /*
  * v2-support-error-card.test.cjs —— R4 / W1-3 前端契约：
  *   可解释错误目录（与 C# SupportErrorCatalog 同码） + 日志页错误卡 + 脱敏诊断包本地预览/下载接线。
@@ -122,4 +122,17 @@ test('R10-UPDATE: 更新说明固定展示 SHA-256 / 来源 commit / tag / 验�
 	const fetchBlock = updateApi.slice(updateApi.indexOf('if (!fetch.Ok || fetch.Manifest == null || string.IsNullOrWhiteSpace(fetch.Manifest.Version))'), updateApi.indexOf('UpdateManifest manifest = fetch.Manifest;'));
 	assert.ok(fetchBlock.includes('updateAvailable = assess.UpdateAvailable'), '失败分支不返回 sha256/tag/验签成功字段');
 	assert.equal(fetchBlock.includes('signatureVerified'), false);
+});
+
+test('W2-1-JOBS-DRAWER: v2 状态坞任务抽屉只消费 /api/jobs，按 cancellable/pausable 能力显示控制', () => {
+	const js = read('ui/v2/v2-shell.js');
+	const mock = read('docs/design/v2-2026-12/scenarios/mock-server.cjs');
+	for (const anchor of ['function ensureJobsDrawer()', 'function renderJobsDrawer()', 'async function loadJobs()', 'async function runJobAction(', "sgJson('/api/jobs')", "data-job-action=\"pause\"", "data-job-action=\"resume\"", "data-job-action=\"cancel\"", 'data-job-cancellable="${j.cancellable', 'data-job-pausable="${j.pausable', '此任务当前无可用的暂停/取消操作。', "await runJobAction(jobActionEl.getAttribute('data-job-target'), jobActionEl.getAttribute('data-job-action'))", "loadJobs();\n\t}"]) {
+		assert.ok(js.includes(anchor), anchor);
+	}
+	assert.ok(js.includes("if (j.pausable && phase === 'running')"));
+	assert.ok(js.includes("if (j.pausable && phase === 'paused')"));
+	assert.ok(js.includes("if (j.cancellable && ['queued', 'running', 'paused'].includes(phase))"));
+	assert.ok(mock.includes("p === '/api/jobs' && req.method === 'GET'"));
+	assert.ok(mock.includes('jobAct && req.method === \'POST\''));
 });

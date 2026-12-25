@@ -1,0 +1,38 @@
+{
+  "failOnConsoleError": true,
+  "failOnPageError": true,
+  "failOnRequestFailure": false,
+  "timeoutMs": 15000,
+  "evidenceNote": "W2-1 任务中心 v2 抽屉 smoke：数据来自 mock /api/jobs（与真实 GET /api/jobs 形状一致），验证任务列表、阶段 chip、按 cancellable/pausable 显示暂停/继续/取消按钮以及点击 POST /api/jobs/{id}/{action} 的 toast；PAUSE/RESUME 的真实后端控制由 C# 测试与 API 集成覆盖，不从 mock 推断真实执行结果。",
+  "scenarios": [
+    {
+      "name": "jobs-drawer-dark-1440x900",
+      "viewport": { "width": 1440, "height": 900 },
+      "steps": [
+        { "goto": "/v2.html?theme=dark&accent=0078D4" },
+        { "eval": "fetch('/api/_mock/reset',{method:'POST'}).then(r=>r.json()).then(j=>!!j.ok)", "expect": true },
+        { "goto": "/v2.html?theme=dark&accent=0078D4&jobs=1" },
+        { "waitFor": "#v2InstTitle" },
+        { "click": "#v2JobsBtn" },
+        { "waitFor": "#v2JobsList [data-job-id=\"live-download-1\"]" },
+        { "assertText": { "selector": "#v2JobsBtn", "includes": "任务" } },
+        { "assertCount": { "selector": "#v2JobsPopover [data-job-id]", "equals": 3 } },
+        { "assertAttr": { "selector": "[data-job-id=\"live-download-1\"]", "name": "data-job-pausable", "equals": "true" } },
+        { "assertAttr": { "selector": "[data-job-id=\"live-download-1\"]", "name": "data-job-cancellable", "equals": "false" } },
+        { "assertVisible": "[data-job-id=\"live-download-1\"] [data-job-action=\"pause\"]" },
+        { "assertCount": { "selector": "[data-job-id=\"live-download-1\"] [data-job-action=\"cancel\"]", "equals": 0 } },
+        { "assertVisible": "[data-job-id=\"live-content-2\"] [data-job-action=\"resume\"]" },
+        { "assertVisible": "[data-job-id=\"job-backup-3\"] [data-job-action=\"cancel\"]" },
+        { "assertCount": { "selector": "[data-job-id=\"job-backup-3\"] [data-job-action=\"pause\"]", "equals": 0 } },
+        { "assertText": { "selector": "#v2JobsPopover", "includes": "正在下载" } },
+        { "assertText": { "selector": "#v2JobsPopover", "includes": "已暂停，可继续下载" } },
+        { "eval": "document.documentElement.scrollWidth <= window.innerWidth", "expect": true },
+        { "screenshot": "01-jobs-drawer-dark.png" },
+        { "click": "[data-job-id=\"job-backup-3\"] [data-job-action=\"cancel\"]" },
+        { "waitForText": { "selector": "#v2Toast", "includes": "已请求取消" } },
+        { "click": "#v2JobsRefresh" },
+        { "eval": "fetch('/api/_mock/reset',{method:'POST'}).then(r=>r.json()).then(j=>!!j.ok)", "expect": true }
+      ]
+    }
+  ]
+}
