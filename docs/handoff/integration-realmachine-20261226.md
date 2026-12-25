@@ -154,3 +154,12 @@
 - 修法（下一轮首要）：把 a11y 偏好写进 `AppConfig`（`/api/state` 暴露 + `updateConfig` 接受），前端优先读 config，localStorage 只做兜底缓存。
 
 门禁：**C# 2240 / 前端 781 / CSS71 / closure / v15 全绿**（基线已刷新）。
+
+## 第七轮追加（2026-12-26 03:20–03:40）：a11y 偏好入库，重启持久化真机 8/8 PASS
+
+- 后端：`AppConfig` 新增 `UiFontScale / UiDensity / UiReduceMotion / UiHighContrast`（写进 `config.json`，与 WebView origin 无关）；新增 `LocalApiService.A11y.cs`：`GET /api/a11y`、`POST /api/a11y`（校验 100/112/125 与 comfortable/compact，非法值 400 `A11Y-BAD-VALUE` 且不改旧值，成功回 `message:「…重启与换端口后仍生效」`）；`Routing.cs` 注册两条路由（`/api/a11y`）。
+- 前端：`a11yFromConfig()` + `hydrateA11yFromServer()`（启动后从 `/api/a11y` 拉取并应用）；`saveA11yPrefs()` 现在同时 POST 到 `/api/a11y`（localStorage 降级为首帧缓存），失败弹「界面偏好未能写入配置」。
+- 测试：`A11yPrefsApiTests` 3 条——①端点读取 seeded 值并归一化 125/comfortable；②非法 fontScale=130 / density=tiny → 400 `A11Y-BAD-VALUE` 且旧偏好不变；③真实 ConfigStore 落盘再读回（`SaveConfigOnlyAsync` → 文件含 `UiFontScale=125/UiDensity=compact/...` → 重新 `LoadAsync` 读回），即「换端口不丢」的回归。
+- 真机：新发布单文件 EXE 跑 `verify-ui-restart-persist-live.cjs`（同目录启动 → 浅色+保存 → 125% → Browser.close 优雅退出 → 再启动）→ **RESTART-PERSIST RESULT=PASS passed=8/8**；断言含「重启后仍为 125/light」与「外观：浅色（已保存）」。
+- 期间发现测试脚本自身不稳定（同名进程残留时会拿到 blank 页面导致全 FAIL），已加固：就绪条件加上实例标题、每个控件先 waitFor、退出改为 Browser.close + 等端口释放 + `taskkill /IM` 清残留。
+- 门禁：**C# 2243 / 前端 781 / CSS71 / closure / v15 全绿**（`d4cffd3` 刷新基线）。
