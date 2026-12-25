@@ -127,3 +127,30 @@
 - 真机复验（新发布 EXE，脚本设 125%+紧凑+高对比+减少动效）：
   - `A11Y-LIVE 7/7 PASS`（与修复前一致，说明修复未破坏功能）；
   - 截图 `a11y-live/03-a11y-persist.png` 人工确认：左下账号卡第二行显示为「离线模式 · 离线…」（单行 + 省略号，不再拆字），搜索框提示完整显示「搜索设置分组」。
+
+## 第六轮追加（2026-12-26 03:05–03:20）：重启持久化真机验证 —— 抓到一个产品级缺陷
+
+新增 `scripts/verify-ui-restart-persist-live.cjs`（同一 portable 目录「启动 → 改设置 → Browser.close 优雅退出 → 再启动 → 断言读回」）：
+
+| 检查 | 结果 |
+|---|---|
+| 点「浅色」按钮 | PASS |
+| 点「保存设置」把浅色写入配置 | 修前 **FAIL（外观分组原本没有保存按钮）** → 修后 PASS |
+| 切换后 data-theme=light | PASS |
+| 点 125% 字号 | PASS |
+| 字号偏好写入 localStorage | PASS（`{"fontScale":125,…}`） |
+| 退出前 125/light | PASS |
+| **重启后仍 125/light** | **FAIL：重启后 `100/light`——字号丢失，主题保住** |
+| 重启后外观标签「外观：浅色（已保存）」 | 修前 FAIL（跟随系统）→ 修后 PASS |
+
+### 缺陷 A（已修）：外观分组没有「保存设置」入口
+点「浅色」只改内存态（pill 显示「自定义预览 · 浅色」），而保存按钮当时只对非外观分组渲染，用户没有任何落盘入口；重启回「跟随系统」。
+修法：外观分组也渲染 `#v2BtnSaveGlobal`，并加灰色说明「外观改动会作为自定义预览即时生效；点保存设置后写入配置，重启仍生效」；`saveGlobalSettings` 本来就会把 `STATE.themeOverride` 并入 patch，无需改后端。新增契约 `W3-4-APPEARANCE-SAVE`（前端契约 30 条全过）。
+
+### 缺陷 B（已确认，待修）：可访问性偏好存在 localStorage，而 WebView 的 origin 含随机端口
+- 现象：字号 125 写进 localStorage 成功，重启后回到 100。
+- 根因判断：WebView 加载的是 `http://127.0.0.1:<每次启动端口>/`，**localStorage 按 origin（含端口）隔离**；启动器在端口被占用时会换端口（`PINEGLOW_API_PORT`/自动避让），于是第二次启动是另一个 origin → localStorage 空。主题不受影响是因为它存在 `config.json`。
+- 影响：用户的字号/密度/减少动效/高对比偏好在**改了端口或换机器后就丢**，属于真实可用性缺陷。
+- 修法（下一轮首要）：把 a11y 偏好写进 `AppConfig`（`/api/state` 暴露 + `updateConfig` 接受），前端优先读 config，localStorage 只做兜底缓存。
+
+门禁：**C# 2240 / 前端 781 / CSS71 / closure / v15 全绿**（基线已刷新）。
