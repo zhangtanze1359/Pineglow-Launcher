@@ -136,3 +136,7 @@
 - 测试：与 RecoveryPointApiTests 合并定向 6 通过。
 - 全量门禁见 gates-w2-txn-stage13-baseline.txt。
 - 限制：加载器安装（LoaderInstallHelper.EnsureVanillaInstalledAsync / LoaderInstallHelper 无 instanceId 上下文）与真实更新包替换仍未自动快照；界面仍未展示 recoveryPointId/一键回滚；超限仍只记日志；真实大实例/真实内容安装未实机；阶段13未独立 QA。
+## 独立复核追加（含第十三阶段内容安装自动恢复点 @ 576bdd8 / 基线 53f837a）
+- 另起干净工作树 `pg-w2-txn-qa13-20261225`（临时分支 `qa/w2-txn-13-verify-20261225`，从 53f837a 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2189 通过 / 0 失败 / 0 跳过；前端 758 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 576bdd8）。日志：`D:/Projects/_worktrees/pg-w2-txn-20261225-evidence/gates-w2-txn-stage13-qa-independent.txt`。
+- 本轮未改 UI/CSS，未重新发布 EXE；真实内容安装与真实更新包替换未实机。
