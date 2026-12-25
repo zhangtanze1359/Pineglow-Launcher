@@ -34,3 +34,8 @@
 - Mock：api-mock.js 为 u1 离线/ u2 微软过期可刷新添加 session；mock-server goldenPath 账号也有 session；新增 account-session.json 场景（导航设置→账号，断言两账号状态/可用范围/下一步、侧栏「离线模式 · 离线可用」、无横向溢出、截图）。
 - 测试：v2-support-error-card 追加 W3-2-ACCOUNT-SESSION-UI 静态契约（6 通过）；真实 Edge smoke account-session-settings-dark-1440x900 1/1 PASS，截图 smoke-account/01-account-session-dark.png（已人工查看：状态 chip、摘要、可用范围、下一步折行清晰）。
 - 限制：仅展示状态；无一键刷新/重新登录按钮与真实动作；CTA 只是 NextAction 文本；无上次验证时间；窄屏长摘要折行为多行；阶段2未独立 QA。
+## 独立复核追加（含第二阶段账号卡 UI @ 88cfa94 / 基线 9d5dcfd）
+- 另起干净工作树 `pg-w3-r9-qa2-20261225`（临时分支 `qa/w3-r9-2-verify-20261225`，从 9d5dcfd 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2118 通过 / 0 失败 / 0 跳过；前端 756 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 88cfa94）。日志：`D:/Projects/_worktrees/pg-w3-r9-20261225-evidence/gates-w3-r9-stage2-qa-independent.txt`。
+- 发布 EXE：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
+- 真实 Edge smoke（mock）：account-session-settings-dark 1/1 PASS，截图 smoke-account/01-account-session-dark.png；未在真实 EXE 打开账号组（live只七视图），未实现刷新/重登动作。
