@@ -287,6 +287,12 @@
 		},
 		// R4 / W1-3：日志页的可解释错误卡与脱敏诊断包预览（仅本地，不上传）。
 		support: { bundlePreview: null, bundleBusy: false, bundleError: '' },
+		// W2-3：当前实例的恢复点列表与恢复中标记（只消费 /api/instances/{id}/recovery-points）。
+		recoveryPoints: [],
+		recoveryPointsLoaded: false,
+		recoveryPointsLoading: false,
+		recoveryPointsError: '',
+		restoringSnapshotId: '',
 	};
 
 	let tickTimer = null;
@@ -625,7 +631,7 @@
 		if (tab === 'packs' && !STATE.packsLoading && !STATE.packsError.shader && !STATE.packsError.resource
 			&& !STATE.packs.shader.length && !STATE.packs.resource.length) await loadInstancePacks(inst);
 		if (tab === 'screenshots' && !STATE.screenshotsLoading && !STATE.screenshotsError && !STATE.screenshots.length) await loadInstanceScreenshots(inst);
-		if (tab === 'logs') await loadLogTail();
+		if (tab === 'logs') { await loadLogTail(); await loadRecoveryPoints(); }
 		if (tab === 'saves' && !STATE.saves.length) await loadInstanceSaves(inst);
 		if (tab === 'isettings' && !STATE.isettingsDraft) STATE.isettingsDraft = buildSettingsDraft(inst);
 	}
@@ -670,6 +676,45 @@
 	}
 
 	/* ================= Phase 2 六视图：真实数据加载 ================= */
+
+	/** W2-3：读取当前实例恢复点（真实 LocalApi 列表，逐点带完整性校验结果）。 */
+	async function loadRecoveryPoints() {
+		const inst = currentInstance();
+		if (!inst) { STATE.recoveryPoints = []; STATE.recoveryPointsLoaded = true; return; }
+		STATE.recoveryPointsLoading = true;
+		STATE.recoveryPointsError = '';
+		try {
+			const res = await sgJson('/api/instances/' + encodeURIComponent(inst.id) + '/recovery-points');
+			STATE.recoveryPoints = (res && res.ok !== false && Array.isArray(res.points)) ? res.points : [];
+			STATE.recoveryPointsLoaded = true;
+		} catch (err) {
+			STATE.recoveryPoints = [];
+			STATE.recoveryPointsError = errText(err, '本地服务未返回恢复点');
+		} finally {
+			STATE.recoveryPointsLoading = false;
+			renderStage();
+		}
+	}
+
+	async function restoreRecoveryPoint(snapshotId) {
+		const inst = currentInstance();
+		if (!inst || !snapshotId || STATE.restoringSnapshotId) return;
+		STATE.restoringSnapshotId = snapshotId;
+		renderStage();
+		try {
+			const res = await sgJson('/api/instances/' + encodeURIComponent(inst.id) + '/recovery-points/restore', {
+				method: 'POST',
+				body: JSON.stringify({ snapshotId }),
+			});
+			const pre = res && res.preRestoreSnapshotId ? '恢复前状态已另存为 ' + res.preRestoreSnapshotId : '已恢复';
+			toast('已恢复到 ' + snapshotId + '；' + pre);
+		} catch (err) {
+			toast('恢复失败：' + errText(err, '本地服务拒绝恢复'));
+		} finally {
+			STATE.restoringSnapshotId = '';
+			await loadRecoveryPoints();
+		}
+	}
 
 	function markViewReady(view) {
 		STATE.viewReady[view] = true;
@@ -2767,11 +2812,43 @@
 		}
 	}
 
+	/** W2-3：实例恢复点面板——列出服务端校验过的恢复点；仅有效点提供一键恢复。 */
+	function renderRecoveryPointsPanel() {
+		if (!currentInstance()) return '';
+		const head = '<div class="v2-update-panel-head"><span class="v2-update-panel-title">实例恢复点</span>';
+		if (STATE.recoveryPointsLoading && !STATE.recoveryPointsLoaded) {
+			return `<div class="v2-update-panel v2-support-panel" id="v2RecoveryPointsPanel" role="status">${head}<span class="v2-chip">正在读取…</span></div></div>`;
+		}
+		if (STATE.recoveryPointsError) {
+			return `<div class="v2-update-panel v2-support-panel" id="v2RecoveryPointsPanel" role="alert">${head}<span class="v2-chip is-warn">读取失败</span></div><p class="v2-field-error">${esc(STATE.recoveryPointsError)}</p></div>`;
+		}
+		const points = STATE.recoveryPoints;
+		if (!points.length) return '';
+		const rows = points.map(p => {
+			const busy = STATE.restoringSnapshotId === p.snapshotId;
+			const statusChip = p.valid ? '<span class="v2-chip is-ok">完整性已校验</span>' : '<span class="v2-chip is-warn">恢复点损坏</span>';
+			const bytes = typeof p.totalBytes === 'number' && p.totalBytes > 0 ? `${p.totalBytes} 字节` : '空';
+			const btn = p.valid
+				? `<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" data-recovery-restore="${esc(p.snapshotId)}" ${STATE.restoringSnapshotId ? 'disabled' : ''}>${busy ? '恢复中…' : '恢复到此恢复点'}</button>`
+				: '';
+			return `<div class="v2-field-hint" data-recovery-point="${esc(p.snapshotId)}" data-recovery-valid="${p.valid ? 'true' : 'false'}">
+				<span class="v2-mono">${esc(p.snapshotId)}</span> · ${esc(p.fileCount)} 个文件 · ${esc(bytes)} · ${statusChip}${btn}
+				${!p.valid && p.error ? `<span class="v2-field-error">${esc(p.error)}</span>` : ''}
+			</div>`;
+		}).join('');
+		return `<div class="v2-update-panel v2-support-panel" id="v2RecoveryPointsPanel" role="status" data-recovery-count="${points.length}">
+			${head}<span class="v2-chip">${points.length} 个恢复点</span></div>
+			${rows}
+			<p class="v2-field-hint">恢复前会先校验恢复点完整性并另存当前状态为 pre-restore 恢复点，可再次恢复。</p>
+		</div>`;
+	}
+
 	function renderLogsTab(container) {
 		const lines = core.logLines(STATE.logTail);
 		const errorLine = core.firstErrorLine(STATE.logTail);
 		const supportCard = (errorLine && !STATE.logTailError) ? renderSupportErrorCard(errorLine) : '';
 		const bundlePanel = renderSupportBundlePanel();
+		const recoveryPanel = renderRecoveryPointsPanel();
 		const body = STATE.logTailError ? stateBlock({
 			error: STATE.logTailError,
 			errorTitle: '无法读取运行日志',
@@ -2806,6 +2883,7 @@
 						<button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2BtnSupportBundle" type="button" ${STATE.support.bundleBusy ? 'disabled' : ''}>${STATE.support.bundleBusy ? '准备诊断包…' : '脱敏诊断包'}</button>
 					</div>
 				</div>
+				${recoveryPanel}
 				${supportCard}
 				${bundlePanel}
 				${body}
@@ -5223,6 +5301,7 @@
 			}
 			if (action === 'retry-logs') {
 				await loadLogTail();
+				await loadRecoveryPoints();
 				renderStage();
 				return;
 			}
@@ -6679,6 +6758,7 @@
 			// 日志：刷新 / 打开目录 / 复制错误行
 			if (e.target.closest('#v2BtnRefreshLogs')) {
 				await loadLogTail();
+				await loadRecoveryPoints();
 				renderStage();
 				return;
 			}
@@ -6795,6 +6875,12 @@
 				STATE.themeOverride = { mode: 'system', variant: null, accent: null };
 				applyThemeNow();
 				toast('已恢复跟随 Windows 系统外观');
+				return;
+			}
+
+			const restoreEl = e.target.closest('[data-recovery-restore]');
+			if (restoreEl) {
+				await restoreRecoveryPoint(restoreEl.getAttribute('data-recovery-restore'));
 				return;
 			}
 

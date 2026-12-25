@@ -409,6 +409,10 @@ const server = http.createServer(async (req, res) => {
 		res.end(zip);
 		return;
 	}
+	const recoveryMatch = /^\/api\/instances\/([^/]+)\/recovery-points$/.exec(p);
+	if (recoveryMatch && req.method === 'GET') return json(res, 200, { ok: true, instanceId: recoveryMatch[1], points: [ { snapshotId: 'snap-20261225-120000', createdAt: '2026-12-25T04:00:00Z', fileCount: 128, totalBytes: 52428800, valid: true, error: null }, { snapshotId: 'snap-legacy-broken', createdAt: '2026-12-24T04:00:00Z', fileCount: 12, totalBytes: 4096, valid: false, error: '恢复点文件哈希不符：mods/legacy.jar' } ] });
+	const restoreMatch = /^\/api\/instances\/([^/]+)\/recovery-points\/restore$/.exec(p);
+	if (restoreMatch && req.method === 'POST') return json(res, 200, { ok: true, instanceId: restoreMatch[1], restoredSnapshotId: 'snap-20261225-120000', preRestoreSnapshotId: 'pre-restore-mock', changedPaths: ['a.txt', 'mods/legacy.jar'], added: 0, modified: 2, removed: 0, unchanged: 126 });
 	if (p === '/api/worlds' && req.method === 'GET') return json(res, 200, { worlds });
 	if (p === '/api/servers' && req.method === 'GET') return json(res, 200, { servers });
 
