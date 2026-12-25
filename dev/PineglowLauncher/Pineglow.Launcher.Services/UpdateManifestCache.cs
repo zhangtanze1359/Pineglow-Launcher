@@ -61,7 +61,11 @@ public static class UpdateManifestCache
 			Envelope? env = JsonSerializer.Deserialize<Envelope>(File.ReadAllText(path, Encoding.UTF8), JsonOpts);
 			if (env == null || env.SchemaVersion != 1 || env.Manifest == null || string.IsNullOrWhiteSpace(env.Manifest.Version)) return false;
 			UpdateSignatureVerifier.Verify(env.Manifest); // 离线缓存仍必须通过独立验签，否则拒绝
-			if (env.FetchedAtUtc == default || DateTimeOffset.UtcNow - env.FetchedAtUtc.ToUniversalTime() > MaxAge) return false;
+			if (env.FetchedAtUtc == default || DateTimeOffset.UtcNow - env.FetchedAtUtc.ToUniversalTime() > MaxAge)
+			{
+				TryDelete(path); // 过期缓存顺手清理，避免长期残留
+				return false;
+			}
 			manifest = env.Manifest;
 			sourceUrl = env.SourceUrl ?? string.Empty;
 			fetchedAtUtc = env.FetchedAtUtc;
@@ -71,5 +75,16 @@ public static class UpdateManifestCache
 		{
 			return false;
 		}
+	}
+
+	/// <summary>删除本机离线清单缓存（供用户/维护清理；不存在时静默）。</summary>
+	public static void Clear()
+	{
+		try { TryDelete(CachePath()); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException) { }
+	}
+
+	private static void TryDelete(string path)
+	{
+		try { if (File.Exists(path)) File.Delete(path); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException) { }
 	}
 }

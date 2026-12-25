@@ -107,14 +107,18 @@ public class UpdateManifestCacheTests : IDisposable
 		UpdateManifest signed = UpdateTestSigning.Sign(Manifest());
 		UpdateManifestCache.Save(signed, url, DateTimeOffset.UtcNow - TimeSpan.FromDays(31));
 		Assert.False(UpdateManifestCache.TryLoad(out _, out _, out _));
+		Assert.False(File.Exists(Path.Combine(_dir, "manifest.json")), "过期缓存应在 TryLoad 时被清理");
 		using var offlineHttp = new HttpClient(new Stub(() => new HttpResponseMessage(HttpStatusCode.NotFound)));
 		UpdateService.ManifestFetchResult offline = await UpdateService.FetchManifestFirstAsync(offlineHttp, new[] { url }, CancellationToken.None, TimeSpan.FromSeconds(1), 1);
 		Assert.False(offline.Ok);
 		Assert.False(offline.FromCache);
 		// 刚过默认 30 天阈值但仍在自定义 60 天窗口内时可读
+		UpdateManifestCache.Save(signed, url, DateTimeOffset.UtcNow - TimeSpan.FromDays(31));
 		UpdateManifestCache.MaxAge = TimeSpan.FromDays(60);
 		Assert.True(UpdateManifestCache.TryLoad(out UpdateManifest? loaded, out _, out DateTimeOffset fetchedAt));
 		Assert.Equal("9.9.9", loaded!.Version);
 		Assert.True(DateTimeOffset.UtcNow - fetchedAt > TimeSpan.FromDays(30));
+		UpdateManifestCache.Clear();
+		Assert.False(File.Exists(Path.Combine(_dir, "manifest.json")));
 	}
 }
