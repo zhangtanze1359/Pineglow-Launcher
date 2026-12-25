@@ -157,6 +157,8 @@ internal sealed class ContentTaskEntry
 	public double Progress;
 	public string Message = string.Empty;
 	public string ResultInstanceId = string.Empty;
+	// W2-3 第十二阶段：往已有实例安装内容前自动创建的恢复点（空=未创建/不适用）。
+	public string RecoveryPointId = string.Empty;
 	public DateTimeOffset StartedAt;
 }
 

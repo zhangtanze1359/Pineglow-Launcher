@@ -212,6 +212,7 @@ public static partial class LocalApiService
 				t.Progress,
 				t.Message,
 				t.ResultInstanceId,
+				recoveryPointId = t.RecoveryPointId,
 				t.StartedAt
 			}).ToArray();
 		}
@@ -286,6 +287,8 @@ public static partial class LocalApiService
 	{
 		GameInstance instance = RequireInstance(config, entry.InstanceId);
 		string gameDir = ResolveGameDirectory(config, instance);
+		// W2-3 第十二阶段：内容写进已有实例前先自动落恢复点（非致命）。
+		entry.RecoveryPointId = TryCreateAutoRecoveryPoint(entry.InstanceId, gameDir, "内容安装前自动恢复点") ?? string.Empty;
 		// MR05：带上恢复服务，已安装同一在线项目时走事务化替换而不是并列导入。
 		ModContentService content = new ModContentService(Outbound.Api, CreateRecoveryService());
 		ModSource sourceKind = entry.Source.Equals("curseforge", StringComparison.OrdinalIgnoreCase) ? ModSource.CurseForge : ModSource.Modrinth;
@@ -319,6 +322,8 @@ public static partial class LocalApiService
 		ResourceContentKind kind = entry.Category.Equals("shader", StringComparison.OrdinalIgnoreCase)
 			? ResourceContentKind.Shader
 			: ResourceContentKind.ResourcePack;
+		// W2-3 第十二阶段：资源包/光影写进已有实例前先自动落恢复点（非致命）。
+		entry.RecoveryPointId = TryCreateAutoRecoveryPoint(entry.InstanceId, gameDir, "资源安装前自动恢复点") ?? string.Empty;
 		ResourceContentService content = new ResourceContentService(Outbound.Api);
 		ResourceContentProject project = new ResourceContentProject
 		{

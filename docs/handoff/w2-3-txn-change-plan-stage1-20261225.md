@@ -126,3 +126,13 @@
 - 另起干净工作树 `pg-w2-txn-qa12-20261225`（临时分支 `qa/w2-txn-12-verify-20261225`，从 a7914a5 切出；完成后已移除并删除临时分支）。
 - `node scripts/gates.cjs` → exit 0：C# 2187 通过 / 0 失败 / 0 跳过；前端 758 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 3508d46）。日志：`D:/Projects/_worktrees/pg-w2-txn-20261225-evidence/gates-w2-txn-stage12-qa-independent.txt`。
 - 本轮未改 UI/CSS，未重新发布 EXE；真实大实例安装与真实更新包替换未实机验证。
+## 第十三阶段追加：自动恢复点扩展到内容（Mod/资源包/光影）安装 + 接线源码契约测试
+
+- ContentTaskEntry 新增 RecoveryPointId 字段（LocalApiDomains）；GET /api/content/tasks 投影 recoveryPointId。
+- LocalApiService.Content.cs：InstallModContentAsync 在构造 ModContentService/InstallWithDependenciesAsync 之前、InstallResourceContentAsync 在构造 ResourceContentService 之前，各调用一次 TryCreateAutoRecoveryPoint(entry.InstanceId, gameDir, "内容安装前自动恢复点" / "资源安装前自动恢复点")，失败仅日志，不阻断安装。
+- 新增 RecoveryAutoSnapshotWiringTests（2 条源码契约，防后续改动删接线）：
+  ① 版本安装路径 snapshot 调用早于 InstallVersionAsync、entry.RecoveryPointId 赋值存在；内容路径恰好两处 TryCreateAutoRecoveryPoint 且分别早于 InstallWithDependenciesAsync / GetVersionsAsync；两类任务 DTO 各有 RecoveryPointId 且下载/内容列表都投影 recoveryPointId；
+  ② 自动恢复点助手仍是非致命+带守卫（internal 方法、体积/文件数上限常量、运行中与恢复中提前 return null、CreateSnapshot 调用、失败仅 Warn），并校验默认上限 512MB/20000。
+- 测试：与 RecoveryPointApiTests 合并定向 6 通过。
+- 全量门禁见 gates-w2-txn-stage13-baseline.txt。
+- 限制：加载器安装（LoaderInstallHelper.EnsureVanillaInstalledAsync / LoaderInstallHelper 无 instanceId 上下文）与真实更新包替换仍未自动快照；界面仍未展示 recoveryPointId/一键回滚；超限仍只记日志；真实大实例/真实内容安装未实机；阶段13未独立 QA。
