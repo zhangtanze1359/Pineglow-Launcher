@@ -29,6 +29,7 @@ public class RecoveryPointApiTests : IDisposable
 	public void Dispose()
 	{
 		LocalApiService.RecoveryPointsRootOverrideForTest = null;
+		RunningInstanceRegistry.MarkExited("inst-rec-1");
 		try { Directory.Delete(_root, true); } catch { }
 	}
 
@@ -61,6 +62,18 @@ public class RecoveryPointApiTests : IDisposable
 			Assert.True(arr[0].GetProperty("valid").GetBoolean());
 			Assert.Equal(3, arr[0].GetProperty("fileCount").GetInt32());
 		}
+
+		// 运行中的实例拒绝恢复（不触碰任何文件）
+		RunningInstanceRegistry.MarkRunningForTest(instId, Environment.ProcessId);
+		try
+		{
+			(int busy, string busyBody) = await h.SendAsync(HttpMethod.Post, "/api/instances/" + instId + "/recovery-points/restore", new { snapshotId = "snap-001" });
+			Assert.Equal(409, busy);
+			Assert.Contains("RECOVERY-INSTANCE-RUNNING", busyBody);
+			Assert.Equal("new-a", File.ReadAllText(Path.Combine(_gameDir, "a.txt"), Encoding.UTF8));
+			Assert.True(File.Exists(Path.Combine(_gameDir, "new", "c.txt")));
+		}
+		finally { RunningInstanceRegistry.MarkExited(instId); }
 
 		(int rst, string rbody) = await h.SendAsync(HttpMethod.Post, "/api/instances/" + instId + "/recovery-points/restore", new { snapshotId = "snap-001" });
 		Assert.Equal(200, rst);

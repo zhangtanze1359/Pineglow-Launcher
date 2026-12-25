@@ -55,6 +55,12 @@ public static partial class LocalApiService
 			await WriteJsonAsync(response, 400, new { ok = false, errorCode = "RECOVERY-NO-INSTANCE", message = "实例目录不存在：" + gameDir });
 			return;
 		}
+		// 运行中/正在启动的实例禁止恢复：游戏进程可能正写存档/资源，恢复替换会与之竞争文件。
+		if (RunningInstanceRegistry.IsRunning(instanceId))
+		{
+			await WriteJsonAsync(response, 409, new { ok = false, errorCode = "RECOVERY-INSTANCE-RUNNING", message = "该实例正在运行，请先结束游戏进程再恢复恢复点。" });
+			return;
+		}
 		string snapshotId;
 		try
 		{

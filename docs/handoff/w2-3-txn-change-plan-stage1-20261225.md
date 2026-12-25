@@ -66,3 +66,8 @@
 - 发布 EXE 实机：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
 - 真实 Edge smoke（mock recovery-points）：recovery-points-panel 1/1 PASS，截图 smoke-recovery/01-recovery-points-dark.png；未在真实 EXE 上执行恢复点恢复（live 只七视图渲染），真实 API 恢复由 C# 测试覆盖；仍无真实更新流程自动创建恢复点/运行中互斥锁。
 - 复核补充：首次 QA 运行因 C 盘临时目录占满写日志失败（非代码失败），清理 `%TEMP%` 下 pineglow/pg/mcmini 测试临时目录后重跑，五道门全部 PASS，日志已完整写入。
+## 第七阶段追加：恢复 API 运行中实例互斥保护
+
+- POST /api/instances/{id}/recovery-points/restore 在触碰任何文件/读取请求体前检查 RunningInstanceRegistry.IsRunning(instanceId)：实例正在运行时返回 409 RECOVERY-INSTANCE-RUNNING（msg「该实例正在运行，请先结束游戏进程再恢复恢复点。」）；恢复完成后由既有退出监听/注册表自然解除。
+- RecoveryPointApiTests 增强：在有效恢复点存在且实例为 changed 状态时，先 MarkRunningForTest(instId, 当前真实存活 pid) → POST 恢复返回 409 且 a.txt 仍 new-a、new/c.txt 仍在（未触碰）→ finally MarkExited → 再次 POST 恢复成功返回 200 并恢复旧态。Dispose 兜底 MarkExited。定向 1 通过。
+- 限制：只阻止正在运行（registry 自愈后已退出 pid 不拦）；不阻止并发两次恢复请求互相竞争（无进程内恢复锁/恢复中状态）；不阻止启动流程与恢复并发（仅启动后 registry running 才拦），真正事务级互斥仍待做。
