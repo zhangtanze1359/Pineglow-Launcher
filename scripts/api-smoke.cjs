@@ -154,6 +154,7 @@ async function main() {
 		['版本(本地)', 'GET', '/api/versions', (j) => j !== null],
 		['更新配置/检查', 'GET', '/api/update/check', (j) => j !== null],
 		['更新状态', 'GET', '/api/update', (j) => j !== null],
+  ['界面可访问性偏好', 'GET', '/api/a11y', (j) => j && j.a11y && [100, 112, 125].includes(j.a11y.fontScale) && ['comfortable', 'compact'].includes(j.a11y.density)],
 		['配置回读', 'GET', '/api/state', (j) => j && j.config !== undefined],
 		['Java 列表', 'GET', '/api/java', (j) => j !== null],
 		['统计', 'GET', '/api/stats', (j) => j !== null],
