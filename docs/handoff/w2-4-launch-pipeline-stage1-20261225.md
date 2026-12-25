@@ -93,3 +93,10 @@
 - v2 日志页新增「最近一次启动步骤」面板（复用 v2-update-panel/v2-support-panel，零新增 CSS）：loadLaunchPipeline 随日志页 ensureTabData/刷新/retry-logs 拉取，渲染整体 phase chip、逐步骤 label·status（含错误码）、失败步骤与错误码/消息、进程登记存活/过期计数；错误显示读取失败。mock-server 新增同路由演示返回（供画面冒烟）。
 - 测试：新增 LaunchPipelineApiTests 1 条（真实 LocalApiTestHarness：记录失败在 assets 的 snapshot + 注册当前进程真实启动时间 → GET 200，snapshot phase=failed/failedStepId=assets/errorCode=PG-ASSETS-MISSING/5 步骤最后一步 skipped，processJournal.alive 命中当前 pid/inst-api-1）；v2-support-error-card 追加 W2-4-LAUNCH-UI 静态契约（6 通过）；真实 Edge smoke support-error-card 仍 PASS（1/1，截图含启动步骤面板成功状态与进程对账 1 存活）；定向 API/集成测试 3 通过。
 - 限制：面板仅日志页签、仅最近一次启动快照（进程内静态，重启后清空）；无历史启动步骤列表；RuntimeRepairExecutor/LaunchArgumentBuilder 未并入 LauncherService（仍走既有参数/修复路径）；无真实 Minecraft/Java 成功启动实机/发布 EXE 渲染验证（阶段9未独立 QA）。
+## 独立复核追加（含第九阶段 API/UI/退出对账 @ 0ecbb51 / 基线 3736977）
+
+- 另起干净工作树 `pg-w2-launch-qa9-20261225`（临时分支 `qa/w2-launch9-verify-20261225`，从 3736977 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2211 通过 / 0 失败 / 0 跳过；前端 756 通过 / 0 失败；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 0ecbb51，此后只改文档）。日志：`D:/Projects/_worktrees/pg-w2-launch-20261225-evidence/gates-w2-launch-stage9-qa-independent.txt`。
+- 发布 EXE 实机：`dotnet publish` 单文件 + `verify-ui-pages-live.cjs` → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
+- 真实 Edge smoke（mock）：support-error-card 1/1 PASS，截图 01-logs-error-card-dark.png 显示日志页顶部「最近一次启动步骤 · 启动成功」面板、五步骤成功、进程登记对账 1 存活待过期；未在真实 EXE 上触发真实启动验证该面板（live 验收仅七视图渲染）。
+- 仍 active 的限制：无历史启动列表（仅最近一次，重启清空）；RuntimeRepairExecutor/LaunchArgumentBuilder 未并入真实启动；无真实 Minecraft/Java 成功启动实机。
