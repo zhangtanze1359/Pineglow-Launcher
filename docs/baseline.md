@@ -2,14 +2,14 @@
 
 <!-- 由 node scripts/gates.cjs --baseline 生成；手改会在下次生成时被覆盖。 -->
 
-- 分支：`feat/w2-launch-pipeline-20261225` @ `6c85823`
-- 生成时间：2026-12-25T05:54:03.522Z
+- 分支：`feat/w2-launch-pipeline-20261225` @ `0ecbb51`
+- 生成时间：2026-12-25T06:11:31.132Z
 - 命令：`node scripts/gates.cjs --baseline`
 
 | 门槛 | 结果 |
 | --- | --- |
-| C# 全量测试 | 2210 条通过 / 跳过 0 条 |
-| 前端全量 + 清单 | 755 条通过 |
+| C# 全量测试 | 2211 条通过 / 跳过 0 条 |
+| 前端全量 + 清单 | 756 条通过 |
 | CSS token | 71 个 token |
 | UI 资源闭包 | 通过 |
 
