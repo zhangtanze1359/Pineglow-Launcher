@@ -62,3 +62,10 @@
 - `node scripts/gates.cjs` → exit 0：C# 2120 通过 / 0 失败 / 0 跳过；前端 757 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 3b2ebb2）。日志：`D:/Projects/_worktrees/pg-c1-schema-20261225-evidence/gates-c1-stage4-qa-independent.txt`。
 - 发布 EXE：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 empty=0 errorStates=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
 - 真实 Edge smoke（mock）：schema-future-readonly-dark 1/1 PASS（顶部只读徽标/设置警示/保存按钮 disabled/STATE schemaVersion=1,configSchemaVersion=99），截图 smoke-schema-future/01-schema-future-readonly-dark.png；真实后端拒绝覆盖写由 C# 测试覆盖。未做真实 EXE 未来配置实机/HTTP API 错误响应字段验证。
+## 第五阶段追加：配置 schema 迁移本机审计行
+
+- ConfigStore.LoadAsync：新增 schemaAuditWritten 标记；旧 schema 迁移写回成功（SaveAsync 成功或 else 分支 WriteConfigFile 完成）后调用 AppendSchemaMigrationAudit(configPath, rawSchemaVersion, config.SchemaVersion)；未来版本只读/无需迁移不写审计。
+- AppendSchemaMigrationAudit：向配置同目录 config-migrations.log 追加一行 UTC ISO 时间 + "schemaVersion from -> to | migrated"（UTF-8 无 BOM）；只含版本/时间/结果，不写任何配置字段或凭据；IO/权限/NotSupported 异常静默不影响读取。
+- 测试 ConfigSchemaVersionTests 新增 Load_LegacySchemaMigration_AppendsAuditLineWithoutConfigContent_FutureDoesNot：旧配置无 schemaVersion→Load→日志存在且含 "schemaVersion 0 -> 1 | migrated"、不含实例 id/名称；删除日志后加载 schemaVersion=99 未来配置→日志不重新创建。定向 ConfigSchemaVersionTests 6 通过。
+- 全量门禁见 gates-c1-stage5-baseline.txt。
+- 限制：审计文件仅追加、不轮转/不清理/无上限；不记录未来版本跳过读取、不记录 Save 被拒（CONFIG-SCHEMA-FUTURE）事件；无多版本顺序迁移步骤（当前仅 0/缺失→1 直接迁移）；写日志失败静默；真实 EXE 未实机验证审计文件；阶段5未独立 QA。

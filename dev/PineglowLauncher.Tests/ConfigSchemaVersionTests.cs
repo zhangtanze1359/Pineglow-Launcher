@@ -108,4 +108,23 @@ public class ConfigSchemaVersionTests : IDisposable
 		Assert.Equal(before, File.ReadAllBytes(ConfigPath));
 		Assert.Contains("futureField", File.ReadAllText(ConfigPath, Encoding.UTF8));
 	}
+
+	[Fact]
+	public async Task Load_LegacySchemaMigration_AppendsAuditLineWithoutConfigContent_FutureDoesNot()
+	{
+		File.WriteAllText(ConfigPath, LegacyJson(null), new UTF8Encoding(false));
+		AppConfig cfg = await ConfigStore.LoadAsync();
+		Assert.Equal(AppConfig.CurrentSchemaVersion, cfg.SchemaVersion);
+		string logPath = Path.Combine(_dir, "config-migrations.log");
+		Assert.True(File.Exists(logPath), "旧 schema 迁移写回后应追加审计行");
+		string audit = File.ReadAllText(logPath, Encoding.UTF8);
+		Assert.Contains("schemaVersion 0 -> " + AppConfig.CurrentSchemaVersion + " | migrated", audit);
+		Assert.DoesNotContain("i-schema", audit);
+		Assert.DoesNotContain("迁移实例", audit);
+		File.Delete(logPath);
+		File.WriteAllText(ConfigPath, LegacyJson(99), new UTF8Encoding(false));
+		AppConfig future = await ConfigStore.LoadAsync();
+		Assert.Equal(99, future.SchemaVersion);
+		Assert.False(File.Exists(logPath), "未来版本只读加载不应写迁移审计");
+	}
 }
