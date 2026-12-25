@@ -20,7 +20,7 @@ public sealed record ResumableDownloadResult(string Path, long Bytes, bool Resum
 /// </summary>
 public static class ResumableHttpDownloader
 {
-	public static async Task<ResumableDownloadResult> DownloadAsync(HttpClient http, ResumableDownloadRequest request, int maxAttempts = 4, TimeSpan? retryBase = null, CancellationToken ct = default, DownloadRetryCoordinator? retryCoordinator = null)
+	public static async Task<ResumableDownloadResult> DownloadAsync(HttpClient http, ResumableDownloadRequest request, int maxAttempts = 4, TimeSpan? retryBase = null, CancellationToken ct = default, DownloadRetryCoordinator? retryCoordinator = null, IProgress<double>? progress = null)
 	{
 		if (http == null) throw new ArgumentNullException(nameof(http));
 		if (request == null) throw new ArgumentNullException(nameof(request));
@@ -88,10 +88,22 @@ public static class ResumableHttpDownloader
 			bool append = verdict.Decision == RangeDecision.AppendPartial && File.Exists(part);
 			if (verdict.Truncate && File.Exists(part)) File.Delete(part);
 			if (append) resumed = true;
+			long? progressTotal = request.ExpectedSize ?? rangeTotal ?? (status == 200 ? resp.Content.Headers.ContentLength : null);
+			if (progressTotal.HasValue && progressTotal.Value <= 0) progressTotal = null;
 			await using (Stream source = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false))
 			await using (var file = new FileStream(part, append ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true))
 			{
-				await source.CopyToAsync(file, 81920, ct).ConfigureAwait(false);
+				byte[] buffer = new byte[81920];
+				int read;
+				while ((read = await source.ReadAsync(buffer.AsMemory(0, buffer.Length), ct).ConfigureAwait(false)) > 0)
+				{
+					await file.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
+					if (progress != null)
+					{
+						double ratio = progressTotal.HasValue ? Math.Min(1.0, (double)file.Length / progressTotal.Value) : 0.0;
+						progress.Report(ratio);
+					}
+				}
 				await file.FlushAsync(ct).ConfigureAwait(false);
 			}
 

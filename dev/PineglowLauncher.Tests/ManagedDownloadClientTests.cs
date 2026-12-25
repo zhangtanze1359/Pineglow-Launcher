@@ -111,4 +111,32 @@ public class ManagedDownloadClientTests : IDisposable
 		Assert.Equal(data, File.ReadAllBytes(Path.Combine(_dir, "a.bin")));
 		Assert.Equal(data, File.ReadAllBytes(Path.Combine(_dir, "b.bin")));
 	}
+
+	[Fact]
+	public async Task DownloadAsync_ReportsMonotonicProgress_ForRealPayload()
+	{
+		byte[] data = new byte[200_000];
+		for (int i = 0; i < data.Length; i++) data[i] = (byte)(i % 251);
+		var stub = new Stub((_, _) => Task.FromResult(Ok(data)));
+		using var http = new HttpClient(stub);
+		using var gate = new DownloadConcurrencyGate(1);
+		var client = new ManagedDownloadClient(gate, new DownloadRetryCoordinator());
+		var reports = new List<double>();
+		ManagedDownloadResult res = await client.DownloadAsync(
+			http,
+			new ManagedDownloadRequest(new[] { "https://updates.example/big.bin" }, Path.Combine(_dir, "progress.bin"), Sha(data), data.Length),
+			progress: new SyncProgress(reports.Add));
+		Assert.True(reports.Count >= 3); // 200KB / 80KB 缓冲 → 多段进度
+		Assert.True(reports.Zip(reports.Skip(1), (a, b) => b >= a).All(x => x));
+		Assert.InRange(reports[0], 0.0, 1.0);
+		Assert.Equal(1.0, reports[^1]);
+		Assert.Equal(data, File.ReadAllBytes(res.Path));
+	}
+
+	private sealed class SyncProgress : IProgress<double>
+	{
+		private readonly Action<double> _report;
+		public SyncProgress(Action<double> report) => _report = report;
+		public void Report(double value) => _report(value);
+	}
 }

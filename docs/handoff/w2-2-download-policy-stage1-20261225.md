@@ -67,3 +67,11 @@
 - 另起干净工作树 `pg-w2-download-qa-20261225`（临时分支 `qa/w2-download-verify-20261225`，从 384e061 切出；完成后已移除并删除临时分支）。
 - `node scripts/gates.cjs` → exit 0：C# 2162 通过 / 0 失败 / 0 跳过；前端 755 通过 / 0 失败；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 2076b49，此后只改文档）。日志：`D:/Projects/_worktrees/pg-w2-download-20261225-evidence/gates-w2-download-qa-independent.txt`。
 - 复核范围仅为自动化门禁与单测/回环测试；未在独立工作树重跑真实回环/发布 EXE，也未验证生产下载路径接入或公网/大文件实机——W2-2 整包仍为 active。
+## 第九阶段追加：ManagedDownloadClient 接入生产更新下载入口（UpdateService.DownloadUpdateAsync）
+
+- 新增 UpdateDownloadRuntime（进程内单例：DownloadConcurrencyGate(2) + DownloadRetryCoordinator + ManagedDownloadClient）。
+- ResumableHttpDownloader.DownloadAsync 新增可选 IProgress<double>? progress：按 80KB 缓冲边写边报（有 ExpectedSize/Content-Range/200 Content-Length 时按总量比值，否则 0..），完成/校验/原子移动语义不变；ManagedDownloadClient.DownloadAsync 透传 progress（位置参数/命名调用兼容）。
+- UpdateService.DownloadUpdateAsync 生产路径改为：保留原有 SHA-256 必需、主 URL 必须 HTTPS、平台资产匹配、已存在合法目标快速成功等前置校验；然后调用 UpdateDownloadRuntime.Client.DownloadAsync(urls[主,备], dest, sha, size)（统一并发闸门/429 共享冷却/源池独立失败预算(默认2)/Range 续传/流式校验后原子发布），成功后 progress.Report(1.0) 并 LauncherLog 记录命中来源 SourceUrl/尝试次数/字节/上次失败；非取消失败清理 dest.part 并包装为既有的「更新包下载失败：…」异常（截断/校验文案保留）。
+- 旧 TryDownloadFromAsync 保留未删（不被 DownloadUpdateAsync 调用）。
+- 验证：定向 UpdateRecoveryTests（截断资产保留「下载不完整/4096/1000」且 updates 目录无残留、哈希不符「校验失败」无目标/无 .part 残留、主源404→备源成功真实落盘与 SHA 校验、异平台资产前置拒绝）、UpdateRollbackFaultInjectionTests、ResumableHttpDownloaderTests、ManagedDownloadClientTests（含新增进度测试）/Loopback。ManagedDownloadClientTests 新增 DownloadAsync_ReportsMonotonicProgress_ForRealPayload（200KB 负载，多段报告单调、首值 0..1、终值 1.0、文件字节一致）。定向 35 + 27 通过。
+- 限制：仅更新 exe 下载入口接入；版本 jar/内容/资源下载器仍走旧路径未接 ManagedDownloadClient；UpdateDownloadRuntime 为单进程静态实例（并发上限 2，未按域/来源拆分额度）；更新失败清理 .part 意味着跨进程续传不可用（截断测试要求目录干净）；命中来源仅日志未进 Job/UI；真实公网 CDN/大文件/并发429实机仍未验证；阶段9未独立 QA。

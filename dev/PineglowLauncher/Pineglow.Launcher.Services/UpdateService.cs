@@ -977,51 +977,28 @@ public static class UpdateService
 			return dest;
 		}
 
-		// 主地址 + 备用地址依次尝试：主源（Gitee 国内快）失败后回退备用源（GitHub）
-		string[] urls = new string[]
+		// W2-2 第九阶段：生产更新下载接入 ManagedDownloadClient —— 统一并发闸门、429 共享冷却、
+		// 主/备候选源独立失败预算、Range 续传、流式 SHA-256 校验后原子发布，并把命中来源写入返回结果/日志。
+		string[] urls = new[] { manifest.Url, string.IsNullOrWhiteSpace(manifest.FallbackUrl) ? string.Empty : manifest.FallbackUrl }
+			.Where(u => !string.IsNullOrWhiteSpace(u)).ToArray();
+		try
 		{
-			manifest.Url,
-			string.IsNullOrWhiteSpace(manifest.FallbackUrl) ? string.Empty : manifest.FallbackUrl
-		};
-		List<string> errors = new List<string>();
-		foreach (string url in urls)
-		{
-			if (string.IsNullOrWhiteSpace(url))
-			{
-				continue;
-			}
-			try
-			{
-				string part = dest + ".part";
-				long received = await TryDownloadFromAsync(http, url, part, manifest.Size, progress, ct);
-
-				// MR20：先按清单声明的大小判截断，给出比"校验失败"更精确的原因。
-				if (manifest.Size > 0 && received != manifest.Size)
-				{
-					File.Delete(part);
-					errors.Add($"下载不完整：{url}（声明 {manifest.Size} 字节，实际 {received} 字节）");
-					continue;
-				}
-
-				if (Sha256Matches(part, manifest.Sha256))
-				{
-					if (File.Exists(dest))
-					{
-						File.Delete(dest);
-					}
-					File.Move(part, dest);
-					progress?.Report(1.0);
-					return dest;
-				}
-				File.Delete(part);
-				errors.Add("校验失败：" + url);
-			}
-			catch (Exception ex)
-			{
-				errors.Add(url + " - " + ex.Message);
-			}
+			ManagedDownloadResult result = await UpdateDownloadRuntime.Client.DownloadAsync(
+				http,
+				new ManagedDownloadRequest(urls, dest, manifest.Sha256, manifest.Size > 0 ? manifest.Size : null),
+				ct,
+				progress).ConfigureAwait(false);
+			progress?.Report(1.0);
+			LauncherLog.Info("[update] 下载完成，来源=" + result.SourceUrl + "，尝试=" + result.Attempts + "，字节=" + result.Bytes + "，上次失败=" + (result.LastError ?? "无"));
+			return result.Path;
 		}
-		throw new InvalidOperationException("更新包下载失败：" + string.Join("；", errors));
+		catch (OperationCanceledException) { throw; }
+		catch (Exception ex) when (ex is InvalidOperationException or IOException or HttpRequestException)
+		{
+			// 更新包失败（截断/哈希不符/候选源耗尽）不留下 part 残留：旧版更新目录必须保持干净。
+			try { if (File.Exists(dest + ".part")) File.Delete(dest + ".part"); } catch { }
+			throw new InvalidOperationException("更新包下载失败：" + ex.Message, ex);
+		}
 	}
 
 	private static async Task<long> TryDownloadFromAsync(HttpClient http, string url, string part, long expectedSize, IProgress<double>? progress, CancellationToken ct)

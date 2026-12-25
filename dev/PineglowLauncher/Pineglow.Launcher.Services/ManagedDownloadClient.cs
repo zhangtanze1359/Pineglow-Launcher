@@ -14,7 +14,8 @@ public sealed record ManagedDownloadResult(string Path, long Bytes, string Sourc
 /// <summary>
 /// W2-2 第七阶段：把候选源池、统一并发闸门、429 全局冷却与 ResumableHttpDownloader 组装成一个执行入口。
 /// 每个候选源按独立失败预算重试；429 由协调器登记冷却并在下一次尝试前等待；成功后返回真实命中的来源（sourceUrl）。
-/// 尚未被 UpdateService/版本/内容下载器调用（仍待生产接入）。
+/// W2-2 第九阶段起已由 UpdateService.DownloadUpdateAsync 经 UpdateDownloadRuntime 在生产更新链调用；
+/// 版本/内容下载器仍待接入同一执行入口。
 /// </summary>
 public sealed class ManagedDownloadClient
 {
@@ -29,7 +30,7 @@ public sealed class ManagedDownloadClient
 		_maxFailuresPerSource = Math.Max(1, maxFailuresPerSource);
 	}
 
-	public async Task<ManagedDownloadResult> DownloadAsync(HttpClient http, ManagedDownloadRequest request, CancellationToken ct = default)
+	public async Task<ManagedDownloadResult> DownloadAsync(HttpClient http, ManagedDownloadRequest request, CancellationToken ct = default, IProgress<double>? progress = null)
 	{
 		if (http == null) throw new ArgumentNullException(nameof(http));
 		if (request == null) throw new ArgumentNullException(nameof(request));
@@ -49,7 +50,7 @@ public sealed class ManagedDownloadClient
 				ResumableDownloadResult result = await ResumableHttpDownloader.DownloadAsync(
 					http,
 					new ResumableDownloadRequest(url, request.DestinationPath, request.ExpectedSha256, request.ExpectedSize, request.Validator),
-					maxAttempts: 1, retryBase: null, ct: ct, retryCoordinator: _coordinator).ConfigureAwait(false);
+					maxAttempts: 1, retryBase: null, ct: ct, retryCoordinator: _coordinator, progress: progress).ConfigureAwait(false);
 				string source = pool.RecordSuccess() ?? url;
 				return new ManagedDownloadResult(result.Path, result.Bytes, source, attempts, lastError);
 			}
