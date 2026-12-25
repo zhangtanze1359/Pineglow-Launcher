@@ -97,3 +97,23 @@
     - 任务抽屉、设置 8 分组、窄窗无溢出、零异常全部 PASS。
 - 未合入：**W3-4**（两次尝试均因 `v2-shell.js` 合并块不闭合而回退；需整段移植或人工重排后再合）。
 - W3-4 未合入的直接后果：真机上设置目录只有 8 个分组，**没有「辅助功能」分组**、没有字号/密度/高对比/减少动效入口——这是当前可用性的明确缺口。
+
+## 第四轮追加（2026-12-26 02:45–03:00）：W3-4 整段移植成功 + 真机可访问性验收 7/7
+
+- 合入方式：放弃逐块并集，改为**整段移植**（提交 `169bd21`）：把 W3-4 的常量块（`A11Y_STORAGE_KEY/FONT_VARS/COMPACT_VARS/A11Y_HC`）、`loadA11yPrefs/saveA11yPrefs/applyA11yPrefs`、`applyThemeNow` 内调用、`STATE.a11y`/`settingsSearch`、`ACCESSIBILITY_SETTINGS_GROUP` 与 `renderAccessibilityGroup`、`renderSettingsQuickCard`、设置页搜索工具栏与目录过滤、清搜索/快捷跳转/a11y 点击处理、初始化载入、`v2-tokens.css` 的 fg-3 与 focus-ring 值 + `[data-rm="1"]` 规则、`v2-system-theme.js` 焦点环实色化，以及 6 条 W3-4 契约测试，逐块插入集成分支并逐步 `node --check`。
+- 门禁：**C# 2240 / 前端 779 / CSS71（四表 76799B）/ closure / v15 6/6 全绿**；基线刷新。
+- 真机（新发布单文件 EXE）：
+  - `verify-ui-v2-interactions-live`：**11/12 PASS**，设置目录变为 9 组（新增 `accessibility`），9/9 分组可切换。
+  - 新增 `scripts/verify-ui-a11y-live.cjs`：**A11Y-LIVE 7/7 PASS**
+    - 辅助功能分组存在，控件计数 3 字号 / 2 密度 / 2 开关；
+    - 125% → `data-font-scale=125`、`--v2-text-base=16.3px`；
+    - 紧凑 → `data-density=compact`、`--v2-sidebar-w=212px`；
+    - 高对比 → `data-contrast=high`、`--v2-fg=#FFFFFF`；
+    - 减少动效 → `data-rm=1`、`#v2Stage animation-name=none`；
+    - 切视图再回设置后仍为 `125/compact/1/high`。
+
+### 本轮真机发现的体验缺陷（截图 `a11y-live/02-a11y-contrast.png`）
+
+1. **紧凑密度 + 125% 字号下左下账号卡文字折行**：显示为「离线模式 · 离线可 / 用」，最后一个字被拆到下一行，侧栏底部信息块高度被迅速吃掉。
+2. **设置分组搜索框 placeholder 被截断**：显示「搜索设置分组（如 Jav」——紧凑侧栏把输入框压窄，提示语读不全。
+3. 两者都发生在「辅助功能本身生效」之后，属于**可访问性设置把布局推到极限**时暴露的问题：需要给侧栏底部信息块加 `text-overflow: ellipsis` 或允许缩短文案，并给搜索框留最小宽度。
