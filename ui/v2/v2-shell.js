@@ -406,6 +406,26 @@
 	};
 	const A11Y_HC_KEYS = Object.keys(A11Y_HC.dark);
 
+	/** 从 /api/a11y 或配置对象构造偏好（服务端是权威，localStorage 只做首帧缓存）。 */
+	function a11yFromConfig(src) {
+		if (!src) return null;
+		const scale = Number(src.fontScale != null ? src.fontScale : 0);
+		if (scale !== 100 && scale !== 112 && scale !== 125) return null;
+		const density = src.density === 'compact' ? 'compact' : 'comfortable';
+		return { fontScale: scale, density, reduceMotion: src.reduceMotion === true, highContrast: src.highContrast === true };
+	}
+
+	async function hydrateA11yFromServer() {
+		try {
+			const res = await sgJson('/api/a11y');
+			const prefs = a11yFromConfig(res && res.a11y);
+			if (!prefs) return;
+			STATE.a11y = prefs;
+			applyA11yPrefs();
+			renderStage();
+		} catch (_) { /* 离线/被拒时沿用 localStorage 缓存 */ }
+	}
+
 	function loadA11yPrefs() {
 		const defaults = { fontScale: 100, density: 'comfortable', reduceMotion: false, highContrast: false };
 		try {
@@ -422,7 +442,13 @@
 	}
 
 	function saveA11yPrefs() {
+		// localStorage 只作首帧缓存：WebView 的 origin 含随机端口，换端口后它会丢；权威值在 config.json。
 		try { if (window.localStorage) window.localStorage.setItem(A11Y_STORAGE_KEY, JSON.stringify(STATE.a11y)); } catch (_) { }
+		const body = JSON.stringify(STATE.a11y);
+		sgJson('/api/a11y', { method: 'POST', body }).then(res => {
+			const prefs = a11yFromConfig(res && res.a11y);
+			if (prefs) STATE.a11y = prefs;
+		}).catch(err => { toast('界面偏好未能写入配置：' + errText(err, '本地服务拒绝')); });
 	}
 
 	/** W3-4 R6：运行时把可访问性偏好映射到现有 CSS 变量/属性（仅启动器界面，不改系统或游戏）。 */
@@ -7795,6 +7821,7 @@
 		return;
 	}
 	STATE.a11y = loadA11yPrefs();
+	setTimeout(() => { hydrateA11yFromServer(); }, 0);
 	initThemeFromUrlAndMedia();
 	bindEvents();
 	bindSettingsInputs();

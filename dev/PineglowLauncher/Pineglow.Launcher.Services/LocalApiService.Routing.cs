@@ -242,6 +242,9 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("POST", 3, "导入主题包 .pgtheme", (ctx, _) => HandleImportThemePackageAsync(ctx.Request, ctx.Response), (1, "theme"), (2, "import")));
 
 		r.Add(ApiRoute.Exact("GET", 2, "更新状态", (ctx, _) => HandleUpdateStatusAsync(ctx.Response), (1, "update")));
+		// W3-4 R6 后续：界面可访问性偏好（存 config.json，换端口/重启不丢）。
+		r.Add(ApiRoute.Exact("GET", 2, "读取界面可访问性偏好", (ctx, _) => HandleGetA11yAsync(ctx.Response), (1, "a11y")));
+		r.Add(ApiRoute.Exact("POST", 2, "保存界面可访问性偏好", (ctx, _) => HandlePatchA11yAsync(ctx.Request, ctx.Response), (1, "a11y")));
 		r.Add(ApiRoute.Exact("GET", 3, "检查更新", (ctx, _) => HandleCheckUpdateAsync(ctx.Response), (1, "update"), (2, "check")));
 		r.Add(ApiRoute.Exact("POST", 4, "清除更新清单缓存", (ctx, _) => HandleClearUpdateCacheAsync(ctx.Response), (1, "update"), (2, "cache"), (3, "clear")));
 		r.Add(ApiRoute.Exact("POST", 3, "下载更新", (ctx, _) => HandleStartUpdateDownloadAsync(ctx.Response), (1, "update"), (2, "download")));

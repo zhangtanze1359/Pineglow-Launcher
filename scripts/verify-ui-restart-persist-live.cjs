@@ -59,18 +59,23 @@ async function boot(workRoot, exeName, apiPort, debugPort) {
 	await ws.send('Page.enable');
 	const ev = async (expr) => { const r = await ws.send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }); return r && r.result ? r.result.value : undefined; };
 	const waitFor = async (expr, ms) => { const end = Date.now() + ms; while (Date.now() < end) { if ((await ev(expr)) === true) return true; await sleep(300); } return false; };
-	await waitFor("!!(document.querySelector('#v2Stage') && window.__pgV2 && typeof window.__pgV2.getState === 'function')", 30000);
-	return { child, ws, ev, waitFor };
+	const appReady = await waitFor("!!(document.querySelector('#v2Stage') && document.querySelector('[data-v2-nav]') && window.__pgV2 && typeof window.__pgV2.getState === 'function' && (document.querySelector('#v2InstTitle') || window.__pgV2.getState().instances.length === 0))", 40000);
+	return { child, ws, ev, waitFor, apiPort };
 }
 
 async function kill(child, ws) {
-	try { if (ws) await ws.send('Browser.close'); } catch { }
-	await sleep(2500);
+	try { if (ws && ws.send) await ws.send('Browser.close'); } catch { }
+	await sleep(1000);
+	for (let i = 0; i < 20; i++) { if (!child || child.exitCode !== null) break; await sleep(300); }
+	try { spawnSyncQuiet('taskkill', ['/PID', String(child.pid), '/T', '/F']); } catch { }
 	// 先请求关闭（给 Chromium 机会把 localStorage 落盘），再强制结束。
 	spawnSyncQuiet('taskkill', ['/PID', String(child.pid), '/T']);
 	await sleep(3000);
 	spawnSyncQuiet('taskkill', ['/PID', String(child.pid), '/T', '/F']);
-	await sleep(2000);
+	await sleep(1500);
+	// 清掉任何残留同名进程，避免下一次启动拿不到 WebView2 用户数据锁
+	spawnSyncQuiet('taskkill', ['/IM', 'Pineglow.Launcher.exe', '/F']);
+	await sleep(1500);
 }
 
 function spawnSyncQuiet(cmd, args) {
@@ -97,13 +102,17 @@ async function main() {
 	let first = null, second = null;
 	try {
 		first = await boot(workRoot, exeName, await freePort(), await freePort());
+		const readyProbe = await first.ev("(()=>({stage:!!document.querySelector('#v2Stage'),nav:!!document.querySelector('[data-v2-nav]'),pg:!!window.__pgV2,title:!!document.querySelector('#v2InstTitle'),url:location.href}))()");
+		console.log('[debug] readyProbe', JSON.stringify(readyProbe));
 		await first.ev("window.__pgV2.nav('settings')");
 		await first.waitFor("!!document.querySelector('#v2SettingsView')", 8000);
 		await first.ev("(()=>{const g=Array.from(document.querySelectorAll('[data-set-group-key]')).find(b=>b.getAttribute('data-set-group-key')==='appearance');if(g)g.click();return !!g;})()");
 		await sleep(600);
+		await first.waitFor("(()=>{const b=Array.from(document.querySelectorAll('button')).find(x=>x.textContent.trim()==='浅色');return !!b;})()", 8000);
 		const lightClicked = await first.ev("(()=>{const b=Array.from(document.querySelectorAll('button')).find(x=>x.textContent.trim()==='浅色');if(!b) return false;b.click();return true;})()");
 		check('点「浅色」按钮', lightClicked, lightClicked ? 'clicked' : 'button not found');
 		await sleep(900);
+		await first.waitFor("!!document.querySelector('#v2BtnSaveGlobal')", 8000);
 		const saved = await first.ev("(()=>{const b=document.querySelector('#v2BtnSaveGlobal');if(!b) return false;b.click();return true;})()");
 		check('点「保存设置」把浅色写入配置', saved, saved ? 'clicked' : 'save button missing');
 		await sleep(1200);
@@ -112,6 +121,7 @@ async function main() {
 
 		await first.ev("(()=>{const g=Array.from(document.querySelectorAll('[data-set-group-key]')).find(b=>b.getAttribute('data-set-group-key')==='accessibility');if(g)g.click();return !!g;})()");
 		await sleep(600);
+		await first.waitFor("!!document.querySelector('[data-a11y-font=\"125\"]')", 8000);
 		const fontClicked = await first.ev("(()=>{const b=document.querySelector('[data-a11y-font=\"125\"]');if(!b) return false;b.click();return true;})()");
 		check('点 125% 字号', fontClicked, fontClicked ? 'clicked' : 'control missing');
 		await sleep(800);

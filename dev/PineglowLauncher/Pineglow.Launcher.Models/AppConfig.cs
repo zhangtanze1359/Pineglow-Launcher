@@ -36,6 +36,11 @@ public sealed class AppConfig
 	public bool UseAutoMemory { get; set; }
 
 	public int WindowWidth { get; set; } = 1280;
+	// W3-4 R6 后续：界面可访问性偏好存进配置（曾经只在 localStorage，端口一变就丢）。
+	public int UiFontScale { get; set; } = 100;
+	public string UiDensity { get; set; } = "comfortable";
+	public bool UiReduceMotion { get; set; }
+	public bool UiHighContrast { get; set; }
 
 	public int WindowHeight { get; set; } = 720;
 
