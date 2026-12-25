@@ -58,3 +58,8 @@
 - Mock-server 新增 DELETE /api/accounts/{id} 演示返回剩余 acc-1；account-session 场景追加两步确认移除/toast/acc-2 消失/acc-1 保留断言，真实 Edge smoke 1/1 PASS（新增截图 smoke-account/01-account-session-after-remove-dark.png，原截图保留）。
 - 测试：AccountSessionClassifierTests 新增 DeleteAccountApi_RemovesAccountButPreservesInstanceSaves（真实 LocalApiTestHarness：临时游戏目录含 saves/world/level.dat 7 字节、两个账号+实例；DELETE acc-drop 200 返回仅 acc-keep 且无 refreshToken；存档字节不变；/api/state 实例仍在、实例数 1）→ 定向 6 通过；v2 追加 W3-2-REMOVE-ACCOUNT 静态契约（8 通过）。
 - 限制：移除按钮在设置页，真实 EXE live 只七视图未实机点击；UI 合并删除响应 account summaries（非 mapAccount 完整形状，capes/skins 未重映射，仅本页账号摘要显示；重开/刷新后恢复完整数据）；SecretStore 删除语义由现有 AccountService/路由负责，测试未验证真实凭据存储键已清除；无重新登录动作/导出脱敏抽检；阶段4未独立 QA。
+## 独立复核追加（含第四阶段移除账号保留存档 @ b4a00d8 / 基线 4e71525）
+- 另起干净工作树 `pg-w3-r9-qa4-20261225`（临时分支 `qa/w3-r9-4-verify-20261225`，从 4e71525 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2121 通过 / 0 失败 / 0 跳过；前端 758 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 b4a00d8）。日志：`D:/Projects/_worktrees/pg-w3-r9-20261225-evidence/gates-w3-r9-stage4-qa-independent.txt`。
+- 发布 EXE：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 empty=0 errorStates=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
+- 真实 Edge smoke（mock）：account-session-settings-dark 1/1 PASS（新增两步确认移除/toast/账号消失/保留断言）；真实本地 API 删除保留存档由 C# 测试覆盖，真实 EXE 未实机点击。
