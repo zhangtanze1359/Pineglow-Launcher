@@ -75,3 +75,8 @@
 - 旧 TryDownloadFromAsync 保留未删（不被 DownloadUpdateAsync 调用）。
 - 验证：定向 UpdateRecoveryTests（截断资产保留「下载不完整/4096/1000」且 updates 目录无残留、哈希不符「校验失败」无目标/无 .part 残留、主源404→备源成功真实落盘与 SHA 校验、异平台资产前置拒绝）、UpdateRollbackFaultInjectionTests、ResumableHttpDownloaderTests、ManagedDownloadClientTests（含新增进度测试）/Loopback。ManagedDownloadClientTests 新增 DownloadAsync_ReportsMonotonicProgress_ForRealPayload（200KB 负载，多段报告单调、首值 0..1、终值 1.0、文件字节一致）。定向 35 + 27 通过。
 - 限制：仅更新 exe 下载入口接入；版本 jar/内容/资源下载器仍走旧路径未接 ManagedDownloadClient；UpdateDownloadRuntime 为单进程静态实例（并发上限 2，未按域/来源拆分额度）；更新失败清理 .part 意味着跨进程续传不可用（截断测试要求目录干净）；命中来源仅日志未进 Job/UI；真实公网 CDN/大文件/并发429实机仍未验证；阶段9未独立 QA。
+## 独立复核追加（含第九阶段生产更新下载接入 @ 8e575e7 / 基线 1e21d0e）
+
+- 另起干净工作树 `pg-w2-download-qa9-20261225`（临时分支 `qa/w2-download9-verify-20261225`，从 1e21d0e 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2163 通过 / 0 失败 / 0 跳过；前端 755 通过 / 0 失败；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 8e575e7，此后只改文档）。日志：`D:/Projects/_worktrees/pg-w2-download-20261225-evidence/gates-w2-download-stage9-qa-independent.txt`。
+- 复核范围仅自动门禁/单测（含更新截断/哈希/主备回退现在走 ManagedDownloadClient 的既有测试与新增进度测试）；版本 jar/内容/资源下载器仍未接入。
