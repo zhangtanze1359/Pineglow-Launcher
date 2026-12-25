@@ -286,3 +286,64 @@ test('C-1-FUTURE-READONLY: 未来 schemaVersion 配置显示只读徽标/警示�
 	const js = read('ui/v2/v2-shell.js');
 	for (const anchor of ['function isFutureSchema()', 'configVersion > current', 'id="v2SchemaFutureBadge"', '配置只读 · schemaVersion', 'id="v2SchemaFutureBanner"', '已启用只读保护：不会保存更改，请升级启动器后再修改设置', 'STATE.settingsSaving || isFutureSchema()', 'STATE.isettingsSaving || isFutureSchema()', "if (isFutureSchema()) { toast('配置来自更新版本，已启用只读保护：请升级启动器后再保存。'); return; }"]) assert.ok(js.includes(anchor), anchor);
 });
+
+test('W3-4-QUICK-SETTINGS: 设置首屏常用 6 项渐进披露并跳转到对应分组', () => {
+	const js = read('ui/v2/v2-shell.js');
+	for (const anchor of ['function renderSettingsQuickCard()', 'id="v2SettingsQuick"', 'data-set-group-body="quick"', 'data-quick-summary=', 'data-quick-value=', 'data-quick-jump=', '常用设置', '渐进披露', 'Java 运行时', '主题外观', '更新状态', '内存分配', '${renderSettingsQuickCard()}', "closest('[data-quick-jump]')", "STATE.settingsGroup = quickJumpBtn.getAttribute('data-quick-jump');"]) assert.ok(js.includes(anchor), anchor);
+});
+
+test('W3-4-SETTINGS-SEARCH: 设置分组搜索只过滤目录、保持输入与清除', () => {
+	const js = read('ui/v2/v2-shell.js');
+	for (const anchor of ["settingsSearch: ''", 'id="v2SettingsSearch"', 'aria-label="搜索设置分组"', 'visibleGroups', '没有匹配的设置分组', "e.target.id !== 'v2SettingsSearch'", "STATE.settingsSearch = e.target.value || '';", "closest('#v2BtnClearSettingsSearch')", 'v2BtnClearSettingsSearch']) assert.ok(js.includes(anchor), anchor);
+});
+
+test('W3-4-A11Y-PREFS: 字号缩放/紧凑密度/减少动效/高对比运行时生效并本机持久化', () => {
+	const js = read('ui/v2/v2-shell.js');
+	const css = read('ui/v2/v2-tokens.css');
+	for (const anchor of ["A11Y_STORAGE_KEY = 'pg.v2.a11y.v1'", 'function loadA11yPrefs()', 'function saveA11yPrefs()', 'function applyA11yPrefs()', 'A11Y_FONT_VARS', 'A11Y_COMPACT_VARS', 'A11Y_HC_KEYS', 'root.dataset.rm = \'1\'', 'function renderAccessibilityGroup()', "key: 'accessibility'", 'data-a11y-font=', 'data-a11y-density=', 'data-a11y-toggle=', '字号缩放', '高对比文本与边框', '偏好保存在本机', 'applyA11yPrefs();', "closest('[data-a11y-font]')", "closest('[data-a11y-density]')", "closest('[data-a11y-toggle]')"]) assert.ok(js.includes(anchor), anchor);
+	assert.ok(css.includes('[data-rm="1"] *{animation:none!important;transition:none!important}'));
+});
+
+test('W3-4-CONTRAST-AUDIT: 深/浅主题 fg/fg-2/fg-3 在 frame/canvas/surface/surface-2/surface-3 上均达 WCAG AA >=4.5', () => {
+	const css = read('ui/v2/v2-tokens.css');
+	const darkStart = css.indexOf(':root {');
+	const lightStart = css.indexOf(':root[data-theme="light"]');
+	const restStart = css.indexOf('*, *::before');
+	assert.ok(darkStart >= 0 && lightStart > darkStart && restStart > lightStart, 'tokens 结构应包含 dark/light 两套变量');
+	const parse = (block) => { const out = {}; for (const m of block.matchAll(/--v2-([a-z0-9-]+):\s*(#[0-9A-Fa-f]{6})/g)) out[m[1]] = m[2]; return out; };
+	const themes = { dark: parse(css.slice(darkStart, lightStart)), light: parse(css.slice(lightStart, restStart)) };
+	const lum = (hex) => { const c = [0, 2, 4].map(i => parseInt(hex.slice(1 + i, 3 + i), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+	const ratio = (a, b) => { const l1 = lum(a), l2 = lum(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); };
+	for (const [name, vars] of Object.entries(themes)) {
+		for (const fg of ['fg', 'fg-2', 'fg-3']) {
+			for (const bg of ['frame', 'canvas', 'surface', 'surface-2', 'surface-3']) {
+				assert.ok(vars[fg] && vars[bg], `${name}: 缺少 ${fg}/${bg}`);
+				const r = ratio(vars[fg], vars[bg]);
+				assert.ok(r >= 4.5, `${name} ${fg}(${vars[fg]}) on ${bg}(${vars[bg]}) 对比度 ${r.toFixed(2)} < 4.5`);
+			}
+		}
+	}
+});
+
+test('W3-4-HC-CONTRAST: 高对比配色常量三档文本对五档表面均 >=4.5，焦点环 >=3.0（深浅两套）', () => {
+	const js = read('ui/v2/v2-shell.js');
+	const m = js.match(/const A11Y_HC = (\{[\s\S]*?\n\t\});/);
+	assert.ok(m, '应能读取 A11Y_HC 常量');
+	const palettes = Function('return (' + m[1] + ');')();
+	const lum = (hex) => { const h = hex.replace('#', ''); const c = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+	const ratio = (a, b) => { const l1 = lum(a), l2 = lum(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); };
+	for (const name of ['light', 'dark']) {
+		const vars = palettes[name];
+		for (const fg of ['--v2-fg', '--v2-fg-2', '--v2-fg-3']) {
+			for (const bg of ['--v2-frame', '--v2-canvas', '--v2-surface', '--v2-surface-2', '--v2-surface-3']) {
+				assert.match(vars[fg], /^#[0-9A-Fa-f]{6}$/, `${name} ${fg}`);
+				const r = ratio(vars[fg], vars[bg]);
+				assert.ok(r >= 4.5, `高对比 ${name} ${fg}(${vars[fg]}) on ${bg}(${vars[bg]}) = ${r.toFixed(2)} < 4.5`);
+			}
+		}
+		for (const bg of ['--v2-frame', '--v2-canvas', '--v2-surface']) {
+			const r = ratio(vars['--v2-focus-ring'], vars[bg]);
+			assert.ok(r >= 3.0, `高对比 ${name} 焦点环 on ${bg} = ${r.toFixed(2)} < 3.0`);
+		}
+	}
+});

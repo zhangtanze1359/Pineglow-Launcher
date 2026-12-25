@@ -85,3 +85,22 @@ test('v2-css: 四份 v2 样式表零 backdrop-filter、:root 块外零字面色�
 	// t32 契约变更记录：上限仍 75KB(76,800)；等价瘦身后 72,586 B（余 4,214），不单边改预算数字。
 	assert.ok(totalBytes <= 75 * 1024, `Phase 2 v2 CSS 总量应 ≤ 75 KB，实际 ${totalBytes} B`);
 });
+
+
+test('W3-4-FOCUS-CONTRAST: 任意主题色派生焦点环为实色且对深浅主要表面 >=3:1（WCAG 1.4.11 非文本）', () => {
+	const lum = (hex) => { const h = hex.replace('#', ''); const c = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+	const ratio = (a, b) => { const l1 = lum(a), l2 = lum(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); };
+	const surfaces = { dark: ['#0B0C0E', '#121417', '#171A1F'], light: ['#ECEEF1', '#FFFFFF', '#F7F8FA'] };
+	for (const variant of ['dark', 'light']) {
+		for (const hex of EXTREME_ACCENTS) {
+			const res = theme.deriveAccentTokens(hex, variant);
+			const ring = res.tokens['--v2-focus-ring'];
+			assert.match(ring, /^#[0-9A-Fa-f]{6}$/, `${variant} ${hex} 焦点环应为实色: ${ring}`);
+			assert.equal(ring, res.tokens['--v2-accent-text'], '焦点环应与校准后的强调文字色一致');
+			for (const bg of surfaces[variant]) {
+				const r = ratio(ring, bg);
+				assert.ok(r >= 3.0, `${variant} ${hex} 焦点环 ${ring} 在 ${bg} 对比度 ${r.toFixed(2)} < 3.0`);
+			}
+		}
+	}
+});

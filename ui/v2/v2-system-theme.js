@@ -194,7 +194,6 @@
 		const softAlpha = variant === 'dark' ? 0.14 : 0.10;
 		const softHoverAlpha = variant === 'dark' ? 0.20 : 0.15;
 		const borderAlpha = variant === 'dark' ? 0.36 : 0.30;
-		const ringAlpha = variant === 'dark' ? 0.48 : 0.36;
 
 		return {
 			variant,
@@ -208,7 +207,8 @@
 				'--v2-accent-soft': `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${softAlpha})`,
 				'--v2-accent-soft-hover': `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${softHoverAlpha})`,
 				'--v2-accent-border': `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${borderAlpha})`,
-				'--v2-focus-ring': `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${ringAlpha})`,
+				// W3-4 R6：焦点环用已校准到 ≥4.5 的强调文字实色，保证键盘焦点指示达到非文本 3:1。
+				'--v2-focus-ring': accentText,
 			},
 			metrics: {
 				buttonContrast: Number(contrastRatio(button.fill, button.fg).toFixed(2)),

@@ -309,6 +309,9 @@
 		restoringSnapshotId: '',
 		creatingRecoveryPoint: false,
 		recoveryLeftovers: null,
+		// W3-4 R6：启动器界面可访问性偏好（本机持久化，仅影响启动器 UI）。
+		a11y: { fontScale: 100, density: 'comfortable', reduceMotion: false, highContrast: false },
+		settingsSearch: '',
 		// W2-4：日志页最近一次真实启动步骤（LaunchPipeline 快照）与进程对账摘要。
 		launchPipeline: null,
 		launchPipelineLoading: false,
@@ -385,9 +388,74 @@
 		return base;
 	}
 
+	const A11Y_STORAGE_KEY = 'pg.v2.a11y.v1';
+	const A11Y_FONT_VARS = [['--v2-text-xs', 11], ['--v2-text-sm', 12], ['--v2-text-base', 13], ['--v2-text-md', 14], ['--v2-text-lg', 18]];
+	const A11Y_COMPACT_VARS = { '--v2-sidebar-w': '212px', '--v2-inspector-w': '280px', '--v2-winbar-h': '34px' };
+	// W3-4 R6：高对比配色（含五档表面与三档文本；审计测试读取同一常量，避免测试与实现漂移）。
+	const A11Y_HC = {
+		light: {
+			'--v2-frame': '#ECEEF1', '--v2-canvas': '#FFFFFF', '--v2-surface': '#F7F8FA', '--v2-surface-2': '#E8EBF0', '--v2-surface-3': '#DDE1E8',
+			'--v2-fg': '#000000', '--v2-fg-2': '#1F2430', '--v2-fg-3': '#343B49',
+			'--v2-border-subtle': 'rgba(0,0,0,0.38)', '--v2-border': 'rgba(0,0,0,0.62)', '--v2-border-strong': 'rgba(0,0,0,0.90)', '--v2-focus-ring': '#005A9E',
+		},
+		dark: {
+			'--v2-frame': '#0B0C0E', '--v2-canvas': '#121417', '--v2-surface': '#171A1F', '--v2-surface-2': '#242932', '--v2-surface-3': '#303745',
+			'--v2-fg': '#FFFFFF', '--v2-fg-2': '#E6E9EF', '--v2-fg-3': '#C8CDD8',
+			'--v2-border-subtle': 'rgba(255,255,255,0.38)', '--v2-border': 'rgba(255,255,255,0.62)', '--v2-border-strong': 'rgba(255,255,255,0.90)', '--v2-focus-ring': '#FFD84D',
+		},
+	};
+	const A11Y_HC_KEYS = Object.keys(A11Y_HC.dark);
+
+	function loadA11yPrefs() {
+		const defaults = { fontScale: 100, density: 'comfortable', reduceMotion: false, highContrast: false };
+		try {
+			const raw = window.localStorage && window.localStorage.getItem(A11Y_STORAGE_KEY);
+			if (!raw) return defaults;
+			const p = JSON.parse(raw) || {};
+			return {
+				fontScale: [100, 112, 125].includes(Number(p.fontScale)) ? Number(p.fontScale) : 100,
+				density: p.density === 'compact' ? 'compact' : 'comfortable',
+				reduceMotion: p.reduceMotion === true,
+				highContrast: p.highContrast === true,
+			};
+		} catch (_) { return defaults; }
+	}
+
+	function saveA11yPrefs() {
+		try { if (window.localStorage) window.localStorage.setItem(A11Y_STORAGE_KEY, JSON.stringify(STATE.a11y)); } catch (_) { }
+	}
+
+	/** W3-4 R6：运行时把可访问性偏好映射到现有 CSS 变量/属性（仅启动器界面，不改系统或游戏）。 */
+	function applyA11yPrefs() {
+		const root = document.documentElement;
+		const p = STATE.a11y || { fontScale: 100, density: 'comfortable', reduceMotion: false, highContrast: false };
+		const scale = p.fontScale / 100;
+		for (const [name, base] of A11Y_FONT_VARS) {
+			if (p.fontScale === 100) root.style.removeProperty(name);
+			else root.style.setProperty(name, `${(base * scale).toFixed(1).replace(/\.0$/, '')}px`);
+		}
+		for (const [name, value] of Object.entries(A11Y_COMPACT_VARS)) {
+			if (p.density === 'compact') root.style.setProperty(name, value);
+			else root.style.removeProperty(name);
+		}
+		if (p.highContrast) {
+			const light = root.dataset.theme === 'light';
+			const vars = light ? A11Y_HC.light : A11Y_HC.dark;
+			for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
+		} else {
+			for (const name of A11Y_HC_KEYS) root.style.removeProperty(name);
+		}
+		if (p.reduceMotion) root.dataset.rm = '1';
+		else delete root.dataset.rm;
+		root.dataset.fontScale = String(p.fontScale);
+		root.dataset.density = p.density;
+		root.dataset.contrast = p.highContrast ? 'high' : 'normal';
+	}
+
 	function applyThemeNow() {
 		const input = getEffectiveThemeInput();
 		const derived = window.PGSystemTheme.applyToDocument(document, input);
+		applyA11yPrefs();
 		const pillText = $('#v2ThemePillText');
 		if (pillText && derived) {
 			// v1.6.5：已落盘的覆盖显示「外观：浅色（已保存）」，未落盘才是「自定义预览 · 浅色」，
@@ -4213,12 +4281,18 @@
 		desc: '数据目录占用、可清理项与一键清理',
 	});
 
+	const ACCESSIBILITY_SETTINGS_GROUP = Object.freeze({
+		key: 'accessibility',
+		label: '辅助功能',
+		desc: '字号缩放、界面密度、减少动效与高对比',
+	});
+
 	function settingsGroupsForUi() {
 		const groups = core.settingsGroups();
 		const about = groups.findIndex(g => g.key === 'about');
 		const head = about >= 0 ? groups.slice(0, about) : groups;
 		const tail = about >= 0 ? groups.slice(about) : [];
-		return head.concat([STORAGE_SETTINGS_GROUP]).concat(tail);
+		return head.concat([STORAGE_SETTINGS_GROUP, ACCESSIBILITY_SETTINGS_GROUP]).concat(tail);
 	}
 
 	function renderSettingsView(stage) {
@@ -4226,15 +4300,18 @@
 		const key = groups.some(g => g.key === STATE.settingsGroup) ? STATE.settingsGroup : 'appearance';
 		STATE.settingsGroup = key;
 		const group = groups.find(g => g.key === key) || groups[0];
+		const query = String(STATE.settingsSearch || '').trim().toLowerCase();
+		const visibleGroups = query ? groups.filter(g => `${g.label} ${g.desc} ${g.key}`.toLowerCase().includes(query)) : groups;
 
 		stage.innerHTML = `
 			<div class="v2-set-shell" id="v2SettingsView">
 				<nav class="v2-set-dir" aria-label="设置目录">
-					${groups.map(g => `
+					${visibleGroups.map(g => `
 						<button class="v2-set-dir-item${key === g.key ? ' is-active' : ''}" type="button"
 							data-set-group-key="${g.key}"${key === g.key ? ' aria-current="true"' : ''}>
 							<span>${esc(g.label)}</span>
 						</button>`).join('')}
+					${visibleGroups.length ? '' : '<div class="v2-field-hint" role="status">没有匹配的设置分组</div>'}
 					<div class="v2-set-dir-foot">
 						<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" id="v2BackToWorkspace">返回实例</button>
 					</div>
@@ -4243,6 +4320,8 @@
 					<div class="v2-settings-col">
 						<h1 class="v2-settings-h1">${esc(group.label)}</h1>
 						<p class="v2-settings-sub">${esc(group.desc)}</p>
+						<div class="v2-toolbar" role="search"><div class="v2-toolbar-left"><input class="v2-input" id="v2SettingsSearch" type="search" placeholder="搜索设置分组（如 Java、下载源、主题）" value="${esc(STATE.settingsSearch || '')}" aria-label="搜索设置分组"></div><div class="v2-toolbar-right"><button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" id="v2BtnClearSettingsSearch" ${query ? '' : 'disabled'}>清除搜索</button></div></div>
+						${renderSettingsQuickCard()}
 						${isFutureSchema() ? `<div class="v2-form-alert" role="alert" id="v2SchemaFutureBanner">配置来自更新版本的启动器（schemaVersion ${esc(String(STATE.configSchemaVersion))}，当前仅支持 ${esc(String(STATE.schemaVersion))}）。已启用只读保护：不会保存更改，请升级启动器后再修改设置。</div>` : ''}
 						${STATE.settingsAlert ? `<div class="v2-form-alert" role="alert">${esc(STATE.settingsAlert)}</div>` : ''}
 						${STATE.settingsSaved ? `<p class="v2-field-hint" role="status">${esc(STATE.settingsSaved)}</p>` : ''}
@@ -4362,6 +4441,62 @@
 			</div>`;
 	}
 
+	function renderAccessibilityGroup() {
+		const a = STATE.a11y;
+		const fontBtn = (v, label) => `<button class="v2-btn ${a.fontScale === v ? 'v2-btn-primary' : 'v2-btn-secondary'} v2-btn-sm" type="button" data-a11y-font="${v}" aria-pressed="${a.fontScale === v}">${label}</button>`;
+		const densityBtn = (v, label) => `<button class="v2-btn ${a.density === v ? 'v2-btn-primary' : 'v2-btn-secondary'} v2-btn-sm" type="button" data-a11y-density="${v}" aria-pressed="${a.density === v}">${label}</button>`;
+		const sw = (field, label) => `<button class="v2-switch" type="button" role="switch" data-a11y-toggle="${field}" aria-checked="${a[field] ? 'true' : 'false'}" aria-label="${esc(label)}"></button>`;
+		return `
+			<div class="v2-set-group" data-set-group-body="accessibility">
+				<div class="v2-set-row is-nested">
+					<div><div class="v2-set-row-title">字号缩放</div><div class="v2-set-row-desc">默认 100%；只缩放启动器界面文字，不修改游戏或系统设置。</div></div>
+					<div class="v2-set-control">${fontBtn(100, '100%')}${fontBtn(112, '112%')}${fontBtn(125, '125%')}</div>
+				</div>
+				<div class="v2-set-row is-nested">
+					<div><div class="v2-set-row-title">界面密度</div><div class="v2-set-row-desc">紧凑密度会收窄侧栏、检查器与顶栏高度，适合小屏幕。</div></div>
+					<div class="v2-set-control">${densityBtn('comfortable', '舒适')}${densityBtn('compact', '紧凑')}</div>
+				</div>
+				<div class="v2-set-row is-nested">
+					<div><div class="v2-set-row-title">减少动效</div><div class="v2-set-row-desc">关闭启动器界面动画与过渡；系统「减少动态效果」偏好仍独立生效。</div></div>
+					<div class="v2-set-control">${sw('reduceMotion', '减少动效')}</div>
+				</div>
+				<div class="v2-set-row is-nested">
+					<div><div class="v2-set-row-title">高对比文本与边框</div><div class="v2-set-row-desc">提高文本、边框与焦点环对比度；跟随当前深浅主题。</div></div>
+					<div class="v2-set-control">${sw('highContrast', '高对比文本与边框')}</div>
+				</div>
+				<p class="v2-field-hint">偏好保存在本机启动器界面存储中，立即生效；不会上传或写入游戏实例配置。</p>
+			</div>`;
+	}
+
+	function renderSettingsQuickCard() {
+		const cfg = STATE.config || {};
+		const java = Array.isArray(STATE.java) ? STATE.java : [];
+		const javaText = java.length ? `${java.length} 个 Java · ${java[0].versionText || java[0].versionMajor || '可用'}` : '未检测到 Java';
+		const dsKey = String(cfg.downloadSource || 'official');
+		const dsText = (dsKey === 'official' ? '官方源' : dsKey) + (cfg.useMirror ? ' · 镜像回退开' : '');
+		const themeText = core.themePillLabel(STATE.themeOverride, cfg);
+		const update = STATE.updateStatus;
+		const updateText = update && update.latestVersion ? `最新 ${update.latestVersion}` : '未检查';
+		const account = STATE.accounts.find(a => a.selected) || STATE.accounts[0];
+		const accountText = (account && (account.userName || account.name)) || cfg.playerName || '未设置';
+		const memText = cfg.useAutoMemory ? '自动内存' : `${Number(cfg.maxMemoryMb) || 4096} MB`;
+		const rows = [
+			['java', 'Java 运行时', javaText, 'performance'],
+			['download', '下载源', dsText, 'download'],
+			['theme', '主题外观', themeText, 'appearance'],
+			['update', '更新状态', updateText, 'update'],
+			['account', '玩家账号', accountText, 'account'],
+			['memory', '内存分配', memText, 'performance'],
+		];
+		return `<section class="v2-set-group" id="v2SettingsQuick" data-set-group-body="quick" aria-label="常用设置">
+			<div class="v2-set-row"><div><div class="v2-set-row-title">常用设置</div><div class="v2-set-row-desc">首屏只列最常用的 6 项；完整设置按左侧分组或上方搜索查看。</div></div><span class="v2-chip">渐进披露</span></div>
+			${rows.map(([key, label, value, target]) => `<div class="v2-set-row is-nested" data-quick-summary="${key}">
+				<div><div class="v2-set-row-title">${esc(label)}</div><div class="v2-set-row-desc" data-quick-value="${key}">${esc(value)}</div></div>
+				<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" data-quick-jump="${target}" aria-label="打开${esc(label)}设置">调整</button>
+			</div>`).join('')}
+		</section>`;
+	}
+
 	function renderSettingsGroupBody(key) {
 		if (key === 'appearance') return renderAppearanceGroup();
 		if (key === 'account') return renderAccountGroup();
@@ -4370,6 +4505,7 @@
 		if (key === 'network') return renderNetworkGroup();
 		if (key === 'update') return renderUpdateGroup();
 		if (key === 'storage') return renderStorageGroup();
+		if (key === 'accessibility') return renderAccessibilityGroup();
 		return renderAboutGroup();
 	}
 
@@ -6661,6 +6797,36 @@
 			}
 
 			// ---- 全局设置：目录分组 / 保存 / 下载源 / 开关 / 检查更新 ----
+			if (e.target.closest('#v2BtnClearSettingsSearch')) { STATE.settingsSearch = ''; renderStage(); return; }
+			const quickJumpBtn = e.target.closest('[data-quick-jump]');
+			if (quickJumpBtn) {
+				STATE.settingsGroup = quickJumpBtn.getAttribute('data-quick-jump');
+				STATE.settingsAlert = '';
+				STATE.settingsSaved = '';
+				renderStage();
+				return;
+			}
+			const a11yFontBtn = e.target.closest('[data-a11y-font]');
+			if (a11yFontBtn) {
+				const v = Number(a11yFontBtn.getAttribute('data-a11y-font'));
+				if ([100, 112, 125].includes(v)) { STATE.a11y.fontScale = v; saveA11yPrefs(); applyA11yPrefs(); renderStage(); }
+				return;
+			}
+			const a11yDensityBtn = e.target.closest('[data-a11y-density]');
+			if (a11yDensityBtn) {
+				STATE.a11y.density = a11yDensityBtn.getAttribute('data-a11y-density') === 'compact' ? 'compact' : 'comfortable';
+				saveA11yPrefs(); applyA11yPrefs(); renderStage();
+				return;
+			}
+			const a11yToggleBtn = e.target.closest('[data-a11y-toggle]');
+			if (a11yToggleBtn) {
+				const field = a11yToggleBtn.getAttribute('data-a11y-toggle');
+				if (field === 'reduceMotion' || field === 'highContrast') {
+					STATE.a11y[field] = !STATE.a11y[field];
+				saveA11yPrefs(); applyA11yPrefs(); renderStage();
+				}
+				return;
+			}
 			const reloginStartBtn = e.target.closest('[data-account-relogin-start]');
 			if (reloginStartBtn) {
 				if (STATE.accountRelogin) return;
@@ -7628,9 +7794,17 @@
 		toast('工作台纯函数层缺失：请确认 v2-workspace-core.js 排在 v2-shell.js 之前');
 		return;
 	}
+	STATE.a11y = loadA11yPrefs();
 	initThemeFromUrlAndMedia();
 	bindEvents();
 	bindSettingsInputs();
+	document.addEventListener('input', e => {
+		if (!e.target || e.target.id !== 'v2SettingsSearch') return;
+		STATE.settingsSearch = e.target.value || '';
+		renderStage();
+		const input = $('#v2SettingsSearch');
+		if (input) { input.focus(); try { input.setSelectionRange(input.value.length, input.value.length); } catch (_) { } }
+	});
 	// W3-3 R7：离线/弱网优先——浏览器断网事件只更新本地状态并给出非阻塞提示，不弹窗、不阻断本地实例操作。
 	STATE.networkOnline = (typeof navigator === 'undefined' || navigator.onLine !== false);
 	window.addEventListener('offline', () => {
