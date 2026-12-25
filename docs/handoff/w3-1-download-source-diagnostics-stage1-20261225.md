@@ -34,3 +34,8 @@
 - renderDownloadSourcesPanel（复用 v2-update-panel/v2-support-panel，零新 CSS）：标题 + 资源类计数 + 「被动记录 · 不主动探测」；每行 data-source-record/resource-succeeded/fallback：resourceClass、成功/失败 chip、命中来源 host（或未命中）、是否回退到备选、首选→备选 host、尝试次数、上次失败（若有）、更新时间、命中完整 URL；无记录显示「还没有真实下载记录…」；底部说明未下载资源类暂无记录、不会为探测发额外请求。
 - mock-server 新增 GET /api/diagnostics/download-sources 演示记录（launcher-update 回退 gitee + 上次503 + attempts3；modrinth 首选成功）；新增 download-sources.json 场景；v2-support-error-card 追加 W3-1-DIAGNOSTICS-UI 静态契约（6 通过）；真实 Edge smoke download-sources-panel 1/1 PASS（2 类资源/回退与首选差异/503/尝试3/被动说明/无横向溢出），截图 evidence/smoke-sources/01-download-sources-dark.png。
 - 限制：仍只有 launcher-update 生产埋点（mock 展示 modrinth 仅为 UI 布局演示）；无在线/离线徽标、无延迟测量/主动探测、无用户覆盖/恢复自动；时间显示原始 ISO；窄屏长行折行未测；阶段2未独立 QA。
+## 独立复核追加（含第二阶段诊断面板 @ fce26ff / 基线 18de29f）
+- 另起干净工作树 `pg-w3-r8-qa2-20261225`（临时分支 `qa/w3-r8-2-verify-20261225`，从 18de29f 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2166 通过 / 0 失败 / 0 跳过；前端 756 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 fce26ff）。日志：`D:/Projects/_worktrees/pg-w3-r8-20261225-evidence/gates-w3-r8-stage2-qa-independent.txt`。
+- 发布 EXE 实机：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
+- 真实 Edge smoke（mock diagnostics）：download-sources-panel 1/1 PASS，截图 smoke-sources/01-download-sources-dark.png；未在真实 EXE 上打开日志页验证诊断面板（EXE live 只七视图渲染），面板数据来自 mock；生产埋点仅 launcher-update。
