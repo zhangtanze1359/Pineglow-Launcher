@@ -25,6 +25,7 @@ public static partial class LocalApiService
 {
 	private static object BuildAccountSummary(LauncherAccount a)
 	{
+		AccountSessionStatus session = AccountSessionClassifier.Classify(a, DateTimeOffset.UtcNow);
 		return new
 		{
 			a.Id,
@@ -40,7 +41,8 @@ public static partial class LocalApiService
 			a.Capes,
 			a.AccessTokenExpiresAt,
 			a.IsMicrosoft,
-			a.IsThirdParty
+			a.IsThirdParty,
+			session
 		};
 	}
 
