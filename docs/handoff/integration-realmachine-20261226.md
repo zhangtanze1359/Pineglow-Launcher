@@ -178,3 +178,27 @@
 
 门禁：C# 2243 / 前端 782 / CSS71（四表 **76571/76800B**，余 229B）/ closure / v15 全绿；提交 `4cd4299`、`04acef9`。
 真机复验（新发布 EXE，v2 交互脚本）：**11/12 PASS**（1 项仍为验收机焦点限制），任务抽屉/9 分组/窄窗/零异常均 PASS。
+
+## 第九轮追加（2026-12-26 03:55–04:10）：真机逐项点击 W2/W3 面板 13/13 PASS
+
+新增 `scripts/verify-ui-panels-live.cjs`（真实 LocalApi、无 mock；portable 工作目录里真跑）：
+
+| 检查 | 结果 |
+|---|---|
+| 应用就绪（v2 外壳 + 实例标题） | PASS |
+| 切到「日志与诊断」页签 | PASS |
+| 点「新建恢复点」 | PASS |
+| 提示「已新建恢复点」 | PASS |
+| 列表出现真实 `manual-20261225-195351990`（后端真落盘） | PASS |
+| 点「恢复到此恢复点」 | PASS |
+| 提示「已恢复到 …；恢复前状态已另存为 pre-restore-20261225-195352412」 | PASS |
+| pre-restore 恢复点存在 | PASS |
+| 日志页有「下载来源」面板 | PASS |
+| 面板声明「被动记录、不主动探测」 | PASS |
+| 更新页「清除离线缓存」按钮 | PASS |
+| 清除缓存提示「已清除本机离线更新清单缓存。」 | PASS |
+| 全程零未捕获异常 | PASS |
+
+**PANELS-LIVE RESULT=PASS passed=13/13**。截图 `panels-live/01-recovery-created.png`、`02-recovery-restored.png`、`03-clear-cache.png`。
+
+同时把 `/api/a11y` 纳入真机 API 冒烟：`api-smoke` 现在 **32/32 PASS**（新增「界面可访问性偏好：GET /api/a11y」断言 fontScale ∈ {100,112,125}、density ∈ {comfortable,compact}）。
