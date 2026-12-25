@@ -202,3 +202,27 @@
 **PANELS-LIVE RESULT=PASS passed=13/13**。截图 `panels-live/01-recovery-created.png`、`02-recovery-restored.png`、`03-clear-cache.png`。
 
 同时把 `/api/a11y` 纳入真机 API 冒烟：`api-smoke` 现在 **32/32 PASS**（新增「界面可访问性偏好：GET /api/a11y」断言 fontScale ∈ {100,112,125}、density ∈ {comfortable,compact}）。
+
+## 第十轮追加（2026-12-26 04:00–04:20）：真机探测启动流水线 —— 抓到 3 个 GAP
+
+新增 `scripts/verify-launch-pipeline-live.cjs`（真实 EXE + 真实 LocalApi，portable 目录，跑完清理实例）：
+
+| 检查 | 结果 |
+|---|---|
+| 第一次启动 LocalApi 可达（401 授权语义也算可达） | PASS |
+| 从入口页 meta 取到会话令牌 | PASS（64 字符） |
+| 创建带版本 `1.20.4` 的实例 | PASS |
+| 启动被自检拦下且是业务错误 | PASS（400「游戏版本文件缺失，无法启动。请先安装…」） |
+| 重启后 `launch-pipeline` 仍返回 200 且结构与首次一致 | PASS |
+| 清理测试实例（`POST /api/instances/{id}/delete`） | PASS |
+
+**GAP（期望行为缺口，不是回归）**：
+1. `launch-pipeline` 的 `snapshot` 为 **null** —— 预检失败（无版本/版本文件缺失）**不进入流水线快照**；
+2. 因此快照里没有失败步骤/错误码；
+3. 重启后同样读不到「上次为什么没启动起来」。
+
+影响：用户点启动被自检拦下后，只有一次性 toast，**关掉再开就查不到原因**；与 W2-4「分步可观测」的目标只覆盖到了流水线开始之后的阶段。
+
+脚本按 `GAP` 语义记录（不冒充 PASS、也不误判成回归失败），输出 `LAUNCH-PIPELINE-LIVE RESULT=PASS passed=7/7 gaps=3`。证据：`launch-pipeline-live/launch-pipeline-第一次.json`（`snapshot:null`）、`launch-pipeline-重启后.json`。
+
+顺带纠了两处**我用错契约**的地方（记录下来免得下轮再踩）：创建实例的版本字段是 `version` 不是 `minecraftVersion`；删除实例是 `POST /api/instances/{id}/delete` 而不是 `DELETE /api/instances/{id}`。
