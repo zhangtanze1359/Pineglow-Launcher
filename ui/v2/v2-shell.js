@@ -299,6 +299,8 @@
 		launchPipeline: null,
 		launchPipelineLoading: false,
 		launchPipelineError: '',
+		// W2-1：统一任务中心（仅消费者 GET /api/jobs，控制按钮严格来自 cancellable/pausable 能力位）。
+		jobs: { data: null, loading: false, error: '', open: false, fetchedAt: 0, timer: null },
 	};
 
 	let tickTimer = null;
@@ -465,6 +467,7 @@
 		}
 		renderAccount();
 		await selectInstance(STATE.selectedInstanceId, { keepView: false });
+		loadJobs();
 	}
 
 	function normalizeModItem(raw) {
@@ -4791,6 +4794,111 @@
 	/** 后端没有「运行中内存/时长」字段时的统一占位（07 之后的字面约定，禁止伪造 0 或配置值）。 */
 	const RUNNING_UNKNOWN = '未取到';
 
+	/* ===== W2-1 任务中心：v2 状态坞里的任务抽屉，只消费 /api/jobs（与后台 JobCenter 同源） ===== */
+	function ensureJobsDrawer() {
+		if (lazyOverlays.jobsBtn) return lazyOverlays.jobsBtn;
+		const dock = $('#v2Dock');
+		if (!dock) return null;
+		const btn = document.createElement('button');
+		btn.className = 'v2-btn v2-btn-secondary v2-btn-sm';
+		btn.id = 'v2JobsBtn';
+		btn.type = 'button';
+		btn.setAttribute('aria-expanded', 'false');
+		btn.setAttribute('aria-controls', 'v2JobsPopover');
+		btn.innerHTML = '任务 <span class="v2-num" id="v2JobsBadge">0</span>';
+		const pop = document.createElement('div');
+		pop.className = 'v2-dock-popover';
+		pop.id = 'v2JobsPopover';
+		pop.setAttribute('role', 'dialog');
+		pop.setAttribute('aria-label', '任务中心');
+		pop.hidden = true;
+		pop.innerHTML = `
+			<div class="v2-dock-pop-head">
+				<span class="v2-dock-pop-title-wrap"><strong id="v2JobsPopTitle">任务中心</strong></span>
+				<button class="v2-icon-btn" id="v2JobsPopClose" type="button" aria-label="收起任务中心">
+					<svg class="v2-ico v2-ico-sm"><use href="#i-close"/></svg>
+				</button>
+			</div>
+			<div id="v2JobsList" class="v2-field-hint" role="status">尚未读取任务。</div>
+			<div class="v2-dock-pop-actions">
+				<button class="v2-btn v2-btn-secondary v2-btn-sm" id="v2JobsRefresh" type="button">刷新任务</button>
+				<span class="v2-field-hint">仅消费 /api/jobs 快照</span>
+			</div>`;
+		const accountRow = dock.querySelector('.v2-account-row');
+		dock.insertBefore(btn, lazyOverlays.statusDock || accountRow || null);
+		dock.insertBefore(pop, btn.nextSibling);
+		lazyOverlays.jobsBtn = btn;
+		lazyOverlays.jobsPopover = pop;
+		return btn;
+	}
+
+	function jobPhaseText(phase) {
+		return ({ queued: '排队中', running: '进行中', paused: '已暂停', succeeded: '已完成', failed: '失败', cancelled: '已取消', interrupted: '已中断' })[phase] || String(phase || '未知');
+	}
+
+	function renderJobsDrawer() {
+		const btn = ensureJobsDrawer();
+		if (!btn) return;
+		const pop = lazyOverlays.jobsPopover;
+		const st = STATE.jobs;
+		const jobs = (st.data && Array.isArray(st.data.jobs)) ? st.data.jobs : [];
+		const active = jobs.filter(j => ['queued', 'running', 'paused'].includes(String(j.phase)));
+		$('#v2JobsBadge').textContent = String(active.length || jobs.length);
+		btn.setAttribute('aria-expanded', st.open ? 'true' : 'false');
+		pop.hidden = !st.open;
+		const list = $('#v2JobsList');
+		if (!list) return;
+		if (st.loading && !st.data) { list.innerHTML = '<p class="v2-field-hint">正在读取任务…</p>'; return; }
+		if (st.error) { list.innerHTML = `<p class="v2-field-error" role="alert">无法读取任务：${esc(st.error)}</p>`; return; }
+		if (!jobs.length) { list.innerHTML = '<p class="v2-field-hint">当前没有任务。下载、安装、更新或暂停时会在这里出现。</p>'; return; }
+		const cls = p => p === 'failed' ? ' is-warn' : (p === 'succeeded' ? ' is-ok' : '');
+		list.innerHTML = jobs.map(j => {
+			const phase = String(j.phase || 'unknown');
+			const progress = (j.progress === null || j.progress === undefined) ? '' : ` · <span class="v2-num">${Math.round(Number(j.progress) * 100)}</span>%`;
+			const msg = j.message ? ` · ${esc(j.message)}` : '';
+			const ops = [];
+			if (j.pausable && phase === 'running') ops.push(`<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" data-job-action="pause" data-job-target="${esc(j.id)}">暂停</button>`);
+			if (j.pausable && phase === 'paused') ops.push(`<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" data-job-action="resume" data-job-target="${esc(j.id)}">继续</button>`);
+			if (j.cancellable && ['queued', 'running', 'paused'].includes(phase)) ops.push(`<button class="v2-btn v2-btn-danger-ghost v2-btn-sm" type="button" data-job-action="cancel" data-job-target="${esc(j.id)}">取消</button>`);
+			return `<div class="v2-update-panel" data-job-id="${esc(j.id)}" data-job-phase="${esc(phase)}" data-job-cancellable="${j.cancellable ? 'true' : 'false'}" data-job-pausable="${j.pausable ? 'true' : 'false'}">
+				<div class="v2-update-panel-head"><span class="v2-update-panel-title">${esc(j.subjectName || j.type || j.id)}</span><span class="v2-chip${cls(phase)}">${esc(jobPhaseText(phase))}</span></div>
+				<p class="v2-field-hint">${esc(j.type || '')}${progress}${msg}${j.errorCode ? ` · <span class="v2-mono">${esc(j.errorCode)}</span>` : ''}</p>
+				${ops.length ? `<div class="v2-dock-pop-actions">${ops.join('')}</div>` : '<p class="v2-field-hint">此任务当前无可用的暂停/取消操作。</p>'}
+			</div>`;
+		}).join('');
+	}
+
+	async function loadJobs() {
+		const st = STATE.jobs;
+		if (st.timer) { clearTimeout(st.timer); st.timer = null; }
+		st.loading = true;
+		st.error = '';
+		renderJobsDrawer();
+		try {
+			const data = await sgJson('/api/jobs');
+			st.data = data && typeof data === 'object' ? data : null;
+			st.fetchedAt = Date.now();
+		} catch (err) {
+			st.error = errText(err, '本地服务未返回任务快照');
+		} finally {
+			st.loading = false;
+			renderJobsDrawer();
+			const jobs = (st.data && Array.isArray(st.data.jobs)) ? st.data.jobs : [];
+			const active = jobs.some(j => ['queued', 'running', 'paused'].includes(String(j.phase)));
+			if (active || st.open) st.timer = setTimeout(() => { loadJobs(); }, 3000);
+		}
+	}
+
+	async function runJobAction(jobId, action) {
+		try {
+			await sgJson('/api/jobs/' + encodeURIComponent(jobId) + '/' + encodeURIComponent(action), { method: 'POST', body: '{}' });
+			toast(action === 'pause' ? '已请求暂停' : (action === 'resume' ? '已请求继续' : '已请求取消'));
+		} catch (err) {
+			toast('任务操作失败：' + errText(err, '本地服务拒绝该操作'));
+		}
+		await loadJobs();
+	}
+
 	/* t26 P0-2：三个隐藏浮层从 v2.html 静态 markup 改为首次使用时创建、之后缓存复用。
 	 * 首屏不再预置 #v2DockPopover(19)/#v2PaletteLayer(15)/#v2StatusDock(5) 共 39 个节点；
 	 * status dock + popover 只在 running 时建（phase1 烟测在未展开时读 #v2DockElapsed，
@@ -6977,6 +7085,27 @@
 			const restoreEl = e.target.closest('[data-recovery-restore]');
 			if (restoreEl) {
 				await restoreRecoveryPoint(restoreEl.getAttribute('data-recovery-restore'));
+				return;
+			}
+
+			// W2-1 任务中心抽屉（状态坞旁，始终可打开；数据/能力位全部来自 /api/jobs）
+			if (e.target.closest('#v2JobsBtn')) {
+				STATE.jobs.open = !STATE.jobs.open;
+				await loadJobs();
+				return;
+			}
+			if (e.target.closest('#v2JobsPopClose')) {
+				STATE.jobs.open = false;
+				renderJobsDrawer();
+				return;
+			}
+			if (e.target.closest('#v2JobsRefresh')) {
+				await loadJobs();
+				return;
+			}
+			const jobActionEl = e.target.closest('[data-job-action]');
+			if (jobActionEl) {
+				await runJobAction(jobActionEl.getAttribute('data-job-target'), jobActionEl.getAttribute('data-job-action'));
 				return;
 			}
 

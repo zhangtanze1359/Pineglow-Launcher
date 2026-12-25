@@ -79,3 +79,26 @@
   - 成功统一返回 `200 {ok:true, job}`（`job` 为最新只读投影）；不存在的 taskId → `404 JOB-NOT-FOUND`。其它 `live-content-*/live-update/live-update` 或普通 id 仍走 `JobCenter.SetPaused`（非 pausable → 409/404）。
 - 测试更新：投影测试改断言 running 下载 `Pausable=true`、failed 下载 `Pausable=false`；API 集成在注入假下载任务后调统一 pause → 200 job phase=paused/paused=true，并回读旧条目 `Status=paused, PauseRequested=true, BytesPerSecond=0`；再次 pause → 409 `JOB-NOT-PAUSABLE`；未知 id → 404。
 - 仍未验证/未完成：**resume 桥未在自动测试中执行**（它会真实调用 `RunDownloadTaskAsync` 触发下载任务，需真实网络/完整夹具；代码路径与旧端点同源但未实跑）；其它旧任务（内容安装、更新、备份、导入）尚无控制桥；`live-` 控制桥仍不写入 JobCenter 的 `cancelRequested`；前端任务抽屉/灵动岛同源仍缺失；第四阶段未另做独立 QA。
+## 第五阶段追加：v2 任务中心抽屉（只消费 /api/jobs，能力位驱动控制）
+
+- STATE.jobs(data/loading/error/open/fetchedAt/timer)；loadInitialState 完成后 fire-and-forget loadJobs()；仅 GET /api/jobs（localApi 同源），不伪造任务；有 queued/running/paused 任务或抽屉打开时每 3s 轮询，否则停止；失败保留错误并显示 role=alert。
+- ensureJobsDrawer 在底部状态坞动态插「任务 N」按钮（#v2JobsBtn）与复用 .v2-dock-popover 的任务抽屉（#v2JobsPopover）：关闭按钮 #v2JobsPopClose、#v2JobsList、刷新 #v2JobsRefresh；列表每行显示 subjectName、phase 中文 chip（排队中/进行中/已暂停/已完成/失败/已取消/已中断）、type、progress 百分比（null 不显示）、message、errorCode、能力位 data-job-cancellable/pausable。
+- 控制按钮严格按 API 字段：pausable && running → 暂停；pausable && paused → 继续；cancellable && queued/running/paused → 取消；否则显示「此任务当前无可用的暂停/取消操作。」（不展示假按钮）；点击调用 POST /api/jobs/{id}/{pause|resume|cancel}，toast 成功/本地拒绝原因，然后重新拉取快照。
+- mock-server 新增 GET /api/jobs（任务形状与真实一致，3 个演示 job：running 可暂停不可取消的 install、paused 可继续的 content_install、queued 可取消的 backup）及 POST /api/jobs/{id}/{pause|resume|cancel}；新增 jobs-drawer.json 场景。
+- 验证：v2-support-error-card 追加 W2-1-JOBS-DRAWER 静态契约（6 通过）；真实 Edge smoke jobs-drawer 1/1 PASS（3 个任务/能力按钮断言、点取消 toast「已请求取消」、无横向溢出），截图 evidence/smoke-jobs/01-jobs-drawer-dark.png。
+- 限制：面板复用窄侧栏抽屉宽度（约 218px），长标题会折行；未实现按任务类型的详情跳转/日志入口；live-download 暂停/继续仍走真实后端（smoke 为 mock，后端 pause 由 C# API 测试覆盖，resume 桥仍无自动测试）；抽屉渲染/轮询的交互由真实 Edge smoke 覆盖，未新增组件层单测。
+## 独立复核追加（含第五阶段任务抽屉 @ d9b1b05 / 基线 2556adc）
+
+- 另起干净工作树 `pg-w2-job-qa5-20261225`（临时分支 `qa/w2-job5-verify-20261225`，从 2556adc 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2125 通过 / 0 失败 / 0 跳过；前端 756 通过 / 0 失败；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 d9b1b05，此后只改文档）。日志：`D:/Projects/_worktrees/pg-w2-job-20261225-evidence/gates-w2-job-stage5-qa-independent.txt`。
+- 发布 EXE 实机：单文件发布 + `verify-ui-pages-live.cjs` → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
+- 真实 Edge smoke（mock /api/jobs）：jobs-drawer 1/1 PASS（3 任务、能力按钮按字段出现、取消触发 toast、无横向溢出）；截图 smoke-jobs/01-jobs-drawer-dark.png。未在真实 EXE 上开抽屉点暂停/继续（live 验收只渲染七视图）；后端 pause API 已有真实测试，resume 仍无自动化实测。
+## 第六阶段追加：live-download resume 桥自动化测试（不再只有 pause 实测）
+
+- LocalApiService.Jobs.cs 增加 internal ResumeDownloadStarterForTest 可注入启动器（仅测试替换；生产为 null 时仍 Task.Run(RunDownloadTaskAsync)）。
+- JobCenterTests API 回环测试在 pause 断言后新增 resume 分支：注入捕获启动器 → POST /api/jobs/live-download-dl-live-1/resume 返回 200 {ok:true, job.phase=queued, paused=false}；旧条目 Status=queued、PauseRequested=false、BytesPerSecond=0、Message=继续下载、Cancellation 新且未取消；启动器恰好收到同一 entry/游戏目录/token；紧接着再次 resume 返回 409 JOB-NOT-PAUSABLE（不重复启动）；测试 finally 重置注入钩子。
+- 运行 JobCenterTests 过滤（含 API 回环集成）9 通过 / 0 失败。真实下载执行器未被启动（测试注入）；生产实际 resume 下载恢复仍需真实/回环下载执行证据。
+## 独立复核追加（含第六阶段 resume 桥测试 @ 8b5d925 / 基线 a029b28）
+
+- 另起干净工作树 `pg-w2-job-qa6-20261225`（临时分支 `qa/w2-job6-verify-20261225`，从 a029b28 切出；完成后已移除并删除临时分支）。
+- `node scripts/gates.cjs` → exit 0：C# 2125 通过 / 0 失败 / 0 跳过；前端 756；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 8b5d925，此后只改文档）。日志：`D:/Projects/_worktrees/pg-w2-job-20261225-evidence/gates-w2-job-stage6-qa-independent.txt`。

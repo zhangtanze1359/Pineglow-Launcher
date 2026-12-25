@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 /*
  * v2-support-error-card.test.cjs —— R4 / W1-3 前端契约：
  *   可解释错误目录（与 C# SupportErrorCatalog 同码） + 日志页错误卡 + 脱敏诊断包本地预览/下载接线。
@@ -167,4 +167,17 @@ test('W2-4-LAUNCH-UI: 日志页读取最近一次启动步骤并对账，失败�
 	assert.ok(js.includes('pid + 启动时间精确匹配'));
 	assert.ok(js.includes("await loadLaunchPipeline();") && js.includes('${launchPanel}'));
 	assert.ok(mock.includes('/launch-pipeline$/.exec(p)'));
+});
+
+test('W2-1-JOBS-DRAWER: v2 状态坞任务抽屉只消费 /api/jobs，按 cancellable/pausable 能力显示控制', () => {
+	const js = read('ui/v2/v2-shell.js');
+	const mock = read('docs/design/v2-2026-12/scenarios/mock-server.cjs');
+	for (const anchor of ['function ensureJobsDrawer()', 'function renderJobsDrawer()', 'async function loadJobs()', 'async function runJobAction(', "sgJson('/api/jobs')", "data-job-action=\"pause\"", "data-job-action=\"resume\"", "data-job-action=\"cancel\"", 'data-job-cancellable="${j.cancellable', 'data-job-pausable="${j.pausable', '此任务当前无可用的暂停/取消操作。', "await runJobAction(jobActionEl.getAttribute('data-job-target'), jobActionEl.getAttribute('data-job-action'))", "loadJobs();\n\t}"]) {
+		assert.ok(js.includes(anchor), anchor);
+	}
+	assert.ok(js.includes("if (j.pausable && phase === 'running')"));
+	assert.ok(js.includes("if (j.pausable && phase === 'paused')"));
+	assert.ok(js.includes("if (j.cancellable && ['queued', 'running', 'paused'].includes(phase))"));
+	assert.ok(mock.includes("p === '/api/jobs' && req.method === 'GET'"));
+	assert.ok(mock.includes('jobAct && req.method === \'POST\''));
 });
