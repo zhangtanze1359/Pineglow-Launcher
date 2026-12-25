@@ -65,3 +65,4 @@
 - `node scripts/gates.cjs` → exit 0：C# 2184 通过 / 0 失败 / 0 跳过（含 RecoveryPointApiTests 真实 LocalApi+落盘恢复）；前端 756 通过 / 0 失败；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 cd06045，此后只改文档）。日志：`D:/Projects/_worktrees/pg-w2-txn-20261225-evidence/gates-w2-txn-stage6-qa-independent.txt`。
 - 发布 EXE 实机：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
 - 真实 Edge smoke（mock recovery-points）：recovery-points-panel 1/1 PASS，截图 smoke-recovery/01-recovery-points-dark.png；未在真实 EXE 上执行恢复点恢复（live 只七视图渲染），真实 API 恢复由 C# 测试覆盖；仍无真实更新流程自动创建恢复点/运行中互斥锁。
+- 复核补充：首次 QA 运行因 C 盘临时目录占满写日志失败（非代码失败），清理 `%TEMP%` 下 pineglow/pg/mcmini 测试临时目录后重跑，五道门全部 PASS，日志已完整写入。
