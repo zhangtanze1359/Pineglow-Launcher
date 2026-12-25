@@ -40,3 +40,9 @@
 - `node scripts/gates.cjs` → exit 0：C# 2117 通过 / 0 失败 / 0 跳过；前端 757 通过；CSS token 71；closure PASS；v15 6/6 PASS；基线新鲜度通过（基线来自 b6133d7）。日志：`D:/Projects/_worktrees/pg-w3-r7-20261225-evidence/gates-w3-r7-stage2-qa-independent.txt`。
 - 发布 EXE：单文件发布 + verify-ui-pages-live → UI-PAGES RESULT=PASS uiMode=v2 views=7/7 externalPending=0 empty=0 errorStates=0 exceptions=0 consoleErrors=0 uiAssetFailures=0 productLocalFailures=0。
 - 真实 Edge smoke（mock）：offline-cache-update-dark 1/1 PASS（更新检查离线缓存徽标/时间戳/不代表当前在线/toast）；offline-flags-home-dark 1/1 PASS（重跑）；截图 smoke-offline/01-offline-update-cache-dark.png 未人工细查但报告通过。真实签名/缓存落盘由 C# 测试覆盖；无真实断网/真实 EXE 更新检查实机。
+## 第三阶段追加：离线更新清单缓存有效期（默认 30 天）+ 过期拒绝测试
+
+- UpdateManifestCache 新增 internal static TimeSpan MaxAge = TimeSpan.FromDays(30)；TryLoad 在验签后检查 fetchedAtUtc 非默认且 UtcNow - fetchedAtUtc <= MaxAge，否则返回 false（离线 Fetch 走原失败路径）；缓存过期不删除文件（保留诊断/可被后续成功覆盖）。
+- UpdateManifestCacheTests 新增 Cache_ExpiredBeyondMaxAge_IsRejected：保存 31 天前的已签名清单 → TryLoad false；全 404 离线 FetchFirst 返回失败/非缓存；把 MaxAge 调到 60 天后同缓存可读且 fetchedAt 超 30 天；构造/Dispose 保存恢复原 MaxAge。定向 3 通过。
+- 全量门禁见 gates-w3-r7-stage3-baseline.txt。
+- 限制：仅固定 30 天常量（测试可调），无用户配置/按版本号/下载地址变化主动失效；过期缓存文件不清理；无后台定时清理；仍只对生产主机链生效；阶段3未独立 QA。

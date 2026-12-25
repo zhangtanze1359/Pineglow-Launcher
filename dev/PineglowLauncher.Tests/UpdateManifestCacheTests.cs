@@ -16,15 +16,18 @@ public class UpdateManifestCacheTests : IDisposable
 {
 	private readonly string _dir = Path.Combine(Path.GetTempPath(), "pineglow-update-cache-" + Guid.NewGuid().ToString("N"));
 	private readonly string? _prev;
+	private readonly TimeSpan _prevMaxAge;
 	public UpdateManifestCacheTests()
 	{
 		Directory.CreateDirectory(_dir);
 		_prev = UpdateManifestCache.DirectoryOverrideForTest;
+		_prevMaxAge = UpdateManifestCache.MaxAge;
 		UpdateManifestCache.DirectoryOverrideForTest = _dir;
 	}
 	public void Dispose()
 	{
 		UpdateManifestCache.DirectoryOverrideForTest = _prev;
+		UpdateManifestCache.MaxAge = _prevMaxAge;
 		try { Directory.Delete(_dir, true); } catch { }
 	}
 
@@ -95,5 +98,23 @@ public class UpdateManifestCacheTests : IDisposable
 		Assert.False(UpdateManifestCache.TryLoad(out _, out _, out _));
 		UpdateService.ManifestFetchResult nonProd = await UpdateService.FetchManifestFirstAsync(offlineHttp, new[] { "https://updates.example/update.json" }, CancellationToken.None, TimeSpan.FromSeconds(1), 1);
 		Assert.False(nonProd.Ok);
+	}
+
+	[Fact]
+	public async Task Cache_ExpiredBeyondMaxAge_IsRejected()
+	{
+		string url = "https://gitee.com/ztz1359/pineglow-launcher/raw/master/update.json";
+		UpdateManifest signed = UpdateTestSigning.Sign(Manifest());
+		UpdateManifestCache.Save(signed, url, DateTimeOffset.UtcNow - TimeSpan.FromDays(31));
+		Assert.False(UpdateManifestCache.TryLoad(out _, out _, out _));
+		using var offlineHttp = new HttpClient(new Stub(() => new HttpResponseMessage(HttpStatusCode.NotFound)));
+		UpdateService.ManifestFetchResult offline = await UpdateService.FetchManifestFirstAsync(offlineHttp, new[] { url }, CancellationToken.None, TimeSpan.FromSeconds(1), 1);
+		Assert.False(offline.Ok);
+		Assert.False(offline.FromCache);
+		// 刚过默认 30 天阈值但仍在自定义 60 天窗口内时可读
+		UpdateManifestCache.MaxAge = TimeSpan.FromDays(60);
+		Assert.True(UpdateManifestCache.TryLoad(out UpdateManifest? loaded, out _, out DateTimeOffset fetchedAt));
+		Assert.Equal("9.9.9", loaded!.Version);
+		Assert.True(DateTimeOffset.UtcNow - fetchedAt > TimeSpan.FromDays(30));
 	}
 }
