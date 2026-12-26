@@ -317,13 +317,7 @@ public static partial class LocalApiService
 					}
 					DateTimeOffset now = DateTimeOffset.Now;
 					double seconds = (now - entry.SpeedSampleAt).TotalSeconds;
-					// 每 5s 把进度写进持久队列：进程被强杀时丢的是最近 5s 的进度，而不是整条任务。
-					long nowTicks = DateTimeOffset.UtcNow.Ticks;
-					if (nowTicks - _lastQueueUpsertTicks >= TimeSpan.TicksPerSecond * 5)
-					{
-						_lastQueueUpsertTicks = nowTicks;
-						UpsertQueuedDownload(entry, VersionDownloadQueueState.Downloading, entry.Message);
-					}
+					// 只在「开始下载」时登记一次（进度期间不写 config：避免高频写盘，且不与配置迁移的写回计数互相干扰）。
 					if (seconds >= 0.5)
 					{
 						long delta = progress.DownloadedBytes - entry.SpeedSampleBytes;
