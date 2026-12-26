@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
@@ -131,6 +131,18 @@
     <!-- 构建期 Key；空值合法（表示"这次构建不带内置 Key"）。
          直接读环境变量，而不是让 CI 再传 -p:，避免 Key 出现在进程命令行里（可被 ps/日志捕获）。 -->
     <CurseForgeBuildKey Condition="'$(CurseForgeBuildKey)' == ''">$(PINEGLOW_CURSEFORGE_BUILD_KEY)</CurseForgeBuildKey>
+  </PropertyGroup>
+
+  <!--
+    更新验签的**本地闭环开关**（2026-12-27）。
+
+    默认关闭：正式构建的程序集里根本没有「读临时公钥」的代码，环境变量注入不了信任。
+    只有显式 -p:UpdateTestKeyEnabled=true 构建的本地验证产物，才编译 UPDATE_TEST_KEY 分支，
+    且运行期还必须同时设置 PINEGLOW_UPDATE_TEST_MODE=1 才生效（见 UpdateSignatureVerifier）。
+    这条开关只用于验收脚本 scripts/verify-update-apply-live.cjs，产物不入库、不发布。
+  -->
+  <PropertyGroup Condition="'$(UpdateTestKeyEnabled)' == 'true'">
+    <DefineConstants>$(DefineConstants);UPDATE_TEST_KEY</DefineConstants>
   </PropertyGroup>
 
   <!--

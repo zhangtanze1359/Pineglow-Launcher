@@ -113,6 +113,59 @@ public static class UpdateService
 	/// 组装清单地址链（R03）：用户自定义源优先（保留用户意图），其后是内置主源与备用源，按序去重。
 	/// 只接受绝对 http/https 地址，其它一律丢弃（防止把本地路径或空串当成更新源）。
 	/// </summary>
+	/// <summary>
+	/// 自更新源地址的写入口径（2026-12-27）。只接受绝对 http/https 地址；
+	/// 空串表示回到默认主源。**安全上依赖签名，不依赖域名白名单**：
+	/// 清单内容与下载地址都在 ES256 签名载荷里，指向恶意镜像也改不了发包哈希/版本说明。
+	/// </summary>
+	public const int UpdateUrlMaxLength = 2048;
+
+	public static string NormalizeUpdateUrl(string? raw)
+	{
+		string value = (raw ?? string.Empty).Trim();
+		if (value.Length == 0)
+		{
+			return ConfigStore.DefaultUpdateUrl;
+		}
+		if (value.Length > UpdateUrlMaxLength)
+		{
+			throw new InvalidOperationException("更新源地址过长（上限 " + UpdateUrlMaxLength + " 字符）。");
+		}
+		if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
+			|| (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+		{
+			throw new InvalidOperationException("更新源地址必须是 http(s) 绝对地址，例如 https://example.com/update.json。");
+		}
+		return value;
+	}
+
+	/// <summary>
+	/// 本地闭环的传输放宽：**只在**「本次构建带 UPDATE_TEST_KEY」且「运行期 TEST_MODE=1」时，
+	/// 允许清单声明 `http://127.0.0.1`（或 localhost）的下载地址。
+	/// 正式构建里这段分支编译期就不存在，回环 http 一律按「不是有效 HTTPS 地址」拒绝。
+	/// </summary>
+	internal static bool AllowsLoopbackHttp
+	{
+		get
+		{
+#if UPDATE_TEST_KEY
+			return string.Equals(Environment.GetEnvironmentVariable("PINEGLOW_UPDATE_TEST_MODE"), "1", StringComparison.Ordinal);
+#else
+			return false;
+#endif
+		}
+	}
+
+	/// <summary>回环地址判定（只用于 TEST_MODE 下的传输放宽，不参与任何信任判断）。</summary>
+	internal static bool IsLoopbackHost(Uri uri)
+	{
+		if (uri == null) return false;
+		string host = uri.Host;
+		return string.Equals(host, "127.0.0.1", StringComparison.Ordinal)
+			|| string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
+			|| string.Equals(host, "::1", StringComparison.Ordinal);
+	}
+
 	public static IReadOnlyList<string> BuildManifestUrlChain(string? configuredUrl)
 	{
 		List<string> chain = new List<string>();
@@ -934,7 +987,9 @@ public static class UpdateService
 			throw new InvalidDataException("清单缺少 version");
 		}
 
-		if (!Uri.TryCreate(manifest.Url, UriKind.Absolute, out Uri? assetUri) || assetUri.Scheme != Uri.UriSchemeHttps)
+		if (!Uri.TryCreate(manifest.Url, UriKind.Absolute, out Uri? assetUri)
+			|| (assetUri.Scheme != Uri.UriSchemeHttps
+				&& !(AllowsLoopbackHttp && assetUri.Scheme == Uri.UriSchemeHttp && IsLoopbackHost(assetUri))))
 		{
 			throw new InvalidDataException("清单的 url 不是有效 HTTPS 地址");
 		}
@@ -978,7 +1033,9 @@ public static class UpdateService
 		{
 			throw new InvalidOperationException("更新清单缺少有效的 SHA256，已拒绝下载。");
 		}
-		if (!Uri.TryCreate(manifest.Url, UriKind.Absolute, out Uri? primaryUri) || primaryUri.Scheme != Uri.UriSchemeHttps)
+		if (!Uri.TryCreate(manifest.Url, UriKind.Absolute, out Uri? primaryUri)
+			|| (primaryUri.Scheme != Uri.UriSchemeHttps
+				&& !(AllowsLoopbackHttp && primaryUri.Scheme == Uri.UriSchemeHttp && IsLoopbackHost(primaryUri))))
 		{
 			throw new InvalidOperationException("更新地址必须是有效的 HTTPS URL。");
 		}

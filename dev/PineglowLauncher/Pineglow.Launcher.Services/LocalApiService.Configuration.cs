@@ -406,6 +406,7 @@ public static partial class LocalApiService
 
 		string curseForgeApiKey = JsonUtil.GetString(root, "curseForgeApiKey");
 		if (curseForgeApiKey != null) config.CurseForgeApiKey = curseForgeApiKey;
+		ApplyUpdateUrlPatch(config, root);
 
 		if (root.TryGetProperty("aiDiagnosisEnabled", out JsonElement aiEnabled) && aiEnabled.ValueKind == JsonValueKind.True)
 		{

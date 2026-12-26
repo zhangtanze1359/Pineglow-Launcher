@@ -59,10 +59,38 @@ public static class UpdateSignatureVerifier
 	private const string ProductionKey2026A = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEA+mQLcnnKckaz8WCl12TQyrt+ZXny8DH2Ipy5f59o5oxb7jrLAye+dN/rRuN3+SQmx4ZX6ftwmEwwHJN4sg2cg==";
 
 	/// <summary>生产内置信任库（只含公钥）。</summary>
+#if UPDATE_TEST_KEY
+	/// <summary>
+	/// 生产内置信任库；**仅当本次构建带 UPDATE_TEST_KEY** 时，允许运行期追加一把临时公钥。
+	/// 默认构建里这段分支不存在（编译期就没有），所以环境变量注入不了信任 —— 见 <see cref="BuildTrustedKeys"/>。
+	/// </summary>
+	private static readonly UpdateTrustedKey[] DefaultTrustedKeys = BuildTrustedKeys();
+
+	/// <summary>
+	/// 本地闭环用的信任库：生产公钥 + 可选临时公钥。
+	/// 生效条件三重：构建期 <c>UpdateTestKeyEnabled=true</c>、运行期 <c>PINEGLOW_UPDATE_TEST_MODE=1</c>、
+	/// 且 KeyId 与 SPKI 公钥都给了。任缺其一 → 与生产完全一致。
+	/// </summary>
+	private static UpdateTrustedKey[] BuildTrustedKeys()
+	{
+		var keys = new List<UpdateTrustedKey> { new UpdateTrustedKey("pg-update-2026a", Algorithm, ProductionKey2026A) };
+		if (string.Equals(Environment.GetEnvironmentVariable("PINEGLOW_UPDATE_TEST_MODE"), "1", StringComparison.Ordinal))
+		{
+			string keyId = (Environment.GetEnvironmentVariable("PINEGLOW_UPDATE_TEST_KEY_ID") ?? string.Empty).Trim();
+			string publicKey = (Environment.GetEnvironmentVariable("PINEGLOW_UPDATE_TEST_PUBKEY") ?? string.Empty).Trim();
+			if (keyId.Length > 0 && publicKey.Length > 0)
+			{
+				keys.Add(new UpdateTrustedKey(keyId, Algorithm, publicKey));
+			}
+		}
+		return keys.ToArray();
+	}
+#else
 	private static readonly UpdateTrustedKey[] DefaultTrustedKeys =
 	{
 		new("pg-update-2026a", Algorithm, ProductionKey2026A),
 	};
+#endif
 
 	private static IReadOnlyList<UpdateTrustedKey>? _testTrustOverride;
 

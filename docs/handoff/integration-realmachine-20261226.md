@@ -544,3 +544,54 @@ CF-KEY RESULT=PASS passed=18/18 gaps=0
 2. CurseForge 整合包/资源包/光影仍只走 Modrinth（后端 `classId=6` 只查 mod，界面按类型禁用并写明原因）；
 3. CurseForge 安装链复用同一 Key 解析，但没在真机逐项点安装（需要真 Key 才能成功）；
 4. 环境变量来源只做单测，未做「带环境变量启动真机」截图。
+
+## 第二十一轮追加（2026-12-27 03:02–04:05）：真实更新包闭环（临时密钥）—— 真机 20/20
+
+> 接 HANDOFF-20261227 §6.2。证据 `docs/evidence/v1.6.6-update-apply-20261227/README.md`（仓库外）。
+
+### 做成了什么
+
+用**临时 EC P-256 密钥**签一份清单，旧版换成「带本地闭环开关」的构建，走完
+**检查 → 验签通过 → 下载 → 替换 → 重启 → 版本变 1.6.7**。生产构建、生产私钥都没碰。
+
+| 开关 | 内容 |
+|---|---|
+| 构建期 | `-p:UpdateTestKeyEnabled=true` → 编译 `UPDATE_TEST_KEY`（默认不编译） |
+| 运行期 | `PINEGLOW_UPDATE_TEST_MODE=1` + `KEY_ID` + `PUBKEY`(SPKI Base64) |
+| 传输 | 仅在上述两项同时满足时允许 `http://127.0.0.1` 的清单/包地址；否则照旧「必须是 HTTPS」 |
+
+反面用例同轮通过：不带开关 → 清单进不来；开关开但 KeyId 不对 → `UPD-SIG-003`；
+**生产构建 + 环境变量** → 信任库不扩充、HTTPS 限制不放宽（`UpdateTestKeyEnvIsolationTests` 3 条）。
+
+### 真机结果
+
+```
+[OK] 检查到 1.6.7 且清单验签通过          available=true, keyId=pg-update-local-test-20261227
+[OK] 下载完成 / 落盘包同哈希              data/updates/Pineglow-Launcher-1.6.7-win-x64-single-file.exe
+[OK] apply 被接受 → 旧进程退出 → 自动拉起新进程
+[OK] 重启后版本号 = 1.6.7                 目标 EXE 字节 = 新包
+[OK] 备份 .bak-1.6.7 = 旧包；apply-state.json = {"result":"applied","version":"1.6.7"}
+UPDATE-APPLY RESULT=PASS passed=20/20 gaps=0
+```
+
+### 顺带发现（重要，未修，登记待决）
+
+真机上三个线上源全部报 **`UPD-SIG-001 更新清单缺少独立签名`**（gitee / github 两条都如此）。
+也就是说 **R10 的 fail-closed 已上线，但发布侧没有给线上清单签名**——真实用户走线上更新源其实拿不到更新。
+修它需要发布方用生产私钥重签 `update.json`（`keyId=pg-update-2026a`），本轮无私钥，只记录不猜。
+
+### 其他改动
+
+- `POST /api/config` 现在接受 `updateUrl`（此前只能手改 config.json）：
+  只接受绝对 http(s)、空串回默认主源、超长拒绝（`UpdateSourceConfigTests` 8 条）。
+- `LocalApiService.Configuration.cs` 到 600 行上限 → `updateUrl` 写入拆到 `LocalApiService.UpdateSettings.cs`。
+
+### 门禁
+
+**C# 2274（+11）/ 前端 798 / CSS 71 token 76,571 B / closure / v15 6-6 全绿**，基线已刷。
+
+### 未覆盖
+
+1. 生产私钥签发与密钥轮换；2. 线上源可用的修复（需要发布侧动作）；
+3. 跨版本配置/存档迁移；4. `backup_failed / replace_failed / verify_failed` 三条回滚路径只有单测覆盖；
+5. `old/`、`new/` 各约 52 MB 留在证据目录，不入库、不发布。

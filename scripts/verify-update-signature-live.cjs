@@ -90,7 +90,13 @@ async function main() {
 	fs.mkdirSync(path.join(workRoot, 'data'), { recursive: true });
 	fs.writeFileSync(path.join(workRoot, 'data', 'config.json'), JSON.stringify({ updateUrl: manifestUrl, gameDirectory: path.join(workRoot, 'data', '.minecraft') }, null, 2), 'utf8');
 
-	const apiPort = 50401;
+	// 2026-12-27：原来写死 50401，本机被 netsh 排除段 50390–50489 覆盖 → 监听必然失败（ECONNREFUSED）。
+	// 改成每次从系统里拿一个真正空闲的端口。
+	const apiPort = await new Promise((resolve) => {
+		const s = require('net').createServer();
+		s.unref();
+		s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); });
+	});
 	const env = { ...process.env, PINEGLOW_API_PORT: String(apiPort), DOTNET_BUNDLE_EXTRACT_BASE_DIR: path.join(workRoot, 'extract') };
 	delete env.PINEGLOW_UI_DIR;
 	const child = spawn(path.join(workRoot, 'Pineglow.Launcher.exe'), [], { cwd: workRoot, stdio: 'ignore', env });
