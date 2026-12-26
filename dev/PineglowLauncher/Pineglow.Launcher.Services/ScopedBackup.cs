@@ -21,7 +21,7 @@ namespace Pineglow.Launcher.Services;
 /// - 回滚只把备份里的文件写回，**绝不删除**实例里的其它文件（恢复点那条路径是全量替换语义，
 ///   拿它跑定向备份会误删用户数据，所以这里独立实现，不复用 Restore）。
 /// </summary>
-public static class ScopedBackup
+public static partial class ScopedBackup
 {
 	public sealed record ScopeManifest(string BackupId, DateTimeOffset CreatedAt, IReadOnlyList<string> Paths, int FileCount, long TotalBytes);
 

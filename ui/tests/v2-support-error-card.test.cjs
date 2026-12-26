@@ -404,3 +404,16 @@ test('W2-3-LOADER-RECOVERY-API: 加载器安装返回必须区分「已落恢复
 	assert.ok(rp.includes('实例超过自动恢复点上限'), '整份快照超限的原因仍要写明（供其它路径复用）');
 	assert.ok(read('dev/PineglowLauncher/Pineglow.Launcher.Services/ScopedBackup.cs').includes('只写不删'), '定向回滚必须只写不删');
 });
+
+
+test('W2-3-SCOPED-UI: 日志页列出加载器定向备份，一键回滚并明确「只写不删」', () => {
+	const js = read('ui/v2/v2-shell.js');
+	for (const anchor of ['async function loadScopedBackups()', 'async function restoreScopedBackup(backupId)', 'function renderScopedBackupsPanel()']) {
+		assert.ok(js.includes(anchor), anchor);
+	}
+	assert.ok(js.includes("sgJson('/api/instances/' + encodeURIComponent(inst.id) + '/recovery-points/scoped')"), '必须读定向备份列表');
+	assert.ok(js.includes("data-scoped-restore="), '每条要有回滚按钮');
+	assert.ok(js.includes("'/restore-scoped'"), '回滚打到 restore-scoped');
+	assert.ok(js.includes('实例中的其它文件未改动、未删除'), '必须明确告知只写不删');
+	assert.ok(js.includes('${scopedPanel}'), '面板要渲染到日志页');
+});

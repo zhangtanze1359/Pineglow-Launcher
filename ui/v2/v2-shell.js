@@ -304,6 +304,10 @@
 		// W2-3：当前实例的恢复点列表与恢复中标记（只消费 /api/instances/{id}/recovery-points）。
 		recoveryPoints: [],
 		recoveryPointsLoaded: false,
+		scopedBackups: [],
+		scopedBackupsLoaded: false,
+		scopedBackupsLoading: false,
+		restoringScopedId: '',
 		recoveryPointsLoading: false,
 		recoveryPointsError: '',
 		restoringSnapshotId: '',
@@ -763,6 +767,7 @@
 		if (tab === 'screenshots' && !STATE.screenshotsLoading && !STATE.screenshotsError && !STATE.screenshots.length) await loadInstanceScreenshots(inst);
 		if (tab === 'logs') { await loadLogTail(); await loadDownloadSources(); }
 		if (tab === 'logs') { await loadLogTail(); await loadRecoveryPoints(); await loadLaunchPipeline(); }
+			if (tab === 'logs') await loadScopedBackups();
 		if (tab === 'saves' && !STATE.saves.length) await loadInstanceSaves(inst);
 		if (tab === 'isettings' && !STATE.isettingsDraft) STATE.isettingsDraft = buildSettingsDraft(inst);
 	}
@@ -866,6 +871,42 @@
 		}
 	}
 
+	/** W2-3 补口：读取「加载器定向备份」列表（只含 versions/ 与 launcher_profiles.json）。 */
+	async function loadScopedBackups() {
+		const inst = currentInstance();
+		if (!inst) { STATE.scopedBackups = []; STATE.scopedBackupsLoaded = true; return; }
+		STATE.scopedBackupsLoading = true;
+		try {
+			const res = await sgJson('/api/instances/' + encodeURIComponent(inst.id) + '/recovery-points/scoped');
+			STATE.scopedBackups = (res && res.ok !== false && Array.isArray(res.backups)) ? res.backups : [];
+			STATE.scopedBackupsLoaded = true;
+		} catch (_) {
+			STATE.scopedBackups = [];
+			STATE.scopedBackupsLoaded = true;
+		} finally {
+			STATE.scopedBackupsLoading = false;
+			renderStage();
+		}
+	}
+
+	/** 回滚定向备份：只把备份里的文件写回，不删除实例中的其它文件。 */
+	/** 回滚定向备份：只把备份里的文件写回，不删除实例中的其它文件。 */
+	async function restoreScopedBackup(backupId) {
+		const inst = currentInstance();
+		if (!inst || !backupId || STATE.restoringScopedId) return;
+		STATE.restoringScopedId = backupId;
+		renderStage();
+		try {
+			const res = await sgJson('/api/instances/' + encodeURIComponent(inst.id) + '/recovery-points/' + encodeURIComponent(backupId) + '/restore-scoped', { method: 'POST', body: '{}' });
+			const n = (res && typeof res.restoredFiles === 'number') ? res.restoredFiles : 0;
+			toast('已回滚 ' + backupId + '：写回 ' + n + ' 个文件；实例中的其它文件未改动、未删除。');
+		} catch (err) {
+			toast('回滚失败：' + errText(err, '本地服务拒绝回滚'));
+		} finally {
+			STATE.restoringScopedId = '';
+			await loadScopedBackups();
+		}
+	}
 	/** W2-3：手动新建当前实例恢复点（只快照，不改实例文件）。 */
 	async function createRecoveryPoint() {
 		const inst = currentInstance();
@@ -3055,6 +3096,29 @@
 		</div>`;
 	}
 
+	/** W2-3 补口：加载器定向备份面板——装完加载器发现不对，可一键回滚（只写不删）。 */
+	function renderScopedBackupsPanel() {
+		if (!currentInstance()) return '';
+		const items = STATE.scopedBackups || [];
+		const head = '<div class="v2-update-panel-head"><span class="v2-update-panel-title">加载器定向备份</span><span class="v2-chip">只写不删</span></div>';
+		if (!STATE.scopedBackupsLoaded) return '';
+		if (!items.length) {
+			return `<div class="v2-update-panel v2-support-panel" id="v2ScopedBackupsPanel" role="status" data-scoped-count="0">${head}<span class="v2-chip">暂无（安装加载器时会自动生成）</span></div>`;
+		}
+		const rows = items.map(b => {
+			const busy = STATE.restoringScopedId === b.backupId;
+			const bytes = typeof b.totalBytes === 'number' ? `${b.totalBytes} 字节` : '空';
+			return `<div class="v2-field-hint" data-scoped-backup="${esc(b.backupId)}">
+				<span class="v2-mono">${esc(b.backupId)}</span> · ${esc(b.fileCount)} 个文件 · ${esc(bytes)} · ${esc((b.paths || []).join('、'))}
+				<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" data-scoped-restore="${esc(b.backupId)}" ${busy || STATE.restoringScopedId ? 'disabled' : ''}>${busy ? '回滚中…' : '回滚（只写不删）'}</button>
+			</div>`;
+		}).join('');
+		return `<div class="v2-update-panel v2-support-panel" id="v2ScopedBackupsPanel" role="status" data-scoped-count="${items.length}">
+			${head}<span class="v2-chip">${items.length} 个定向备份</span>
+			${rows}
+			<p class="v2-field-hint">回滚只把备份里的文件写回；实例中的存档、assets、日志不会被改动或删除。</p>
+		</div>`;
+	}
 	/** W2-3：实例恢复点面板——列出服务端校验过的恢复点；仅有效点提供一键恢复。 */
 	function renderRecoveryPointsPanel() {
 		if (!currentInstance()) return '';
@@ -3137,6 +3201,7 @@
 		const bundlePanel = renderSupportBundlePanel();
 		const downloadSourcesPanel = renderDownloadSourcesPanel();
 		const recoveryPanel = renderRecoveryPointsPanel();
+		const scopedPanel = renderScopedBackupsPanel();
 		const launchPanel = renderLaunchPipelinePanel();
 		const body = STATE.logTailError ? stateBlock({
 			error: STATE.logTailError,
@@ -3174,6 +3239,7 @@
 				</div>
 				${downloadSourcesPanel}
 				${recoveryPanel}
+				${scopedPanel}
 				${launchPanel}
 				${supportCard}
 				${bundlePanel}
@@ -7567,6 +7633,11 @@
 			const createRecoveryEl = e.target.closest('[data-recovery-create]');
 			if (createRecoveryEl) {
 				await createRecoveryPoint();
+				return;
+			}
+			const scopedRestoreEl = e.target.closest('[data-scoped-restore]');
+			if (scopedRestoreEl) {
+				await restoreScopedBackup(scopedRestoreEl.getAttribute('data-scoped-restore'));
 				return;
 			}
 			const restoreEl = e.target.closest('[data-recovery-restore]');

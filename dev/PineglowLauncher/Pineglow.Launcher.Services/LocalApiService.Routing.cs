@@ -165,6 +165,7 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("GET", 4, "列出实例恢复点", (ctx, s) => HandleGetRecoveryPointsAsync(ctx.Response, s[2]), (1, "instances"), (3, "recovery-points")));
 		r.Add(ApiRoute.Exact("POST", 4, "新建实例恢复点", (ctx, s) => HandleCreateRecoveryPointAsync(ctx.Response, s[2]), (1, "instances"), (3, "recovery-points")));
 		// W2-3 补口：定向备份的「只写回指定文件」回滚（不删任何实例文件）。
+		r.Add(ApiRoute.Exact("GET", 5, "列出定向备份", (ctx, s2) => HandleListScopedBackupsAsync(ctx.Response, s2[2]), (1, "instances"), (3, "recovery-points"), (4, "scoped")));
 		r.Add(ApiRoute.Exact("POST", 6, "从定向备份回滚（只写回备份文件）", (ctx, s2) => HandleRestoreScopedBackupAsync(ctx.Response, s2[2], s2[4]), (1, "instances"), (3, "recovery-points"), (5, "restore-scoped")));
 		r.Add(ApiRoute.Exact("POST", 5, "恢复到历史恢复点", (ctx, s) => HandleRestoreRecoveryPointAsync(ctx.Request, ctx.Response, s[2]), (1, "instances"), (3, "recovery-points"), (4, "restore")));
 		r.Add(ApiRoute.Exact("GET", 4, "最近一次启动步骤与进程对账", (ctx, s) => HandleGetLaunchPipelineAsync(ctx.Response, s[2]), (1, "instances"), (3, "launch-pipeline")));
