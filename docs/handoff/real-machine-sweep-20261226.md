@@ -143,3 +143,26 @@ LOADER-RECOVERY RESULT=PASS passed=16/16 gaps=0
 2. 我把 `loadScopedBackups()` 插进 `if (tab === 'logs') { … }` 那行，打红了既有契约 `W2-4-LAUNCH-UI`（它按字面量断言整行）—— 已拆成独立一行调用，原契约一行未改。
 
 门禁：**C# 2254 / 前端 785 / CSS 71 / closure / v15 全绿**（`db972bd` 刷新基线）。
+
+## 第二十四轮追加（2026-12-27 00:40–00:55）：W3-1 补口——来源诊断保留「最近几次」，不再只留最后一条
+
+### 缺口
+`DownloadSourceDiagnostics` 每资源类只保留**一条最新记录**（`Records[resourceClass] = …`）。真机诊断时看不到过程：例如「失败两次 → 成功」，历史里只剩一条成功，用户和我们都无法判断是不是偶发。
+
+### 实现
+- 新增 `DownloadSourceDiagnostics.History.cs`：每资源类一条 `ConcurrentQueue<DownloadSourceEvent>`，**上限 20 条**（超出丢最旧）。
+- `RecordSuccess` / `RecordFailure` 落记录的同时 `AppendEvent(...)`（含 at / 成功与否 / 命中主机 / 是否回退 / 尝试次数 / 错误）。
+- `GET /api/diagnostics/download-sources` 的每条 record 增加 `history` 数组。
+- 面板每条资源类额外渲染一行「最近 N 次：✓… ✗…」（只显示最近 5 条，避免刷屏），带 `data-source-history="true"`。
+- 契约 `W3-1-SOURCE-HISTORY` + `api-smoke` 新增形状断言（records 每项必须有 `history` 数组）。
+
+### 回归
+`DownloadSourceHistoryTests` 3 条：
+1. 「失败→失败→成功」三条都在，且成功那条 `UsedFallback=true`、`hitHost=mojang.example`；
+2. 超过上限只留最近 20 条（最旧期望 `err5`、最新 `err24`）；
+3. 资源类彼此隔离（minecraft-version 与 java 各一条）。
+
+### 真机
+`api-smoke` 真机跑：**33/33 PASS**，新增项 `[OK] 下载来源诊断：记录带 history 数组（不只最后一条） :: status=200`。
+
+门禁：**C# 2257 / 前端 785 / CSS 71 / closure / v15 全绿**（`416a3c5` 刷新基线）。
