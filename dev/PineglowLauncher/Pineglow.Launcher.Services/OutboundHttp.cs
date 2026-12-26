@@ -203,7 +203,7 @@ internal sealed class OutboundHttp
 		CreateHandler(proxy, allowAutoRedirect: false, useCookies: false);
 
 	private static HttpClient CreateClient(HttpMessageHandler handler, int timeoutSeconds) =>
-		new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(timeoutSeconds) };
+		new HttpClient(new OutboundHealthHandler(handler)) { Timeout = TimeSpan.FromSeconds(timeoutSeconds) };
 
 	private static HttpClientHandler CreateHandler(ProxySettings proxy, bool allowAutoRedirect, bool useCookies)
 	{

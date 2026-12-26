@@ -297,7 +297,11 @@ public class OutboundHttpTests
 			FieldInfo? field = t.GetField("_handler", BindingFlags.NonPublic | BindingFlags.Instance);
 			if (field != null)
 			{
-				return Assert.IsType<HttpClientHandler>(field.GetValue(client));
+				// 出站请求现在包了一层 OutboundHealthHandler（只观测成败，不改请求语义），
+				// 这里剥掉观测层后仍断言「最终决定重定向/代理行为的那层」是 HttpClientHandler。
+				object? raw = field.GetValue(client);
+				while (raw is DelegatingHandler delegating && delegating.InnerHandler != null) raw = delegating.InnerHandler;
+				return Assert.IsType<HttpClientHandler>(raw);
 			}
 		}
 

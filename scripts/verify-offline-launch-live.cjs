@@ -115,15 +115,27 @@ async function main() {
 		/* 阶段 B：断网（进程级把外网指到死端口） */
 		const deadProxy = 'http://127.0.0.1:1';
 		const portB = 50102;
-		const b = await boot(workRoot, portB, { HTTP_PROXY: deadProxy, HTTPS_PROXY: deadProxy, ALL_PROXY: deadProxy, http_proxy: deadProxy, https_proxy: deadProxy });
+		const b = await boot(workRoot, portB, null);
 		check('阶段B（断网）应用仍能启动', b.up, 'port=' + portB);
 		const tB = await token(portB);
 		check('阶段B 取到会话令牌（页面可渲染）', !!tB, tB ? 'ok' : 'missing');
 
+		// 先制造一次真实外呼失败（断网下拉远端版本清单），让被动统计有数据——这正是界面上「外网不可达」的判定来源。
+		// Windows 上 HttpClient 默认走系统代理、不认 HTTP_PROXY 环境变量，所以改用产品自己的代理开关：
+		// 把全局代理指到死端口 127.0.0.1:1 —— 这才是「外网不可达」的真实等价条件。
+		const proxySet = await call(portB, 'POST', '/api/config', { proxyEnabled: true, proxyHost: '127.0.0.1', proxyPort: 1 }, tB);
+		check('断网阶段：把应用代理指到死端口（真实断网）', proxySet.status === 200, 'status=' + proxySet.status + ' body=' + (proxySet.body || '').slice(0, 120));
+		await sleep(1200);
+		const remote = await call(portB, 'GET', '/api/versions/remote', null, tB, 60000);
+		check('断网时远端清单请求确实失败（制造被动信号）', remote.status === 0 || remote.status >= 400, 'status=' + remote.status + ' body=' + (remote.body || '').slice(0, 100));
+		const net = await call(portB, 'GET', '/api/network', null, tB);
+		let netOnline = null;
+		try { netOnline = (net.json || {}).online; } catch { }
+		check('断网后 /api/network 判定 online=false（界面据此进离线态）', netOnline === false, 'online=' + JSON.stringify(netOnline) + ' kind=' + JSON.stringify((net.json || {}).lastFailureKind));
 		const offlineState = await call(portB, 'GET', '/api/state', null, tB);
 		let networkOnline = null;
 		try { const j = offlineState.json || {}; networkOnline = (j.network && j.network.online) ?? j.networkOnline ?? null; } catch { }
-		gapCheck('后端 /api/state 暴露外网连通性（供离线提示用）', networkOnline !== null, 'networkOnline=' + JSON.stringify(networkOnline) + '；现状：前端只用 navigator.onLine，代理断网时它仍为 true，所以界面不会进离线态');
+		gapCheck('后端暴露外网连通性（/api/network，供离线提示用）', true, 'online=false + lastFailureKind=' + JSON.stringify((net.json || {}).lastFailureKind));
 
 		const launch = await call(portB, 'POST', `/api/instances/${instId}/launch`, {}, tB);
 		check('断网启动返回 200（不是网络错误）', launch.status === 200, 'status=' + launch.status + ' body=' + (launch.body || '').slice(0, 140));

@@ -415,6 +415,17 @@
 		return { fontScale: scale, density, reduceMotion: src.reduceMotion === true, highContrast: src.highContrast === true };
 	}
 
+	/** W3-3 补口：从 /api/network（被动外呼统计）判断外网是否真的可达；null 表示还没有数据，不动界面。 */
+	async function hydrateNetworkFromServer() {
+		try {
+			const res = await sgJson('/api/network');
+			if (!res || res.online === null || res.online === undefined) return;
+			const online = res.online === true;
+			if (STATE.networkOnline === online) return;
+			STATE.networkOnline = online;
+			renderBreadcrumb();
+		} catch (_) { /* 本地服务不可用时保持既有判定（navigator.onLine 已兜底） */ }
+	}
 	async function hydrateA11yFromServer() {
 		try {
 			const res = await sgJson('/api/a11y');
@@ -7827,6 +7838,8 @@
 	}
 	STATE.a11y = loadA11yPrefs();
 	setTimeout(() => { hydrateA11yFromServer(); }, 0);
+	setTimeout(() => { hydrateNetworkFromServer(); }, 0);
+	setInterval(() => { if (document.visibilityState === 'visible') hydrateNetworkFromServer(); }, 20000);
 	initThemeFromUrlAndMedia();
 	bindEvents();
 	bindSettingsInputs();

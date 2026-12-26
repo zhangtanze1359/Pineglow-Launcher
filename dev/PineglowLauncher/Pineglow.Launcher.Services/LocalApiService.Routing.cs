@@ -242,6 +242,8 @@ public static partial class LocalApiService
 		r.Add(ApiRoute.Exact("POST", 3, "导入主题包 .pgtheme", (ctx, _) => HandleImportThemePackageAsync(ctx.Request, ctx.Response), (1, "theme"), (2, "import")));
 
 		r.Add(ApiRoute.Exact("GET", 2, "更新状态", (ctx, _) => HandleUpdateStatusAsync(ctx.Response), (1, "update")));
+		// W3-3 补口：被动外呼连通性（供界面判断「外网是否真的可达」）。
+		r.Add(ApiRoute.Exact("GET", 2, "外呼连通性（被动）", (ctx, _) => HandleGetNetworkAsync(ctx.Response), (1, "network")));
 		// W3-4 R6 后续：界面可访问性偏好（存 config.json，换端口/重启不丢）。
 		r.Add(ApiRoute.Exact("GET", 2, "读取界面可访问性偏好", (ctx, _) => HandleGetA11yAsync(ctx.Response), (1, "a11y")));
 		r.Add(ApiRoute.Exact("POST", 2, "保存界面可访问性偏好", (ctx, _) => HandlePatchA11yAsync(ctx.Request, ctx.Response), (1, "a11y")));

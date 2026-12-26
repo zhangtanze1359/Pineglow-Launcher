@@ -382,3 +382,13 @@ test('W3-4-MOTION: 交互动效到位——行按压/指标卡 hover/列表 stag
 	assert.ok(audit.includes('const RUNTIME_ONLY_TOKENS = new Set();'), '审计无运行态豁免（CT-02 契约）');
 	assert.ok(read('ui/v2/v2-tokens.css').includes('animation-name: none !important'), '减少动效守卫仍在');
 });
+
+
+test('W3-3-ONLINE-SIGNAL: 离线判定必须结合后端被动外呼统计，navigator.onLine 只做兜底', () => {
+	const js = read('ui/v2/v2-shell.js');
+	assert.ok(js.includes("sgJson('/api/network')"), '必须从 /api/network 读取被动外呼统计');
+	assert.ok(js.includes('res.online === null || res.online === undefined'), 'online=null（尚无数据）时不得擅自杀成离线');
+	assert.ok(js.includes("if (STATE.networkOnline === online) return;"), '状态未变时不重复渲染');
+	assert.ok(js.includes("document.visibilityState === 'visible'"), '定时刷新只在页面可见时执行');
+	assert.ok(js.includes("const offlineBadge = STATE.networkOnline === false"), '离线徽标仍由 STATE.networkOnline 驱动');
+});

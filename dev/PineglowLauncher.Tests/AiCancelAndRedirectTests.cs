@@ -313,7 +313,10 @@ public class AiCancelAndRedirectTests
 			FieldInfo? field = t.GetField("_handler", BindingFlags.NonPublic | BindingFlags.Instance);
 			if (field != null)
 			{
-				return Assert.IsType<HttpClientHandler>(field.GetValue(client));
+				object? raw = field.GetValue(client);
+				// 出站请求包了一层 OutboundHealthHandler（只观测成败），剥掉后断言真正决定重定向的那层。
+				while (raw is DelegatingHandler dg && dg.InnerHandler != null) raw = dg.InnerHandler;
+				return Assert.IsType<HttpClientHandler>(raw);
 			}
 		}
 
