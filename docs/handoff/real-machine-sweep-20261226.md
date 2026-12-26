@@ -59,3 +59,33 @@ manifest.json       765 B
 1. 预览字段不是 `entries`，是 `included` / `excluded`（实现是 `SupportBundleManifest` 投影）；
 2. zip 本地文件头计数 3 而 included=2 —— 差的那个是 **manifest.json**（清单是元数据，本就不在 included 列表）；
 3. 第一次写脚本时漏了一个括号，`node --check` 当场拦下。
+
+## 第二十一轮追加（2026-12-26 19:35–20:25）：加载器安装前恢复点 —— 补上了调用，但真机暴露「对真实实例等于没补」
+
+### 做了什么
+1. `HandleInstallLoaderAsync` 在真正安装之前调用 `TryCreateAutoRecoveryPointWithReason(instanceId, gameDir, "加载器安装前自动恢复点")`，并把结果回给界面：`recoveryPointId` 或 `recoveryPointSkipReason`。
+2. 新增 `TryCreateAutoRecoveryPointWithReason`：与原方法同一套护栏（实例不存在 / 正在运行 / 正在恢复 / 超过 512MB 或 20000 文件 / 快照异常），但**每个早退都写明原因**，不再只写日志。
+3. 契约更新：`RecoveryAutoSnapshotWiringTests` 从「断言三行字面量」改为「护栏仍在 + 每个早退必须给原因（skipReason ≥ 4 处）」，比原来更严。
+
+### 真机结果（三次跑，每次都要真下 700MB 版本 + 真装 Fabric）
+```
+[OK] 创建 1.20.4 实例 / 自动装 Java 17 / 版本下载完成 746,366,340 B
+[OK] 拿到 Fabric 兼容版本列表 count=255 picked=0.20.1
+[OK] 安装加载器返回 200（实例变成 fabric-loader-0.20.1-1.20.4）
+[OK] 成功时返回 recoveryPointId、跳过时返回可读原因（二者必居其一）
+     → recoveryPointId=   skipReason=实例超过自动恢复点上限（>512 MB 或 >20000 个文件），已跳过快照
+[GAP] 安装前真的落下了可用恢复点
+
+LOADER-RECOVERY RESULT=PASS passed=9/9 gaps=1
+```
+
+### 本轮的真结论（必须记下来）
+- **加载器安装前恢复点对真实实例等于没补**：一个装了 1.20.4 的实例有 ~700MB / 数千文件，直接顶满 512MB / 20000 文件上限 → 自动快照被跳过。
+- 修好的是**可解释性**（以前静默 null，界面以为已保底；现在明确告「超过上限，已跳过」），不是保护本身。
+- 真正要闭合这个 GAP 需要**定向快照**：加载器安装只改 `versions/<profile>.json` 与实例的 loader 字段，应只快照这一小块（`versions/` + `launcher_profiles`），而不是整份 gameDir。
+
+### 顺带修的两处
+- 真机响应里恢复点列表字段是 `snapshotId`（不是 `id`/`recoveryPointId`），脚本已按真实字段解析；
+- 首版脚本的「跳过」也判 FAIL，语义不对 —— 已改成 `gapCheck`：跳过记 GAP，静默无原因才 FAIL。
+
+门禁：**C# 2252 / 前端 784 / CSS 71 / closure / v15 全绿**（`50394af` 刷新基线）。
