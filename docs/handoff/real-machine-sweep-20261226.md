@@ -34,3 +34,28 @@
 - 合法更新签名被接受 / 真实更新包替换并重启（需要发布方私钥；内置只有公钥）
 - 微软 OAuth **完成授权**（需真人账号在浏览器输入设备码）
 - 屏幕阅读器与完整键盘链路（验收机焦点限制）
+## 第二十轮追加（2026-12-26 19:30–19:50）：R4 脱敏诊断包真机 9/9
+
+新增 `scripts/verify-support-bundle-live.cjs`（真实 EXE + 真实 LocalApi）：
+
+| 检查 | 真机结果 |
+|---|---|
+| 预览给出 included / excluded 两份清单 | PASS `included=2 excluded=5 schema=1` |
+| 预览声明「本地生成、不上传」 | PASS `generatedLocally=true uploaded=false` |
+| 明确列出被排除的敏感项 | PASS —— 「账号令牌、刷新令牌与邮箱」「AI / CurseForge 等 API Key 与密码」「聊天记录与服务器地址」「截图与世界存档原文件」「完整原始日志（仅包含脱敏后的末尾片段）」 |
+| 诊断包能真实生成 | PASS `application/zip`，**1804 字节**（不是错误 JSON） |
+| 包内无泄露 | PASS —— 扫描原始字节：**没有会话令牌、没有 accessToken/refreshToken 长值、没有完整 `C:\Users\<name>\` 路径** |
+| 包内条目 = 预览 included + manifest.json | PASS `zip=3 preview=2` |
+| 生成后进程仍健康 | PASS `state 200` |
+
+真实 zip 内容（用系统 zip 读出，不是猜的）：
+```
+summary.json        489 B
+logs/log-tail.txt   552 B
+manifest.json       765 B
+```
+
+### 本轮修正的三处「我自己的断言错」
+1. 预览字段不是 `entries`，是 `included` / `excluded`（实现是 `SupportBundleManifest` 投影）；
+2. zip 本地文件头计数 3 而 included=2 —— 差的那个是 **manifest.json**（清单是元数据，本就不在 included 列表）；
+3. 第一次写脚本时漏了一个括号，`node --check` 当场拦下。
