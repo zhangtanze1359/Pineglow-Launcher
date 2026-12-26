@@ -116,3 +116,30 @@ LOADER-RECOVERY RESULT=PASS passed=13/13 gaps=0
 `ScopedBackupTests` 2 条：只备份指定路径（assets/saves 不进备份）；回滚后**非备份文件既不被覆盖也不被删除**；首次安装前 `launcher_profiles.json` 不存在也不报错。
 
 门禁：**C# 2254 / 前端 784 / CSS 71 / closure / v15 全绿**（`6ee3695` 刷新基线）。
+
+## 第二十三轮追加（2026-12-27 00:20–00:40）：定向备份接上界面，真机 16/16
+
+### 新增
+- `GET /api/instances/{id}/recovery-points/scoped`（`LocalApiService.RecoveryPoints.ScopedList.cs`）：列出该实例的定向备份（backupId / createdAt / paths / fileCount / totalBytes / restoreScope 说明），清单缺失或损坏的目录直接跳过、不当可用备份展示。
+- 日志与诊断页新增 **「加载器定向备份」面板**：逐条列出 backupId、文件数、字节数、备份范围，每条带「回滚（只写不删）」按钮；空态写明「暂无（安装加载器时会自动生成）」。
+- 点击处理 → `POST .../recovery-points/{backupId}/restore-scoped` → toast「已回滚 …：写回 N 个文件；实例中的其它文件未改动、未删除。」
+- 契约 `W2-3-SCOPED-UI`：钉住读列表、回滚按钮、restore-scoped 端点、以及「只写不删」文案必须出现。
+
+### 真机（真实 746,366,340 B 下载 + 真装 Fabric 0.20.1 + 真实 WebView2 点击）
+```
+[OK] 安装加载器 → recoveryPointId=loader-20261226-163129585
+[OK] 定向备份可回滚 → 200 restoredFiles=2
+[OK] 回滚声明「只写不删」
+[OK] UI：日志页面板列出该备份
+[OK] UI：点击「回滚（只写不删）」
+[OK] UI：回滚后提示写明「其它文件未改动、未删除」
+     已回滚 loader-20261226-163129585：写回 2 个文件；实例中的其它文件未改动、未删除。
+
+LOADER-RECOVERY RESULT=PASS passed=16/16 gaps=0
+```
+
+### 过程里踩到并修掉的两处
+1. `ScopedBackup` 原声明是 `public static class`，新增分文件后必须 `partial` —— 编译当场报 CS0260。
+2. 我把 `loadScopedBackups()` 插进 `if (tab === 'logs') { … }` 那行，打红了既有契约 `W2-4-LAUNCH-UI`（它按字面量断言整行）—— 已拆成独立一行调用，原契约一行未改。
+
+门禁：**C# 2254 / 前端 785 / CSS 71 / closure / v15 全绿**（`db972bd` 刷新基线）。
