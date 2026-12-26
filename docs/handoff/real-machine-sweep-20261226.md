@@ -89,3 +89,30 @@ LOADER-RECOVERY RESULT=PASS passed=9/9 gaps=1
 - 首版脚本的「跳过」也判 FAIL，语义不对 —— 已改成 `gapCheck`：跳过记 GAP，静默无原因才 FAIL。
 
 门禁：**C# 2252 / 前端 784 / CSS 71 / closure / v15 全绿**（`50394af` 刷新基线）。
+
+## 第二十二轮追加（2026-12-26 20:30–21:00）：定向备份落地，加载器安装的 GAP 闭合（真机 13/13 gaps=0）
+
+### 实现
+- 新增 `ScopedBackup`：只复制指定相对路径（`versions/` + `launcher_profiles.json`），写 `scope.json` 清单；回滚**只写不删**。
+- 加载器安装在真正安装前调用它，响应回 `recoveryPointId`（如 `loader-20261226-125816425`）、`recoveryPointKind="scoped"`；失败时回 `recoveryPointSkipReason`。
+- 新增 `POST /api/instances/{id}/recovery-points/{backupId}/restore-scoped`：只把备份里的文件写回，`note` 明确「其它文件未改动、未删除」；运行中 409、并发 409、非法 id 400、备份不存在 404。
+- 定向备份与整份恢复点**分开存放**（`instance-recovery/<id>-scoped`），不会被全量快照的校验/清理逻辑误判。
+
+### 为什么不能复用整份恢复点
+`InstanceTransaction.Restore` 是**全量替换**语义（不在快照里的文件会被删）。拿它跑定向备份会误删用户的存档/assets —— 所以定向回滚独立实现，这也是本轮刻意不复用的地方。
+
+### 真机结果
+```
+[OK] 版本下载完成 746,366,340 B / Fabric 0.20.1
+[OK] 安装加载器 200 → recoveryPointId=loader-20261226-125816425（不再被 512MB 上限挡住）
+[OK] 定向备份可回滚：POST restore-scoped → 200, restoredFiles=2
+[OK] 回滚声明「只写不删」：只把备份里的文件写回；实例中的其它文件未改动、未删除。
+[OK] 定向备份不进整份恢复点列表（count 1 -> 1，两者分开）
+
+LOADER-RECOVERY RESULT=PASS passed=13/13 gaps=0
+```
+
+### 回归
+`ScopedBackupTests` 2 条：只备份指定路径（assets/saves 不进备份）；回滚后**非备份文件既不被覆盖也不被删除**；首次安装前 `launcher_profiles.json` 不存在也不报错。
+
+门禁：**C# 2254 / 前端 784 / CSS 71 / closure / v15 全绿**（`6ee3695` 刷新基线）。
