@@ -159,6 +159,7 @@ async function main() {
 		['Java 列表', 'GET', '/api/java', (j) => j !== null],
 		['统计', 'GET', '/api/stats', (j) => j !== null],
 		['下载来源', 'GET', '/api/sources', (j) => j !== null],
+		['下载来源诊断：记录带 history 数组（不只最后一条）', 'GET', '/api/diagnostics/download-sources', (j) => j && Array.isArray(j.records) && j.records.every((r) => Array.isArray(r.history))],
 		['服务器列表', 'GET', '/api/servers', (j) => j !== null],
 		['新闻', 'GET', '/api/news', (j) => j !== null],
 		['下载任务', 'GET', '/api/downloads', (j) => j !== null],

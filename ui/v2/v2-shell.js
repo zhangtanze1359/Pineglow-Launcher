@@ -3087,6 +3087,12 @@
 				${Number(r.consecutiveFailures) > 0 ? ` · 连续失败 <span class="v2-num">${esc(String(r.consecutiveFailures))}</span> 次` : ''}
 				· 更新于 <span class="v2-mono">${esc(r.updatedAt || '—')}</span>
 				${r.hitSourceUrl ? `<div class="v2-mono">${esc(r.hitSourceUrl)}</div>` : ''}
+				${(() => {
+					const hist = Array.isArray(r.history) ? r.history : [];
+					if (!hist.length) return '';
+					const last = hist.slice(-5).map(h => (h.ok ? '✓' : '✗') + (h.hitHost || h.error || '')).join(' · ');
+					return `<div class="v2-mono" data-source-history="true">最近 ${hist.length} 次：${esc(last)}</div>`;
+				})()}
 			</div>`;
 		}).join('');
 		return `<div class="v2-update-panel v2-support-panel" id="v2DownloadSourcesPanel" role="status" data-source-count="${records.length}" data-source-policy="${esc(data.sourcePolicy || 'passive')}">

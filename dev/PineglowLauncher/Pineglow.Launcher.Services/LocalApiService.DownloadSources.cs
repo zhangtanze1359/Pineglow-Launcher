@@ -32,7 +32,16 @@ public static partial class LocalApiService
 				updatedAt = r.UpdatedAt,
 				lastSuccessAt = r.LastSuccessAt,
 				lastFailureAt = r.LastFailureAt,
-				consecutiveFailures = r.ConsecutiveFailures
+				consecutiveFailures = r.ConsecutiveFailures,
+				history = DownloadSourceDiagnostics.History(r.ResourceClass).Select(e => new
+				{
+					at = e.At,
+					ok = e.Succeeded,
+					hitHost = e.HitHost,
+					usedFallback = e.UsedFallback,
+					attempts = e.Attempts,
+					error = e.Error
+				})
 			})
 		});
 	}
