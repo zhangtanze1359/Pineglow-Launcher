@@ -1,0 +1,36 @@
+# 真机回归总跑（2026-12-26 14:50–19:30）
+
+> 目的：这一轮改过**下载持久化 / 续传重建 / 外呼健康 / 设备码复用 / 布局与动效**，必须确认没有交叉打坏别的真机能力。
+> 方式：`scripts/run-real-machine-sweep.cjs` 串行跑非重载脚本（每个脚本自己启停进程，避免端口与 WebView2 用户目录互锁）；重载脚本（离线启动、下载续传要下 700MB+）单独跑。
+
+## 一、总跑结果（7 步全 PASS）
+
+| 步骤 | 结果 | 关键数字 |
+|---|---|---|
+| api-smoke（HTTP 域断言） | **PASS** | total=32, passed=32, failed=0 |
+| verify-ui-pages-live（七视图） | **PASS** | views 7/7，exceptions 0、consoleErrors 0、uiAssetFailures 0、productLocalFailures 0；各视图 settle 405–453ms |
+| verify-ui-restart-persist-live（重启持久化） | **PASS** | 8/8：浅色保存→125% 字号→重启后仍 `125/light`、标签「外观：浅色（已保存）」 |
+| verify-ui-panels-live（面板逐项点击） | **PASS** | 13/13：真实 `manual-20261226-065443161` 建点成功、恢复到该点并自动另存 `pre-restore-20261226-065443597`、来源面板被动空态、清除离线缓存成功 |
+| verify-launch-pipeline-live（启动流水线） | **PASS** | 10/10, gaps 0：预检拒绝落快照（`preflight / PG-LAUNCH-PREFLIGHT`），重启后仍可读 |
+| verify-ms-device-live（微软设备码） | **PASS** | 10/10, gaps 0：真实设备码、`expiresIn=900 interval=5`、轮询 pending、**重复发起复用同一码（SUWF5LKA）** |
+| verify-update-signature-live（更新验签） | **PASS** | 8/8：UPD-SIG-001/002/003/005/006 五类坏清单全拒，`updateAvailable=false` |
+
+## 二、单独跑过的重载项（同一天早些时候）
+
+| 能力 | 结果 |
+|---|---|
+| 真实 Java + 真实 Minecraft 启动 | 自动装 Adoptium JDK17 → 下载 1.20.4（746,359,201 B）→ 启动 200，流水线五步 succeeded、`alive=1` |
+| 断网仍能启动 | 15/15：代理指死端口后 `online=false`、启动 200、五步 succeeded、进程存活 |
+| 下载跨重启续传 | **14/14**：中断 67,321,099 → 重启 `paused` 64,244,153 → resume 200 → **completed 698,959,395**（不是从 0 重来） |
+
+## 三、这一轮总跑证明的事
+
+1. 下载持久化改动**没有**影响启动、账户、更新、面板、渲染任一条路径；
+2. 之前修的三处缺陷（状态机短路、进度落盘、设备码覆盖）在整机回归里都保持修复状态；
+3. 七视图 + 面板 + 流水线 + 设备码 + 验签在同一份发布产物上**同时**成立——不是各自跑各自的分支。
+
+## 四、仍未覆盖（写死在这里，不装样子）
+
+- 合法更新签名被接受 / 真实更新包替换并重启（需要发布方私钥；内置只有公钥）
+- 微软 OAuth **完成授权**（需真人账号在浏览器输入设备码）
+- 屏幕阅读器与完整键盘链路（验收机焦点限制）
