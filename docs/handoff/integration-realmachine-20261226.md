@@ -358,3 +358,26 @@ OFFLINE-LAUNCH RESULT=PASS passed=15/15 gaps=0
 - 授权后的**令牌刷新/过期**行为。
 
 门禁：**C# 2249 / 前端 783 / CSS71 / closure / v15 全绿**（基线已刷新）。
+
+## 第十六轮追加（2026-12-26 13:45–14:05）：R10 更新清单验签真机 fail-closed 8/8
+
+新增 `scripts/verify-update-signature-live.cjs`：本机起 `127.0.0.1` 清单服务器（不依赖公网），把 `config.json` 的 `updateUrl` 指过去，逐档投喂坏清单，验证**宁可拒绝也不静默放行**：
+
+| 投喂的清单 | 真机结果 |
+|---|---|
+| 无签名字段 | `UPD-SIG-001 更新清单缺少独立签名，已拒绝无签名更新。` |
+| `signatureAlgorithm=RS256` | `UPD-SIG-002 不支持的更新签名算法：RS256；仅接受 ES256。` |
+| `keyId=pg-update-unknown`（64 字节合法长度签名） | `UPD-SIG-003 更新签名使用了未受信的 KeyId：pg-update-unknown。` |
+| `signature="not-base64!!!"` | `UPD-SIG-005 更新清单签名不是有效的 Base64。` |
+| KeyId 正确 + 64 字节随机签名（内容与签名不符） | `UPD-SIG-006 更新清单签名校验失败：内容与签名不匹配或并非对应私钥签发。` |
+
+附加断言：五档全部 `updateAvailable=false`（坏清单绝不被当成"有新版本"）；错误信息同时给出主源与备用源各自结论（`manifestSources[].reason`），不是一句"检查失败"。
+
+**UPDATE-SIG RESULT=PASS passed=8/8**
+
+### 边界（脚本内写死）
+- **合法签名被接受**无法在本机验证：私钥由发布方离线保管（`pg-update-2026a` 只内置公钥）；
+- **真实更新包替换 + 重启生效**未覆盖。
+
+### 过程记录
+第一版把「未知 KeyId」用例写成 4 字节签名，结果先命中 `UPD-SIG-005 长度非法` —— 这是**正确的校验顺序**（先校验签名长度再查密钥），是我用例数据错了；改成 64 字节后按预期得到 `UPD-SIG-003`。
