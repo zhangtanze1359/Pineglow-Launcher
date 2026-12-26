@@ -114,10 +114,18 @@ async function main() {
 		check('成功时返回 recoveryPointId、跳过时返回可读原因（二者必居其一）', (!!rp) !== (!!skip), 'recoveryPointId=' + rp + ' skipReason=' + skip);
 		gapCheck('安装前真的落下了可用恢复点', !!rp, skip ? ('未落成：' + skip) : 'recoveryPointId=' + rp);
 
+		// 定向备份不在「恢复点列表」里（那是整份快照），所以用**回滚端点**证明备份真实可用：
+		// 只写回备份文件、不删任何实例文件。
+		if (rp) {
+			const restoreScoped = await call(apiPort, 'POST', `/api/instances/${instId}/recovery-points/${rp}/restore-scoped`, {}, token, 120000);
+			const rf = (restoreScoped.json && restoreScoped.json.restoredFiles) || 0;
+			check('定向备份可回滚（写回文件数 ≥ 1）', restoreScoped.status === 200 && rf >= 1, 'status=' + restoreScoped.status + ' restoredFiles=' + rf + ' body=' + (restoreScoped.body || '').slice(0, 120));
+			check('回滚声明「只写不删、其它文件未改动」', (restoreScoped.json && String(restoreScoped.json.note || '').includes('未改动、未删除')), 'note=' + ((restoreScoped.json && restoreScoped.json.note) || '').slice(0, 120));
+		}
 		const after = await call(apiPort, 'GET', `/api/instances/${instId}/recovery-points`, null, token);
 		const points = (after.json && (after.json.points || after.json.recoveryPoints || after.json.items)) || [];
 		const found = rp ? points.some((p) => (p.snapshotId === rp) || (p.id === rp) || (p.recoveryPointId === rp)) : false;
-		if (rp) check('恢复点列表里确实存在该 id（不是凭空返回的字符串）', found, 'count ' + beforeCount + ' -> ' + points.length + ' ids=' + points.map((p) => p.snapshotId || p.id).slice(0, 4).join(','));
+		if (rp) check('定向备份与整份恢复点分开存放（列表数量不变，不会混进全量快照）', points.length === beforeCount, 'count ' + beforeCount + ' -> ' + points.length);
 		found && rp && check('恢复点条目标记为自动（auto-）', String(rp).startsWith('auto-'), 'id=' + rp);
 
 		fs.writeFileSync(path.join(outDir, 'loader-install.json'), JSON.stringify({ instanceId: instId, loaderVersion, install: install.json, points }, null, 2));
