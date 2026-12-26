@@ -315,6 +315,8 @@ public static partial class LocalApiService
 					{
 						entry.Message = progress.Message;
 					}
+					// 独立进度文件（1s 节流）：强杀最多丢 1 秒进度，且不写 config.json（避免打红配置迁移契约）。
+					DownloadProgressStore.Save(entry.Id, entry.DownloadedBytes, entry.TotalBytes, entry.Progress, "downloading");
 					DateTimeOffset now = DateTimeOffset.Now;
 					double seconds = (now - entry.SpeedSampleAt).TotalSeconds;
 					// 只在「开始下载」时登记一次（进度期间不写 config：避免高频写盘，且不与配置迁移的写回计数互相干扰）。
@@ -356,6 +358,7 @@ public static partial class LocalApiService
 				entry.ResultInstanceId = linkedInstanceId;
 				entry.Message = "安装完成";
 			}
+			DownloadProgressStore.Remove(entry.Id);
 			RemoveQueuedDownload(entry.Id);
 		}
 		catch (OperationCanceledException) when (entry.PauseRequested || ct.IsCancellationRequested)
@@ -366,6 +369,7 @@ public static partial class LocalApiService
 				entry.BytesPerSecond = 0;
 				entry.Message = "已暂停，可继续下载";
 			}
+			DownloadProgressStore.Remove(entry.Id);
 			UpsertQueuedDownload(entry, VersionDownloadQueueState.Paused, entry.Message);
 		}
 		catch (Exception ex)
@@ -376,6 +380,7 @@ public static partial class LocalApiService
 				entry.BytesPerSecond = 0;
 				entry.Message = ex.Message;
 			}
+			DownloadProgressStore.Remove(entry.Id);
 			UpsertQueuedDownload(entry, VersionDownloadQueueState.Failed, ex.Message);
 		}
 	}
@@ -435,16 +440,19 @@ public static partial class LocalApiService
 				await WriteJsonAsync(response, 404, new { ok = false, message = "下载任务不存在或已完成" });
 				return;
 			}
+			// 注意：这里**不能**把重建的任务写成 queued —— 紧随其后的 busy 检查会把 queued 当成
+			// 「已经在跑」直接返回 200，worker 永远不会启动（真机实测：resume 返回 queued 但进度恒为 0）。
+			DownloadProgressStore.ProgressEntry? snap = DownloadProgressStore.Get(queued.Id);
 			entry = new DownloadTaskEntry
 			{
 				Id = queued.Id,
 				VersionId = queued.VersionId,
 				InstanceId = queued.InstanceId,
-				Status = "queued",
-				Message = "继续下载",
+				Status = "interrupted",
+				Message = "上次下载被中断，点继续恢复",
 				StartedAt = queued.CreatedAt,
-				Progress = queued.Progress,
-				DownloadedBytes = queued.DownloadedBytes,
+				Progress = Math.Max(queued.Progress, snap == null ? 0 : snap.Progress),
+				DownloadedBytes = Math.Max(queued.DownloadedBytes, snap == null ? 0 : snap.DownloadedBytes),
 				TotalBytes = queued.TotalBytes
 			};
 			lock (DownloadGate) { DownloadTasks.Add(entry); }
@@ -528,6 +536,9 @@ public static partial class LocalApiService
 		{
 			if (ids.Contains(queued.Id)) continue;
 			string status = queued.State == VersionDownloadQueueState.Failed ? "failed" : "paused";
+			DownloadProgressStore.ProgressEntry? progress = DownloadProgressStore.Get(queued.Id);
+			long shownBytes = Math.Max(queued.DownloadedBytes, progress == null ? 0 : progress.DownloadedBytes);
+			double shownProgress = Math.Max(queued.Progress, progress == null ? 0 : progress.Progress);
 			snapshot.Add(new
 			{
 				queued.Id,
@@ -536,8 +547,9 @@ public static partial class LocalApiService
 				ResultInstanceId = "",
 				name = "Minecraft " + queued.VersionId + " 客户端",
 				Status = status,
-				queued.Progress,
-				queued.DownloadedBytes,
+				Progress = shownProgress,
+				DownloadedBytes = shownBytes,
+				// 独立进度快照用来补齐强杀瞬间的真实字节数（config 只记了起点）。
 				queued.TotalBytes,
 				BytesPerSecond = 0.0,
 				queued.Message,

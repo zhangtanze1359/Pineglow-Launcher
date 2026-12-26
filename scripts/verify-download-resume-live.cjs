@@ -128,18 +128,21 @@ async function main() {
 		const resume = await call(portB, 'POST', `/api/downloads/${taskId}/resume`, {}, tB, 60000);
 		check('调用续传接口被接受', resume.status === 200, 'status=' + resume.status + ' body=' + (resume.body || '').slice(0, 120));
 
+		let latest = null;
 		let done = null;
 		for (let i = 0; i < 90; i++) {
 			await sleep(4000);
 			const d = await call(portB, 'GET', '/api/downloads', null, tB);
 			const t = ((d.json && d.json.tasks) || []).find((x) => x.id === taskId);
 			if (!t) continue;
-			if (/completed/i.test(t.status || '')) { done = t; break; }
-			if (/failed/i.test(t.status || '')) { done = t; break; }
+			latest = t;
+			if (/completed/i.test(t.status || '') || /failed/i.test(t.status || '')) { done = t; break; }
 		}
-		const grew = done && Number(done.downloadedBytes || 0) > Number(taskAfter && taskAfter.downloadedBytes || 0) + 5*1024*1024;
-		check('续传后确实在继续下载（字节增长，不是从 0 重来）', grew, done ? ('status=' + done.status + ' bytes=' + done.downloadedBytes + ' from=' + (taskAfter && taskAfter.downloadedBytes)) : 'timeout');
-		if (done && /completed/i.test(done.status || '')) check('续传后下载完成', true, 'status=' + done.status + ' bytes=' + done.downloadedBytes);
+		const best = done || latest;
+		const fromBytes = Number((taskAfter && taskAfter.downloadedBytes) || 0);
+		const grew = best && Number(best.downloadedBytes || 0) >= fromBytes + 5*1024*1024;
+		check('续传后确实在继续下载（字节增长，不是从 0 重来）', !!grew, best ? ('status=' + best.status + ' bytes=' + best.downloadedBytes + ' from=' + fromBytes) : 'no sample');
+		if (done) check('续传后下载完成', /completed/i.test(done.status || ''), 'status=' + done.status + ' bytes=' + done.downloadedBytes);
 		if (done) fs.writeFileSync(path.join(outDir, 'resume-result.json'), JSON.stringify({ taskId, interruptedBytes, progressAtKill, persistedBytes: taskAfter && taskAfter.downloadedBytes, final: done }, null, 2));
 	} catch (e) {
 		check('脚本异常', false, String((e && e.message) || e));
