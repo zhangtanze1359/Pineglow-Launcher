@@ -300,3 +300,35 @@ OFFLINE-LAUNCH RESULT=PASS passed=11/11 gaps=1
 - 修法（下一轮）：后端把「最近一次外呼结果」被动暴露成字段（不做主动探测，符合 W3-1「不为探测发额外请求」的约束），前端据此在连续失败时点亮离线徽标。
 
 结论：**离线时启动能力本身是成立的（五步成功 + 进程存活），缺的是「离线要告诉用户」这条通道。**
+
+## 第十四轮追加（2026-12-26 12:55–13:15）：离线提示 GAP 闭合，真机 15/15 gaps=0
+
+### 实现（被动、不探测）
+- 新增 `OutboundHealth`（静态）+ `OutboundHealthHandler`（DelegatingHandler）：在 `OutboundHttp.CreateClient` 包一层，**只观测每次真实出站请求的成败**，异常原样抛回，不改重试/超时/语义。
+- 语义：无记录 → `online=null`（未知，界面不得据此显示离线）；只有失败 → `false`；成功晚于失败 → `true`。
+- 新增端点 `GET /api/network`（独立文件 `LocalApiService.Network.cs`，路由段数 2）：`{ok, source:"passive", online, lastSuccessAt, lastFailureAt, lastFailureKind, note}`。
+- 前端 `hydrateNetworkFromServer()`：启动即拉一次，页面可见时每 20s 刷新；`online=null` 直接返回不动界面；状态变化才 `renderBreadcrumb()` 点亮「离线模式 · 本地可用」。
+- 契约 `W3-3-ONLINE-SIGNAL`：断言必须读 `/api/network`、`null` 不得擅自杀成离线、状态未变不重复渲染、定时刷新只在可见时跑。
+
+### 真机（真实断网，不走环境变量）
+Windows 上 `HttpClient` 默认走系统代理、**不认 `HTTP_PROXY` 环境变量**（本轮实测：设了死代理 env 后 `/api/versions/remote` 仍 200）→ 改用**产品自己的代理开关**指到死端口，才是等价断网：
+
+```
+[OK] 断网阶段：把应用代理指到死端口（真实断网）        POST /api/config {proxyEnabled:true,proxyHost:'127.0.0.1',proxyPort:1} → 200
+[OK] 断网时远端清单请求确实失败                        GET /api/versions/remote → 500「无法连接 Minecraft 版本下载源。请检查…」
+[OK] 断网后 /api/network 判定 online=false             online=false, lastFailureKind="HttpRequestException"
+[OK] 断网启动返回 200（不是网络错误）                   pid=53304
+[OK] 断网启动：流水线五步全部成功                       preflight/java/assets/args/process 全 succeeded
+[OK] 断网启动：游戏进程真实存活                         alive=1
+
+OFFLINE-LAUNCH RESULT=PASS passed=15/15 gaps=0
+```
+
+### 顺带修的两处契约冲突（都是我引入观测层导致的）
+- `OutboundHttpTests.HandlerOf` 与 `AiCancelAndRedirectTests.ClientHandlerOf` 原来断言 `_handler` **恰好是** `HttpClientHandler`；加了观测层后改为**剥掉 DelegatingHandler 再断言内层**，原意图（AI 禁重定向、新闻必须跟随重定向、代理不泄漏）一字未改。
+- `ApiRoute.Exact("GET", 1, ...)` 触发「段数至少为 2（api + 至少一段）」→ 改 2。
+
+### 环境陷阱（记一笔）
+`C:` 盘只剩 1.4GB 时 `dotnet test` 直接报 `There is not enough space on the disk`；清 `%TEMP%` 下 `pg-*` / `松光*` / `pineglow-*` / `mcmini-*` 后回到 35GB。真机大文件下载（712MB × 多次）会把 C 盘吃掉，验收后必须清。
+
+门禁：**C# 2249 / 前端 783 / CSS71 / closure / v15 全绿**（基线 `5fcd767`）。
