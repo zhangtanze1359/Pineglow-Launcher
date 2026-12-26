@@ -385,14 +385,30 @@ public static partial class LocalApiService
 
 		try
 		{
-			MicrosoftAuthService authService = new MicrosoftAuthService(Outbound.Api);
-			DeviceCodeInfo deviceCode = await authService.CreateDeviceCodeAsync(clientId, CancellationToken.None);
+			DeviceCodeInfo? deviceCode = null;
+			bool reused = false;
+			// 重复发起不静默覆盖：进行中的设备码仍有效就复用（覆盖会让用户浏览器里输入的旧码失效），
+			// 有效期 = 创建时间 + expires_in。
+			lock (MicrosoftDeviceGate)
+			{
+				if (MicrosoftDeviceSessions.TryGetValue(clientId, out MicrosoftDeviceSession? running)
+					&& running.CreatedAt.AddSeconds(running.DeviceCode.ExpiresIn) > DateTimeOffset.Now)
+				{
+					deviceCode = running.DeviceCode;
+					reused = true;
+				}
+			}
+			if (deviceCode == null)
+			{
+				MicrosoftAuthService authService = new MicrosoftAuthService(Outbound.Api);
+				deviceCode = await authService.CreateDeviceCodeAsync(clientId, CancellationToken.None);
+			}
 			MicrosoftDeviceSession session = new MicrosoftDeviceSession
 			{
 				ClientId = clientId,
-				DeviceCode = deviceCode,
-				CreatedAt = DateTimeOffset.Now
-			};
+				DeviceCode = deviceCode!,
+				CreatedAt = reused ? MicrosoftDeviceSessions[clientId].CreatedAt : DateTimeOffset.Now
+			};;
 			lock (MicrosoftDeviceGate)
 			{
 				MicrosoftDeviceSessions[clientId] = session;
@@ -404,7 +420,9 @@ public static partial class LocalApiService
 				verificationUri = deviceCode.VerificationUri,
 				verificationUriComplete = deviceCode.VerificationUriComplete,
 				expiresIn = deviceCode.ExpiresIn,
-				interval = deviceCode.Interval
+				interval = deviceCode.Interval,
+				reused = reused,
+				message = reused ? "已有进行中的登录码，已沿用同一个码；请继续在浏览器输入它。" : null
 			});
 		}
 		catch (Exception ex)
