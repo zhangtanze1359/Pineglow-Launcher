@@ -377,6 +377,33 @@
 		});
 	}
 
+	/**
+	 * 内容封面端点：只接受本地受保护端点 `/api/content/icon?…`（带 token）。
+	 * 上游 iconUrl 一律判空 —— 远端地址不进 DOM（Phase 2 契约：外部图片不可达前端）。
+	 */
+	function contentCoverUrl(item) {
+		const raw = String((item && (item.coverUrl || item.iconUrl)) || '');
+		// 端点形状必须是 `/api/content/icon` 或 `/api/content/icon?…`（`icon-proxy` 之类不算）
+		if (!/^\/api\/content\/icon(\?.*)?$/.test(raw)) return '';
+		if (raw.indexOf('://') >= 0 || /[<>"\s]/.test(raw)) return '';
+		return raw;
+	}
+
+	/** 封面占位首字：标题首字符大写；没有标题用「?」，不编造图标。 */
+	function contentCoverInitial(item) {
+		const title = String((item && item.title) || '').trim();
+		if (!title) return '?';
+		return title.slice(0, 1).toUpperCase();
+	}
+
+	/**
+	 * 实例封面端点：实例模型目前没有封面字段；将来后端给出 `/api/content/icon` 形本地端点
+	 * 时即可直接接入（同口径校验，不接受远端 URL）。
+	 */
+	function instanceCoverUrl(inst) {
+		return contentCoverUrl(inst);
+	}
+
 	/** 详情面板模型：字段缺失一律用「—」，不编造版本/下载量。 */
 	function contentDetail(item) {
 		const c = item || {};
@@ -391,6 +418,8 @@
 			versions: Array.isArray(c.versions) ? c.versions.map(x => String(x)) : [],
 			loaders: Array.isArray(c.loaders) ? c.loaders.map(x => String(x)) : [],
 			websiteUrl: String(c.websiteUrl || ''),
+			// 封面位：本地端点 + 懒加载 + 失败回退（无端点时只留首字占位）。
+			coverUrl: contentCoverUrl(c),
 		};
 	}
 
@@ -1337,6 +1366,9 @@
 		contentLoaderMatches,
 		filterContentItems,
 		contentDetail,
+		contentCoverUrl,
+		contentCoverInitial,
+		instanceCoverUrl,
 		contentDependencyLines,
 		contentInstallBody,
 		CONTENT_LANG_MODES,

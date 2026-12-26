@@ -591,7 +591,13 @@
 			verEl.textContent = STATE.version ? 'v' + String(STATE.version).replace(/^v/, '') : '—';
 		}
 		renderAccount();
-		await selectInstance(STATE.selectedInstanceId, { keepView: false });
+		/*
+		 * 首屏选实例不能再顺手把视图拽回工作台：启动期 /api/state 是慢请求，
+		 * 用户完全可能已经点了「发现资源」（真机 2026-12-27 复现：items 已到 24 条，
+		 * activeView 却被拉回 instance、content 宿主被移除，列表看不见）。
+		 * 启动只负责选实例，视图由用户与 goToView 决定；未导航时默认仍是 instance，行为不变。
+		 */
+		await selectInstance(STATE.selectedInstanceId, { keepView: true });
 		loadJobs();
 	}
 
@@ -1504,7 +1510,7 @@
 			return `
 				<button class="v2-inst-item${selected ? ' is-selected' : ''}" type="button" role="option"
 					aria-selected="${selected ? 'true' : 'false'}" data-inst-id="${esc(inst.id)}">
-					<span class="v2-inst-glyph v2-mono" data-loader="${lk}" aria-hidden="true">${esc(loaderMonogram(inst.loader))}</span>
+					${coverHtml({ url: core.instanceCoverUrl(inst), initial: loaderMonogram(inst.loader), size: 26, slot: 'instance-sidebar', loader: lk, cls: 'v2-mono' })}
 					<span class="v2-inst-info">
 						<span class="v2-inst-name">${esc(inst.name)}</span>
 						<span class="v2-inst-meta v2-mono">${esc(inst.version || '—')} · ${esc(loaderText)}</span>
@@ -1513,6 +1519,7 @@
 				</button>
 			`;
 		}).join('');
+		bindCovers(container);
 	}
 
 	/** C-1：配置由更新版本创建（schemaVersion 高于当前启动器支持）时，界面只读保护。 */
@@ -1616,6 +1623,7 @@
 			loading: viewLoading,
 		};
 		if (scrollSnap) core.restoreScrollMap(stage, scrollSnap);
+		bindCovers(stage);
 	}
 
 	/** 六个 Phase 2 视图的分发：每个视图都有独立渲染函数与稳定选择器。 */
@@ -2256,7 +2264,7 @@
 
 		const headerHtml = `
 				<div class="v2-inst-head-left">
-					<div class="v2-inst-emblem v2-mono" data-loader="${lk}" aria-hidden="true">${esc(loaderMonogram(inst.loader))}</div>
+					${coverHtml({ url: core.instanceCoverUrl(inst), initial: loaderMonogram(inst.loader), size: 42, slot: 'instance-header', loader: lk, cls: 'v2-mono v2-inst-emblem' })}
 					<div class="v2-inst-title-block">
 						<div class="v2-inst-title-row">
 							<h1 class="v2-inst-title" id="v2InstTitle">${esc(inst.name)}</h1>
@@ -3364,6 +3372,66 @@
 
 	/* ---------------- 发现资源：左筛条 + 左列表 + 右详情，一键安装到当前实例 ---------------- */
 
+	/**
+	 * 封面位（素材层第一轮）：真实内容图标走本机受保护端点 `/api/content/icon`。
+	 * 几何用内联样式而不是新 CSS 类：V2-12 契约下 v2 四表只剩 229B 预算
+	 * （见 docs/handoff/HANDOFF-20261227.md §6.1），颜色仍取 token，主题切换照样生效。
+	 * 加载失败一律 `img.remove()` 退回首字占位，不留破图。
+	 */
+	function coverHtml(opts) {
+		const o = opts || {};
+		const px = Number(o.size) || 30;
+		const url = String(o.url || '');
+		const initial = String(o.initial || '?');
+		const state = url ? 'loading' : 'missing';
+		const slotAttr = o.slot ? ` data-cover-slot="${esc(o.slot)}"` : '';
+		const loaderAttr = o.loader ? ` data-loader="${esc(o.loader)}"` : '';
+		const img = url
+			? `<img data-cover-img alt="" src="${esc(url)}" loading="lazy" decoding="async"`
+				+ ` style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">`
+			: '';
+		return `<span class="v2-inst-glyph v2-cover${o.cls ? ' ' + o.cls : ''}" data-cover-state="${state}"${slotAttr}${loaderAttr} aria-hidden="true"`
+			+ ` style="position:relative;overflow:hidden;width:${px}px;height:${px}px;font-size:${Math.max(10, Math.round(px / 2.6))}px">`
+			+ `<span class="v2-cover-ph" aria-hidden="true">${esc(initial)}</span>${img}</span>`;
+	}
+
+	/** 内容列表行 / 详情用的封面：端点 + 标题首字。 */
+	function contentCoverHtml(item, size, slot) {
+		return coverHtml({
+			url: core.contentCoverUrl(item),
+			initial: core.contentCoverInitial(item),
+			size,
+			slot,
+		});
+	}
+
+	/**
+	 * 懒加载钩子：只给还没绑过的封面 `<img>` 挂 load/error（幂等，重复渲染不重复绑）。
+	 * error 监听常驻：封面已成功后若 src 再失效（缓存被清、端点 401），仍然要退回首字占位
+	 * 而不是留一张破图 —— 所以只有 load 在成功后自行摘除。
+	 */
+	function bindCovers(rootEl) {
+		const scope = rootEl || document;
+		const imgs = scope.querySelectorAll('img[data-cover-img]');
+		for (const img of imgs) {
+			if (img.getAttribute('data-cover-bound') === '1') continue;
+			img.setAttribute('data-cover-bound', '1');
+			const slot = img.closest('[data-cover-state]');
+			const onLoad = () => {
+				img.removeEventListener('load', onLoad);
+				if (slot) slot.setAttribute('data-cover-state', 'loaded');
+			};
+			const onError = () => {
+				if (slot) slot.setAttribute('data-cover-state', 'missing');
+				img.remove();
+			};
+			img.addEventListener('load', onLoad);
+			img.addEventListener('error', onError);
+			// 命中缓存时 load 可能已在绑定前触发过一次。
+			if (img.complete && img.naturalWidth > 0) onLoad();
+		}
+	}
+
 	function renderContentDetail(item, inst) {
 		const deps = core.contentDependencyLines(item);
 		const installed = !!STATE.content.installed[item.id];
@@ -3376,15 +3444,20 @@
 		return `
 			<aside class="v2-content-detail" id="v2ContentDetail" aria-label="资源详情">
 				<div class="v2-content-detail-head">
-					<h2 class="v2-content-detail-title">${esc(loc.displayTitle)}</h2>
-					${loc.originalTitle ? `<div class="v2-cell-muted" data-content-detail-orig-title>原文：${esc(loc.originalTitle)}</div>` : ''}
-					<div class="v2-content-chips">
-						<span class="v2-chip is-accent">${esc(core.contentSourceLabel(item.source))}</span>
-						<span class="v2-chip">${esc(core.contentCategoryLabel(item.category))}</span>
-						${loc.isMachine ? '<span class="v2-chip is-accent" data-content-badge="machine">机翻</span>' : ''}
-						${loc.titleMissingZh ? '<span class="v2-chip" data-content-badge="missing-zh">暂无中文</span>' : ''}
-						${loc.descMissingZh ? '<span class="v2-chip is-warn" data-content-badge="desc-missing-zh">简介暂无中文</span>' : ''}
-						${installed ? '<span class="v2-chip is-ok">已提交安装</span>' : ''}
+					<div class="v2-content-detail-hero" style="display:flex;align-items:flex-start;gap:12px">
+						${contentCoverHtml(item, 52, 'content-detail')}
+						<div style="min-width:0;flex:1">
+							<h2 class="v2-content-detail-title">${esc(loc.displayTitle)}</h2>
+							${loc.originalTitle ? `<div class="v2-cell-muted" data-content-detail-orig-title>原文：${esc(loc.originalTitle)}</div>` : ''}
+							<div class="v2-content-chips">
+								<span class="v2-chip is-accent">${esc(core.contentSourceLabel(item.source))}</span>
+								<span class="v2-chip">${esc(core.contentCategoryLabel(item.category))}</span>
+								${loc.isMachine ? '<span class="v2-chip is-accent" data-content-badge="machine">机翻</span>' : ''}
+								${loc.titleMissingZh ? '<span class="v2-chip" data-content-badge="missing-zh">暂无中文</span>' : ''}
+								${loc.descMissingZh ? '<span class="v2-chip is-warn" data-content-badge="desc-missing-zh">简介暂无中文</span>' : ''}
+								${installed ? '<span class="v2-chip is-ok">已提交安装</span>' : ''}
+							</div>
+						</div>
 					</div>
 				</div>
 				<div class="v2-content-detail-body">
@@ -3469,6 +3542,7 @@
 			return;
 		}
 		oldDetail.replaceWith(nextDetail);
+		bindCovers(nextDetail);
 		if (preserveDetailScroll) {
 			if (outerScrollTop > 0) nextDetail.scrollTop = outerScrollTop;
 			const bodyAfter = nextDetail.querySelector('.v2-content-detail-body');
@@ -3503,6 +3577,7 @@
 			return `
 				<button class="v2-content-row${on ? ' is-selected' : ''}" type="button" role="option"
 					aria-selected="${on ? 'true' : 'false'}" data-content-id="${esc(it.id)}">
+					${contentCoverHtml(it, 30, 'content-row')}
 					<span class="v2-content-row-main">
 						<span class="v2-content-row-title">${esc(core.joinTitleWithOrig(loc.displayTitle, loc.originalTitle))}</span>
 						<span class="v2-content-row-sub">${esc(it.author)} · <span class="v2-num">${esc(it.downloads)}</span> 次下载${shortDesc ? ' · ' + esc(shortDesc) : ''}</span>
@@ -7944,6 +8019,8 @@
 	// 供自动化烟雾与验收脚本读取当前派生对比度 / 驱动视图路由
 	window.__pgV2 = {
 		getState: () => STATE,
+		// 真机脚本用它验封面失败回退（同 nav/openPalette 一样是显式测试入口）。
+		bindCovers,
 		openPalette,
 		closePalette,
 		toggleLaunch,

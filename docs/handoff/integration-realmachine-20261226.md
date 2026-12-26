@@ -440,3 +440,53 @@ DOWNLOAD-RESUME RESULT=PASS passed=14/14
 `DownloadProgressStoreTests`（3 条）：强制写后能读回同一字节数；1s 内第二次写被节流跳过、force 一定写；`Remove` 后条目消失（文件不无限增长）。
 
 门禁：**C# 2252 / 前端 783 / CSS 71 / closure / v15 全绿**（基线已刷新）。
+
+## 第十九轮追加（2026-12-27 01:25–02:05）：素材层第一轮 —— 内容封面真机 15/15×2，顺带抓到启动视图竞态
+
+> 接 `HANDOFF-20261227` §7 第 1 项。证据目录 `docs/evidence/v1.6.6-covers-20261227/README.md`
+> （在仓库外，被 `.gitignore` 的 `docs/evidence/` 排除，不入库）。
+
+### 交付
+
+| 项 | 做法 | 真机断言 |
+|---|---|---|
+| 内容行封面 | 行前置 30px 封面槽 `data-cover-slot="content-row"`，图只走本机端点 `/api/content/icon`，`loading="lazy" decoding="async"` | 24 行 = 24 槽；DOM 内 0 条远端 `http(s)` src |
+| 详情封面 | 详情头 52px 槽 `data-cover-slot="content-detail"`（标题/机翻 chips 一起进 hero） | 点行后仍在 |
+| 失败回退 | 标题首字占位常驻；`error` → `data-cover-state="missing"` + `img.remove()` | 注入 401 端点 → `state=missing imgLeft=false 占位=F` |
+| 实例封面位 | 侧栏 26px `instance-sidebar` + 标题区 42px `instance-header`，带 `data-loader` 配色 | 两个槽都在 |
+| 端点白名单 | `core.contentCoverUrl` 只放 `/api/content/icon?…`；上游 URL / `icon-proxy` / `<>"空白` 全判空 | 7 条合同测试（`v2-content-covers.test.cjs`） |
+
+**CSS 预算一分没花**：封面几何全走内联样式（同 `ensureViewElement` 思路），四表仍 76,571 B（余 229B），
+没有新增 `box-shadow`/渐变/外部图片，`V2-12` 契约原样遵守。
+
+### 顺带修掉的整包级缺陷：启动视图竞态
+
+真机 3 次出现「搜到 24 条却看不到列表」，页面状态把根因说得很清楚：
+`items=24 loading=false error=null` 但 `activeView="instance"`、`hosts=["instance"]`、`hasContentView=false`。
+
+`loadInitialState()` 末尾 `await selectInstance(..., { keepView: false })`——`/api/state` 慢时用户先进「发现资源」，
+这句把 `activeView` 拽回 `instance`、`renderStage()` 只渲染工作台并摘掉内容宿主，数据躺着界面空着。
+改为 `{ keepView: true }`（启动只选实例，视图归 `goToView`），未导航时默认仍是工作台，行为不变；回归断言 `COVER-7`。
+
+### 真机（单文件 EXE，SHA-256 `F2A6B5EB…891F`，54,043,954 B）
+
+| 脚本 | 结果 |
+|---|---|
+| `scripts/verify-ui-content-covers-live.cjs`（本轮新增） | **15/15 PASS，gaps=0，连跑两次**（`t0=3 → t+8s=24`，`missing=0`） |
+| `scripts/verify-ui-pages-live.cjs` | **7/7**，0 异常 / 0 控制台错误 / 0 UI 资源失败 |
+| `scripts/verify-ui-v2-interactions-live.cjs` | **11/12**，1 项未判定（Tab 焦点环） |
+| `scripts/api-smoke.cjs` | **33/33** |
+
+截图在 `covers/01-content-covers.png`（13 行真封面同屏）等 4 张；**不要**拿 `shots/v2-content.png` 当封面证据（导航即拍、还在骨架）。
+
+### 门禁
+
+**C# 2257 / 前端 792（+7）/ CSS 71 token（76,571 B）/ closure / v15 6-6 全绿**，基线刷到 `5d605e6`。
+
+### 未覆盖
+
+1. CurseForge 封面（构建机无 `PINEGLOW_CURSEFORGE_BUILD_KEY`，只验 Modrinth 24 条）；
+2. 实例**真封面图**（后端 `GameInstance` 无封面字段，交的是槽位 + 加载器徽记）；
+3. Tab 焦点环（验收机不能前台聚焦，人工验收）；
+4. 长列表（>100 行）滚动补齐未压测；
+5. 上游 Modrinth 搜索偶发 0 行（本次 3 次，20 秒后重试恢复），脚本按 GAP 记，不冒充 PASS。
