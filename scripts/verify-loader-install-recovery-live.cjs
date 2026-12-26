@@ -17,6 +17,8 @@ const os = require('os');
 const path = require('path');
 const http = require('http');
 const { spawn } = require('child_process');
+const net = require('net');
+const { connectCdp } = require('./verify-ui-pages-live.cjs');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const kill = (n) => { try { require('child_process').spawnSync('taskkill', ['/IM', n, '/F'], { stdio: 'ignore' }); } catch { } };
@@ -65,7 +67,8 @@ async function main() {
 	const gapCheck = (name, ok, detail) => { if (ok) check(name, true, detail); else { gaps.push({ name, detail: String(detail || '') }); console.log(`[GAP ] ${name} :: ${detail || ''}`); } };
 
 	const apiPort = 50701;
-	const env = { ...process.env, PINEGLOW_API_PORT: String(apiPort), DOTNET_BUNDLE_EXTRACT_BASE_DIR: path.join(workRoot, 'extract') };
+	const debugPort = 50702;
+	const env = { ...process.env, PINEGLOW_API_PORT: String(apiPort), PINEGLOW_WEBVIEW_DEBUG: String(debugPort), DOTNET_BUNDLE_EXTRACT_BASE_DIR: path.join(workRoot, 'extract') };
 	delete env.PINEGLOW_UI_DIR;
 	const child = spawn(path.join(workRoot, 'Pineglow.Launcher.exe'), [], { cwd: workRoot, stdio: 'ignore', env });
 
@@ -128,6 +131,41 @@ async function main() {
 		if (rp) check('定向备份与整份恢复点分开存放（列表数量不变，不会混进全量快照）', points.length === beforeCount, 'count ' + beforeCount + ' -> ' + points.length);
 		found && rp && check('恢复点条目标记为自动（auto-）', String(rp).startsWith('auto-'), 'id=' + rp);
 
+		/* UI 部分：日志页「加载器定向备份」面板应列出这条备份，并能一键回滚 */
+		if (rp) {
+			let ws = null;
+			try {
+				let wsUrl = null;
+				for (let i = 0; i < 60 && !wsUrl; i++) {
+					await sleep(500);
+					try {
+						const res = await fetch(`http://127.0.0.1:${debugPort}/json/list`);
+						const page = (await res.json()).find((t) => t.type === 'page' && String(t.url || '').includes('127.0.0.1'));
+						if (page && page.webSocketDebuggerUrl) wsUrl = page.webSocketDebuggerUrl;
+					} catch { }
+				}
+				if (!wsUrl) throw new Error('CDP 未就绪');
+				ws = await connectCdp(wsUrl);
+				await ws.send('Runtime.enable');
+				await ws.send('Page.enable');
+				const ev = async (expr) => { const r = await ws.send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }); return r && r.result ? r.result.value : undefined; };
+				const waitFor = async (expr, ms) => { const end = Date.now() + ms; while (Date.now() < end) { if ((await ev(expr)) === true) return true; await sleep(300); } return false; };
+				await waitFor("!!(document.querySelector('#v2Stage') && window.__pgV2)", 30000);
+				await ev("(()=>{const t=document.querySelector('[data-v2-tab=\"logs\"]');if(t)t.click();return true;})()");
+				const listed = await waitFor(`!!document.querySelector('[data-scoped-backup=\"${rp}\"]')`, 15000);
+				check('UI：日志页「加载器定向备份」面板列出该备份', listed, 'backupId=' + rp);
+				if (listed) {
+					const clicked = await ev(`(()=>{const b=document.querySelector('[data-scoped-restore=\"${rp}\"]');if(!b) return false;b.click();return true;})()`);
+					check('UI：点击「回滚（只写不删）」', clicked, 'clicked');
+					const toasted = await waitFor("(()=>{const t=document.querySelector('#v2Toast');return !!t && t.textContent.includes('未改动、未删除');})()", 20000);
+					check('UI：回滚后提示写明「其它文件未改动、未删除」', toasted, toasted ? (await ev("document.querySelector('#v2Toast').textContent.slice(0,80)")) : 'no toast');
+				}
+			} catch (e) {
+				check('UI：面板验证脚本异常', false, String((e && e.message) || e));
+			} finally {
+				try { ws && ws.close && ws.close(); } catch { }
+			}
+		}
 		fs.writeFileSync(path.join(outDir, 'loader-install.json'), JSON.stringify({ instanceId: instId, loaderVersion, install: install.json, points }, null, 2));
 	} catch (e) {
 		check('脚本异常', false, String((e && e.message) || e));
