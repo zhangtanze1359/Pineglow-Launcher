@@ -381,3 +381,33 @@ OFFLINE-LAUNCH RESULT=PASS passed=15/15 gaps=0
 
 ### 过程记录
 第一版把「未知 KeyId」用例写成 4 字节签名，结果先命中 `UPD-SIG-005 长度非法` —— 这是**正确的校验顺序**（先校验签名长度再查密钥），是我用例数据错了；改成 64 字节后按预期得到 `UPD-SIG-003`。
+
+## 第十七轮追加（2026-12-26 13:40–14:10）：真机验「下载跨重启续传」——**抓到一个整包级缺陷**
+
+新增 `scripts/verify-download-resume-live.cjs`：建 1.20.4 实例 → 自动装 Java → 触发版本下载 → **跑到 31.1%（62,719,477 字节）时直接结束进程** → 重启同一 portable 目录 → 读任务 → 调续传。
+
+真机结果 **8/11**：
+
+```
+[OK] 第一次启动、LocalApi 可达
+[OK] 创建 1.20.4 实例 / 自动安装 Java 17
+[OK] 触发版本下载（任务 id=dlv1798263143490ea15e2）
+[OK] 下载已推进到 1/3 以上再中断（progress=0.311 bytes=62,719,477）
+[OK] 重启后应用仍能启动 / 取到新会话令牌
+[FAIL] 重启后仍能看到同一条下载任务（断点在磁盘上）  → task 丢失
+[FAIL] 调用续传接口被接受                            → 404「下载任务不存在或已完成」
+[FAIL] 续传后下载完成                                → timeout
+```
+
+### 缺陷（W2-1 / W2-2 的真实缺口）
+
+- 下载任务存在 `LocalApiDomains.DownloadTasks`（`List<DownloadTaskEntry>`，**纯内存**）；`JobCenter` 的 `/api/jobs` 只是把内存任务**投影**出来（`JobProjection.FromDownloads`），磁盘上的 `jobs/` 目录里没有下载任务本身。
+- 后果：**关掉启动器（或崩溃）后，正在下载的任务彻底消失**——列表清空、`/api/downloads/{id}/resume` 返回 404；用户已经下掉的 62MB 白费，只能从头开始。
+- W2-2 的 Range 续传能力只在「同一进程内的失败/暂停」里生效，**跨进程等于没有**；W2-1 号称「统一持久 Job 中心」，但对下载任务并没有真正持久。
+
+### 修法（下一轮）
+
+1. 新增 `DownloadTaskStore`：把 `DownloadTasks` 序列化到 `jobs/download-tasks.json`（创建/进度更新/暂停/恢复/完成时落盘，节流写入）。
+2. 启动时加载：`state ∈ {queued, downloading}` 的条目恢复为 `interrupted`（保留 temp 文件路径与 `downloadedBytes`），并标记可续传。
+3. `/api/downloads/{id}/resume` 接受 `interrupted` 状态，用 temp 文件大小作为 Range 起点继续。
+4. 回归：C# 用两个 harness 宿主（同一配置目录）验「第一个宿主开始下载 → 释放 → 第二个宿主能看到 interrupted 任务并可续传」；再回真机把本轮 3 条 FAIL 变 PASS。
