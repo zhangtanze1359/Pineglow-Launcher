@@ -184,6 +184,10 @@ public static partial class LocalApiService
 		(string? javaPath, _) = await FindLaunchJavaAsync(config, instance, mcVersion);
 		string gameDir = scope.GameDirectory;
 		MinecraftDownloader downloader = new MinecraftDownloader(Outbound.Download, LauncherLog.Info);
+		// W2-3 补口：加载器安装会改实例的启动 profile（loaders/metadata），装坏了很难手回。
+		// 与「版本安装前自动恢复点」同一策略：装之前先落一个恢复点；恢复点失败不阻塞安装。
+		string? loaderRecoveryPointId = TryCreateAutoRecoveryPointWithReason(instanceId, gameDir, "加载器安装前自动恢复点", out string? loaderRecoverySkipReason);
+
 		InstalledLoaderProfile profile = kind switch
 		{
 			ModLoaderKind.Fabric => await new FabricService(Outbound.Api, gameDir, downloader, LauncherLog.Info)
@@ -214,6 +218,6 @@ public static partial class LocalApiService
 		instance.MinecraftVersion = profile.VersionId;
 		SaveConfig(config);
 		object summary = await BuildInstanceSummary(config, instance);
-		await WriteJsonAsync(response, 200, new { ok = true, instanceId, instance = summary });
+		await WriteJsonAsync(response, 200, new { ok = true, instanceId, instance = summary, recoveryPointId = loaderRecoveryPointId, recoveryPointSkipReason = loaderRecoverySkipReason });
 	}
 }

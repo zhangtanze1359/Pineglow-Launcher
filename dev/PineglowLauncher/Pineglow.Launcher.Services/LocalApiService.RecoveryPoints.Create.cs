@@ -64,11 +64,32 @@ public static partial class LocalApiService
 	/// W2-3 第十二阶段：修改实例目录前自动落恢复点（非致命）。返回恢复点 id；跳过/失败返回 null，
 	/// 调用方继续原流程。跳过原因只写日志，不改变安装结果。
 	/// </summary>
-	internal static string? TryCreateAutoRecoveryPoint(string instanceId, string gameDir, string reason)
+	internal static string? TryCreateAutoRecoveryPoint(string instanceId, string gameDir, string reason) =>
+		TryCreateAutoRecoveryPointWithReason(instanceId, gameDir, reason, out _);
+
+	/// <summary>
+	/// 与 <see cref="TryCreateAutoRecoveryPoint"/> 相同，但**把跳过原因也返回**。
+	/// 存在的理由：实例超过体积/文件数上限时，自动恢复点被静默跳过，调用方只拿到 null，
+	/// 界面会以为「装之前已经保过底」——真机验收里安装加载器就出现了这种假象。
+	/// </summary>
+	internal static string? TryCreateAutoRecoveryPointWithReason(string instanceId, string gameDir, string reason, out string? skipReason)
 	{
-		if (string.IsNullOrWhiteSpace(instanceId) || string.IsNullOrWhiteSpace(gameDir) || !Directory.Exists(gameDir)) return null;
-		if (RunningInstanceRegistry.IsRunning(instanceId)) return null;
-		if (!RestoresInProgress.TryAdd(instanceId, 0)) return null;
+		skipReason = null;
+		if (string.IsNullOrWhiteSpace(instanceId) || string.IsNullOrWhiteSpace(gameDir) || !Directory.Exists(gameDir))
+		{
+			skipReason = "实例目录不存在，无法快照";
+			return null;
+		}
+		if (RunningInstanceRegistry.IsRunning(instanceId))
+		{
+			skipReason = "实例正在运行，跳过快照";
+			return null;
+		}
+		if (!RestoresInProgress.TryAdd(instanceId, 0))
+		{
+			skipReason = "该实例正在恢复中，跳过快照";
+			return null;
+		}
 		try
 		{
 			long totalBytes = 0;
@@ -83,6 +104,7 @@ public static partial class LocalApiService
 			if (fileCount > AutoRecoveryPointMaxFiles || totalBytes > AutoRecoveryPointMaxBytes)
 			{
 				LauncherLog.Warn("[recovery] 跳过自动恢复点（" + reason + "）：实例过大 files=" + fileCount + " bytes=" + totalBytes);
+				skipReason = "实例超过自动恢复点上限（>" + (AutoRecoveryPointMaxBytes / 1024 / 1024) + " MB 或 >" + AutoRecoveryPointMaxFiles + " 个文件），已跳过快照";
 				return null;
 			}
 			string root = RecoveryPointsRootFor(instanceId);
@@ -100,6 +122,7 @@ public static partial class LocalApiService
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or InstanceTransactionException or ArgumentException)
 		{
 			LauncherLog.Warn("[recovery] 自动恢复点失败（" + reason + "），继续原流程：" + ex.Message);
+			skipReason = "自动恢复点失败：" + ex.Message;
 			return null;
 		}
 		finally

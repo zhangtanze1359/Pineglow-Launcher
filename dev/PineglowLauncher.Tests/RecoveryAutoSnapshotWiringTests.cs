@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Text.RegularExpressions;
 using Pineglow.Launcher.Services;
 using Xunit;
 
@@ -61,14 +62,19 @@ public class RecoveryAutoSnapshotWiringTests
 			"internal static string? TryCreateAutoRecoveryPoint",
 			"AutoRecoveryPointMaxBytes",
 			"AutoRecoveryPointMaxFiles",
-			"RunningInstanceRegistry.IsRunning(instanceId)) return null",
-			"RestoresInProgress.TryAdd(instanceId, 0)) return null",
+			"RunningInstanceRegistry.IsRunning(instanceId)",
+			"RestoresInProgress.TryAdd(instanceId, 0)",
 			"InstanceTransaction.CreateSnapshot(gameDir, root, snapshotId)",
 			"LauncherLog.Warn(\"[recovery] 自动恢复点失败"
 		})
 		{
 			Assert.Contains(anchor, create);
 		}
+
+		// 护栏仍必须在，且**每个早退都要给得出原因**（真机验收：跳过时调用方只拿到 null，界面以为已保底）。
+		Assert.Contains("TryCreateAutoRecoveryPointWithReason", create);
+		Assert.True(Regex.Matches(create, "skipReason = ").Count >= 4, "每次早退都应写明跳过原因");
+		Assert.Contains("return null", create);
 		Assert.True(AutoSnapshotDefaultCapsAreSane());
 	}
 
