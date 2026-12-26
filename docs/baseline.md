@@ -2,14 +2,14 @@
 
 <!-- 由 node scripts/gates.cjs --baseline 生成；手改会在下次生成时被覆盖。 -->
 
-- 分支：`test/integration-20261226` @ `346cefb`
-- 生成时间：2026-12-26T12:43:51.518Z
+- 分支：`test/integration-20261226` @ `89ff21b`
+- 生成时间：2026-12-26T16:24:32.620Z
 - 命令：`node scripts/gates.cjs --baseline`
 
 | 门槛 | 结果 |
 | --- | --- |
 | C# 全量测试 | 2254 条通过 / 跳过 0 条 |
-| 前端全量 + 清单 | 784 条通过 |
+| 前端全量 + 清单 | 785 条通过 |
 | CSS token | 71 个 token |
 | UI 资源闭包 | 通过 |
 
