@@ -28,6 +28,15 @@ public static partial class LocalApiService
 		return Path.Combine(root, instanceId);
 	}
 
+	/// <summary>定向备份根（与恢复点分开，避免被恢复点清理/校验逻辑误判）。</summary>
+	internal static string RecoveryScopedRootFor(string instanceId)
+	{
+		if (string.IsNullOrWhiteSpace(instanceId) || instanceId.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || instanceId.Contains("..", StringComparison.Ordinal) || instanceId.Contains('/') || instanceId.Contains('\\'))
+			throw new ArgumentException("实例 ID 不可用于定向备份目录");
+		string root = RecoveryPointsRootOverrideForTest ?? Path.Combine(PlatformPaths.GetConfigDirectory(), "instance-recovery");
+		return Path.Combine(root, instanceId + "-scoped");
+	}
+
 	private static async Task HandleGetRecoveryPointsAsync(HttpListenerResponse response, string instanceId)
 	{
 		AppConfig config = LoadConfig();

@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -186,7 +187,24 @@ public static partial class LocalApiService
 		MinecraftDownloader downloader = new MinecraftDownloader(Outbound.Download, LauncherLog.Info);
 		// W2-3 补口：加载器安装会改实例的启动 profile（loaders/metadata），装坏了很难手回。
 		// 与「版本安装前自动恢复点」同一策略：装之前先落一个恢复点；恢复点失败不阻塞安装。
-		string? loaderRecoveryPointId = TryCreateAutoRecoveryPointWithReason(instanceId, gameDir, "加载器安装前自动恢复点", out string? loaderRecoverySkipReason);
+		// 加载器安装只改 versions/ 与 launcher_profiles.json：先做**定向备份**（几 MB，永不触发上限），
+		// 整份实例快照在真实实例上会被 512MB/20000 文件上限挡住（真机实测）。
+		string? loaderScopedBackupId = null;
+		string? loaderRecoverySkipReason = null;
+		try
+		{
+			(string id, ScopedBackup.ScopeManifest manifest) = ScopedBackup.Create(
+				gameDir, RecoveryScopedRootFor(instanceId), "loader-" + DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmssfff"),
+				new[] { "versions", "launcher_profiles.json" }, DateTimeOffset.UtcNow);
+			loaderScopedBackupId = id;
+			LauncherLog.Info("[recovery] 加载器定向备份 " + id + "（files=" + manifest.FileCount + " bytes=" + manifest.TotalBytes + "）");
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or DirectoryNotFoundException)
+		{
+			loaderRecoverySkipReason = "定向备份失败：" + ex.Message;
+			LauncherLog.Warn("[recovery] 加载器定向备份失败，继续安装：" + ex.Message);
+		}
+		string loaderRecoveryPointId = loaderScopedBackupId ?? string.Empty;
 
 		InstalledLoaderProfile profile = kind switch
 		{
@@ -218,6 +236,6 @@ public static partial class LocalApiService
 		instance.MinecraftVersion = profile.VersionId;
 		SaveConfig(config);
 		object summary = await BuildInstanceSummary(config, instance);
-		await WriteJsonAsync(response, 200, new { ok = true, instanceId, instance = summary, recoveryPointId = loaderRecoveryPointId, recoveryPointSkipReason = loaderRecoverySkipReason });
+		await WriteJsonAsync(response, 200, new { ok = true, instanceId, instance = summary, recoveryPointId = loaderRecoveryPointId, recoveryPointKind = loaderScopedBackupId == null ? null : "scoped", recoveryPointSkipReason = loaderRecoverySkipReason });
 	}
 }

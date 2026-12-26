@@ -398,7 +398,9 @@ test('W3-3-ONLINE-SIGNAL: 离线判定必须结合后端被动外呼统计，nav
 test('W2-3-LOADER-RECOVERY-API: 加载器安装返回必须区分「已落恢复点」与「跳过及原因」', () => {
 	const loaders = read('dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Loaders.cs');
 	const rp = read('dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.RecoveryPoints.Create.cs');
-	assert.ok(loaders.includes('TryCreateAutoRecoveryPointWithReason(instanceId, gameDir, "加载器安装前自动恢复点"'), '安装加载器前要尝试落恢复点');
+	assert.ok(loaders.includes('ScopedBackup.Create('), '安装加载器前要做定向备份');
+	assert.ok(loaders.includes('new[] { "versions", "launcher_profiles.json" }'), '备份范围必须是加载器真正会改的文件');
 	assert.ok(loaders.includes('recoveryPointSkipReason = loaderRecoverySkipReason'), '跳过时必须把原因回给界面');
-	assert.ok(rp.includes('实例超过自动恢复点上限'), '超限跳过的原因要写明上限');
+	assert.ok(rp.includes('实例超过自动恢复点上限'), '整份快照超限的原因仍要写明（供其它路径复用）');
+	assert.ok(read('dev/PineglowLauncher/Pineglow.Launcher.Services/ScopedBackup.cs').includes('只写不删'), '定向回滚必须只写不删');
 });
