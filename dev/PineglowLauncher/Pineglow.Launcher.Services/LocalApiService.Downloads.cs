@@ -291,6 +291,10 @@ public static partial class LocalApiService
 				entry.SpeedSampleAt = DateTimeOffset.Now;
 				entry.SpeedSampleBytes = entry.DownloadedBytes;
 			}
+			// 真机缺陷补口：进 downloading 立刻登记到 config.DownloadQueue，
+			// 进程被强杀/崩溃后重启，/api/downloads 与 resume 仍能找到这条任务（不再 404）。
+			UpsertQueuedDownload(entry, VersionDownloadQueueState.Downloading, entry.Message);
+			_lastQueueUpsertTicks = DateTimeOffset.UtcNow.Ticks;
 
 			var downloader = new MinecraftDownloader(Outbound.Api, msg =>
 			{
@@ -313,6 +317,13 @@ public static partial class LocalApiService
 					}
 					DateTimeOffset now = DateTimeOffset.Now;
 					double seconds = (now - entry.SpeedSampleAt).TotalSeconds;
+					// 每 5s 把进度写进持久队列：进程被强杀时丢的是最近 5s 的进度，而不是整条任务。
+					long nowTicks = DateTimeOffset.UtcNow.Ticks;
+					if (nowTicks - _lastQueueUpsertTicks >= TimeSpan.TicksPerSecond * 5)
+					{
+						_lastQueueUpsertTicks = nowTicks;
+						UpsertQueuedDownload(entry, VersionDownloadQueueState.Downloading, entry.Message);
+					}
 					if (seconds >= 0.5)
 					{
 						long delta = progress.DownloadedBytes - entry.SpeedSampleBytes;
@@ -375,48 +386,6 @@ public static partial class LocalApiService
 		}
 	}
 
-	private static void UpsertQueuedDownload(DownloadTaskEntry entry, VersionDownloadQueueState state, string message)
-	{
-		try
-		{
-			AppConfig config = LoadConfig();
-			VersionDownloadQueueItem? item = config.DownloadQueue.FirstOrDefault(x => x.Id == entry.Id);
-			if (item == null)
-			{
-				item = new VersionDownloadQueueItem
-				{
-					Id = entry.Id,
-					VersionId = entry.VersionId,
-					InstanceId = entry.InstanceId,
-					CreatedAt = entry.StartedAt
-				};
-				config.DownloadQueue.Add(item);
-			}
-			item.State = state;
-			item.Progress = entry.Progress;
-			item.DownloadedBytes = entry.DownloadedBytes;
-			item.TotalBytes = entry.TotalBytes;
-			item.Message = message;
-			SaveConfig(config);
-		}
-		catch
-		{
-			// 暂停/失败记录的持久化失败不应把下载线程再抛一次。
-		}
-	}
-
-	private static void RemoveQueuedDownload(string taskId)
-	{
-		try
-		{
-			AppConfig config = LoadConfig();
-			int removed = config.DownloadQueue.RemoveAll(x => x.Id == taskId);
-			if (removed > 0) SaveConfig(config);
-		}
-		catch
-		{
-		}
-	}
 
 	private static async Task HandlePauseDownloadAsync(HttpListenerResponse response, string taskId)
 	{
