@@ -60,7 +60,8 @@ public static partial class LocalApiService
 				}
 				else
 				{
-					Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+					// P0.5：宿主无关投递（Avalonia 宿主注入 Dispatcher，WinUI 将来注入自己的）。
+					HostDispatcher.Post(() =>
 					{
 						try
 						{

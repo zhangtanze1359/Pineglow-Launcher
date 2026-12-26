@@ -1,9 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
-using Avalonia;
-using Avalonia.Media;
-using Avalonia.Platform;
 
 namespace Pineglow.Launcher.Services;
 
@@ -48,10 +45,17 @@ public static class SystemThemeService
 				string.IsNullOrWhiteSpace(overridden.Source) ? "override" : overridden.Source);
 		}
 
-		SystemThemeInfo? fromAvalonia = TryReadFromAvalonia();
-		if (fromAvalonia != null)
+		// P0.5（2026-12-27）：服务层不再直接依赖 Avalonia。
+		// 宿主（Avalonia / WinUI）在启动时把自己的平台设置读法注册进来；
+		// 没有宿主（CLI/测试/无界面）就落到下面的注册表回退。
+		Func<SystemThemeInfo?>? hostProvider = HostPlatformThemeProvider;
+		SystemThemeInfo? fromHost = hostProvider?.Invoke();
+		if (fromHost != null)
 		{
-			return fromAvalonia;
+			return new SystemThemeInfo(
+				NormalizeVariant(fromHost.Variant),
+				NormalizeAccentHex(fromHost.Accent) ?? FallbackAccent,
+				string.IsNullOrWhiteSpace(fromHost.Source) ? "host" : fromHost.Source);
 		}
 
 		if (OperatingSystem.IsWindows())
@@ -120,32 +124,11 @@ public static class SystemThemeService
 		return $"#{r:X2}{g:X2}{b:X2}";
 	}
 
-	internal static string FormatColor(Color color)
-	{
-		return $"#{color.R:X2}{color.G:X2}{color.B:X2}";
-	}
-
-	private static SystemThemeInfo? TryReadFromAvalonia()
-	{
-		try
-		{
-			IPlatformSettings? settings = Application.Current?.PlatformSettings;
-			if (settings == null)
-			{
-				return null;
-			}
-			PlatformColorValues values = settings.GetColorValues();
-			string variant = values.ThemeVariant == PlatformThemeVariant.Light ? "light" : "dark";
-			string accent = values.AccentColor1.A > 0
-				? FormatColor(values.AccentColor1)
-				: (OperatingSystem.IsWindows() ? TryReadWindowsAccentOnly() ?? FallbackAccent : FallbackAccent);
-			return new SystemThemeInfo(variant, accent, "avalonia");
-		}
-		catch
-		{
-			return null;
-		}
-	}
+	/// <summary>
+	/// 宿主平台设置读法（P0.5 起的唯一注入点）。为空时完全走注册表回退。
+	/// Avalonia 宿主在 `SystemThemeHostBridge` 里注册；WinUI 宿主将来注册自己的读法。
+	/// </summary>
+	public static Func<SystemThemeInfo?>? HostPlatformThemeProvider { get; set; }
 
 	private static SystemThemeInfo? TryReadFromWindowsRegistry()
 	{

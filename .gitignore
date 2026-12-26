@@ -1,6 +1,12 @@
 # ===== 构建产物 =====
 dev/PineglowLauncher/bin/
 dev/PineglowLauncher/obj/
+dev/Pineglow.Launcher.Core/bin/
+dev/Pineglow.Launcher.Core/obj/
+dev/Pineglow.Launcher.Core.HostSmoke/bin/
+dev/Pineglow.Launcher.Core.HostSmoke/obj/
+dev/PineglowLauncher.WinUI/bin/
+dev/PineglowLauncher.WinUI/obj/
 dev/PineglowLauncher/*.user
 dev/PineglowLauncher.Tests/bin/
 dev/PineglowLauncher.Tests/obj/

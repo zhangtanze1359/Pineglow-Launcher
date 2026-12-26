@@ -22,6 +22,9 @@ public sealed class App : Application
 
 	public override void OnFrameworkInitializationCompleted()
 	{
+		// P0.5：服务层已拆到宿主无关的 Core 程序集，系统主题改由宿主注册读法。
+		// 放在最前面：任何 /api/state 或窗口表面都要用当前主题。
+		SystemThemeHostBridge.EnsureRegistered();
 		DataMigrationService.DataMigrationReport migration = DataMigrationService.MigrateOnStartup();
 		LauncherLog.Init();
 		LauncherLog.Info("=== Pineglow Launcher 启动 v" + LauncherService.LauncherVersion + " ===");

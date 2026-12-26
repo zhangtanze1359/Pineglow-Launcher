@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    P0 空壳：WinUI 3（Windows App SDK）宿主，只为证明「WinUI 能承载现有服务层 + 窗口能起」。
+    阶段说明见 docs/design/stack-decision-windows-only-20261226.md §五。
+
+    ⚠️ 本工程目前**引用整个 Pineglow.Launcher 应用工程**（含 Avalonia 引用），
+    这是 P0 的临时形态：把 Services/Models 真正拆成独立库属于 P0.5，
+    它牵动内嵌 UI 资源、离线词典资源、构建期 Key 注入、版本号来源四处（见 docs/handoff 第二十二轮）。
+    先证明宿主可行，再拆库，避免一次性把主线测试打红。
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <RootNamespace>Pineglow.Launcher.WinUI</RootNamespace>
+    <AssemblyName>PineglowLauncher.WinUI</AssemblyName>
+    <UseWinUI>true</UseWinUI>
+    <!-- 非打包（unpackaged）：整合包玩家把启动器放在任意目录/U 盘也要能跑（设计 §四） -->
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <!-- SelfContained 的 WindowsAppSDK 必须落在具体架构上；本仓库只交付 win-x64。 -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PlatformTarget>x64</PlatformTarget>
+    <!--
+      本机只有 dotnet SDK、没有 Visual Studio 的 AppxPackage 构建任务，
+      MrtCore 的 PRI 生成会去加载 `Microsoft.Build.Packaging.Pri.Tasks.dll`（不存在）而报 MSB4062。
+      本工程没有自己的 .resw/PRI 资源，关掉自家 PRI 生成即可；WindowsAppSDK 自带框架 PRI 仍随包复制。
+    -->
+    <AppxGeneratePriEnabled>false</AppxGeneratePriEnabled>
+    <Nullable>annotations</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
+    <!-- 与本仓库其它工程一致：不引第三方分析器，构建输出 GT 到本地化 -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.7.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- P1 前置：只引用宿主无关的服务层（Core），不再拖 Avalonia。 -->
+    <ProjectReference Include="..\Pineglow.Launcher.Core\Pineglow.Launcher.Core.csproj" />
+  </ItemGroup>
+
+</Project>

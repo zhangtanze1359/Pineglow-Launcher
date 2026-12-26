@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    HostSmoke（P0.5）：只引用 Pineglow.Launcher.Core 的控制台宿主。
+    它证明「服务层可以脱离 Avalonia 独立承载」——这是 WinUI 3 迁移真正的技术前提。
+    不引用宿主工程，因此进程里不该出现任何 Avalonia 程序集；程序自己会断言这一点。
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>annotations</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>Pineglow.Launcher.HostSmoke</AssemblyName>
+    <RootNamespace>Pineglow.Launcher.HostSmoke</RootNamespace>
+    <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Pineglow.Launcher.Core\Pineglow.Launcher.Core.csproj" />
+  </ItemGroup>
+
+</Project>

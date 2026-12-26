@@ -26,7 +26,7 @@ namespace Pineglow.Launcher.Services;
 ///   MSBuild 的 <c>WriteLinesToFile</c> 在本工具链上会把分号当列表分隔符吞掉，
 ///   生成 C# 不可靠；<c>AssemblyMetadata</c> 由 MSBuild 原生产生，字符串无需手工转义。
 /// </summary>
-internal static class CurseForgeKeyDefaults
+public static class CurseForgeKeyDefaults
 {
 	/// <summary>构建期写入程序集的元数据键名。改名会静默丢 Key，故由测试钉住。</summary>
 	internal const string MetadataKey = "PineglowCurseForgeApiKey";
@@ -59,5 +59,9 @@ internal static class CurseForgeKeyDefaults
 	/// <summary>
 	/// 本次构建是否真的注入了 Key。供测试与诊断区分「产品故意不带」与「构建漏配」。
 	/// </summary>
-	internal static bool ProvidedAtBuildTime => Embedded.Length > 0;
+	/// <summary>
+	/// 本次构建是否真的注入了 Key。供测试、诊断与宿主启动横幅区分「产品故意不带」与「构建漏配」。
+	/// P0.5 拆库后宿主要读它，故为 public（只暴露「有没有」，不暴露 Key 本身）。
+	/// </summary>
+	public static bool ProvidedAtBuildTime => Embedded.Length > 0;
 }

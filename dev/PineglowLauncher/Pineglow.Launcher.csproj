@@ -64,10 +64,17 @@
     <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
   </PropertyGroup>
   <ItemGroup>
-    <!-- R01：UI 静态资源嵌入程序集，单文件发行时由 UiBundle 按内容指纹解包后提供服务。 -->
-    <EmbeddedResource Include="..\..\ui\**\*" Exclude="..\..\ui\tests\**\*" LogicalName="Pineglow.Launcher.Ui.%(RecursiveDir)%(Filename)%(Extension)" />
-    <!-- v1.6.2 模组本地化离线词典（随程序集打包，目录包与单文件 EXE 均可零网络读取）。 -->
-    <EmbeddedResource Include="Data\mod-glossary-zh.json" LogicalName="Pineglow.Launcher.Data.mod-glossary-zh.json" WithCulture="false" />
+    <!--
+      P0.5（2026-12-27）：服务层与模型拆到 dev/Pineglow.Launcher.Core（宿主无关，WinUI 也能引用）。
+      源码仍物理留在本目录（P5 再搬迁），所以这里必须把它们从宿主的默认 glob 里剔除，
+      否则同一个类型会在两个程序集里各编译一份。
+      随之搬走的还有：UI 嵌入资源、离线词典、构建期 CurseForge Key 元数据（见 Core csproj）。
+    -->
+    <Compile Remove="Pineglow.Launcher.Services\**\*.cs" />
+    <Compile Remove="Pineglow.Launcher.Models\**\*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Pineglow.Launcher.Core\Pineglow.Launcher.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- 目录包 / 开发树：仍把 UI 复制到输出目录（单文件发行时由嵌入资源取代，避免发布目录里
@@ -88,13 +95,8 @@
     <Error Condition="!Exists('$(TargetDir)UI\js\skin3d-core.js')" Text="Missing skin3d-core.js in build output." />
     <Error Condition="!Exists('$(TargetDir)UI\js\skin3d.js')" Text="Missing skin3d.js in build output." />
   </Target>
-  <!-- 单文件发行没有外置 UI/ 目录：资源完整性由 EmbeddedResource 非空断言 + UiBundleTests 覆盖。
-       UiBundleTests 会逐项断言入口 HTML/CSS/SVG/vendor 确实在嵌入清单里，并且嵌入的
-       index.html 引用闭包可从包内解析——比在 MSBuild 里做字符串比较更可靠。 -->
-  <Target Name="VerifyEmbeddedUiResources" AfterTargets="Build" Condition="'$(PublishSingleFile)' == 'true'">
-    <Error Condition="'@(EmbeddedResource)' == ''" Text="单文件发行要求把 UI 嵌入程序集，但 EmbeddedResource 为空。" />
-    <Message Importance="high" Text="R01: 单文件发行已嵌入 @(EmbeddedResource->Count()) 项 UI 资源（由 UiBundle 解包）。" />
-  </Target>
+  <!-- R01 的「UI 必须真的嵌入」断言已随资源搬进 Core（AssertUiBundleEmbedded），
+       这里不再重复：宿主程序集现在不含 UI 资源是正确的，断言留在真正持有资源的工程才有意义。 -->
   <!-- 原生库 PDB 不是运行依赖：SkiaSharp / HarfBuzzSharp 的 *.pdb 会绕过
        CopyOutputSymbolsToPublishDirectory 被复制到 publish 目录。这里在 Publish 之后
        统一删除，保证手工 dotnet publish 与 CI 产物一致（release.yml 的清理保留为第二道保险）。 -->
@@ -127,47 +129,7 @@
          - 未配置该环境变量的本地构建，产物没有内置 Key，CurseForge 需用户自行配置
          - 正式发布必须在 CI 里配置该 secret，否则发布包同样缺 Key
        ============================================================ -->
-  <PropertyGroup>
-    <!-- 构建期 Key；空值合法（表示"这次构建不带内置 Key"）。
-         直接读环境变量，而不是让 CI 再传 -p:，避免 Key 出现在进程命令行里（可被 ps/日志捕获）。 -->
-    <CurseForgeBuildKey Condition="'$(CurseForgeBuildKey)' == ''">$(PINEGLOW_CURSEFORGE_BUILD_KEY)</CurseForgeBuildKey>
-  </PropertyGroup>
-
-  <!--
-    更新验签的**本地闭环开关**（2026-12-27）。
-
-    默认关闭：正式构建的程序集里根本没有「读临时公钥」的代码，环境变量注入不了信任。
-    只有显式 -p:UpdateTestKeyEnabled=true 构建的本地验证产物，才编译 UPDATE_TEST_KEY 分支，
-    且运行期还必须同时设置 PINEGLOW_UPDATE_TEST_MODE=1 才生效（见 UpdateSignatureVerifier）。
-    这条开关只用于验收脚本 scripts/verify-update-apply-live.cjs，产物不入库、不发布。
-  -->
-  <PropertyGroup Condition="'$(UpdateTestKeyEnabled)' == 'true'">
-    <DefineConstants>$(DefineConstants);UPDATE_TEST_KEY</DefineConstants>
-  </PropertyGroup>
-
-  <!--
-    把 Key 作为 AssemblyMetadata 注入程序集。
-
-    为什么选这条路（而不是生成 .cs 文件）：
-      WriteLinesToFile 在 .NET Framework 版 MSBuild 上不支持 WritingEncoding 参数，
-      且它把分号当列表分隔符，生成 C# 时 `;` 会被吞掉（本轮实测踩过两次）。
-      AssemblyMetadata 由 MSBuild 原生产生，字符串参数无需手工转义，也没有分号问题。
-
-    读取方式见 CurseForgeKeyDefaults：通过 Assembly.GetCustomAttributes 取回。
-  -->
-  <ItemGroup>
-    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute"
-                       Condition="'$(CurseForgeBuildKey)' != ''">
-      <_Parameter1>PineglowCurseForgeApiKey</_Parameter1>
-      <_Parameter2>$(CurseForgeBuildKey)</_Parameter2>
-    </AssemblyAttribute>
-  </ItemGroup>
-
-  <Target Name="ReportCurseForgeKey" BeforeTargets="CoreCompile">
-    <!-- 日志只说"有/无"，绝不打印 Key 本身。 -->
-    <Message Importance="high" Condition="'$(CurseForgeBuildKey)' == ''"
-             Text="[curseforge-key] 构建机未提供 PINEGLOW_CURSEFORGE_BUILD_KEY：产物不含内置 Key，CurseForge 需用户自行配置。" />
-    <Message Importance="high" Condition="'$(CurseForgeBuildKey)' != ''"
-             Text="[curseforge-key] 已注入构建期 Key（长度 $(CurseForgeBuildKey.Length)），作为 AssemblyMetadata 写入程序集。" />
-  </Target>
+  <!-- 构建期 Key 的注入与 `UPDATE_TEST_KEY` 编译开关都已随服务层搬到 Pineglow.Launcher.Core.csproj：
+       CurseForgeKeyDefaults / UpdateSignatureVerifier 现在都住在 Core 程序集里，
+       宿主侧再注入一遍只会写进一个没人读的程序集。 -->
 </Project>
