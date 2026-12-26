@@ -411,3 +411,32 @@ OFFLINE-LAUNCH RESULT=PASS passed=15/15 gaps=0
 2. 启动时加载：`state ∈ {queued, downloading}` 的条目恢复为 `interrupted`（保留 temp 文件路径与 `downloadedBytes`），并标记可续传。
 3. `/api/downloads/{id}/resume` 接受 `interrupted` 状态，用 temp 文件大小作为 Range 起点继续。
 4. 回归：C# 用两个 harness 宿主（同一配置目录）验「第一个宿主开始下载 → 释放 → 第二个宿主能看到 interrupted 任务并可续传」；再回真机把本轮 3 条 FAIL 变 PASS。
+
+## 第十八轮追加（2026-12-26 14:10–14:45）：下载跨重启续传修好，真机 14/14 PASS
+
+### 三处真实缺陷，逐个修掉
+
+| # | 缺陷 | 修法 |
+|---|---|---|
+| 1 | 进行中的任务从未写进 `config.DownloadQueue`（只在暂停/失败时写）→ 强杀后任务彻底消失 | 进入 `downloading` 时立刻 `UpsertQueuedDownload(...Downloading...)` |
+| 2 | 强杀时 `config` 里只有起点值，重启后字节数比中断时少 8.6MB | 新增 `DownloadProgressStore`：进度单独落 `jobs/download-progress.json`（1s 节流、原子替换），**不写 config**（写 config 会把 `DownloadSourceHttpMigrationTests` 的「只写回一次」契约打红，已实测回退） |
+| 3 | `ResumeDownload` 从队列重建任务时写成 `Status="queued"`，紧随其后的 busy 检查把它当成「已在跑」直接 200 返回，worker 永不启动（真机表现：`status=queued bytes=0` 卡死） | 重建改用 `interrupted`，并用独立进度快照补齐 `DownloadedBytes/Progress` |
+
+### 真机复跑（同一脚本，三次迭代）
+
+最终：
+```
+[OK] 下载推进到 33.4% 时中断        bytes=67,321,099
+[OK] 重启后仍能看到同一条任务        status=paused bytes=64,244,153
+[OK] 重启后字节数仍在（不清零）      after=64,244,153 ≥ interrupted-15MB
+[OK] 调用续传被接受                 status=200 queued
+[OK] 续传后确实在继续下载           status=completed bytes=698,959,395（from=64,244,153）
+[OK] 续传后下载完成
+
+DOWNLOAD-RESUME RESULT=PASS passed=14/14
+```
+
+### 回归测试
+`DownloadProgressStoreTests`（3 条）：强制写后能读回同一字节数；1s 内第二次写被节流跳过、force 一定写；`Remove` 后条目消失（文件不无限增长）。
+
+门禁：**C# 2252 / 前端 783 / CSS 71 / closure / v15 全绿**（基线已刷新）。
