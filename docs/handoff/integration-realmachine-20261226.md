@@ -490,3 +490,57 @@ DOWNLOAD-RESUME RESULT=PASS passed=14/14
 3. Tab 焦点环（验收机不能前台聚焦，人工验收）；
 4. 长列表（>100 行）滚动补齐未压测；
 5. 上游 Modrinth 搜索偶发 0 行（本次 3 次，20 秒后重试恢复），脚本按 GAP 记，不冒充 PASS。
+
+## 第二十轮追加（2026-12-27 02:06–02:36）：CurseForge 模组搜索打通 —— 真机 18/18
+
+> 用户点名要「把 curseforge 的模组搜索那部分打通」。证据 `docs/evidence/v1.6.6-cf-key-20261227/README.md`（仓库外）。
+
+### 断点在哪（读出来的，不是猜的）
+
+| # | 断点 | 后果 |
+|---|---|---|
+| 1 | `/api/state` 只报「config 里有没有值」 | 构建期内置 / 环境变量生效时界面仍写「未配置」，引导自相矛盾 |
+| 2 | 设置页**根本没有**填 Key 的字段 | 失败文案却让用户「去设置页填写」，点过去找不到 |
+| 3 | 缺 Key 失败只有一段上游原话 | 没有下一步动作，只能关抽屉 |
+
+### 改了什么
+
+| 位置 | 内容 |
+|---|---|
+| `ModContentService.CurseForgeKeySource` | 纯函数：config / environment / build / none（调用方 → 环境变量 → 构建期内置） |
+| `LocalApiService.StateView.cs`（新） | `/api/state` 的 config 投影拆出来（Instances.cs 603→558，拆分守卫 600 行）；`curseForgeApiKeyConfigured` 改「实际可用」+ 新增 `curseForgeApiKeySource`；密钥零外露 |
+| `ui/js/api.js` | state 映射白名单加来源（明文继续不下发） |
+| `ui/v2/v2-workspace-core.js` | `curseForgeKeyState()`；`settingsPatchFor('download')` 只在真填了才写 Key（留空=保持不变） |
+| `ui/v2/v2-shell.js` | 下载组 Key 行（password + 按来源启停的清除按钮）；保存/清除都把明文从内存态删掉；内容页两类可执行失败卡（缺 Key / 需要关键词），「去设置填写 Key」直达下载组并聚焦；有错误码时不再叠三态骨架 |
+
+### 真机（单文件 EXE，发布日志仍写「产物不含内置 Key」）
+
+```
+[OK  ] 干净机器：来源为 none、configured=false      {"src":"none","on":false}
+[OK  ] 缺 Key 搜索 → 出现可执行引导卡               guide present
+[OK  ] 「去设置填写 Key」直达下载组 + 输入框聚焦     download group / focused
+[OK  ] 保存假 Key → 来源 config、configured=true    config；页面任何位置不出现明文
+[OK  ] 已配置后请求真的打到上游（不是缺 Key）       HTTP 403（未授权）→ 502 透出
+[OK  ] 点清除 → 来源回 none → 缺 Key 引导卡回归      none / guide back
+CF-KEY RESULT=PASS passed=18/18 gaps=0
+```
+
+关键一条：填入假 Key 后再搜，错误从「缺 Key」变成上游 `HTTP 403（未授权）`——证明请求**真的带着 `x-api-key` 出去了**，链路通，只差一把真 Key。
+
+### 回归
+
+`covers` 15/15、`pages` 7/7、`api-smoke` 33/33（同一 EXE）。
+
+### 门禁
+
+**C# 2263（+6）/ 前端 798（+6）/ CSS 71 token 76,571 B / closure / v15 6-6 全绿**，基线刷到本轮提交。
+
+> 顺手修了一条测试的**文件读取口径**：`C-1-STATE-SCHEMA` 原来只读 `LocalApiService.Instances.cs`，投影拆出去后必然假红；
+> 改成同时读 `StateView.cs`（断言内容一个字没放宽）。拆分守卫 `EveryDomainFile_StaysUnderTheLineCap` 先红后绿，就是这个拆分逼出来的。
+
+### 未覆盖
+
+1. **真实 Key 下的成功搜索**：本机没有 CurseForge Key，只验到「无效 Key → 上游 403」这一侧；
+2. CurseForge 整合包/资源包/光影仍只走 Modrinth（后端 `classId=6` 只查 mod，界面按类型禁用并写明原因）；
+3. CurseForge 安装链复用同一 Key 解析，但没在真机逐项点安装（需要真 Key 才能成功）；
+4. 环境变量来源只做单测，未做「带环境变量启动真机」截图。

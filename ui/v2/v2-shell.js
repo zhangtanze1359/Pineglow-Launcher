@@ -235,6 +235,8 @@
 			items: [], loading: false, error: null, selectedId: null,
 			hasMore: false, loadingMore: false,
 			installPending: false, installed: {}, notice: '', installError: '',
+			// 结构化错误码（如 curseforge_key_required / content.query-required），用于给可执行引导。
+			errorCode: null,
 			langMode: 'zh', translations: {}, translating: false, translateDegraded: false,
 			expandedOrig: {}, expandedDesc: {},
 		},
@@ -980,6 +982,7 @@
 		} else {
 			STATE.content.loading = true;
 			STATE.content.error = null;
+			STATE.content.errorCode = null;
 			STATE.content.loadingMore = false;
 			renderStage();
 		}
@@ -1014,6 +1017,9 @@
 			queueContentTranslation(STATE.content.items);
 		} catch (err) {
 			if (seq !== contentLoadSeq) return;
+			// 缺 Key / 需要关键词这类「可执行的失败」要连错误码一起留住，界面才能给按钮而不是一段干文案。
+			const code = (err && err.payload && err.payload.code) ? String(err.payload.code) : '';
+			STATE.content.errorCode = code || null;
 			if (append) {
 				// 翻页失败保留已显示的列表，只在提示区给出错误，不清空用户已翻到的内容。
 				STATE.content.notice = '加载更多失败：' + errText(err, '内容搜索失败');
@@ -3562,6 +3568,32 @@
 		updateContentDetailInPlace(false);
 	}
 
+	/**
+	 * 可执行失败卡：缺 CurseForge Key / CurseForge 空关键词浏览 —— 都给下一步按钮，
+	 * 而不是只把上游的原话往用户脸上贴。错误码来自 /api/content/search 的 payload.code。
+	 */
+	function contentErrorGuide(c) {
+		if (!c || !c.errorCode) return '';
+		if (c.errorCode === 'curseforge_key_required') {
+			return `<div class="v2-form-alert" role="alert" data-content-cf-key-guide="true">
+				<span>CurseForge 搜索需要 API Key（免费申请）。填好 Key 回到这里重新搜索即可；Modrinth 不需要 Key。</span>
+				<div class="v2-view-head-actions">
+					<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" data-content-open-cf-settings="true">去设置填写 Key</button>
+					<button class="v2-btn v2-btn-ghost v2-btn-sm" type="button" data-content-source="modrinth">先用 Modrinth 搜</button>
+				</div>
+			</div>`;
+		}
+		if (c.errorCode === 'content.query-required') {
+			return `<div class="v2-form-alert" role="alert" data-content-query-guide="true">
+				<span>CurseForge 不支持空关键词浏览热门：输入项目名/关键词再搜。</span>
+				<div class="v2-view-head-actions">
+					<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" data-content-source="modrinth">切回 Modrinth 看热门</button>
+				</div>
+			</div>`;
+		}
+		return '';
+	}
+
 	function renderContentView(stage) {
 		const c = STATE.content;
 		const f = STATE.contentFilters;
@@ -3593,7 +3625,11 @@
 		const moreBtn = (c.hasMore && list.length && !c.loading && !c.error)
 			? `<div class="v2-content-more"><button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" id="v2ContentMore" ${c.loadingMore ? 'disabled' : ''}>${c.loadingMore ? '正在加载更多…' : '加载更多（已显示 ' + c.items.length + ' 项）'}</button></div>`
 			: '';
-		const listBody = (c.loading || c.error || !list.length)
+		// 有可执行引导卡（缺 Key / 需要关键词）时不再叠一层三态骨架：
+		// 那一层只会把同一句话再说一遍，还把「重新搜索」摆成唯一动作。
+		const listBody = c.errorCode
+			? ''
+			: (c.loading || c.error || !list.length)
 			? stateBlock({
 				loading: c.loading,
 				error: c.error,
@@ -3664,6 +3700,7 @@
 					</label>
 				</div>
 				${c.installError ? `<div class="v2-form-alert" role="alert">${esc(c.installError)}</div>` : ''}
+				${contentErrorGuide(c)}
 				${c.notice ? `<p class="v2-field-hint" role="status">${esc(c.notice)}</p>` : ''}
 				<div class="v2-content-split">
 					<div class="v2-content-list" id="v2ContentList" role="listbox" aria-label="资源列表" tabindex="0">
@@ -4812,6 +4849,7 @@
 
 	function renderDownloadGroup() {
 		const cfg = STATE.config || {};
+		const cfKey = core.curseForgeKeyState(cfg.curseForgeApiKeySource, cfg.curseForgeApiKeyConfigured);
 		const s = STATE.sources;
 		const sources = (s && Array.isArray(s.sources)) ? s.sources : [];
 		const sourcesBody = (STATE.sourcesLoading || STATE.sourcesError || !sources.length)
@@ -4863,6 +4901,20 @@
 						<div class="v2-set-row-desc">镜像仅在官方源不可达时作为回退使用。</div>
 					</div>
 					<button class="v2-switch" type="button" role="switch" data-global-switch data-global-field="useMirror" aria-checked="${cfg.useMirror ? 'true' : 'false'}" aria-label="使用镜像"></button>
+				</div>
+				<div class="v2-set-row is-stacked" data-settings-section="curseforge-key" data-curseforge-key-source="${esc(cfKey.source)}">
+					<div>
+						<div class="v2-set-row-title">CurseForge API Key</div>
+						<div class="v2-set-row-desc">${esc(cfKey.label)}「发现资源」里 CurseForge 模组搜索必须带 Key，Modrinth 不需要。</div>
+					</div>
+					<div class="v2-set-control">
+						<input class="v2-input" id="v2SetCurseForgeKey" data-global-field="curseForgeApiKey" type="password" value="" autocomplete="off"
+							placeholder="${esc(cfKey.placeholder)}" aria-label="CurseForge API Key">
+						<button class="v2-btn v2-btn-secondary v2-btn-sm" type="button" id="v2BtnClearCurseForgeKey" data-curseforge-clear="true"
+							${cfKey.canClear ? '' : 'disabled'}
+							title="${esc(cfKey.canClear ? '清除本机保存的 CurseForge Key' : '当前 Key 来自内置或环境变量，本界面无法清除')}">清除已保存的 Key</button>
+					</div>
+					<p class="v2-field-hint" role="status">填完点下方「保存」即写入并立即生效；留空表示保持不变。免费申请地址：curseforge.com/account/api-keys。</p>
 				</div>
 			</div>`;
 	}
@@ -5114,6 +5166,22 @@
 		return draft;
 	}
 
+	/** 清除本机保存的 CurseForge Key（只清 config 来源；内置/环境变量的 Key 不在这里动）。 */
+	async function clearCurseForgeKey() {
+		try {
+			const res = await window.SG.api.updateConfig({ curseForgeApiKey: '' });
+			const nextCfg = (res && res.config) ? res.config : Object.assign({}, STATE.config || {});
+			nextCfg.curseForgeApiKeyConfigured = false;
+			nextCfg.curseForgeApiKeySource = 'none';
+			delete nextCfg.curseForgeApiKey;
+			STATE.config = nextCfg;
+			renderStage();
+			toast('已清除 CurseForge API Key：CurseForge 搜索会提示缺 Key，Modrinth 不受影响');
+		} catch (err) {
+			toast('清除失败：' + errText(err, '配置接口拒绝了本次写入'));
+		}
+	}
+
 	async function saveGlobalSettings() {
 		const key = STATE.settingsGroup;
 		const draft = readGlobalDraft();
@@ -5137,8 +5205,18 @@
 				delete nextCfg.translationApiKey;
 			}
 			STATE.config = nextCfg;
+			// CurseForge Key 与翻译密钥同口径：写回后只留「已配置 + 来源」，Key 本身不留在内存态。
+			if (patch.curseForgeApiKey) {
+				STATE.config.curseForgeApiKeyConfigured = true;
+				STATE.config.curseForgeApiKeySource = 'config';
+				delete STATE.config.curseForgeApiKey;
+			}
 			STATE.settingsSaving = false;
-			STATE.settingsSaved = '已保存并生效：' + Object.keys(patch).filter(k => k !== 'translationApiKey').concat(patch.translationApiKey ? ['translationApiKey(已加密存储)'] : []).join('、');
+			STATE.settingsSaved = '已保存并生效：' + Object.keys(patch)
+				.filter(k => k !== 'translationApiKey' && k !== 'curseForgeApiKey')
+				.concat(patch.translationApiKey ? ['translationApiKey(已加密存储)'] : [])
+				.concat(patch.curseForgeApiKey ? ['curseForgeApiKey(已加密存储)'] : [])
+				.join('、');
 			renderAccount();
 			renderStage();
 			// 保存成功后胶囊从「自定义预览」变为「外观：…（已保存）」
@@ -7167,6 +7245,11 @@
 				await saveGlobalSettings();
 				return;
 			}
+			if (e.target.closest('#v2BtnClearCurseForgeKey')) {
+				if (isFutureSchema()) { toast('配置来自更新版本，已启用只读保护：请升级启动器后再清除 Key。'); return; }
+				await clearCurseForgeKey();
+				return;
+			}
 			if (e.target.closest('#v2BtnTestTranslation')) {
 				await testTranslationConnection();
 				return;
@@ -7254,6 +7337,14 @@
 			if (e.target.closest('#v2ContentCopyId')) {
 				const id = STATE.content.selectedId;
 				toast(id && copyText(id) ? '已复制项目 ID：' + id : '复制失败：剪贴板不可用');
+				return;
+			}
+			// 缺 CurseForge Key 的失败卡：直达「全局设置 → 下载」并聚焦 Key 输入框。
+			if (e.target.closest('[data-content-open-cf-settings]')) {
+				STATE.settingsGroup = 'download';
+				goToView('settings');
+				const keyInput = $('#v2SetCurseForgeKey');
+				if (keyInput) keyInput.focus();
 				return;
 			}
 

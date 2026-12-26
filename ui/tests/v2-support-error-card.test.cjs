@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 /*
  * v2-support-error-card.test.cjs —— R4 / W1-3 前端契约：
  *   可解释错误目录（与 C# SupportErrorCatalog 同码） + 日志页错误卡 + 脱敏诊断包本地预览/下载接线。
@@ -268,7 +268,10 @@ test('W3-3-CLEAR-CACHE-UI: 更新页提供清除离线缓存按钮，调用 POST
 
 test('C-1-STATE-SCHEMA: /api/state 与服务端配置带 schemaVersion，v2 加载时记录顶层与配置版本', () => {
 	const js = read('ui/v2/v2-shell.js');
-	const api = read('dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Instances.cs');
+	// 2026-12-27：config 投影拆到 LocalApiService.StateView.cs（Instances.cs 顶到 600 行上限），
+	// 两处都是同一个 /api/state 响应，断言口径不变、读取的文件跟着拆。
+	const api = read('dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.Instances.cs')
+		+ '\n' + read('dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.StateView.cs');
 	const model = read('dev/PineglowLauncher/Pineglow.Launcher.Models/AppConfig.cs');
 	const apiJs = read('ui/js/api.js');
 	assert.ok(js.includes("STATE.schemaVersion = Number(data.schemaVersion) || 0;"));

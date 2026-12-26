@@ -504,6 +504,10 @@ SG.api = (() => {
 					autoCloseOnExit: !!data.config.autoCloseOnExit,
 					modSource: 'Modrinth',
 					curseForgeApiKeyConfigured: !!data.config.curseForgeApiKeyConfigured,
+					// 2026-12-27：Key 来源（config / environment / build / none）。只下来源，不下 Key 本身。
+					curseForgeApiKeySource: ['config', 'environment', 'build'].includes(data.config.curseForgeApiKeySource)
+						? data.config.curseForgeApiKeySource
+						: 'none',
 					aiDiagnosisEnabled: !!data.config.aiDiagnosisEnabled,
 					selectedAiProviderId: data.config.selectedAiProviderId || '',
 					selectedThemeProfileId: data.config.selectedThemeProfileId || '',

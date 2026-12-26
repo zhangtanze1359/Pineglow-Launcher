@@ -570,6 +570,28 @@ public sealed class ModContentService
 		return fallback;
 	}
 
+	/// <summary>
+	/// Key 的来源口径（不含 Key 本身）：<c>config</c> / <c>environment</c> / <c>build</c> / <c>none</c>。
+	///
+	/// 为什么需要它：<c>/api/state</c> 过去只报「config 里有没有值」，于是**构建期内置 Key 或环境变量**
+	/// 生效时界面仍显示「未配置 Key」——用户被告知去填一个其实不需要填的字段。界面必须能区分
+	/// 「本版本已内置」和「真的要你自己填」，才能给出可执行的引导。
+	/// </summary>
+	public static string CurseForgeKeySource(string? configured)
+	{
+		if (!string.IsNullOrWhiteSpace(configured))
+		{
+			return "config";
+		}
+		string env = Environment.GetEnvironmentVariable(CurseForgeApiKeyEnvironmentVariable) ?? string.Empty;
+		if (!string.IsNullOrWhiteSpace(env))
+		{
+			return "environment";
+		}
+		string? fallback = EmbeddedKeyFallbackForTest ?? CurseForgeKeyDefaults.Embedded;
+		return string.IsNullOrWhiteSpace(fallback) ? "none" : "build";
+	}
+
 	/// <summary>仅测试用：覆盖内置回退（null = 用产品默认）。</summary>
 	internal static string? EmbeddedKeyFallbackForTest { get; set; }
 

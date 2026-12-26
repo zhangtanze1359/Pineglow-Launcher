@@ -99,6 +99,30 @@
 	}
 
 	/**
+	 * CurseForge Key 的界面口径（2026-12-27）：来源、可用性、能否清除、输入占位。
+	 * 后端 `/api/state` 只下来源不下 Key；这里把「内置好了」与「真要你自己填」分开，
+	 * 避免出现「界面说你没配、其实内置 Key 已经在工作」这种自相矛盾的引导。
+	 */
+	function curseForgeKeyState(source, configured) {
+		const known = ['config', 'environment', 'build', 'none'];
+		const raw = String(source == null ? '' : source);
+		const s = known.includes(raw) ? raw : (configured ? 'config' : 'none');
+		const labels = {
+			none: '未配置：CurseForge 搜索会明确提示缺 Key；Modrinth 搜索不需要 Key。',
+			config: '已配置：你填的 Key 存在本机安全凭据存储，不进日志、不写配置明文。',
+			environment: '来自环境变量 PINEGLOW_CURSEFORGE_API_KEY，本界面无需填写。',
+			build: '本版本已内置 Key，无需填写；要在本机覆盖可填自己的 Key。',
+		};
+		return {
+			source: s,
+			usable: s !== 'none',
+			canClear: s === 'config',
+			label: labels[s],
+			placeholder: s === 'none' ? '粘贴 CurseForge API Key（免费申请）' : '已配置（留空保持不变）',
+		};
+	}
+
+	/**
 	 * 后端 lastLaunchTime 兼容两种形态：数字（mock/旧序列化）与 ISO 字符串
 	 * （生产 DateTimeOffset 经 System.Text.Json 输出，如 2026-12-22T09:01:23.244+00:00）。
 	 * 无法解析时返回 0（界面据此显示「未取到」，不再拿 NaN 当时间）。
@@ -844,7 +868,12 @@
 			return name ? { playerName: name } : {};
 		}
 		if (group === 'download') {
-			return { useMirror: d.useMirror == null ? !!c.useMirror : !!d.useMirror };
+			const patch = { useMirror: d.useMirror == null ? !!c.useMirror : !!d.useMirror };
+			// 2026-12-27：CurseForge Key 与百度翻译密钥同一口径 —— 只有真填了才写入，
+			// 留空表示"保持不变"（清除走设置页的显式「清除」按钮，不靠空串覆盖）。
+			const cfKey = typeof d.curseForgeApiKey === 'string' ? d.curseForgeApiKey.trim() : '';
+			if (cfKey) patch.curseForgeApiKey = cfKey;
+			return patch;
 		}
 		if (group === 'performance') {
 			const auto = d.useAutoMemory == null ? !!c.useAutoMemory : !!d.useAutoMemory;
@@ -1396,6 +1425,7 @@
 		settingsGroups,
 		settingsGroupLabel,
 		settingsPatchFor,
+		curseForgeKeyState,
 		themeModeState,
 		appearanceOverrideFromConfig,
 		appearancePatchFromOverride,
