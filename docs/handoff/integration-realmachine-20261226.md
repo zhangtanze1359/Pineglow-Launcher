@@ -332,3 +332,29 @@ OFFLINE-LAUNCH RESULT=PASS passed=15/15 gaps=0
 `C:` 盘只剩 1.4GB 时 `dotnet test` 直接报 `There is not enough space on the disk`；清 `%TEMP%` 下 `pg-*` / `松光*` / `pineglow-*` / `mcmini-*` 后回到 35GB。真机大文件下载（712MB × 多次）会把 C 盘吃掉，验收后必须清。
 
 门禁：**C# 2249 / 前端 783 / CSS71 / closure / v15 全绿**（基线 `5fcd767`）。
+
+## 第十五轮追加（2026-12-26 13:20–13:45）：微软设备码真机验收 10/10 + 修掉重复发起静默覆盖
+
+新增 `scripts/verify-ms-device-live.cjs`（不需要账号凭据，直接打真实微软端点）：
+
+| 检查 | 结果 |
+|---|---|
+| 应用启动、LocalApi 可达 / 取到令牌 | PASS |
+| 设备码握手成功（真实端点） | PASS `userCode=J5T7ZYUH`、`verificationUri=https://www.microsoft.com/link` |
+| 设备码符合微软规范（8 位字母数字） | PASS |
+| 有效期与轮询间隔合理 | PASS `expiresIn=900 interval=5` |
+| 未授权时轮询如实 pending（不谎报成功） | PASS `{"ok":false,"status":"pending"}` |
+| 未授权期间不得凭空添加微软账号 | PASS before=1 after=1 |
+| **重复发起复用同一设备码** | 修前 GAP（`KZ672H3U` → `QYRQBV4K` 静默覆盖）→ 修后 PASS（两次同一码） |
+| 重复发起后账号列表仍然干净 | PASS |
+
+### 修复（`LocalApiService.Accounts.cs`，`HandleMicrosoftDeviceStartAsync`）
+- 复用条件：会话存在且 `CreatedAt + expires_in > now` → 直接返回同一个设备码（`reused=true`，附 `message：「已有进行中的登录码，已沿用同一个码…」`）。
+- 过期或不存在才向微软重新握手；`CreatedAt` 沿用旧会话，避免把有效期刷新成假的。
+- 为什么要修：用户点了两次「重新登录」，第二个码会把第一个码作废，而界面只显示新码——用户在浏览器里输入旧码会失败却查不到原因。
+
+### 边界（脚本里显式声明未覆盖）
+- **完成授权**：需要真人用微软账号在浏览器输入设备码，本轮无法自动化；
+- 授权后的**令牌刷新/过期**行为。
+
+门禁：**C# 2249 / 前端 783 / CSS71 / closure / v15 全绿**（基线已刷新）。
