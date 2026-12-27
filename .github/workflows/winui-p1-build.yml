@@ -27,19 +27,25 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Print Appx build tasks (fail fast if the toolchain is missing)
+      # 为什么必须显式指路：`dotnet build` 用的是 .NET SDK 的 MSBuild，它按
+      # $(MSBuildExtensionsPath)\Microsoft\VisualStudio\v18.0\AppxPackage 找 Pri/Appx 任务（那里没有）；
+      # 这些任务实际随 Visual Studio 安装（windows-latest 在 Program Files (x86) 下）。
+      # 不设 AppxMSBuildToolsPath，MrtCore 的 PriGen 会报 MSB4062。
+      - name: Locate VS Appx build tasks
         shell: pwsh
         run: |
-          $appx = Get-ChildItem "$env:ProgramFiles\Microsoft Visual Studio" -Recurse -Filter 'Microsoft.Build.AppxPackage.dll' -ErrorAction SilentlyContinue |
+          $appx = Get-ChildItem "${env:ProgramFiles(x86)}\Microsoft Visual Studio" -Recurse -Filter 'Microsoft.Build.AppxPackage.dll' -ErrorAction SilentlyContinue |
                   Select-Object -First 1
           if (-not $appx) { Write-Host "::error::runner 上没有 Appx MSBuild 任务，WinUI 无法构建"; exit 1 }
-          Write-Host "Appx tasks: $($appx.FullName)"
+          $dir = Split-Path $appx.FullName -Parent
+          Write-Host "Appx tasks dir: $dir"
+          "APPX_TOOLS=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Build PineglowLauncher.WinUI
         shell: pwsh
         run: |
           dotnet build dev/PineglowLauncher.WinUI/PineglowLauncher.WinUI.csproj -c Release `
-            -p:AppxGeneratePriEnabled=true
+            -p:AppxGeneratePriEnabled=true -p:"AppxMSBuildToolsPath=$env:APPX_TOOLS\"
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::WinUI build failed"; exit 1 }
 
       - name: Collect build output
