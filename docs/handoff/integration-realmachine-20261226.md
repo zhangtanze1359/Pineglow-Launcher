@@ -766,3 +766,50 @@ gh secret list  → PINEGLOW_UPDATE_SIGNING_KEY_PEM  2026-12-27T09:32:04Z（GITE
 1. 真正发一版（tag + Release）让签名清单上线 —— 需要**单独的发版授权**（本轮未打 tag）；
 2. ≤1.6.6 用户手动升级一次到带新公钥的版本；
 3. WinUI P1 的窗口职责实现（CI 已能编译，具备条件后直接动工）。
+
+## 第二十六轮追加（2026-12-27 17:46–18:40）：v1.6.7 正式发布 —— 签名清单首次上线并真机验收
+
+> 操作方授权发版。完整证据 `docs/evidence/v1.6.7-release-20261227/README.md`（仓库外）。
+
+### 版本与提交
+
+- `1.6.6 → 1.6.7`（`Pineglow.Launcher.csproj` 的 Version/FileVersion/AssemblyVersion）；
+- `release-notes/v1.6.7.md`：文首写明「≤1.6.6 需手动升级一次」，因为公钥轮换；
+- `check-release-consistency` exit 0；四门 + 基线全绿；
+- `main` 与 tag `v1.6.7` 同为 **`3318d3f`**。
+
+### Release 结果（run 52092135396 → success）
+
+| 项 | 值 |
+|---|---|
+| 资产 | EXE 54,113,761 B；manifest.json 4,376 B；LICENSE |
+| EXE SHA-256 | `cf7beefb02da4b39d7aefc8a88ae31f20ef6492785aa3cd2e11dc60b1a588aac` |
+| manifest | `version=1.6.7`、`keyId=pg-update-2027a`、ES256、签名 64B |
+| CDN | `releases/v1.6.7/…exe` HEAD 200，长度与 size 一致 |
+
+### 签名链验收
+
+```
+verify-update-manifest-signature（GitHub manifest.json）→ PASS keyId=pg-update-2027a
+verify-update-manifest-signature（Gitee update.json）   → PASS keyId=pg-update-2027a
+```
+
+### 真机（发布产物自己跑检查更新）
+
+```
+current=1.6.7 latest=1.6.7 available=false
+verified=true keyId=pg-update-2027a
+sha256=cf7beefb02da…（与资产一致）  source=Gitee 主源（非回退）  error=null
+```
+
+### 发布前修掉一处 CI 专属缺陷
+
+首次 Release（run `52090863255`）失败：`DownloadSourceDiagnosticsPersistenceTests` 用公共类名
+`launcher-update`，并行测试同时追加事件 → CI 读到 7 条而非 3 条。修复 `2436184`
+（独占 `itest-<guid>` 类名 + 按类过滤 + 未来时间戳），本地全量 2289 绿后重打 tag，Release 一次通过。
+
+### 边界
+
+1. ≤1.6.6 旧客户端仍会拒新清单（设计如此），需手动下载本版一次；
+2. push main 触发的 `Build` 工作流在 ubuntu 矩阵仍有既有平台失败（`cmd.exe`/备份命名/进程日志），与本次无关，Release 的 verify 只跑 windows；
+3. WinUI 构建仍只在 CI 验证。
