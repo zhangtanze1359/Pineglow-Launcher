@@ -1,5 +1,7 @@
 # WinUI 3 · P1 准备清单（等 VS 构建任务就位）
 
+> **2026-12-27 更新：P1 的窗口代码已落地并在 CI 编译通过，本机跑起来了（见下「六、P1 落地结果」）。**
+
 > 分支 `feat/winui-p0-20261227`（工作树 `D:/Projects/_worktrees/pg-winui-p0-20261227`）。
 > P0 已交付「服务层拆库 + 宿主无关性冒烟 PASS」；P1 是「把窗口职责搬进 WinUI」。
 > 本文只列**搬什么、怎么验、卡在哪**，不假装已经跑起来。
@@ -85,3 +87,20 @@ PriGen 直接 `MSB4062`。工作流用 `vswhere`-free 的目录扫描（同时�
 2. **非打包 + 单文件**：`WindowsPackageType=None` + `WindowsAppSDKSelfContained` 已配，但**未在本机跑过**；
 3. **`PINEGLOW_WEBVIEW_DEBUG` 端口**：WinUI 的 WebView2 调试端口用法与 Avalonia 相同，但需实测；
 4. 本机没有 VS，因此以上**全部未编译验证**——只是把「编译通过后立刻能接的接口」摆好。
+
+## 六、P1 落地结果（2026-12-27）
+
+| 项 | 结果 |
+|---|---|
+| 代码 | `App.xaml.cs` 单实例 + 解包 + 服务启动；`MainWindow` WebView2 承载 + 硬化 + 尺寸记忆 + 回退 |
+| CI 编译 | run `52106071914` / `52107539868` 均 success |
+| 本机运行 | 下载 CI artifact 直接跑：窗口标题「松光启动器」、`/api/health` 200、`/` 200、子进程 `msedgewebview2.exe` |
+| 截图 | `docs/evidence/winui-p1-20261227/winui-p1-window.png`（整块 v2 界面渲染成功） |
+
+踩到并修掉的两个坑：
+1. `CoreWebView2Environment.CreateAsync` 在 WinAppSDK 侧的重载不同 → 改用
+   `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` / `WEBVIEW2_USER_DATA_FOLDER` 运行时环境变量；
+2. 目录式构建没有 exe 旁 `UI/` → 内嵌资源默认不解包，页面 404；已在 `App.OnLaunched` 里
+   「无外置 UI 时把 `PINEGLOW_UI_BUNDLE_ROOT` 指到配置目录」。
+
+仍待：自动化脚本适配目录式产物、尺寸写入实测、主题桥注册、P2 原生 chrome。
