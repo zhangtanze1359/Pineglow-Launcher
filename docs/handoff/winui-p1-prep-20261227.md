@@ -136,3 +136,32 @@ PriGen 直接 `MSB4062`。工作流用 `vswhere`-free 的目录扫描（同时�
   `WindowWidth/WindowHeight` → 重启后 `/api/state` 读回 1120×700；
 - 同一脚本顺带验主题：`systemTheme` 有值且来源可解释（`windows-registry` 回退）。
   注意：配置文件是 **PascalCase**（`WindowWidth`），脚本曾按 camelCase 读导致假红，已修。
+
+### P4 单文件（2026-12-28，**结论：框架级不兼容**）
+
+CI 里单文件发布能成功，`PineglowLauncher.WinUI.exe` **192,548,178 B**（关压缩，含 84MB
+`libSkiaSharp.pdb`）。用到的参数（`winui-p1-build.yml` 的 `Publish single-file (P4)` 步骤）：
+
+```
+-p:PublishSingleFile=true
+-p:IncludeNativeLibrariesForSelfExtract=true
+-p:EnableCompressionInSingleFile=false
+-p:WindowsAppSDKSelfContained=true
+-p:EnableMsixTooling=true                              # 否则 SingleFile.targets 报错要内嵌 resources.pri
+-p:WindowsAppSDKUndockedRegFreeWinRTInitialize=true
+-p:DebugType=None -p:DebugSymbols=false
+```
+
+**但产物在本机起不来**：`COMException 0x80040111 ClassFactory 无法供应请求的类`（`/api/health`
+还没就绪就崩）。根因是 WindowsAppSDK 自包含 + WinRT 无注册激活要求原生 DLL 与 exe 同目录，
+而 `IncludeNativeLibrariesForSelfExtract` 把原生库解到临时目录 → 激活失败。
+这是框架限制，不是参数没写对（同一份代码的**目录式产物**能正常跑，7/7 + 12/12 + 33/33 全绿）。
+
+两条可选交付形态，需拍板：
+
+| 方案 | 内容 | 代价 |
+|---|---|---|
+| A | WinUI 保留，交付改**目录包 / zip**（安装器或解压即用） | 不是单文件；需要发布流程产出 zip 与安装器，`gates.cjs` 三平台断言要按目录包改写 |
+| B | 继续用 **Avalonia 单文件**（当前 54MB 已在发）发货，WinUI 延后 | WinUI 只能作为开发态/预览，不上正式发布渠道 |
+
+未做的收尾：去 PDB（SkiaSharp 84MB）、开压缩、Mica 真屏截图、`UISettings` 主动注册。
