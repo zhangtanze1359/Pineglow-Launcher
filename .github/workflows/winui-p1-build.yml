@@ -21,6 +21,8 @@ on:
       - dev/PineglowLauncher/Pineglow.Launcher.Services/**
       - dev/PineglowLauncher/Pineglow.Launcher.Models/**
       - dev/PineglowLauncher/Pineglow.Launcher/**
+      # UI 资源嵌在 Core 程序集里（ui/** 变更也要重建，否则构建产物带旧界面）
+      - ui/**
       - .github/workflows/winui-p1-build.yml
 
 jobs:
