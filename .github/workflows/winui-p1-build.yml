@@ -1,0 +1,47 @@
+name: WinUI P1 build
+
+# 只构建、不发布、不设 tag。由人工触发（Actions → Run workflow），不参与常规 CI 通过条件。
+#
+# 背景：本机 VS BuildTools 缺 UWP/Appx MSBuild 任务（Microsoft.Build.AppxPackage.dll /
+# Microsoft.Build.Packaging.Pri.Tasks.dll），本地 `dotnet build` 必然 MSB4062；而 windows-latest
+# 自带 VS Build Tools 与这些任务。这里是唯一能在真实工具链上验证 WinUI 工程的地方。
+#
+# 需要一次明确的推送授权才会实际运行；在此之前本地只保留骨架与清单（docs/handoff/winui-p1-prep-20261227.md）。
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-winui:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Print Appx build tasks (fail fast if the toolchain is missing)
+        shell: pwsh
+        run: |
+          $appx = Get-ChildItem "$env:ProgramFiles\Microsoft Visual Studio" -Recurse -Filter 'Microsoft.Build.AppxPackage.dll' -ErrorAction SilentlyContinue |
+                  Select-Object -First 1
+          if (-not $appx) { Write-Host "::error::runner 上没有 Appx MSBuild 任务，WinUI 无法构建"; exit 1 }
+          Write-Host "Appx tasks: $($appx.FullName)"
+
+      - name: Build PineglowLauncher.WinUI
+        shell: pwsh
+        run: |
+          dotnet build dev/PineglowLauncher.WinUI/PineglowLauncher.WinUI.csproj -c Release `
+            -p:AppxGeneratePriEnabled=true
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::WinUI build failed"; exit 1 }
+
+      - name: Collect build output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: winui-p1-build
+          path: |
+            dev/PineglowLauncher.WinUI/bin/Release/**
+          if-no-files-found: warn

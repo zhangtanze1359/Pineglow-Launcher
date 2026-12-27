@@ -60,17 +60,13 @@ dotnet build dev/PineglowLauncher.WinUI/PineglowLauncher.WinUI.csproj -c Release
 ### B. 把 WinUI 构建放到 CI（不改本机）
 
 `windows-latest` 自带 VS Build Tools 与 Windows App SDK 组件。需要一次**明确的推送授权**（当前规则禁止推送），
-然后加一个只构建不发布的 job（示例，未落库）：
+工作流已落库：`.github/workflows/winui-p1-build.yml`（`workflow_dispatch` 手动触发、只构建不发布、不设 tag）。
+它先检查 runner 上真有 `Microsoft.Build.AppxPackage.dll`（没有就 fail fast），再
+`dotnet build … -p:AppxGeneratePriEnabled=true`。推送后到 Actions 手动 Run 一次即可。
 
-```yaml
-  winui-p1:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with: { dotnet-version: '10.0.x' }
-      - run: dotnet build dev/PineglowLauncher.WinUI/PineglowLauncher.WinUI.csproj -c Release
-```
+本机侧补组件已试过并失败：catalog 里确认合法 id（`Microsoft.VisualStudio.ComponentGroup.UWP.BuildTools`、
+`Microsoft.VisualStudio.Component.Windows11SDK.22621`），`setup.exe modify` 一律 **exit 87**，
+且没有 `dd_setup_*` 日志可查 → 判定本机 installer 状态问题，停止折腾系统安装。
 
 ## 五、风险与边界
 
