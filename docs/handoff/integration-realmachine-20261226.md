@@ -648,3 +648,42 @@ DSD-HISTORY RESULT=PASS passed=8/8
 1. 真实下载后重启读回（需要真跑大下载）；
 2. 审计「窗口内重复不计数」是取舍（要计数应在事件字段里加，而不是靠日志行数）；
 3. a11y 历史仍以 localStorage 兜底（§6.6 第三条未动）。
+
+## 第二十三轮追加（2026-12-27 16:30–16:45）：更新清单签名准备包 —— 工具产出的清单被真实启动器接受
+
+> 对外部条件「生产私钥」的正面应对：不伪造签名，而是把「拿到私钥后一条命令签好、验好」的工具链做完，
+> 并用临时密钥证明**签名工具的产物能通过真实启动器的验签**。
+
+### 交付
+
+| 文件 | 作用 |
+|---|---|
+| `scripts/sign-update-manifest.mjs` | 按客户端同一规范化载荷签名；签前校验（version / **https** url / sha256 64 位 / size>0），签后自验；本地闭环可显式 `--allow-local-http`（仅回环，CI 永不传） |
+| `scripts/verify-update-manifest-signature.mjs` | 用**内置公钥**验线上清单，输出与客户端一致的 `UPD-SIG-001/002/003/005/006` |
+| `scripts/tests/update-signing-tool.test.cjs`（4 条） | JS 载荷 = C# GOLDEN；签→验；篡改→006；缺签名/非 https/无 KeyId 被拒 |
+| `UpdateManifestCanonicalPayloadGoldenTests.cs`（3 条） | 同一 GOLDEN 字面量钉在 C# 侧；内置公钥常量一致性 |
+| `docs/handoff/update-signing-runbook-20261227.md` | 条件清单（私钥 / secret / 允许改 release.yml）、密钥生成、可粘贴 CI 片段、发布后验收、回滚 |
+
+### 关键：两边载荷用同一份 GOLDEN 字面量钉住
+
+规范化载荷是「域名 + `name=长度:原值`」，差一个字符就是 `UPD-SIG-006`。
+同一字面量同时出现在 C# 测试与 Node 测试里，任何一边改字段顺序/长度前缀/大小写，两处必有一处先红。
+
+### 真机：签名工具 → 真实启动器
+
+本地闭环脚本已改为**调用签名工具**（不再内联算法）：
+
+```
+[update-apply] 清单已由 scripts/sign-update-manifest.mjs 签名（keyId=pg-update-local-test-20261227）
+[OK  ] 检查到 1.6.7 且清单验签通过        available=true
+UPDATE-APPLY RESULT=PASS passed=20/20 gaps=0
+```
+
+### 门禁
+
+**C# 2289（+3）/ 前端+清单 802（+4 node）/ CSS 71 / closure / v15 6-6 全绿**，基线已刷。
+
+### 还差什么
+
+私钥（对应 `pg-update-2026a`）、GitHub secret `PINEGLOW_UPDATE_SIGNING_KEY_PEM`、`release.yml` 签名步骤的 L4 授权
+（只加步骤、不放宽通过条件，片段在 runbook §五）。给到后一轮内可发版并用两条验签命令验收三条线上源。
