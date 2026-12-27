@@ -25,10 +25,11 @@ const { connectCdp } = require('./verify-ui-pages-live.cjs');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function parseArgs(argv) {
-	const out = { app: null, out: null, json: null };
+	const out = { app: null, appDir: null, out: null, json: null };
 	for (let i = 0; i < argv.length; i++) {
 		const a = argv[i];
 		if (a === '--app') out.app = argv[++i];
+		else if (a === '--app-dir') out.appDir = argv[++i];
 		else if (a === '--out') out.out = argv[++i];
 		else if (a === '--json') out.json = argv[++i];
 		else if (a === '--api') out.api = argv[++i];
@@ -47,15 +48,40 @@ async function freePort() {
 
 async function main() {
 	const args = parseArgs(process.argv.slice(2));
-	if (!args.app) { console.error('用法: node scripts/verify-ui-v2-interactions-live.cjs --app <EXE> [--out dir] [--json report.json]'); process.exit(2); }
-	const exe = path.resolve(args.app);
-	if (!fs.existsSync(exe)) { console.error('找不到发布产物: ' + exe); process.exit(2); }
+	if (!(args.app || args.appDir)) { console.error('用法: node scripts/verify-ui-v2-interactions-live.cjs (--app <EXE> | --app-dir <目录>) [--out dir] [--json report.json]'); process.exit(2); }
 	const outDir = path.resolve(args.out || path.join(process.cwd(), 'evidence', 'v2-interactions'));
 	fs.mkdirSync(outDir, { recursive: true });
 
 	const attach = !!(args.api && args.debugPort);
-	const workRoot = fs.mkdtempSync(path.join(os.tmpdir(), '松光 v2 交互 '));
-	if (!attach) fs.copyFileSync(exe, path.join(workRoot, 'Pineglow.Launcher.exe'));
+	/* 2026-12-27：目录式产物（WinUI P1）支持；ASCII 临时根 + 逐文件复制。 */
+	const workRoot = args.appDir
+		? fs.mkdtempSync(path.join(os.tmpdir(), 'pg-v2i-dir-'))
+		: fs.mkdtempSync(path.join(os.tmpdir(), '松光 v2 交互 '));
+	let exe;
+	let appName = 'Pineglow.Launcher.exe';
+	if (args.appDir) {
+		const srcRoot = path.resolve(args.appDir);
+		if (!fs.existsSync(srcRoot)) { console.error('找不到目录产物: ' + srcRoot); process.exit(2); }
+		const walk = (rel) => {
+			const src = path.join(srcRoot, rel);
+			fs.mkdirSync(path.join(workRoot, rel), { recursive: true });
+			for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+				const child = rel ? path.join(rel, entry.name) : entry.name;
+				if (entry.isDirectory()) walk(child);
+				else if (entry.isFile()) fs.copyFileSync(path.join(srcRoot, child), path.join(workRoot, child));
+			}
+		};
+		walk('');
+		const rootExes = fs.readdirSync(workRoot).filter((n) => n.toLowerCase().endsWith('.exe'));
+		appName = rootExes.find((n) => /PineglowLauncher\.WinUI\.exe/i.test(n)) || rootExes[0] || '';
+		if (!appName) { console.error('目录里找不到可执行文件: ' + srcRoot); process.exit(2); }
+		exe = path.join(workRoot, appName);
+	} else {
+		exe = path.resolve(args.app);
+		if (!fs.existsSync(exe)) { console.error('找不到发布产物: ' + exe); process.exit(2); }
+		appName = 'Pineglow.Launcher.exe';
+		if (!attach) fs.copyFileSync(exe, path.join(workRoot, appName));
+	}
 	fs.writeFileSync(path.join(workRoot, 'portable.flag'), 'portable');
 	const extractDir = path.join(workRoot, 'bundle-extract');
 	fs.mkdirSync(extractDir, { recursive: true });
@@ -66,7 +92,7 @@ async function main() {
 	if (!attach) {
 	const env = { ...process.env, PINEGLOW_API_PORT: String(apiPort), PINEGLOW_WEBVIEW_DEBUG: String(debugPort), DOTNET_BUNDLE_EXTRACT_BASE_DIR: extractDir };
 	delete env.PINEGLOW_UI_DIR;
-	child = spawn(path.join(workRoot, 'Pineglow.Launcher.exe'), [], {
+	child = spawn(path.join(workRoot, appName), [], {
 		cwd: workRoot,
 		stdio: ['ignore', 'pipe', 'pipe'],
 		env

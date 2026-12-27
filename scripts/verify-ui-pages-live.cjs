@@ -371,10 +371,11 @@ function isTerminalState(state) {
 }
 
 function parseArgs(argv) {
-  const out = { app: null, out: null, json: null, keep: false, timeoutSec: 90, settleSec: 75, fakeIpCompat: false, config: null, allowMissingImages: false };
+  const out = { app: null, appDir: null, out: null, json: null, keep: false, timeoutSec: 90, settleSec: 75, fakeIpCompat: false, config: null, allowMissingImages: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--app') out.app = argv[++i];
+    else if (a === '--app-dir') out.appDir = argv[++i];
     else if (a === '--out') out.out = argv[++i];
     else if (a === '--json') out.json = argv[++i];
     else if (a === '--timeout') out.timeoutSec = Number(argv[++i]);
@@ -772,17 +773,43 @@ async function main() {
   try { args = parseArgs(process.argv.slice(2)); }
   catch (e) { console.error(String(e.message || e)); process.exit(2); }
   if (args.help) { console.log('用法: node scripts/verify-ui-pages-live.cjs --app <EXE> [--out dir] [--json report.json]'); return; }
-  if (!args.app) { console.error('缺少 --app <单文件EXE>'); process.exit(2); }
+  if (!(args.app || args.appDir)) { console.error('缺少 --app <单文件EXE> 或 --app-dir <目录>'); process.exit(2); }
 
-  const exe = path.resolve(args.app);
-  if (!fs.existsSync(exe)) { console.error(`找不到发布产物: ${exe}`); process.exit(2); }
-
-  const workRoot = fs.mkdtempSync(path.join(os.tmpdir(), '松光 界面十页 '));
+  /*
+   * 2026-12-27：WinUI P1 产物是目录（138 个文件），不是单文件 EXE。
+   * 目录模式用 ASCII 临时根并逐文件复制（仓库踩过「中文路径 + cpSync 乱码目录」）。
+   */
+  const workRoot = args.appDir
+    ? fs.mkdtempSync(path.join(os.tmpdir(), 'pg-ui-dir-'))
+    : fs.mkdtempSync(path.join(os.tmpdir(), '松光 界面十页 '));
   const shotsDir = args.out ? path.resolve(args.out) : path.join(workRoot, 'shots');
   fs.mkdirSync(shotsDir, { recursive: true });
 
-  const appName = path.basename(exe);
-  fs.copyFileSync(exe, path.join(workRoot, appName));
+  let exe;
+  let appName;
+  if (args.appDir) {
+    const srcRoot = path.resolve(args.appDir);
+    if (!fs.existsSync(srcRoot)) { console.error('找不到目录产物: ' + srcRoot); process.exit(2); }
+    const walk = (rel) => {
+      const src = path.join(srcRoot, rel);
+      fs.mkdirSync(path.join(workRoot, rel), { recursive: true });
+      for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+        const child = rel ? path.join(rel, entry.name) : entry.name;
+        if (entry.isDirectory()) walk(child);
+        else if (entry.isFile()) fs.copyFileSync(path.join(srcRoot, child), path.join(workRoot, child));
+      }
+    };
+    walk('');
+    const rootExes = fs.readdirSync(workRoot).filter((n) => n.toLowerCase().endsWith('.exe'));
+    appName = rootExes.find((n) => /PineglowLauncher\.WinUI\.exe/i.test(n)) || rootExes[0];
+    if (!appName) { console.error('目录里找不到可执行文件: ' + srcRoot); process.exit(2); }
+    exe = path.join(workRoot, appName);
+  } else {
+    exe = path.resolve(args.app);
+    if (!fs.existsSync(exe)) { console.error(`找不到发布产物: ${exe}`); process.exit(2); }
+    appName = path.basename(exe);
+    fs.copyFileSync(exe, path.join(workRoot, appName));
+  }
   fs.writeFileSync(path.join(workRoot, 'portable.flag'), 'portable');
   const extractDir = path.join(workRoot, 'bundle-extract');
   fs.mkdirSync(extractDir, { recursive: true });

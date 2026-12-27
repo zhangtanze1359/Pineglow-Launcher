@@ -109,9 +109,11 @@ PriGen 直接 `MSB4062`。工作流用 `vswhere`-free 的目录扫描（同时�
 
 - `scripts/api-smoke.cjs` 新增 `--app-dir <目录>`（逐文件复制，规避中文路径 `cpSync` 陷阱），
   对 WinUI 目录产物跑出 **33/33 PASS**；
-- `verify-ui-pages-live` **仍缺 7/7**：它依赖 CDP，而 WinUI 侧 WebView2 不开调试端口
-  （实测子进程命令行无 `--remote-debugging-port`；`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`
-  在本宿主被忽略，把设置提前到窗口构造前也无效）。下一步应改为
-  `CoreWebView2Environment.CreateAsync(..., CoreWebView2EnvironmentOptions)` 显式传参
-  （该投影程序集的可用重载还没探明，需在有 VS 的环境里看 API）；
-- 用 CUA 真实点击补页面证据时，授权弹窗超时（操作者不在机器前），按规则未重试。
+- **CDP 已打通**：WinUI 忽略 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`，必须
+  `CoreWebView2Environment.CreateWithOptionsAsync(null, userDataFolder, options)`，
+  选项里给 `AdditionalBrowserArguments = "--remote-debugging-port=<port> --remote-allow-origins=*"`，
+  再把环境交给 `EnsureCoreWebView2Async(env)`；
+- 三个脚本都支持 `--app-dir` 后，对 WinUI 产物实测：
+  `verify-ui-pages-live` **7/7 PASS**、`api-smoke` **33/33 PASS**、
+  `verify-ui-v2-interactions-live` **11/12（Tab 焦点 inconclusive）** —— P1 验收条件达成；
+- 用 CUA 真实点击的尝试因授权弹窗超时（操作者不在机器前）中止，按规则未重试；现已不再需要。
