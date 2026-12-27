@@ -1,82 +1,139 @@
 using System;
+using System.Diagnostics;
+using System.IO;
 using System.Net.Http;
-using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.Web.WebView2.Core;
+using Pineglow.Launcher.Services;
+using Windows.Graphics;
 
 namespace Pineglow.Launcher.WinUI;
 
 /// <summary>
-/// P0 窗口：显示 API 端口/错误，并自带探测一次 `/api/health` 与 `/api/state`。
+/// P1 窗口：WinUI 3 + WebView2 承载现有 `ui/`（设计 §五 P1）。
 ///
-/// 为什么窗口自己探测：P0 的验收判据是「空壳窗口能起、`/api/state` 200」。
-/// 窗口内探测 = 同一进程内的第一手证据，验收脚本再用 HTTP 复核一次，两边对得上才算过。
+/// 与 Avalonia 宿主等价的行为：
+///   * 指向本机 API `http://127.0.0.1:&lt;port&gt;/?v=winui`（界面仍是同一套 ui/）；
+///   * WebView2 硬化：DevTools / 右键菜单 / 浏览器加速键默认关闭；调试端口只由 `PINEGLOW_WEBVIEW_DEBUG` 打开；
+///   * 窗口尺寸记忆：启动读、关闭写（沿用 `/api/config` 的 windowWidth/windowHeight，不新增字段）；
+///   * 加载失败给可读回退，而不是白屏。
 /// </summary>
 public sealed partial class MainWindow : Window
 {
 	private readonly int _port;
 	private readonly string _apiError;
 	private readonly HttpClient _http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+	private string _token = string.Empty;
 
 	public MainWindow(int port, string apiError)
 	{
 		InitializeComponent();
 		_port = port;
 		_apiError = apiError;
-		_ = ProbeAsync();
-	}
 
-	private async Task ProbeAsync()
-	{
 		if (_port <= 0)
 		{
-			ApiLine.Text = "API 未启动：" + (_apiError.Length > 0 ? _apiError : "未知原因");
-			StateLine.Text = "/api/state: 未执行（无端口）";
+			ShowFallback("本机 API 未启动：" + (_apiError.Length > 0 ? _apiError : "未知原因"));
 			return;
 		}
 
-		ApiLine.Text = "本机 API：http://127.0.0.1:" + _port;
+		Closed += OnWindowClosed;
+		_ = InitializeWebAsync();
+	}
 
-		// 无令牌访问必须 401（证明鉴权还活着），不是靠"能连上"就算过。
+	private async Task InitializeWebAsync()
+	{
 		try
 		{
-			using HttpResponseMessage anon = await _http.GetAsync("http://127.0.0.1:" + _port + "/api/state");
-			StateLine.Text = "/api/state（无令牌）：HTTP " + (int)anon.StatusCode + (anon.StatusCode == System.Net.HttpStatusCode.Unauthorized ? "（鉴权生效）" : string.Empty);
+			string debugPort = Environment.GetEnvironmentVariable("PINEGLOW_WEBVIEW_DEBUG") ?? string.Empty;
+			CoreWebView2EnvironmentOptions options = new CoreWebView2EnvironmentOptions();
+			if (!string.IsNullOrWhiteSpace(debugPort))
+			{
+				options.AdditionalBrowserArguments = "--remote-debugging-port=" + debugPort.Trim();
+			}
+
+			string userDataFolder = Path.Combine(PlatformPaths.GetConfigDirectory(), "webview-winui");
+			Directory.CreateDirectory(userDataFolder);
+			CoreWebView2Environment environment = await CoreWebView2Environment.CreateAsync(null, userDataFolder, options);
+			await LauncherWeb.EnsureCoreWebView2Async(environment);
+
+			CoreWebView2 core = LauncherWeb.CoreWebView2;
+			// 硬化三件套与 Avalonia 宿主一致：默认不给 DevTools / 右键菜单 / 浏览器加速键。
+			core.Settings.AreDevToolsEnabled = !string.IsNullOrWhiteSpace(debugPort);
+			core.Settings.AreDefaultContextMenusEnabled = false;
+			core.Settings.AreBrowserAcceleratorKeysEnabled = !string.IsNullOrWhiteSpace(debugPort);
+
+			LauncherWeb.Source = new Uri("http://127.0.0.1:" + _port + "/?v=winui");
+			await ApplySavedWindowSizeAsync();
 		}
 		catch (Exception ex)
 		{
-			StateLine.Text = "/api/state 探测失败：" + ex.Message;
-			return;
+			ShowFallback("WebView2 初始化失败：" + ex.Message
+				+ "\n\n请确认已安装 Microsoft Edge WebView2 Runtime（Evergreen）。");
 		}
+	}
 
-		// 带令牌再探测一次：令牌从首页 meta 里取（与浏览器/验收脚本同一来源）。
+	/// <summary>读 `/api/state` 的 windowWidth/Height 并套到 AppWindow；失败不阻断界面。</summary>
+	private async Task ApplySavedWindowSizeAsync()
+	{
 		try
 		{
 			string html = await _http.GetStringAsync("http://127.0.0.1:" + _port + "/");
-			string token = ExtractToken(html);
-			if (token.Length == 0)
-			{
-				StateLine.Text += " · 令牌未取到";
-				return;
-			}
+			_token = ExtractToken(html);
+			if (_token.Length == 0) return;
+
 			using HttpRequestMessage req = new HttpRequestMessage(HttpMethod.Get, "http://127.0.0.1:" + _port + "/api/state");
-			req.Headers.Add("X-Pineglow-Token", token);
-			using HttpResponseMessage authed = await _http.SendAsync(req);
-			string body = await authed.Content.ReadAsStringAsync();
-			string version = string.Empty;
-			try
+			req.Headers.Add("X-Pineglow-Token", _token);
+			using HttpResponseMessage res = await _http.SendAsync(req);
+			if (!res.IsSuccessStatusCode) return;
+			using JsonDocument doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
+			JsonElement cfg = doc.RootElement.GetProperty("config");
+			int w = cfg.TryGetProperty("windowWidth", out JsonElement wv) ? wv.GetInt32() : 1280;
+			int h = cfg.TryGetProperty("windowHeight", out JsonElement hv) ? hv.GetInt32() : 720;
+			if (w >= 320 && h >= 240)
 			{
-				using JsonDocument doc = JsonDocument.Parse(body);
-				if (doc.RootElement.TryGetProperty("version", out JsonElement v)) version = v.GetString() ?? string.Empty;
+				AppWindow.Resize(new SizeInt32(w, h));
 			}
-			catch { /* 非 JSON 只报状态码 */ }
-			StateLine.Text = "/api/state（带令牌）：HTTP " + (int)authed.StatusCode + (version.Length > 0 ? " · version=" + version : string.Empty);
 		}
-		catch (Exception ex)
+		catch
 		{
-			StateLine.Text += " · 带令牌探测失败：" + ex.Message;
+			// 读不到就保持默认尺寸：记忆是增强项，不是启动前提。
 		}
+	}
+
+	private async void OnWindowClosed(object sender, WindowEventArgs args)
+	{
+		try
+		{
+			if (_token.Length == 0 || _port <= 0) return;
+			SizeInt32 size = AppWindow.Size;
+			using HttpRequestMessage req = new HttpRequestMessage(HttpMethod.Post, "http://127.0.0.1:" + _port + "/api/config");
+			req.Headers.Add("X-Pineglow-Token", _token);
+			req.Content = new StringContent(
+				JsonSerializer.Serialize(new { windowWidth = size.Width, windowHeight = size.Height }),
+				System.Text.Encoding.UTF8,
+				"application/json");
+			using HttpResponseMessage res = await _http.SendAsync(req);
+		}
+		catch
+		{
+			// 关闭时的写入失败不影响退出。
+		}
+		finally
+		{
+			LocalApiService.Stop();
+			Application.Current.Exit();
+		}
+	}
+
+	private void ShowFallback(string message)
+	{
+		FallbackPanel.Visibility = Visibility.Visible;
+		FallbackText.Text = message;
+		LauncherWeb.Visibility = Visibility.Collapsed;
 	}
 
 	private static string ExtractToken(string html)

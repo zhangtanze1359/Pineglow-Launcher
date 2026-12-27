@@ -1,20 +1,22 @@
 using System;
+using System.Diagnostics;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Pineglow.Launcher.Services;
 
 namespace Pineglow.Launcher.WinUI;
 
 /// <summary>
-/// P0：WinUI 3 空壳宿主。
+/// P1 宿主启动：单实例 → 服务层 → 窗口（WebView2 壳）。
 ///
-/// 只做两件事：
-///   1. 复用现有 `LocalApiService` 起本机 API（与 Avalonia 宿主同一个服务层，不复制一份实现）；
-///   2. 起一个可交互窗口，把 API 端口与 `/api/state` 的探测结果显示出来。
-///
-/// WebView2 承载与窗口职责迁移属于 P1；本阶段不碰 `ui/`，也不改 `Pineglow.Launcher`。
+/// 与 Avalonia 宿主的等价点：
+///   * 单实例互斥与「第二次启动激活已有窗口」直接复用 Core 里的 SingleInstanceGuard / Win32ExistingInstanceActivator；
+///   * UI 线程派发注册给 HostDispatcher（服务层退出/关窗时用）；
+///   * 系统主题沿用 Core 的注册表回退（WinUI 侧暂不注册平台读法，避免 UISettings 在桌面进程里的额外依赖）。
 /// </summary>
 public partial class App : Application
 {
+	private SingleInstanceGuard? _instanceGuard;
 	private Window? _window;
 
 	public App()
@@ -24,11 +26,27 @@ public partial class App : Application
 
 	protected override void OnLaunched(LaunchActivatedEventArgs args)
 	{
+		_instanceGuard = new SingleInstanceGuard(AppContext.BaseDirectory);
+		if (!_instanceGuard.TryAcquire(TimeSpan.FromMilliseconds(300)))
+		{
+			SingleInstanceStartup.HandleSecondInstance(new Win32ExistingInstanceActivator(), m => Debug.WriteLine(m));
+			_instanceGuard.Dispose();
+			Exit();
+			return;
+		}
+
+		// 服务层不再直接碰 UI 框架：把「回到 UI 线程」交给宿主。
+		HostDispatcher.PostOverride = action =>
+		{
+			DispatcherQueue queue = DispatcherQueue.GetForCurrentThread();
+			if (queue != null) queue.TryEnqueue(DispatcherQueuePriority.Normal, () => action());
+			else action();
+		};
+
 		int port = 0;
 		string apiError = string.Empty;
 		try
 		{
-			// 与 Avalonia 宿主同一入口：首选端口被占则自动换后续端口（最多 5 次）。
 			port = LocalApiService.StartWithFallback();
 		}
 		catch (Exception ex)
