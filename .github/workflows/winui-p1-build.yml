@@ -13,6 +13,10 @@ on:
   workflow_dispatch:
   # 本分支推送即构建：`workflow_dispatch` 要求工作流已在默认分支上，推送触发不受该限制。
   push:
+    # A 方案：打 tag 时产出目录交付包并附到该 Release（交付形态 = 解压即用 zip）。
+    # GitHub 对 tag 推送不应用 paths 过滤，所以 tags 与 paths 可以并存。
+    tags:
+      - 'v*'
     branches:
       - feat/winui-p0-20261227
     paths:
@@ -129,6 +133,7 @@ jobs:
       # P4-A：目录式交付包（解压即用）。单文件受 WindowsAppSDK 自包含限制跑不起来，
       # 这里同时产出可用的目录包：不打包 PDB，压成 zip，供「解压即用」形态验收与分发。
       - name: Publish directory package (P4-A)
+        id: pkg
         shell: pwsh
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'winui-dir'
@@ -139,18 +144,100 @@ jobs:
             -p:PublishDir="$out\"
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::目录包发布失败"; exit 1 }
           Get-ChildItem $out -Filter '*.pdb' | Remove-Item -Force -ErrorAction SilentlyContinue
+
+          # 版本：tag 推送取 tag（去掉前导 v），其它触发用 dev-<短 SHA>，包名因此可追溯。
+          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME -replace '^v', '' } else { 'dev-' + $env:GITHUB_SHA.Substring(0,7) }
+          Write-Host "package version=$version"
+
+          # 「解压即用」硬断言：这些是 WinUI 自包含运行的最小必要件，缺任何一个解压后都起不来。
+          # 只断言根目录（语言资源目录/locale 不做逐项校验）。
+          $required = @(
+            'PineglowLauncher.WinUI.exe',
+            'Pineglow.Launcher.Core.dll',
+            'Microsoft.WindowsAppRuntime.dll',
+            'Microsoft.WindowsAppRuntime.Bootstrap.dll',
+            'Microsoft.ui.xaml.dll',
+            'Microsoft.UI.Xaml.Controls.dll',
+            'WebView2Loader.dll',
+            'SkiaSharp.dll',
+            'libSkiaSharp.dll',
+            'resources.pri',
+            'PineglowLauncher.WinUI.runtimeconfig.json',
+            'PineglowLauncher.WinUI.deps.json'
+          )
+          $missing = @($required | Where-Object { -not (Test-Path (Join-Path $out $_)) })
+          if ($missing.Count -gt 0) {
+            Write-Host "::error::目录包缺少运行必需件：$($missing -join ', ')"
+            exit 1
+          }
+          if ((Get-ChildItem $out -Filter '*.pdb' -File | Measure-Object).Count -gt 0) {
+            Write-Host "::error::目录包里仍有 PDB（未剔除）"
+            exit 1
+          }
+
           $exe = Join-Path $out 'PineglowLauncher.WinUI.exe'
-          if (-not (Test-Path $exe)) { Write-Host "::error::目录包里没有 PineglowLauncher.WinUI.exe"; exit 1 }
-          $zip = Join-Path $env:RUNNER_TEMP 'pineglow-winui-dir.zip'
+          $zip = Join-Path $env:RUNNER_TEMP ("pineglow-winui-{0}-win-x64.zip" -f $version)
           if (Test-Path $zip) { Remove-Item $zip -Force }
           Compress-Archive -Path (Join-Path $out '*') -DestinationPath $zip -CompressionLevel Optimal
           $raw = (Get-ChildItem $out -Recurse -File | Measure-Object Length -Sum)
-          Write-Host ("dir files={0} raw={1} zip={2} exe={3}" -f $raw.Count, $raw.Sum, (Get-Item $zip).Length, (Get-Item $exe).Length)
+          $zipBytes = (Get-Item $zip).Length
+          $sha = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          Write-Host ("dir files={0} raw={1} zip={2} exe={3}" -f $raw.Count, $raw.Sum, $zipBytes, (Get-Item $exe).Length)
+          Write-Host ("zip sha256={0}" -f $sha)
+          # 摘要写入 step outputs，附到 Release 时用同一份数字做回读校验。
+          "version=$version"        | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "zip=$zip"                | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "zipname=$([IO.Path]::GetFileName($zip))" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "zipsha256=$sha"          | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "zipbytes=$zipBytes"      | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Upload directory package
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: winui-p4-dir-package
-          path: ${{ runner.temp }}/pineglow-winui-dir.zip
+          path: ${{ runner.temp }}/pineglow-winui-*.zip
           if-no-files-found: warn
+
+  # A 方案：tag 推送时把目录包附到该 Release。release.yml 是同一 tag 上并行跑的，
+  # Release 可能还没建出来，所以这里轮询等待，再上传并用 gh 回读资产大小/存在性。
+  attach-package:
+    needs: build-winui
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: winui-p4-dir-package
+          path: pkg
+      - name: Attach directory package to Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $zip = Get-ChildItem pkg -Filter 'pineglow-winui-*-win-x64.zip' | Select-Object -First 1
+          if (-not $zip) { Write-Host "::error::没有目录包产物"; exit 1 }
+          $localSha = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLower()
+          Write-Host "zip=$($zip.Name) bytes=$($zip.Length) sha256=$localSha"
+
+          # Release 由 release.yml 创建，可能尚未就绪：最多等 30 分钟。
+          $ok = $false
+          for ($i = 0; $i -lt 90; $i++) {
+            gh release view $tag --json isDraft,tagName 2>$null | Out-Null
+            if ($LASTEXITCODE -eq 0) { $ok = $true; break }
+            Start-Sleep -Seconds 20
+          }
+          if (-not $ok) { Write-Host "::error::等待 $tag 的 Release 超时（30 分钟）"; exit 1 }
+
+          gh release upload $tag $zip.FullName --clobber
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::上传目录包失败"; exit 1 }
+
+          # 回读：资产必须存在且大小与本地产物一致（防截断/防传错文件）。
+          $assets = gh release view $tag --json assets | ConvertFrom-Json
+          $hit = $assets.assets | Where-Object { $_.name -eq $zip.Name } | Select-Object -First 1
+          if (-not $hit) { Write-Host "::error::Release 上没有 $($zip.Name)"; exit 1 }
+          if ($hit.size -ne $zip.Length) { Write-Host "::error::资产大小不符：远端 $($hit.size) 本地 $($zip.Length)"; exit 1 }
+          Write-Host "OK: 目录包已附到 $tag —— $($hit.name) $($hit.size) bytes"
