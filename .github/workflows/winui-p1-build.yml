@@ -94,6 +94,31 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: winui-p1-build
+
+      # P4：单文件自包含（PineglowLauncher 的交付形态）。WindowsAppSDK 自带原生库必须解包内嵌，
+      # 因此 IncludeNativeLibrariesForSelfExtract=true；压缩会破坏部分原生加载，先关闭。
+      - name: Publish single-file (P4)
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'winui-publish'
+          dotnet publish dev/PineglowLauncher.WinUI/PineglowLauncher.WinUI.csproj -c Release -r win-x64 --self-contained `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=false -p:WindowsAppSDKSelfContained=true `
+            -p:AppxGeneratePriEnabled=true -p:"AppxMSBuildToolsPath=$env:APPX_TOOLS\" `
+            -p:PublishDir="$out\"
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::WinUI 单文件发布失败"; exit 1 }
+          Get-ChildItem $out | Select-Object Name,Length | Format-Table -AutoSize
+          $exe = Get-ChildItem $out -Filter 'PineglowLauncher.WinUI.exe' | Select-Object -First 1
+          if (-not $exe) { Write-Host "::error::发布目录里没有 PineglowLauncher.WinUI.exe"; exit 1 }
+          Write-Host "single-file size=$($exe.Length)"
+
+      - name: Upload single-file
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: winui-p4-single-file
+          path: ${{ runner.temp }}/winui-publish/**
+          if-no-files-found: warn
           path: |
             dev/PineglowLauncher.WinUI/bin/Release/**
           if-no-files-found: warn
