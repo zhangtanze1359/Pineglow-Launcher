@@ -127,3 +127,12 @@ PriGen 直接 `MSB4062`。工作流用 `vswhere`-free 的目录扫描（同时�
 - 回归：pages **7/7**、interactions **12/12**、api-smoke **33/33**（均对 P2 产物）。
 - CSS 预算：新增规则超 34B → 对 `v2-shell.css` 做机械压缩（不含引号行 `: ` → `:`），
   总量 **76,404 / 76,800**；四门 + v15 全绿。
+
+### 尺寸记忆与主题回退（2026-12-28）
+
+- 新增测试钩子 `PINEGLOW_WINUI_TEST_RESIZE=1120x700`（生产不设，行为不变）；
+- `scripts/verify-winui-window-size-live.cjs` **7/7 PASS**：
+  钩子改尺寸 → 正常关闭（不带 `/F` 的 taskkill 走 `Closed`）写回 `config.json` 的
+  `WindowWidth/WindowHeight` → 重启后 `/api/state` 读回 1120×700；
+- 同一脚本顺带验主题：`systemTheme` 有值且来源可解释（`windows-registry` 回退）。
+  注意：配置文件是 **PascalCase**（`WindowWidth`），脚本曾按 camelCase 读导致假红，已修。

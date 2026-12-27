@@ -101,8 +101,11 @@ async function main() {
 
 		let cfg = null;
 		try { cfg = JSON.parse(fs.readFileSync(configPath, 'utf8')); } catch { }
-		check('关闭后 config.json 已写入 windowWidth', cfg && cfg.windowWidth === TARGET.width, cfg ? 'w=' + cfg.windowWidth : 'no config');
-		check('关闭后 config.json 已写入 windowHeight', cfg && cfg.windowHeight === TARGET.height, cfg ? 'h=' + cfg.windowHeight : 'no config');
+		// 配置落盘是 PascalCase（WindowWidth/WindowHeight）；两种写法都接受，避免读法漂移造成假红。
+		const diskW = cfg ? (cfg.WindowWidth ?? cfg.windowWidth) : undefined;
+		const diskH = cfg ? (cfg.WindowHeight ?? cfg.windowHeight) : undefined;
+		check('关闭后 config.json 已写入窗口宽度', diskW === TARGET.width, 'w=' + diskW);
+		check('关闭后 config.json 已写入窗口高度', diskH === TARGET.height, 'h=' + diskH);
 
 		// ---- ② 不带钩子重启：从 /api/state 读回同一尺寸（读路径独立成立）----
 		const second = await launch(null);
