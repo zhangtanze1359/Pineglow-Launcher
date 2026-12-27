@@ -6,7 +6,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Composition.SystemBackdrops;
+using Microsoft.UI.Xaml.Media;   // MicaBackdrop 在 WinUI 侧位于 Microsoft.UI.Xaml.Media
 using Microsoft.Web.WebView2.Core;
 using Pineglow.Launcher.Services;
 using Windows.Graphics;
