@@ -1064,11 +1064,65 @@ public static class UpdateService
 		// 主/备候选源独立失败预算、Range 续传、流式 SHA-256 校验后原子发布，并把命中来源写入返回结果/日志。
 		string[] urls = new[] { manifest.Url, string.IsNullOrWhiteSpace(manifest.FallbackUrl) ? string.Empty : manifest.FallbackUrl }
 			.Where(u => !string.IsNullOrWhiteSpace(u)).ToArray();
+		return await DownloadToFileAsync(http, urls, dest, manifest.Sha256, manifest.Size, progress, ct).ConfigureAwait(false);
+	}
+
+	/// <summary>
+	/// OPEN-14（A 方案）：下载**目录包**（解压即用的 zip）。与 <see cref="DownloadUpdateAsync"/> 同一套
+	/// 校验口径（sha256 / https / 平台记号 / 大小），只是换成清单里的 package 三字段与 zip 落名。
+	/// 目录包不走单文件那条「换一个 exe」的替换路径 —— 见 <see cref="UpdatePackageService"/>。
+	/// </summary>
+	public static async Task<string> DownloadPackageAsync(HttpClient http, UpdateManifest manifest, IProgress<double>? progress, CancellationToken ct)
+	{
+		if (!IsValidSha256(manifest.PackageSha256))
+		{
+			throw new InvalidOperationException("更新清单缺少有效的目录包 SHA256，已拒绝下载。");
+		}
+		if (!Uri.TryCreate(manifest.PackageUrl, UriKind.Absolute, out Uri? packageUri)
+			|| (packageUri.Scheme != Uri.UriSchemeHttps
+				&& !(AllowsLoopbackHttp && packageUri.Scheme == Uri.UriSchemeHttp && IsLoopbackHost(packageUri))))
+		{
+			throw new InvalidOperationException("目录包地址必须是有效的 HTTPS URL。");
+		}
+		if (!IsAssetCompatible(manifest.PackageUrl, CurrentRid(), out string packageAssetReason))
+		{
+			throw new InvalidOperationException(packageAssetReason);
+		}
+		if (manifest.PackageSize <= 0)
+		{
+			throw new InvalidOperationException("更新清单缺少有效的目录包大小，已拒绝下载。");
+		}
+
+		string updatesDir = ResolveUpdatesDirectory();
+		Directory.CreateDirectory(updatesDir);
+		string dest = Path.Combine(updatesDir, "Pineglow-Launcher-" + manifest.Version + "-win-x64-package.zip");
+		return await DownloadToFileAsync(http, new[] { manifest.PackageUrl }, dest, manifest.PackageSha256, manifest.PackageSize, progress, ct)
+			.ConfigureAwait(false);
+	}
+
+	/// <summary>
+	/// 单文件与目录包共用的下载核心：命中即返回、ManagedDownloadClient 续传/校验、失败清 .part。
+	/// 消息文本与单文件时代逐字一致（既有用例断言「下载不完整」「校验失败」）。
+	/// </summary>
+	private static async Task<string> DownloadToFileAsync(
+		HttpClient http,
+		string[] urls,
+		string dest,
+		string sha256,
+		long size,
+		IProgress<double>? progress,
+		CancellationToken ct)
+	{
+		if (File.Exists(dest) && Sha256Matches(dest, sha256))
+		{
+			progress?.Report(1.0);
+			return dest;
+		}
 		try
 		{
 			ManagedDownloadResult result = await UpdateDownloadRuntime.Client.DownloadAsync(
 				http,
-				new ManagedDownloadRequest(urls, dest, manifest.Sha256, manifest.Size > 0 ? manifest.Size : null),
+				new ManagedDownloadRequest(urls, dest, sha256, size > 0 ? size : null),
 				ct,
 				progress).ConfigureAwait(false);
 			progress?.Report(1.0);
