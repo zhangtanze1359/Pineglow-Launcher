@@ -165,3 +165,16 @@ CI 里单文件发布能成功，`PineglowLauncher.WinUI.exe` **192,548,178 B**�
 | B | 继续用 **Avalonia 单文件**（当前 54MB 已在发）发货，WinUI 延后 | WinUI 只能作为开发态/预览，不上正式发布渠道 |
 
 未做的收尾：去 PDB（SkiaSharp 84MB）、开压缩、Mica 真屏截图、`UISettings` 主动注册。
+
+### P4-A 目录包实测（2026-12-28，A 方案已验证可用）
+
+CI 新增 `Publish directory package (P4-A)`（`PublishSingleFile=false` + `WindowsAppSDKSelfContained=true`
++ 去 `*.pdb` + `Compress-Archive`），与本轮单文件并行产出：
+
+- zip `pineglow-winui-dir.zip` **80,326,563 B（76.6 MB）**；解压 **495 文件 / 199,192,207 B**，PDB **0**；
+- 主程序 `PineglowLauncher.WinUI.exe` **295,936 B**；
+- 把解压目录加 `portable.flag` 后跑四套真机脚本，全 PASS：
+  `pages` **7/7**、`api-smoke` **33/33**、`interactions` **12/12**、`size` **7/7**。
+
+即 A 方案（目录包 / 解压即用）**没有任何未验证环节**；剩下的是发布流程接这张 zip
+（是否需要安装器）与 `gates.cjs` 三平台断言按目录包改写。
