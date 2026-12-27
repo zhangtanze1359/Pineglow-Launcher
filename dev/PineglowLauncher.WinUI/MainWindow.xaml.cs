@@ -48,11 +48,25 @@ public sealed partial class MainWindow : Window
 	{
 		try
 		{
-			await LauncherWeb.EnsureCoreWebView2Async();
+			/*
+			 * WinUI 宿主会忽略 WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS（实测子进程命令行没有调试端口），
+			 * 所以调试/用户目录必须在**创建环境**时显式传入，再把环境交给控件。
+			 * WinRT 投影用的是 CreateWithOptionsAsync（不是桌面版的 3 参 CreateAsync）。
+			 */
+			string debugPortForEnv = Environment.GetEnvironmentVariable("PINEGLOW_WEBVIEW_DEBUG") ?? string.Empty;
+			string userDataFolder = Path.Combine(PlatformPaths.GetConfigDirectory(), "webview-winui");
+			Directory.CreateDirectory(userDataFolder);
+			CoreWebView2EnvironmentOptions envOptions = new CoreWebView2EnvironmentOptions();
+			if (!string.IsNullOrWhiteSpace(debugPortForEnv))
+			{
+				envOptions.AdditionalBrowserArguments = "--remote-debugging-port=" + debugPortForEnv.Trim() + " --remote-allow-origins=*";
+			}
+			CoreWebView2Environment environment = await CoreWebView2Environment.CreateWithOptionsAsync(null, userDataFolder, envOptions);
+			await LauncherWeb.EnsureCoreWebView2Async(environment);
 
 			CoreWebView2 core = LauncherWeb.CoreWebView2;
 			// 硬化三件套与 Avalonia 宿主一致：默认不给 DevTools / 右键菜单 / 浏览器加速键。
-			string debugPort = Environment.GetEnvironmentVariable("PINEGLOW_WEBVIEW_DEBUG") ?? string.Empty;
+			string debugPort = debugPortForEnv;
 			core.Settings.AreDevToolsEnabled = !string.IsNullOrWhiteSpace(debugPort);
 			core.Settings.AreDefaultContextMenusEnabled = false;
 			core.Settings.AreBrowserAcceleratorKeysEnabled = !string.IsNullOrWhiteSpace(debugPort);
