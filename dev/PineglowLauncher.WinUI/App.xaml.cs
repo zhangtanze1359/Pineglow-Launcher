@@ -47,6 +47,18 @@ public partial class App : Application
 		string apiError = string.Empty;
 		try
 		{
+			/*
+			 * 目录式构建（P1 阶段）没有 exe 旁的 UI/：服务层只会在「单文件」或显式 BUNDLE_ROOT 时解包内嵌资源。
+			 * 这里把解包根指到配置目录，让 WebView2 真的拿到 ui/；单文件发行（P4）本来就会走同一套解包。
+			 */
+			string besideUi = System.IO.Path.Combine(AppContext.BaseDirectory, "UI");
+			if (!System.IO.Directory.Exists(besideUi))
+			{
+				Environment.SetEnvironmentVariable(
+					UiBundle.BundleRootEnvVar,
+					System.IO.Path.Combine(PlatformPaths.GetConfigDirectory(), "UI"));
+			}
+
 			port = LocalApiService.StartWithFallback();
 		}
 		catch (Exception ex)
