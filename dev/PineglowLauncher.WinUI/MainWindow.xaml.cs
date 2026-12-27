@@ -94,11 +94,35 @@ public sealed partial class MainWindow : Window
 
 			LauncherWeb.Source = new Uri("http://127.0.0.1:" + _port + "/?v=winui&host=winui");
 			await ApplySavedWindowSizeAsync();
+			ApplyTestResizeOverride();
 		}
 		catch (Exception ex)
 		{
 			ShowFallback("WebView2 初始化失败：" + ex.Message
 				+ "\n\n请确认已安装 Microsoft Edge WebView2 Runtime（Evergreen）。");
+		}
+	}
+
+	/// <summary>
+	/// 真机脚本钩子：`PINEGLOW_WINUI_TEST_RESIZE=1120x700` 时把窗口改到这个尺寸，
+	/// 之后正常关闭会走 `OnWindowClosed` 的尺寸写回，用来验「写→重启→读」闭环。
+	/// 生产环境不设该变量，行为不变。
+	/// </summary>
+	private void ApplyTestResizeOverride()
+	{
+		string raw = Environment.GetEnvironmentVariable("PINEGLOW_WINUI_TEST_RESIZE") ?? string.Empty;
+		if (string.IsNullOrWhiteSpace(raw)) return;
+		string[] parts = raw.ToLowerInvariant().Split('x');
+		if (parts.Length != 2) return;
+		if (!int.TryParse(parts[0], out int w) || !int.TryParse(parts[1], out int h)) return;
+		if (w < 320 || h < 240) return;
+		try
+		{
+			AppWindow.Resize(new SizeInt32(w, h));
+		}
+		catch
+		{
+			// 改尺寸失败不影响其它验证项。
 		}
 	}
 
