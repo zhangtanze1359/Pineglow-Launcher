@@ -125,3 +125,32 @@ jobs:
           name: winui-p4-single-file
           path: ${{ runner.temp }}/winui-publish/**
           if-no-files-found: warn
+
+      # P4-A：目录式交付包（解压即用）。单文件受 WindowsAppSDK 自包含限制跑不起来，
+      # 这里同时产出可用的目录包：不打包 PDB，压成 zip，供「解压即用」形态验收与分发。
+      - name: Publish directory package (P4-A)
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'winui-dir'
+          dotnet publish dev/PineglowLauncher.WinUI/PineglowLauncher.WinUI.csproj -c Release -r win-x64 --self-contained `
+            -p:PublishSingleFile=false -p:WindowsAppSDKSelfContained=true `
+            -p:AppxGeneratePriEnabled=true -p:"AppxMSBuildToolsPath=$env:APPX_TOOLS\" `
+            -p:EnableMsixTooling=true -p:DebugType=None -p:DebugSymbols=false `
+            -p:PublishDir="$out\"
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::目录包发布失败"; exit 1 }
+          Get-ChildItem $out -Filter '*.pdb' | Remove-Item -Force -ErrorAction SilentlyContinue
+          $exe = Join-Path $out 'PineglowLauncher.WinUI.exe'
+          if (-not (Test-Path $exe)) { Write-Host "::error::目录包里没有 PineglowLauncher.WinUI.exe"; exit 1 }
+          $zip = Join-Path $env:RUNNER_TEMP 'pineglow-winui-dir.zip'
+          if (Test-Path $zip) { Remove-Item $zip -Force }
+          Compress-Archive -Path (Join-Path $out '*') -DestinationPath $zip -CompressionLevel Optimal
+          $raw = (Get-ChildItem $out -Recurse -File | Measure-Object Length -Sum)
+          Write-Host ("dir files={0} raw={1} zip={2} exe={3}" -f $raw.Count, $raw.Sum, (Get-Item $zip).Length, (Get-Item $exe).Length)
+
+      - name: Upload directory package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: winui-p4-dir-package
+          path: ${{ runner.temp }}/pineglow-winui-dir.zip
+          if-no-files-found: warn
