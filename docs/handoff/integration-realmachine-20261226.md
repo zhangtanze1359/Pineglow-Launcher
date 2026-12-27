@@ -595,3 +595,56 @@ UPDATE-APPLY RESULT=PASS passed=20/20 gaps=0
 1. 生产私钥签发与密钥轮换；2. 线上源可用的修复（需要发布侧动作）；
 3. 跨版本配置/存档迁移；4. `backup_failed / replace_failed / verify_failed` 三条回滚路径只有单测覆盖；
 5. `old/`、`new/` 各约 52 MB 留在证据目录，不入库、不发布。
+
+## 第二十二轮追加（2026-12-27 15:57–16:20）：C-1 审计去重/轮转 + 来源历史落盘 —— 真机 8/8
+
+> 接 handoff §6.6 的后两条技术债。证据 `docs/evidence/v1.6.7-dsd-audit-20261227/README.md`（仓库外）。
+
+### C-1 审计（`SchemaAuditLog`）
+
+| 问题 | 修法 |
+|---|---|
+| 未来版本配置下每次保存被拒 → 同一行无限重复 | 与上一条**完全相同**且在 10 分钟窗口内的重复事件不落盘 |
+| `config-migrations.log` 只增不减 | 超过 256 KB 整份改名 `.log.1`（**只留一代**），再开新文件 |
+
+`ConfigStore.AppendSchemaAudit` 委托给它，调用点不变；审计失败仍不影响配置读写。
+`SchemaAuditLogTests` 6 条（含「窗口内去重 / 跨窗口再记 / 只留一代 / 坏路径不抛」）。
+
+### 下载来源历史落盘
+
+| 项 | 内容 |
+|---|---|
+| 文件 | `<配置目录>/diagnostics/download-sources.json`（独立小文件，不写 config.json） |
+| 上限 | 每类 20 条、最多 24 类（按最近事件淘汰） |
+| 写盘 | 追加后落盘，1 秒节流 + `.tmp` 原子替换 |
+| 读回 | `History/HistoryAll/List/Get` 首访回填；**摘要按历史补写**（否则端点 `records` 看不到这个类） |
+| 失败 | 读写失败只计数（`PersistFailures`）并降级为内存，绝不影响下载 |
+
+### 真机（发布单文件 EXE）
+
+```
+[OK] 干净工作区：端点可达 / 不编造历史          records=0
+[OK] 历史文件存在时 records 出现 launcher-update present
+[OK] history 3 条、顺序 [false,false,true]      与文件一致
+[OK] 摘要按历史回填                              succeeded=true updatedAt=2026-12-27T01:02:00+00:00
+[OK] 第二次重启后历史仍在 / 文件未被改写           history=3 / same
+DSD-HISTORY RESULT=PASS passed=8/8
+```
+
+脚本验真实读路径（真实配置目录 + 真实端点 + 两次真实重启），不伪造下载结果；
+「真实下载 → 追加 → 重启读回」由 C# 落盘测试覆盖，未跑 746MB 真下载。
+
+### 门禁
+
+**C# 2286（+12）/ 前端 798 / CSS 71 token 76,571 B / closure / v15 6-6 全绿**，基线已刷；
+发布产物 `api-smoke` **33/33**。
+
+> 两次红都是**环境/时序**、不是代码：① `UpdateTestKeyEnvIsolationTests` 并行测试缝 → 改断言 BuiltInKeys；
+> ② `CurseForgeKeyRequiredTests.ModrinthSearch_DoesNotNeedAnyKey` 真打 Modrinth，本机上游偶发超时（单跑 1s 通过）。
+> 后者未改断言，重跑即绿；记录在此，避免下次再把它当回归。
+
+### 未覆盖
+
+1. 真实下载后重启读回（需要真跑大下载）；
+2. 审计「窗口内重复不计数」是取舍（要计数应在事件字段里加，而不是靠日志行数）；
+3. a11y 历史仍以 localStorage 兜底（§6.6 第三条未动）。

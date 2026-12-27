@@ -373,17 +373,9 @@ public static class ConfigStore
 	/// <summary>C-1：schema 迁移/拒写事件追加本机审计行（只记录版本/时间/结果，不写任何凭据或配置内容）。</summary>
 	private static void AppendSchemaAudit(string configPath, int fromVersion, int toVersion, string result)
 	{
-		try
-		{
-			string dir = Path.GetDirectoryName(Path.GetFullPath(configPath))!;
-			string logPath = Path.Combine(dir, "config-migrations.log");
-			string line = DateTimeOffset.UtcNow.ToString("o") + " | schemaVersion " + fromVersion + " -> " + toVersion + " | " + result + Environment.NewLine;
-			File.AppendAllText(logPath, line, new System.Text.UTF8Encoding(false));
-		}
-		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
-		{
-			// 审计失败不能影响配置读取；主配置已成功写回。
-		}
+		// 2026-12-27：去重 + 轮转拆到 SchemaAuditLog（同一事件 10 分钟内不重复落盘，
+		// 超过 256KB 轮转为 .1 只留一代）。这里保持原来的调用签名，调用点无需改动。
+		SchemaAuditLog.Append(configPath, fromVersion, toVersion, result);
 	}
 
 	private static void RotateBackupBeforeWrite(string configPath)

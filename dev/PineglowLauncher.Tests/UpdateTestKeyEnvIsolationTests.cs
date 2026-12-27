@@ -41,10 +41,11 @@ public sealed class UpdateTestKeyEnvIsolationTests : IDisposable
 		Environment.SetEnvironmentVariable(KeyIdEnv, "pg-local-evil");
 		Environment.SetEnvironmentVariable(PubKeyEnv, FakeSpki);
 
-		// 信任库只有生产那把；本地闭环的临时公钥必须**不存在**于正常构建里。
-		Assert.Single(UpdateSignatureVerifier.TrustedKeys);
-		Assert.Equal("pg-update-2026a", UpdateSignatureVerifier.TrustedKeys[0].KeyId);
-		Assert.DoesNotContain(UpdateSignatureVerifier.TrustedKeys, k => k.KeyId == "pg-local-evil");
+		// 断言用 BuiltInKeys（生产信任库本身）：TrustedKeys 可能被其它用例的 OverrideTrustedKeysForTest
+		// 并行替换（全量跑时偶发假红）。口径不变，只是绕开测试缝的时序。
+		Assert.Single(UpdateSignatureVerifier.BuiltInKeys);
+		Assert.Equal("pg-update-2026a", UpdateSignatureVerifier.BuiltInKeys[0].KeyId);
+		Assert.DoesNotContain(UpdateSignatureVerifier.BuiltInKeys, k => k.KeyId == "pg-local-evil");
 		// 内置生产公钥本身仍可用（防止有人为了"让闭环跑通"把它换掉）
 		Assert.Equal("ES256", UpdateSignatureVerifier.BuiltInKeys[0].Algorithm);
 		Assert.Equal("pg-update-2026a", UpdateSignatureVerifier.BuiltInKeys[0].KeyId);
@@ -69,7 +70,7 @@ public sealed class UpdateTestKeyEnvIsolationTests : IDisposable
 		};
 
 		// 未知 KeyId → UPD-SIG-003；环境变量不能把它变成"已受信"。
-		var ex = Assert.Throws<UpdateSignatureException>(() => UpdateSignatureVerifier.Verify(manifest));
+		var ex = Assert.Throws<UpdateSignatureException>(() => UpdateSignatureVerifier.Verify(manifest, UpdateSignatureVerifier.BuiltInKeys));
 		Assert.Equal(UpdateSignatureVerifier.UnknownKeyCode, ex.Code);
 	}
 

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
@@ -28,24 +28,37 @@ public static partial class DownloadSourceDiagnostics
 	internal static void AppendEvent(string resourceClass, DownloadSourceEvent evt)
 	{
 		if (string.IsNullOrWhiteSpace(resourceClass)) return;
+		// 2026-12-27：先回填磁盘历史，再追加；追加后落盘（节流），重启不再清零。
+		EnsureLoaded();
 		ConcurrentQueue<DownloadSourceEvent> queue = Events.GetOrAdd(resourceClass, _ => new ConcurrentQueue<DownloadSourceEvent>());
 		queue.Enqueue(evt);
 		while (queue.Count > HistoryLimit)
 		{
 			queue.TryDequeue(out _);
 		}
+		Persist();
 	}
 
 	/// <summary>某资源类的最近事件（新的在后）。</summary>
 	public static IReadOnlyList<DownloadSourceEvent> History(string resourceClass)
-		=> string.IsNullOrWhiteSpace(resourceClass) || !Events.TryGetValue(resourceClass, out ConcurrentQueue<DownloadSourceEvent>? q)
+	{
+		EnsureLoaded();
+		return string.IsNullOrWhiteSpace(resourceClass) || !Events.TryGetValue(resourceClass, out ConcurrentQueue<DownloadSourceEvent>? q)
 			? Array.Empty<DownloadSourceEvent>()
 			: q.ToArray();
+	}
 
 	/// <summary>所有资源类的历史（按资源类名排序）。</summary>
 	public static IReadOnlyDictionary<string, IReadOnlyList<DownloadSourceEvent>> HistoryAll()
-		=> Events.OrderBy(kv => kv.Key, StringComparer.Ordinal)
+	{
+		EnsureLoaded();
+		return Events.OrderBy(kv => kv.Key, StringComparer.Ordinal)
 			.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<DownloadSourceEvent>)kv.Value.ToArray(), StringComparer.Ordinal);
+	}
 
-	internal static void ResetHistoryForTest() => Events.Clear();
+	internal static void ResetHistoryForTest()
+	{
+		Events.Clear();
+		ResetPersistenceForTest();
+	}
 }
