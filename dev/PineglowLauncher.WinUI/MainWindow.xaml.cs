@@ -49,16 +49,16 @@ public sealed partial class MainWindow : Window
 		try
 		{
 			string debugPort = Environment.GetEnvironmentVariable("PINEGLOW_WEBVIEW_DEBUG") ?? string.Empty;
-			CoreWebView2EnvironmentOptions options = new CoreWebView2EnvironmentOptions();
+			// WebView2 运行时读这两个环境变量：自定义调试端口与用户数据目录（不碰 CreateAsync 的重载差异）。
 			if (!string.IsNullOrWhiteSpace(debugPort))
 			{
-				options.AdditionalBrowserArguments = "--remote-debugging-port=" + debugPort.Trim();
+				Environment.SetEnvironmentVariable("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--remote-debugging-port=" + debugPort.Trim());
 			}
-
 			string userDataFolder = Path.Combine(PlatformPaths.GetConfigDirectory(), "webview-winui");
 			Directory.CreateDirectory(userDataFolder);
-			CoreWebView2Environment environment = await CoreWebView2Environment.CreateAsync(null, userDataFolder, options);
-			await LauncherWeb.EnsureCoreWebView2Async(environment);
+			Environment.SetEnvironmentVariable("WEBVIEW2_USER_DATA_FOLDER", userDataFolder);
+
+			await LauncherWeb.EnsureCoreWebView2Async();
 
 			CoreWebView2 core = LauncherWeb.CoreWebView2;
 			// 硬化三件套与 Avalonia 宿主一致：默认不给 DevTools / 右键菜单 / 浏览器加速键。
