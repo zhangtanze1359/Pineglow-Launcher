@@ -31,12 +31,41 @@ jobs:
       # $(MSBuildExtensionsPath)\Microsoft\VisualStudio\v18.0\AppxPackage 找 Pri/Appx 任务（那里没有）；
       # 这些任务实际随 Visual Studio 安装（windows-latest 在 Program Files (x86) 下）。
       # 不设 AppxMSBuildToolsPath，MrtCore 的 PriGen 会报 MSB4062。
-      - name: Locate VS Appx build tasks
+      - name: Locate (or install) VS Appx build tasks
         shell: pwsh
+        timeout-minutes: 20
         run: |
-          $appx = Get-ChildItem "${env:ProgramFiles(x86)}\Microsoft Visual Studio" -Recurse -Filter 'Microsoft.Build.AppxPackage.dll' -ErrorAction SilentlyContinue |
-                  Select-Object -First 1
-          if (-not $appx) { Write-Host "::error::runner 上没有 Appx MSBuild 任务，WinUI 无法构建"; exit 1 }
+          function Find-AppxTasks {
+            $roots = @("${env:ProgramFiles(x86)}\Microsoft Visual Studio", "$env:ProgramFiles\Microsoft Visual Studio")
+            foreach ($r in $roots) {
+              if (-not (Test-Path $r)) { continue }
+              Get-ChildItem $r -Recurse -Filter 'Microsoft.Build.AppxPackage.dll' -ErrorAction SilentlyContinue |
+                Where-Object { $_.FullName -notmatch '\\Installer\\' } |
+                Select-Object -First 1
+            }
+          }
+
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $installs = @()
+          if (Test-Path $vswhere) {
+            ($vswhere -all -products * -format json | ConvertFrom-Json) | ForEach-Object { $installs += $_ }
+            Write-Host "VS instances: $($installs.Count)"
+          }
+
+          $appx = Find-AppxTasks | Select-Object -First 1
+          if (-not $appx) {
+            # runner 的 VS 默认不带 UWP/Appx 任务：用 VS 安装器补齐合法组件（catalog 已核对）。
+            $setup = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\setup.exe"
+            foreach ($i in $installs) {
+              if (-not (Test-Path $setup)) { break }
+              Write-Host "Adding UWP build tools to $($i.installLocation)"
+              & $setup modify --installPath $i.installLocation --add Microsoft.VisualStudio.ComponentGroup.UWP.BuildTools --add Microsoft.VisualStudio.Component.Windows11SDK.22621 --quiet --wait
+              Write-Host "installer exit=$LASTEXITCODE"
+            }
+            $appx = Find-AppxTasks | Select-Object -First 1
+          }
+
+          if (-not $appx) { Write-Host "::error::runner 上仍无 Appx MSBuild 任务，WinUI 无法构建"; exit 1 }
           $dir = Split-Path $appx.FullName -Parent
           Write-Host "Appx tasks dir: $dir"
           "APPX_TOOLS=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
