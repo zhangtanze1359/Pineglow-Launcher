@@ -136,3 +136,15 @@ test('SIGN-4: 缺签名 / 缺 KeyId / 非 https 清单在签名阶段就被拒',
 	const noKeyId = run([SIGNER, '--manifest', unsigned, '--key-file', pemPath]);
 	assert.equal(noKeyId.status, 2, noKeyId.out);
 });
+
+test('SIGN-5: 验签脚本默认 KeyId/公钥与 C# 信任库一致（轮换后是 2027a）', async () => {
+	const v = await loadVerifier();
+	assert.equal(v.DEFAULT_KEY_ID, 'pg-update-2027a');
+	assert.equal(v.LEGACY_KEY_ID, 'pg-update-2026a');
+	assert.notEqual(v.DEFAULT_PUBKEY_SPKI, v.LEGACY_PUBKEY_SPKI);
+
+	const cs = fs.readFileSync(path.join(ROOT, 'dev/PineglowLauncher/Pineglow.Launcher.Services/UpdateSignatureVerifier.cs'), 'utf8');
+	assert.ok(cs.includes(v.DEFAULT_PUBKEY_SPKI), 'C# 信任库必须包含脚本默认公钥');
+	assert.ok(cs.includes(v.LEGACY_PUBKEY_SPKI), 'C# 过渡期必须保留旧公钥');
+	assert.ok(cs.includes('"pg-update-2027a"') && cs.includes('"pg-update-2026a"'), '两个 KeyId 都要在信任库里');
+});

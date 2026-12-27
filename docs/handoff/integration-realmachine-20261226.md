@@ -687,3 +687,43 @@ UPDATE-APPLY RESULT=PASS passed=20/20 gaps=0
 
 私钥（对应 `pg-update-2026a`）、GitHub secret `PINEGLOW_UPDATE_SIGNING_KEY_PEM`、`release.yml` 签名步骤的 L4 授权
 （只加步骤、不放宽通过条件，片段在 runbook §五）。给到后一轮内可发版并用两条验签命令验收三条线上源。
+
+## 第二十四轮追加（2026-12-27 17:00–17:10）：不再等旧私钥 —— 轮换到 pg-update-2027a，真钥闭环 13/13
+
+> 判断：旧公钥 `pg-update-2026a` 的私钥拿不到，等下去没有终点。改为**自带一把新钥**：
+> 新公钥进信任库、旧钥保留过渡、私钥放仓库外交给发布方。
+
+### 改动
+
+| 项 | 内容 |
+|---|---|
+| 信任库 | `DefaultTrustedKeys` 增 `pg-update-2027a`（新公钥），保留 `pg-update-2026a` 未吊销；`#if UPDATE_TEST_KEY` 分支同步 |
+| 私钥 | 生成于 `D:\Projects\_secrets\pineglow-update-2027a.private.pem`（仓库外、不入库） |
+| `release.yml` | 新增 `Sign update manifest (ES256)`：缺 secret → exit 1；签名/自验失败 → exit 1（**只加步骤，未放宽任何通过条件**） |
+| 验签脚本 | 默认 KeyId/公钥改为 2027a；旧钥常量保留（`LEGACY_KEY_ID/LEGACY_PUBKEY_SPKI`） |
+| 新脚本 | `verify-update-production-trust-live.cjs`：真钥 + 内置信任 + 下载→替换→重启 |
+
+### 真机（13/13，gaps=0）
+
+```
+[OK] 未知 KeyId 的清单被拒（UPD-SIG-003）
+[OK] 检查到 1.6.7 / 验签 verified=true keyId=pg-update-2027a（无临时公钥）
+[OK] 下载完成同哈希 → apply → 旧进程退出 → 自动拉起 → 版本 1.6.7
+[OK] 目标 EXE = 新包；备份 = 旧包
+PROD-TRUST RESULT=PASS passed=13/13
+```
+
+> 回环传输用 `PINEGLOW_UPDATE_TEST_MODE=1` 放宽（同一编译开关），但**不注入临时公钥**；
+> 信任只来自程序集内置 2027a，`signatureKeyId` 断言兜住。
+
+### 仍要说清的限制
+
+≤1.6.6 旧客户端只信 2026a，会拒新清单（`UPD-SIG-003`）——需要**手动升级一次**到带新公钥的版本，之后自动更新才接得上。
+等覆盖率足够再把旧 Key 标 `Revoked=true`。
+
+### WinUI 工具链：本机放弃，改走 CI
+
+BuildTools 存在且 `MSBuild.exe` 可用，但缺 Appx/PRI 任务；用 VS 安装器补合法组件
+（`ComponentGroup.UWP.BuildTools` + `Windows11SDK.22621`，catalog 已确认存在）返回 **exit 87**，
+且没有 `dd_setup_*` 日志可查——判定本机 installer 状态问题，停止折腾系统安装。
+WinUI 构建转到 CI 的 `windows-latest`（工作流在 winui 分支，**需要推送授权**才实际运行）。

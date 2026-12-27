@@ -19,9 +19,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PAYLOAD_DOMAIN = 'pineglow-update-manifest-v1';
-const DEFAULT_KEY_ID = 'pg-update-2026a';
+// 2026-12-27 轮换：默认校验新 KeyId（对应 UpdateSignatureVerifier.ProductionKey2027A）。
+// 验旧清单时显式传 --key-id pg-update-2026a --pubkey <旧公钥>。
+const DEFAULT_KEY_ID = 'pg-update-2027a';
 // 与 UpdateSignatureVerifier.ProductionKey2026A 同一常量（改动时两边一起改，测试会钉住）。
-const DEFAULT_PUBKEY_SPKI = 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEA+mQLcnnKckaz8WCl12TQyrt+ZXny8DH2Ipy5f59o5oxb7jrLAye+dN/rRuN3+SQmx4ZX6ftwmEwwHJN4sg2cg==';
+const DEFAULT_PUBKEY_SPKI = 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEbOeGRh2p3Hn5bJh0K4YFWTnimun2DeXGfNOl62ElXPAXIiDECxdyodXLddC1kLKJPzd/ktludIvDuxI5Ga6RiA==';
+const LEGACY_KEY_ID = 'pg-update-2026a';
+const LEGACY_PUBKEY_SPKI = 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEA+mQLcnnKckaz8WCl12TQyrt+ZXny8DH2Ipy5f59o5oxb7jrLAye+dN/rRuN3+SQmx4ZX6ftwmEwwHJN4sg2cg==';
 
 function parseArgs(argv) {
 	const out = { manifest: null, pubkey: DEFAULT_PUBKEY_SPKI, keyId: DEFAULT_KEY_ID };
@@ -123,4 +127,4 @@ const invokedPath = process.argv[1] ? path.resolve(process.argv[1]) : '';
 if (invokedPath === fileURLToPath(import.meta.url)) {
 	main().catch((e) => { console.error('[verify-update] FATAL ' + (e && e.message || e)); process.exit(2); });
 }
-export { canonicalPayload, DEFAULT_PUBKEY_SPKI, DEFAULT_KEY_ID, PAYLOAD_DOMAIN };
+export { canonicalPayload, DEFAULT_PUBKEY_SPKI, DEFAULT_KEY_ID, LEGACY_KEY_ID, LEGACY_PUBKEY_SPKI, PAYLOAD_DOMAIN };

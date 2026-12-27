@@ -1,3 +1,4 @@
+using System.Linq;
 using Pineglow.Launcher.Models;
 using Pineglow.Launcher.Services;
 using Xunit;
@@ -68,15 +69,23 @@ public sealed class UpdateManifestCanonicalPayloadGoldenTests
 	}
 
 	[Fact]
-	public void SigningKey_ConstantStillMatchesDocumentedProductionKey()
+	public void SigningKeys_ContainBothRotatedProductionKeys()
 	{
 		// 签名工具（scripts/verify-update-manifest-signature.mjs）内置的 DEFAULT_PUBKEY 与这里同一常量；
 		// 轮换公钥时必须同时改代码与脚本，否则线上清单会被判 UPD-SIG-003。
-		var key = UpdateSignatureVerifier.BuiltInKeys[0];
-		Assert.Equal("pg-update-2026a", key.KeyId);
-		Assert.Equal("ES256", key.Algorithm);
+		var keys = UpdateSignatureVerifier.BuiltInKeys;
+		Assert.Equal(2, keys.Count);
+		var key2026 = keys.Single(k => k.KeyId == "pg-update-2026a");
+		var key2027 = keys.Single(k => k.KeyId == "pg-update-2027a");
+		Assert.Equal("ES256", key2026.Algorithm);
+		Assert.Equal("ES256", key2027.Algorithm);
+		Assert.False(key2026.Revoked, "过渡期旧 Key 仍要能用（旧清单还能验）");
+		Assert.False(key2027.Revoked);
 		Assert.Equal(
 			"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEA+mQLcnnKckaz8WCl12TQyrt+ZXny8DH2Ipy5f59o5oxb7jrLAye+dN/rRuN3+SQmx4ZX6ftwmEwwHJN4sg2cg==",
-			key.PublicKeySpkiBase64);
+			key2026.PublicKeySpkiBase64);
+		Assert.Equal(
+			"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEbOeGRh2p3Hn5bJh0K4YFWTnimun2DeXGfNOl62ElXPAXIiDECxdyodXLddC1kLKJPzd/ktludIvDuxI5Ga6RiA==",
+			key2027.PublicKeySpkiBase64);
 	}
 }

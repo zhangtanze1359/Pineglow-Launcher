@@ -16,13 +16,29 @@ version / url / fallbackUrl / size / sha256 / notes / publishedAt / releaseNotes
 「缺签名 → UPD-SIG-001」，于是 Gitee `update.json`、GitHub `manifest.json`、CDN 对象全部被拒。
 这不是网络问题，也不是客户端 bug：签名链只缺「发布侧签名」这一环。
 
-## 二、需要的外部条件（缺一不可）
+## 二、现状（2026-12-27 已做的轮换）
+
+旧公钥 `pg-update-2026a` 的私钥不在手上，所以**不再等它**，直接轮换：
+
+| 项 | 状态 |
+|---|---|
+| 新公钥 `pg-update-2027a` | **已写进信任库**（`UpdateSignatureVerifier.ProductionKey2027A`），旧 Key 保留过渡、未吊销 |
+| 新私钥 | 生成于仓库外 `D:\Projects\_secrets\pineglow-update-2027a.private.pem`（**由你/发布方保管，不入库**） |
+| CI secret `PINEGLOW_UPDATE_SIGNING_KEY_PEM` | **待配置**（把上面 PEM 全文贴进仓库 Secrets） |
+| `release.yml` 签名步骤 | **已加**（`Sign update manifest (ES256)`，失败即阻断；见 §五） |
+| 本机验收 | `verify-update-production-trust-live` **13/13 PASS**（真钥、内置信任、下载→替换→重启 1.6.7） |
+
+**已知限制（必须说清）**：≤1.6.6 的旧客户端只信任 `pg-update-2026a`，会拒绝新钥签的清单
+（`UPD-SIG-003`）——这是 fail-closed 的正确行为。它们需要**手动升级一次**到带新公钥的版本；
+之后自动更新才接得上。等新版本覆盖率足够，再把旧 Key 标 `Revoked=true`。
+
+## 二·补、仍缺的外部条件（缺一不可）
 
 | # | 条件 | 说明 | 谁提供 |
 |---|---|---|---|
-| A | **生产私钥**（ES256 / P-256，PKCS#8 PEM） | 公钥对应内置信任库 KeyId `pg-update-2026a`；私钥只能在发布方手里 | 发布方 / 你 |
-| B | **CI secret**：`PINEGLOW_UPDATE_SIGNING_KEY_PEM` | 私钥整段 PEM 文本；不进仓库、不打印 | 你（仓库 Settings → Secrets） |
-| C | **允许改 `release.yml`，加一个签名步骤** | 只**增加**步骤，不放宽任何通过条件；失败即 `exit 1` 阻断发布 | 编排方 / L4 |
+| A | ~~生产私钥~~ **已轮换生成**（`pg-update-2027a`） | 私钥在仓库外，等你保管/搬入密码库 | 你 |
+| B | **CI secret**：`PINEGLOW_UPDATE_SIGNING_KEY_PEM` | 把 `D:\Projects\_secrets\pineglow-update-2027a.private.pem` 全文贴进仓库 Secrets；不进仓库、不打印 | 你（仓库 Settings → Secrets） |
+| C | ~~允许改 `release.yml`~~ **已加签名步骤** | 失败即 `exit 1` 阻断发布，未放宽任何通过条件 | 已完成 |
 | D | （已有）`GITEE_TOKEN` | `update.json` 只是 manifest 的拷贝，签名随 manifest 走，无需额外配置 | 已有 |
 
 不想复用旧私钥时，走**轮换**（同样需要 A/B/C）：新 keypair → 新 KeyId（例 `pg-update-2027a`）→

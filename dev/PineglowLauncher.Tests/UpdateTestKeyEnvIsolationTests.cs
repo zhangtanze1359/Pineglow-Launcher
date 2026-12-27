@@ -43,12 +43,13 @@ public sealed class UpdateTestKeyEnvIsolationTests : IDisposable
 
 		// 断言用 BuiltInKeys（生产信任库本身）：TrustedKeys 可能被其它用例的 OverrideTrustedKeysForTest
 		// 并行替换（全量跑时偶发假红）。口径不变，只是绕开测试缝的时序。
-		Assert.Single(UpdateSignatureVerifier.BuiltInKeys);
-		Assert.Equal("pg-update-2026a", UpdateSignatureVerifier.BuiltInKeys[0].KeyId);
+		// 2026-12-27 轮换后信任库有两把（2026a 过渡 + 2027a 新）；环境变量不能让它再多一把。
+		Assert.Equal(2, UpdateSignatureVerifier.BuiltInKeys.Count);
+		Assert.Contains(UpdateSignatureVerifier.BuiltInKeys, k => k.KeyId == "pg-update-2026a");
+		Assert.Contains(UpdateSignatureVerifier.BuiltInKeys, k => k.KeyId == "pg-update-2027a");
 		Assert.DoesNotContain(UpdateSignatureVerifier.BuiltInKeys, k => k.KeyId == "pg-local-evil");
 		// 内置生产公钥本身仍可用（防止有人为了"让闭环跑通"把它换掉）
-		Assert.Equal("ES256", UpdateSignatureVerifier.BuiltInKeys[0].Algorithm);
-		Assert.Equal("pg-update-2026a", UpdateSignatureVerifier.BuiltInKeys[0].KeyId);
+		Assert.All(UpdateSignatureVerifier.BuiltInKeys, k => Assert.Equal("ES256", k.Algorithm));
 	}
 
 	[Fact]

@@ -58,6 +58,18 @@ public static class UpdateSignatureVerifier
 
 	private const string ProductionKey2026A = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEA+mQLcnnKckaz8WCl12TQyrt+ZXny8DH2Ipy5f59o5oxb7jrLAye+dN/rRuN3+SQmx4ZX6ftwmEwwHJN4sg2cg==";
 
+	/// <summary>
+	/// 2026-12-27 轮换：新生产公钥（KeyId <c>pg-update-2027a</c>）。
+	///
+	/// 背景：线上三条源一直报 `UPD-SIG-001`（release.yml 从未签名），而旧公钥对应私钥不在手上。
+	/// 与其无限期等旧私钥，不如**发一版带新公钥的客户端**，之后用新私钥签清单：
+	///   * 新版本用户：能正常更新；
+	///   * 旧版本用户（≤1.6.6）：只信任 `pg-update-2026a`，仍会拒新清单 —— 这是 fail-closed 的正确行为，
+	///     需要他们手动升级一次到带新公钥的版本。
+	/// 过渡期两把公钥都在信任库里，直到新版本覆盖率足够再把旧 Key 标 <c>Revoked=true</c>。
+	/// </summary>
+	private const string ProductionKey2027A = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEbOeGRh2p3Hn5bJh0K4YFWTnimun2DeXGfNOl62ElXPAXIiDECxdyodXLddC1kLKJPzd/ktludIvDuxI5Ga6RiA==";
+
 	/// <summary>生产内置信任库（只含公钥）。</summary>
 #if UPDATE_TEST_KEY
 	/// <summary>
@@ -73,7 +85,11 @@ public static class UpdateSignatureVerifier
 	/// </summary>
 	private static UpdateTrustedKey[] BuildTrustedKeys()
 	{
-		var keys = new List<UpdateTrustedKey> { new UpdateTrustedKey("pg-update-2026a", Algorithm, ProductionKey2026A) };
+		var keys = new List<UpdateTrustedKey>
+		{
+			new UpdateTrustedKey("pg-update-2027a", Algorithm, ProductionKey2027A),
+			new UpdateTrustedKey("pg-update-2026a", Algorithm, ProductionKey2026A),
+		};
 		if (string.Equals(Environment.GetEnvironmentVariable("PINEGLOW_UPDATE_TEST_MODE"), "1", StringComparison.Ordinal))
 		{
 			string keyId = (Environment.GetEnvironmentVariable("PINEGLOW_UPDATE_TEST_KEY_ID") ?? string.Empty).Trim();
@@ -88,6 +104,7 @@ public static class UpdateSignatureVerifier
 #else
 	private static readonly UpdateTrustedKey[] DefaultTrustedKeys =
 	{
+		new("pg-update-2027a", Algorithm, ProductionKey2027A),
 		new("pg-update-2026a", Algorithm, ProductionKey2026A),
 	};
 #endif
