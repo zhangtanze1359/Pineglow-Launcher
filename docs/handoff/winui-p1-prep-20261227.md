@@ -1,0 +1,80 @@
+# WinUI 3 · P1 准备清单（等 VS 构建任务就位）
+
+> 分支 `feat/winui-p0-20261227`（工作树 `D:/Projects/_worktrees/pg-winui-p0-20261227`）。
+> P0 已交付「服务层拆库 + 宿主无关性冒烟 PASS」；P1 是「把窗口职责搬进 WinUI」。
+> 本文只列**搬什么、怎么验、卡在哪**，不假装已经跑起来。
+
+## 一、已经就位的（不用再动）
+
+| 项 | 位置 | 证据 |
+|---|---|---|
+| 宿主无关服务层 | `dev/Pineglow.Launcher.Core/` | `HostSmoke` PASS（进程内 0 Avalonia，`/api/state` 200） |
+| 主题读法注入 | `SystemThemeService.HostPlatformThemeProvider` | Avalonia 宿主 `SystemThemeHostBridge` 注册；无宿主走注册表 |
+| UI 线程派发 | `HostDispatcher.PostOverride` | Avalonia 注入 `Dispatcher.UIThread.Post`；无宿主退化线程池 |
+| **单实例 / 重复实例激活 / 启动失败提示**（P1 需要） | `dev/PineglowLauncher/Pineglow.Launcher.Services/SingleInstance.cs` | 从 Avalonia 宿主搬进 Core，`HostStartupHardeningTests` 8/8 通过 |
+| WinUI 空壳 | `dev/PineglowLauncher.WinUI/` | 只引 Core、非打包、自包含、窗口内自带 `/api/state` 探测 |
+
+## 二、P1 要搬的窗口职责（对照 Avalonia 实现）
+
+| # | 职责 | Avalonia 现实现 | WinUI 落点 |
+|---|---|---|---|
+| 1 | 单实例互斥 + 第二次启动激活已有窗口 | `SingleInstanceGuard` / `SingleInstanceStartup` / `Win32ExistingInstanceActivator`（**已在 Core**） | App 启动时 `TryAcquire`；失败走 `HandleSecondInstance` |
+| 2 | 窗口尺寸记忆 | `WebShellWindow`：`config.windowWidth/windowHeight` 读写 | `AppWindow` 尺寸 + `POST /api/config`（沿用既有字段，不新增） |
+| 3 | 系统主题事件桥 | `WebShellWindow` 周期调用 `window.__pgApplySystemTheme({...})` | WinUI: `UISettings.ColorValuesChanged` → 注入脚本；读法注册到 `HostPlatformThemeProvider` |
+| 4 | WebView2 硬化 | `AreDevToolsEnabled=false`、`AreDefaultContextMenusEnabled=false`、`AreBrowserAcceleratorKeysEnabled=false`；`PINEGLOW_WEBVIEW_DEBUG` 控制远程调试 | `CoreWebView2.Settings` 同三项；调试端口仍按该环境变量 |
+| 5 | 导航源 | 指向 `http://127.0.0.1:<port>/?v=<bundle>` | 同（端口取 `LocalApiService.StartWithFallback()` 返回值） |
+| 6 | 关闭语义 | 关窗即 `LocalApiService.Stop()`；退出后自动备份在服务层 | `Window.Closed` 调 `Stop()` |
+
+## 三、P1 验收判据（设计 §五 + handoff）
+
+```powershell
+node scripts/verify-ui-pages-live.cjs --app <WinUI 发布产物>       # 期望 7/7
+node scripts/api-smoke.cjs --app <WinUI 发布产物>                  # 期望 33/33
+node scripts/verify-ui-v2-interactions-live.cjs --app <…>          # 期望 ≥11/12（Tab 焦点仍可能未判定）
+```
+
+> 三个脚本都以「单文件 EXE + `PINEGLOW_API_PORT`」启动被测程序；WinUI 宿主只要照常起 LocalApiService 就能跑。
+> 若 WinUI 产物不带单文件，需给脚本传目录包 EXE 或临时用 `--app` 指向发布出来的 exe。
+
+## 四、解除环境阻塞（二选一）
+
+### A. 本机装 VS Build Tools（推荐，装完即可 `dotnet build`）
+
+勾选：`MSBuild`、`Windows 10/11 SDK`、`Windows 应用开发（UWP/WinUI）`。装完验证：
+
+```powershell
+Get-ChildItem 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\MSBuild\Microsoft\VisualStudio\v17.0\AppxPackage' -Filter 'Microsoft.Build.*.dll'
+dotnet build dev/PineglowLauncher.WinUI/PineglowLauncher.WinUI.csproj -c Release
+```
+
+若安装位置非默认（或只用某个 SDK 目录里的任务），在工程里指路（`PineglowLauncher.WinUI.csproj`）：
+
+```xml
+<AppxMSBuildToolsPath Condition="Exists('D:\Tools\VS\MSBuild\Microsoft\VisualStudio\v17.0\AppxPackage\')">D:\Tools\VS\MSBuild\Microsoft\VisualStudio\v17.0\AppxPackage\</AppxMSBuildToolsPath>
+<AppxGeneratePriEnabled>true</AppxGeneratePriEnabled>
+```
+
+> 本工程目前写着 `AppxGeneratePriEnabled=false`（绕开 PRI 生成）；**有真工具链后应改回 true**，
+> 让资源 PRI 正常生成，避免 XAML 资源在运行时找不到。
+
+### B. 把 WinUI 构建放到 CI（不改本机）
+
+`windows-latest` 自带 VS Build Tools 与 Windows App SDK 组件。需要一次**明确的推送授权**（当前规则禁止推送），
+然后加一个只构建不发布的 job（示例，未落库）：
+
+```yaml
+  winui-p1:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+      - run: dotnet build dev/PineglowLauncher.WinUI/PineglowLauncher.WinUI.csproj -c Release
+```
+
+## 五、风险与边界
+
+1. **XAML 岛与 WebView2 混排**：P1 只用原生标题栏区域，其余全给 WebView2（设计 §四 的对策）；
+2. **非打包 + 单文件**：`WindowsPackageType=None` + `WindowsAppSDKSelfContained` 已配，但**未在本机跑过**；
+3. **`PINEGLOW_WEBVIEW_DEBUG` 端口**：WinUI 的 WebView2 调试端口用法与 Avalonia 相同，但需实测；
+4. 本机没有 VS，因此以上**全部未编译验证**——只是把「编译通过后立刻能接的接口」摆好。

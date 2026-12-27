@@ -40,6 +40,18 @@ MrtCore.PriGen.targets(1446,5): error MSB4062:
 2. **把 WinUI 构建挪到有 VS 的 CI runner**（GitHub `windows-latest` 自带 VS Build Tools +
    Windows App SDK 组件），本地只保留骨架与文档。
 
+### 如果 VS 装在非默认位置
+
+在 `PineglowLauncher.WinUI.csproj` 指路（并把 `AppxGeneratePriEnabled` 改回 `true`，
+让资源 PRI 正常生成，否则 XAML 资源在运行时会找不到）：
+
+```xml
+<AppxMSBuildToolsPath Condition="Exists('D:\Tools\VS\MSBuild\Microsoft\VisualStudio\v17.0\AppxPackage\')">D:\Tools\VS\MSBuild\Microsoft\VisualStudio\v17.0\AppxPackage\</AppxMSBuildToolsPath>
+<AppxGeneratePriEnabled>true</AppxGeneratePriEnabled>
+```
+
+P1 要搬哪些窗口职责、验收判据（七视图 7/7、api-smoke 33/33）见 `docs/handoff/winui-p1-prep-20261227.md`。
+
 ## 本机可跑的替代证据（已 PASS）
 
 真正要证明的「服务层能脱离 Avalonia」已由 `dev/Pineglow.Launcher.Core/` +
