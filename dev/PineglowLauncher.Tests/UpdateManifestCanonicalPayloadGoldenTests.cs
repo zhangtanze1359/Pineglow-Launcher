@@ -52,10 +52,68 @@ public sealed class UpdateManifestCanonicalPayloadGoldenTests
 		KeyId = "pg-update-2026a",
 	};
 
+	/// <summary>
+	/// OPEN-14（A 方案）目录包载荷的字面量。与 scripts/tests/update-signing-tool.test.cjs 的
+	/// <c>PACKAGE_GOLDEN</c> 逐字节一致；目录包字段只在 <c>PackageUrl</c> 非空时进入载荷。
+	/// </summary>
+	internal const string PackageGoldenPayload =
+		"pineglow-update-manifest-v1\n" +
+		"version=5:1.6.7\n" +
+		"url=61:https://cdn.example.com/releases/v1.6.7/Pineglow.Launcher.exe\n" +
+		"fallbackUrl=0:\n" +
+		"size=8:54043954\n" +
+		"sha256=64:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n" +
+		"notes=1:n\n" +
+		"publishedAt=20:2026-12-27T00:00:00Z\n" +
+		"releaseNotesUrl=0:\n" +
+		"mandatory=5:false\n" +
+		"sourceCommit=40:0000000000000000000000000000000000000000\n" +
+		"sourceTag=6:v1.6.7\n" +
+		"packageUrl=72:https://cdn.example.com/releases/v1.6.7/pineglow-winui-1.6.7-win-x64.zip\n" +
+		"packageSha256=64:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n" +
+		"packageSize=8:80326576\n" +
+		"signatureAlgorithm=5:ES256\n" +
+		"keyId=15:pg-update-2026a\n";
+
+	internal static UpdateManifest PackageFixture()
+	{
+		UpdateManifest m = Fixture();
+		m.PackageUrl = "https://cdn.example.com/releases/v1.6.7/pineglow-winui-1.6.7-win-x64.zip";
+		m.PackageSha256 = new string('b', 64);
+		m.PackageSize = 80326576;
+		return m;
+	}
+
 	[Fact]
 	public void CanonicalPayload_MatchesGoldenLiteral()
 	{
 		Assert.Equal(GoldenPayload, UpdateSignatureVerifier.CanonicalPayload(Fixture()));
+	}
+
+	[Fact]
+	public void CanonicalPayload_WithPackageMatchesGoldenLiteral()
+	{
+		Assert.Equal(PackageGoldenPayload, UpdateSignatureVerifier.CanonicalPayload(PackageFixture()));
+	}
+
+	[Fact]
+	public void CanonicalPayload_LegacyManifestKeepsPayloadAtPackageFieldsAbsent()
+	{
+		// 只有 PackageUrl 非空才纳入三字段：只填 sha/size（url 为空）必须与旧载荷逐字节相同，
+		// 否则「发了 v1.6.7 之后改一处默认值」就会把所有旧清单判成 UPD-SIG-006。
+		UpdateManifest onlyHash = Fixture();
+		onlyHash.PackageSha256 = new string('b', 64);
+		onlyHash.PackageSize = 80326576;
+		Assert.Equal(GoldenPayload, UpdateSignatureVerifier.CanonicalPayload(onlyHash));
+		Assert.Equal(GoldenPayload, UpdateSignatureVerifier.CanonicalPayload(Fixture()));
+	}
+
+	[Fact]
+	public void CanonicalPayload_PackageUrlToggleChangesPayload()
+	{
+		// 篡改防护的证据：同一份签名不可能同时覆盖「有目录包」和「没有目录包」两种形态，
+		// 所以抹掉/补上 PackageUrl 都会与签名不符（两个方向都被拒，不是单向保护）。
+		Assert.NotEqual(GoldenPayload, UpdateSignatureVerifier.CanonicalPayload(PackageFixture()));
 	}
 
 	[Fact]

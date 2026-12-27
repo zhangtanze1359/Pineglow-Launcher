@@ -56,13 +56,23 @@ function canonicalPayload(m) {
 		['mandatory', m.mandatory ? 'true' : 'false'],
 		['sourceCommit', m.sourceCommit || ''],
 		['sourceTag', m.sourceTag || ''],
-		['signatureAlgorithm', ALGORITHM],
-		['keyId', (m.keyId || '').trim()],
 	];
+	/*
+	 * OPEN-14（A 方案）：目录包三字段**只在 packageUrl 非空时**纳入载荷，与客户端
+	 * UpdateSignatureVerifier.CanonicalPayload 的条件纳入逐字对应。
+	 * 旧清单（无 packageUrl）载荷因此逐字节不变，v1.6.7 及更早的已签名清单继续通过验签。
+	 */
+	if (String(m.packageUrl || '').trim() !== '') {
+		fields.push(['packageUrl', m.packageUrl]);
+		fields.push(['packageSha256', String(m.packageSha256 || '').trim().toLowerCase()]);
+		fields.push(['packageSize', String(m.packageSize)]);
+	}
+	fields.push(['signatureAlgorithm', ALGORITHM]);
+	fields.push(['keyId', (m.keyId || '').trim()]);
 	let payload = PAYLOAD_DOMAIN + '\n';
 	for (const [name, value] of fields) payload += name + '=' + String(value).length + ':' + value + '\n';
 	return payload;
-}
+ }
 
 function fail(message, code = 1) {
 	console.error('[sign-update-manifest] ' + message);
@@ -97,6 +107,25 @@ function main() {
 	}
 	if (!/^[0-9a-fA-F]{64}$/.test(String(manifest.sha256 || ''))) fail('清单的 sha256 必须是 64 位十六进制');
 	if (!(Number(manifest.size) > 0)) fail('清单的 size 必须大于 0');
+
+	/*
+	 * OPEN-14（A 方案）：目录包字段的合法性在**签名阶段**就拦下来。
+	 * 与主 url 同一口径（https，循环用 --allow-local-http 显式放行回环），
+	 * 因为客户端会用它去下载并解压到用户机器上 —— 签好了再被客户端拒是发版事故。
+	 */
+	const packageUrl = String(manifest.packageUrl || '').trim();
+	if (packageUrl !== '') {
+		const pkgIsLoopbackHttp = args.allowLocalHttp && /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?\//.test(packageUrl);
+		if (!packageUrl.startsWith('https://') && !pkgIsLoopbackHttp) {
+			fail('清单的 packageUrl 必须是 https 绝对地址（本地闭环需显式 --allow-local-http）');
+		}
+		if (!/^[0-9a-fA-F]{64}$/.test(String(manifest.packageSha256 || ''))) {
+			fail('清单有 packageUrl 时 packageSha256 必须是 64 位十六进制');
+		}
+		if (!(Number(manifest.packageSize) > 0)) {
+			fail('清单有 packageUrl 时 packageSize 必须大于 0');
+		}
+	}
 
 	const keyPem = args.keyFile
 		? fs.readFileSync(path.resolve(args.keyFile), 'utf8')

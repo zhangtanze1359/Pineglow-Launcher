@@ -157,6 +157,21 @@ public static class UpdateSignatureVerifier
 		Append(sb, "mandatory", manifest.Mandatory ? "true" : "false");
 		Append(sb, "sourceCommit", manifest.SourceCommit);
 		Append(sb, "sourceTag", manifest.SourceTag);
+		// OPEN-14（A 方案）：目录包三字段**只在 PackageUrl 非空时**纳入载荷。
+		//
+		// 为什么条件纳入而不是固定纳入：v1.6.7 及更早的线上清单已经按上面的字段表签过名，
+		// 固定追加三行会让它们全部变成 UPD-SIG-006（而且是在发版之后才炸）。
+		// 条件纳入时，旧清单（无 packageUrl）载荷逐字节不变，继续通过验签。
+		//
+		// 攻击面检查：把 packageUrl 从空改成非空 → 载荷多三行 → 与签名不符 → 拒绝；
+		// 把非空抹成空 → 载荷退回旧形态 → 与「含三行」的签名不符 → 也拒绝。
+		// 两个方向都无法让篡改通过，因此条件纳入不引入可利用的歧义。
+		if (!string.IsNullOrEmpty(manifest.PackageUrl))
+		{
+			Append(sb, "packageUrl", manifest.PackageUrl);
+			Append(sb, "packageSha256", (manifest.PackageSha256 ?? string.Empty).Trim().ToLowerInvariant());
+			Append(sb, "packageSize", manifest.PackageSize.ToString(CultureInfo.InvariantCulture));
+		}
 		Append(sb, "signatureAlgorithm", Algorithm);
 		Append(sb, "keyId", (manifest.KeyId ?? string.Empty).Trim());
 		return sb.ToString();

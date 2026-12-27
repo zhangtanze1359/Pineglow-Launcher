@@ -52,13 +52,19 @@ function canonicalPayload(m) {
 		['mandatory', m.mandatory ? 'true' : 'false'],
 		['sourceCommit', m.sourceCommit || ''],
 		['sourceTag', m.sourceTag || ''],
-		['signatureAlgorithm', 'ES256'],
-		['keyId', (m.keyId || '').trim()],
 	];
+	// OPEN-14（A 方案）：与 sign-update-manifest.mjs、UpdateSignatureVerifier.CanonicalPayload 同一条件。
+	if (String(m.packageUrl || '').trim() !== '') {
+		fields.push(['packageUrl', m.packageUrl]);
+		fields.push(['packageSha256', String(m.packageSha256 || '').trim().toLowerCase()]);
+		fields.push(['packageSize', String(m.packageSize)]);
+	}
+	fields.push(['signatureAlgorithm', 'ES256']);
+	fields.push(['keyId', (m.keyId || '').trim()]);
 	let payload = PAYLOAD_DOMAIN + '\n';
 	for (const [name, value] of fields) payload += name + '=' + String(value).length + ':' + value + '\n';
 	return payload;
-}
+ }
 
 async function loadManifest(target) {
 	if (/^https?:\/\//i.test(target)) {
