@@ -2,8 +2,8 @@
 
 <!-- 由 node scripts/gates.cjs --baseline 生成；手改会在下次生成时被覆盖。 -->
 
-- 分支：`feat/winui-p0-20261227` @ `53fa51b`
-- 生成时间：2026-12-27T09:10:22.949Z
+- 分支：`feat/winui-p0-20261227` @ `7bc4c2a`
+- 生成时间：2026-12-27T16:04:29.179Z
 - 命令：`node scripts/gates.cjs --baseline`
 
 | 门槛 | 结果 |

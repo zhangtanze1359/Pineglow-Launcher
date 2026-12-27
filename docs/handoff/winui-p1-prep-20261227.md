@@ -117,3 +117,13 @@ PriGen 直接 `MSB4062`。工作流用 `vswhere`-free 的目录扫描（同时�
   `verify-ui-pages-live` **7/7 PASS**、`api-smoke` **33/33 PASS**、
   `verify-ui-v2-interactions-live` **11/12（Tab 焦点 inconclusive）** —— P1 验收条件达成；
 - 用 CUA 真实点击的尝试因授权弹窗超时（操作者不在机器前）中止，按规则未重试；现已不再需要。
+
+### P2 进展（2026-12-28 00:00 前）
+
+- 窗口：`MicaBackdrop` + `ExtendsContentIntoTitleBar` + `SetTitleBar(AppTitleBar)`；
+  `MicaBackdrop` 在 WinUI 侧位于 `Microsoft.UI.Xaml.Media`（不是 `Microsoft.UI.Composition.SystemBackdrops`）。
+- UI 唯一改动：`?host=winui` 时 `data-host="winui"` → 隐藏自绘窗口按钮、右侧让出 138px。
+- 截图 `winui-p2-native-chrome.png`：双层标题栏消除，右上角系统按钮，面包屑/主题胶囊仍可点。
+- 回归：pages **7/7**、interactions **12/12**、api-smoke **33/33**（均对 P2 产物）。
+- CSS 预算：新增规则超 34B → 对 `v2-shell.css` 做机械压缩（不含引号行 `: ` → `:`），
+  总量 **76,404 / 76,800**；四门 + v15 全绿。
