@@ -109,6 +109,8 @@ jobs:
             -p:EnableCompressionInSingleFile=false -p:WindowsAppSDKSelfContained=true `
             -p:AppxGeneratePriEnabled=true -p:"AppxMSBuildToolsPath=$env:APPX_TOOLS\" `
             -p:EnableMsixTooling=true `
+            -p:WindowsAppSDKUndockedRegFreeWinRTInitialize=true `
+            -p:DebugType=None -p:DebugSymbols=false `
             -p:PublishDir="$out\"
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::WinUI 单文件发布失败"; exit 1 }
           Get-ChildItem $out | Select-Object Name,Length | Format-Table -AutoSize
