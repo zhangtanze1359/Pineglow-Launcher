@@ -587,6 +587,10 @@ margin-left: 6px;
 padding-left: 6px;
 border-left: 1px solid var(--v2-border-subtle);
 }
+
+/* P2（WinUI 原生宿主）：系统标题栏接管右上角按钮，自绘窗口按钮隐藏，并给系统按钮让出宽度。 */
+html[data-host="winui"] .v2-win-controls { display: none; }
+html[data-host="winui"] .v2-winbar-right { padding-right: 138px; }
 .v2-wc {
 width: 32px;
 height: 26px;

@@ -8,6 +8,9 @@
 
     <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
         <controls:WebView2 x:Name="LauncherWeb" />
+        <!-- P2：透明拖拽区交给 SetTitleBar；左右各让出面包屑与系统按钮的位置。 -->
+        <Grid x:Name="AppTitleBar" Height="40" VerticalAlignment="Top" Margin="260,0,150,0"
+              Background="Transparent" />
         <StackPanel x:Name="FallbackPanel" Visibility="Collapsed" Padding="24" Spacing="8" VerticalAlignment="Center">
             <TextBlock Text="内置浏览器未能加载" Style="{ThemeResource TitleTextBlockStyle}" />
             <TextBlock x:Name="FallbackText" TextWrapping="Wrap" />

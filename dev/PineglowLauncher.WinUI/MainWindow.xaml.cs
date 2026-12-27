@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.Web.WebView2.Core;
 using Pineglow.Launcher.Services;
 using Windows.Graphics;
@@ -33,6 +34,26 @@ public sealed partial class MainWindow : Window
 		InitializeComponent();
 		_port = port;
 		_apiError = apiError;
+
+		/*
+		 * P2：原生 chrome —— Mica 材质 + 标题栏交给系统（拖拽区是 XAML 的 AppTitleBar）。
+		 * Win10（Mica 不支持）会退化为纯色，不阻断使用。
+		 */
+		try
+		{
+			SystemBackdrop = new MicaBackdrop();
+			ExtendsContentIntoTitleBar = true;
+			SetTitleBar(AppTitleBar);
+			if (AppWindow?.TitleBar != null)
+			{
+				AppWindow.TitleBar.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
+				AppWindow.TitleBar.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
+			}
+		}
+		catch
+		{
+			// 材质/自绘标题栏失败不影响窗口与 WebView。
+		}
 
 		if (_port <= 0)
 		{
@@ -71,7 +92,7 @@ public sealed partial class MainWindow : Window
 			core.Settings.AreDefaultContextMenusEnabled = false;
 			core.Settings.AreBrowserAcceleratorKeysEnabled = !string.IsNullOrWhiteSpace(debugPort);
 
-			LauncherWeb.Source = new Uri("http://127.0.0.1:" + _port + "/?v=winui");
+			LauncherWeb.Source = new Uri("http://127.0.0.1:" + _port + "/?v=winui&host=winui");
 			await ApplySavedWindowSizeAsync();
 		}
 		catch (Exception ex)

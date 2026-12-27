@@ -159,6 +159,9 @@
   } else {
     document.documentElement.setAttribute('data-pineglow-product', 'true');
   }
+  if (params.get('host') === 'winui') {
+    document.documentElement.setAttribute('data-host', 'winui');
+  }
 })();
 </script>
 <script src="js/api.js"></script>

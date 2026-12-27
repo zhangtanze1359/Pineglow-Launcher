@@ -160,6 +160,10 @@
   } else {
     document.documentElement.setAttribute('data-pineglow-product', 'true');
   }
+  // P2：WinUI 原生宿主接管标题栏时，隐藏自绘窗口按钮并给系统按钮留出位置（唯一一处 ui 改动）。
+  if (params.get('host') === 'winui') {
+    document.documentElement.setAttribute('data-host', 'winui');
+  }
 })();
 </script>
 <script src="js/api.js"></script>
