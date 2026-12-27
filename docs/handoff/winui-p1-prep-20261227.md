@@ -104,3 +104,14 @@ PriGen 直接 `MSB4062`。工作流用 `vswhere`-free 的目录扫描（同时�
    「无外置 UI 时把 `PINEGLOW_UI_BUNDLE_ROOT` 指到配置目录」。
 
 仍待：自动化脚本适配目录式产物、尺寸写入实测、主题桥注册、P2 原生 chrome。
+
+### 进展（2026-12-27 晚）
+
+- `scripts/api-smoke.cjs` 新增 `--app-dir <目录>`（逐文件复制，规避中文路径 `cpSync` 陷阱），
+  对 WinUI 目录产物跑出 **33/33 PASS**；
+- `verify-ui-pages-live` **仍缺 7/7**：它依赖 CDP，而 WinUI 侧 WebView2 不开调试端口
+  （实测子进程命令行无 `--remote-debugging-port`；`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`
+  在本宿主被忽略，把设置提前到窗口构造前也无效）。下一步应改为
+  `CoreWebView2Environment.CreateAsync(..., CoreWebView2EnvironmentOptions)` 显式传参
+  （该投影程序集的可用重载还没探明，需在有 VS 的环境里看 API）；
+- 用 CUA 真实点击补页面证据时，授权弹窗超时（操作者不在机器前），按规则未重试。

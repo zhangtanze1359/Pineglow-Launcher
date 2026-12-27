@@ -23,15 +23,16 @@ const path = require('path');
 const http = require('http');
 const { spawn } = require('child_process');
 
-const args = { app: null, json: null, out: null };
+const args = { app: null, appDir: null, json: null, out: null };
 for (let i = 2; i < process.argv.length; i++) {
 	const a = process.argv[i];
 	if (a === '--app') args.app = process.argv[++i];
+	else if (a === '--app-dir') args.appDir = process.argv[++i];
 	else if (a === '--json') args.json = process.argv[++i];
 	else if (a === '--out') args.out = process.argv[++i];
 }
-if (!args.app) {
-	console.error('用法: node api-smoke.cjs --app <EXE> [--json report.json] [--out dir]');
+if (!(args.app || args.appDir)) {
+	console.error('用法: node api-smoke.cjs (--app <EXE> | --app-dir <目录>) [--json report.json] [--out dir]');
 	process.exit(2);
 }
 
@@ -86,10 +87,38 @@ function check(name, ok, detail) {
 }
 
 async function main() {
-	const workRoot = path.join(os.tmpdir(), '松光 API 冒烟 ' + Math.random().toString(36).slice(2, 10));
+	/*
+	 * 2026-12-27：支持**目录式产物**（WinUI P1 是 138 个文件的目录，不是单文件 EXE）。
+	 * 目录模式用 ASCII 前缀的临时根：仓库里踩过「中文路径 + fs.cpSync 乱码目录」，
+	 * 这里改为先 mkdir 再逐文件复制，不依赖 cpSync。
+	 */
+	const tag = Math.random().toString(36).slice(2, 10);
+	const workRoot = args.appDir
+		? path.join(os.tmpdir(), 'pg-api-dir-' + tag)
+		: path.join(os.tmpdir(), '松光 API 冒烟 ' + tag);
 	fs.mkdirSync(workRoot, { recursive: true });
-	const exe = path.join(workRoot, 'launcher.exe');
-	fs.copyFileSync(args.app, exe);
+	let exe;
+	if (args.appDir) {
+		const srcRoot = path.resolve(args.appDir);
+		const walk = (rel) => {
+			const src = path.join(srcRoot, rel);
+			const dest = path.join(workRoot, rel);
+			fs.mkdirSync(dest, { recursive: true });
+			for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+				const child = rel ? path.join(rel, entry.name) : entry.name;
+				if (entry.isDirectory()) walk(child);
+				else if (entry.isFile()) fs.copyFileSync(path.join(srcRoot, child), path.join(workRoot, child));
+			}
+		};
+		walk('');
+		const rootExes = fs.readdirSync(workRoot).filter((n) => n.toLowerCase().endsWith('.exe'));
+		const preferred = rootExes.find((n) => /PineglowLauncher\.WinUI\.exe/i.test(n)) || rootExes[0];
+		if (!preferred) { console.error('目录里找不到可执行文件: ' + srcRoot); process.exit(2); }
+		exe = path.join(workRoot, preferred);
+	} else {
+		exe = path.join(workRoot, 'launcher.exe');
+		fs.copyFileSync(args.app, exe);
+	}
 	fs.writeFileSync(path.join(workRoot, 'portable.flag'), '');
 
 	const port = await freePort();
@@ -229,7 +258,7 @@ function finish(code) {
 	const failed = results.filter((r) => !r.ok);
 	const report = {
 		generatedAt: new Date().toISOString(),
-		app: args.app,
+	app: args.app || args.appDir,
 		total: results.length,
 		passed: results.length - failed.length,
 		failed: failed.length,
