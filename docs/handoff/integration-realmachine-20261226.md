@@ -727,3 +727,42 @@ BuildTools 存在且 `MSBuild.exe` 可用，但缺 Appx/PRI 任务；用 VS 安�
 （`ComponentGroup.UWP.BuildTools` + `Windows11SDK.22621`，catalog 已确认存在）返回 **exit 87**，
 且没有 `dd_setup_*` 日志可查——判定本机 installer 状态问题，停止折腾系统安装。
 WinUI 构建转到 CI 的 `windows-latest`（工作流在 winui 分支，**需要推送授权**才实际运行）。
+
+## 第二十五轮追加（2026-12-27 17:31–17:45）：两条外部条件当场办掉（secret 已设 / 分支已推 / WinUI CI 已绿）
+
+> 操作方授权直接在本机执行。以下只记录「做了什么 + 可复核地址」，**不记录任何密钥值**。
+
+### ① 更新源签名：CI secret 已配置
+
+```
+gh secret set PINEGLOW_UPDATE_SIGNING_KEY_PEM --repo zhangtanze1359/Pineglow-Launcher   # 来自 D:\Projects\_secrets\pineglow-update-2027a.private.pem
+gh secret list  → PINEGLOW_UPDATE_SIGNING_KEY_PEM  2026-12-27T09:32:04Z（GITEE_TOKEN 亦已在）
+```
+
+私钥**只在**仓库外文件与 GitHub secret 两处，仓库里没有。`release.yml` 的签名步骤现在会在发版时生效：
+缺 secret 或签名/自验失败都会 `exit 1`。
+
+### ② 分支已推送（不涉及 main、不打 tag、不发 Release）
+
+| 分支 | 远端 | 说明 |
+|---|---|---|
+| `test/integration-20261226` | 已推送（新建） | 含签名工具、密钥轮换、`release.yml` 签名步骤、C-1/来源历史等全部集成改动 |
+| `feat/winui-p0-20261227` | 已推送（新建） | 含 Core 拆库、WinUI 骨架、P1 前置、CI 构建工作流 |
+
+### ③ WinUI 构建在 CI 变绿（本机仍不可编译，如实保留）
+
+| 项 | 结果 |
+|---|---|
+| run | `52089249893`（push 触发，1m48s）→ **success** |
+| 步骤 | `Locate (or install) VS Appx build tasks` ✓ / `Build PineglowLauncher.WinUI` ✓ |
+| artifact | `winui-p1-build`，64,826,041 B，未过期 |
+| 关键坑 | `dotnet build` 用 SDK 的 MSBuild，按 `<sdk>\Microsoft\VisualStudio\v18.0\AppxPackage` 找任务（那里没有）；必须用 `-p:AppxMSBuildToolsPath=<VS 的 AppxPackage 目录>` 指路，否则 MrtCore PriGen 报 MSB4062 |
+
+后续：`winui-p1-build.yml` 已加 paths 过滤（只有 WinUI/Core/Services/Models/宿主代码变化才重建），
+文档推送不再触发构建（本轮第二个 run `52089583693` 仍为 success，属工作流文件变更触发）。
+
+### 仍然待办（不是外部条件了）
+
+1. 真正发一版（tag + Release）让签名清单上线 —— 需要**单独的发版授权**（本轮未打 tag）；
+2. ≤1.6.6 用户手动升级一次到带新公钥的版本；
+3. WinUI P1 的窗口职责实现（CI 已能编译，具备条件后直接动工）。
