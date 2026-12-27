@@ -60,9 +60,20 @@ dotnet build dev/PineglowLauncher.WinUI/PineglowLauncher.WinUI.csproj -c Release
 ### B. 把 WinUI 构建放到 CI（不改本机）
 
 `windows-latest` 自带 VS Build Tools 与 Windows App SDK 组件。需要一次**明确的推送授权**（当前规则禁止推送），
-工作流已落库：`.github/workflows/winui-p1-build.yml`（`workflow_dispatch` 手动触发、只构建不发布、不设 tag）。
+工作流已落库：`.github/workflows/winui-p1-build.yml`（`workflow_dispatch` + 本分支 push 触发、只构建不发布、不设 tag；
+push 带 paths 过滤，只有 WinUI/Core/Services/Models/宿主代码变化才会重建）。
 它先检查 runner 上真有 `Microsoft.Build.AppxPackage.dll`（没有就 fail fast），再
 `dotnet build … -p:AppxGeneratePriEnabled=true`。推送后到 Actions 手动 Run 一次即可。
+
+**已实测通过（2026-12-27）**：run `52089249893`（push 触发，1m48s），
+`Locate (or install) VS Appx build tasks` → `Build PineglowLauncher.WinUI` 全绿，
+artifact `winui-p1-build`（64,826,041 B，未过期）。
+
+关键坑（已修）：`dotnet build` 用的是 .NET SDK 的 MSBuild，它按
+`$(MSBuildExtensionsPath)\Microsoft\VisualStudio\v18.0\AppxPackage` 找 Pri/Appx 任务（那里没有），
+所以必须把 **VS 自带的** `AppxPackage` 目录通过 `-p:AppxMSBuildToolsPath=` 指过去，否则 MrtCore 的
+PriGen 直接 `MSB4062`。工作流用 `vswhere`-free 的目录扫描（同时扫 `Program Files` 与 `Program Files (x86)`），
+找不到时再用 VS 安装器补 `ComponentGroup.UWP.BuildTools` + `Windows11SDK.22621`。
 
 本机侧补组件已试过并失败：catalog 里确认合法 id（`Microsoft.VisualStudio.ComponentGroup.UWP.BuildTools`、
 `Microsoft.VisualStudio.Component.Windows11SDK.22621`），`setup.exe modify` 一律 **exit 87**，

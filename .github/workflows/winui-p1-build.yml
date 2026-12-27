@@ -15,6 +15,13 @@ on:
   push:
     branches:
       - feat/winui-p0-20261227
+    paths:
+      - dev/PineglowLauncher.WinUI/**
+      - dev/Pineglow.Launcher.Core/**
+      - dev/PineglowLauncher/Pineglow.Launcher.Services/**
+      - dev/PineglowLauncher/Pineglow.Launcher.Models/**
+      - dev/PineglowLauncher/Pineglow.Launcher/**
+      - .github/workflows/winui-p1-build.yml
 
 jobs:
   build-winui:
