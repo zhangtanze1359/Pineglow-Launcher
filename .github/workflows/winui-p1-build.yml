@@ -122,4 +122,3 @@ jobs:
           name: winui-p4-single-file
           path: ${{ runner.temp }}/winui-publish/**
           if-no-files-found: warn
-          if-no-files-found: warn
