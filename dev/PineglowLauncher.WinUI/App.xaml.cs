@@ -59,6 +59,21 @@ public partial class App : Application
 					System.IO.Path.Combine(PlatformPaths.GetConfigDirectory(), "UI"));
 			}
 
+			/*
+			 * WebView2 的环境在**控件构造时**就可能建好，之后再设环境变量无效。
+			 * 所以调试端口与用户数据目录必须在 `new MainWindow(...)` 之前设好（P1 真机第一次踩到）。
+			 */
+			string debugPort = Environment.GetEnvironmentVariable("PINEGLOW_WEBVIEW_DEBUG") ?? string.Empty;
+			if (!string.IsNullOrWhiteSpace(debugPort))
+			{
+				Environment.SetEnvironmentVariable(
+					"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+					"--remote-debugging-port=" + debugPort.Trim() + " --remote-allow-origins=*");
+			}
+			Environment.SetEnvironmentVariable(
+				"WEBVIEW2_USER_DATA_FOLDER",
+				System.IO.Path.Combine(PlatformPaths.GetConfigDirectory(), "webview-winui"));
+
 			port = LocalApiService.StartWithFallback();
 		}
 		catch (Exception ex)
