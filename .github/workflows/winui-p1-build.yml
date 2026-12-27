@@ -94,6 +94,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: winui-p1-build
+          path: |
+            dev/PineglowLauncher.WinUI/bin/Release/**
+          if-no-files-found: warn
 
       # P4：单文件自包含（PineglowLauncher 的交付形态）。WindowsAppSDK 自带原生库必须解包内嵌，
       # 因此 IncludeNativeLibrariesForSelfExtract=true；压缩会破坏部分原生加载，先关闭。
@@ -119,6 +122,4 @@ jobs:
           name: winui-p4-single-file
           path: ${{ runner.temp }}/winui-publish/**
           if-no-files-found: warn
-          path: |
-            dev/PineglowLauncher.WinUI/bin/Release/**
           if-no-files-found: warn
