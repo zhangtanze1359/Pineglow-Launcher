@@ -35,8 +35,17 @@ public static class UpdatePackageService
 	/// <summary>条目路径最大层级。目录包最多两层（语言资源目录）。</summary>
 	internal const int MaxPathDepth = 8;
 
-	/// <summary>目录改名遇到占用时的重试次数（每次间隔 1 秒）。</summary>
-	internal const int MaxMoveRetries = 10;
+	/// <summary>
+	/// 目录改名遇到占用时的重试次数（每次间隔 1 秒）。
+	///
+	/// <para>
+	/// 2026-12-28 端到端实测：WinUI 应用退出后仍有 ~12 个 <c>msedgewebview2</c> 子进程短暂存活，
+	/// 它们持有安装目录内的文件句柄，导致 <c>move "%INSTALL%"</c> 连续失败并写出 <c>replace_failed</c>；
+	/// 稍后手动 rename 又成功，说明是**瞬时占用**。原来 10 次（约 10 秒）等不到它们退干净，
+	/// 因此放宽到 120 次（约 2 分钟）—— 仍是有界等待，超限照旧 fail-closed 回滚。
+	/// </para>
+	/// </summary>
+	internal const int MaxMoveRetries = 120;
 
 	/// <summary>等待旧进程退出的上界（每次间隔 1 秒）。</summary>
 	internal const int MaxRunningProcessWaitIterations = 30;

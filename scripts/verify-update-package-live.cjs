@@ -248,9 +248,10 @@ async function main() {
 		}
 		check('旧进程已退出（换目录脚本可以接管）', exited, exited ? 'exited' : 'still alive');
 
-		// 换目录完成会重新拉起安装位里的 exe。
+		// 换目录完成会重新拉起安装位里的 exe。脚本自身对目录占用最多等 120 秒
+		// （WebView2 子进程会在主进程退出后短暂存活），所以这里等 160 秒。
 		let relaunched = false;
-		for (let i = 0; i < 120; i++) {
+		for (let i = 0; i < 320; i++) {
 			await sleep(500);
 			try { if ((await fetch(base + '/api/health')).ok) { relaunched = true; break; } } catch { }
 		}
