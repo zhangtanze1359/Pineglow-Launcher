@@ -11,6 +11,13 @@ name: WinUI P1 build
 on:
   # 手动触发（合并/推送后到 Actions → Run workflow）
   workflow_dispatch:
+    inputs:
+      # 本地自更新闭环需要**构建期**打开临时密钥（运行期还要 PINEGLOW_UPDATE_TEST_MODE=1）。
+      # 打开这个开关的产物只能用于闭环验证，不可发布。
+      update_test_key:
+        description: '构建期开启临时更新密钥（仅闭环验证用，勿发布）'
+        type: boolean
+        default: false
   # 本分支推送即构建：`workflow_dispatch` 要求工作流已在默认分支上，推送触发不受该限制。
   push:
     # A 方案：打 tag 时产出目录交付包并附到该 Release（交付形态 = 解压即用 zip）。
@@ -137,11 +144,21 @@ jobs:
         shell: pwsh
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'winui-dir'
-          dotnet publish dev/PineglowLauncher.WinUI/PineglowLauncher.WinUI.csproj -c Release -r win-x64 --self-contained `
-            -p:PublishSingleFile=false -p:WindowsAppSDKSelfContained=true `
-            -p:AppxGeneratePriEnabled=true -p:"AppxMSBuildToolsPath=$env:APPX_TOOLS\" `
-            -p:EnableMsixTooling=true -p:DebugType=None -p:DebugSymbols=false `
-            -p:PublishDir="$out\"
+          $props = @(
+            '-p:PublishSingleFile=false',
+            '-p:WindowsAppSDKSelfContained=true',
+            '-p:AppxGeneratePriEnabled=true',
+            "-p:AppxMSBuildToolsPath=$env:APPX_TOOLS\",
+            '-p:EnableMsixTooling=true',
+            '-p:DebugType=None',
+            '-p:DebugSymbols=false',
+            "-p:PublishDir=$out\"
+          )
+          if ("${{ inputs.update_test_key }}" -eq 'true') {
+            $props += '-p:UpdateTestKeyEnabled=true'
+            Write-Host "::warning::本次产物含临时更新密钥（仅用于本地闭环验证，不可发布）"
+          }
+          & dotnet publish dev/PineglowLauncher.WinUI/PineglowLauncher.WinUI.csproj -c Release -r win-x64 --self-contained @props
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::目录包发布失败"; exit 1 }
           Get-ChildItem $out -Filter '*.pdb' | Remove-Item -Force -ErrorAction SilentlyContinue
 

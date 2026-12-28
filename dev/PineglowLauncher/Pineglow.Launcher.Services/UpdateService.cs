@@ -1029,6 +1029,11 @@ public static class UpdateService
 
 	public static async Task<string> DownloadUpdateAsync(HttpClient http, UpdateManifest manifest, IProgress<double>? progress, CancellationToken ct)
 	{
+		// 目录安装只有目录包能换（见 IsDirectoryPackageInstall 的反面实测）。
+		if (IsDirectoryPackageInstall())
+		{
+			throw new InvalidOperationException(DirectoryInstallRequiresPackageMessage);
+		}
 		if (!IsValidSha256(manifest.Sha256))
 		{
 			throw new InvalidOperationException("更新清单缺少有效的 SHA256，已拒绝下载。");
@@ -1400,6 +1405,13 @@ public static class UpdateService
 			return;
 		}
 
+		// 纵深防御：即使下载阶段被绕过（旧状态、或有人手工把 exe 放进 updates 目录），
+		// 替换阶段再拒一次 —— 单文件产物覆盖目录安装的后果不可逆。
+		if (IsDirectoryPackageInstall())
+		{
+			throw new InvalidOperationException(DirectoryInstallRequiresPackageMessage);
+		}
+
 		string targetExe = Environment.ProcessPath ?? throw new InvalidOperationException("无法确定当前可执行文件路径");
 		string dir = Path.GetDirectoryName(downloadedPath) ?? PlatformPaths.GetConfigDirectory();
 		string scriptPath = Path.Combine(dir, "apply-update" + scriptExt);
@@ -1421,6 +1433,31 @@ public static class UpdateService
 
 	/// <summary>测试缝：安装目录覆盖。生产为 null（取 <see cref="Environment.ProcessPath"/> 所在目录）。</summary>
 	internal static string? InstallDirectoryOverrideForTest { get; set; }
+
+	/// <summary>
+	/// 当前安装是不是「目录包形态」（WinAppSDK 目录产物）：主程序 <c>PineglowLauncher.WinUI.exe</c>
+	/// 与 <c>Pineglow.Launcher.Core.dll</c> 同目录即判定为是。
+	///
+	/// <para>
+	/// 用途：**目录安装必须拒绝单文件产物**。2026-12-28 真机实测过反面：WinUI 目录安装被指到一个
+	/// 只提供单文件的清单后，替换脚本把 54MB 的 Avalonia 单文件产物直接覆盖到
+	/// <c>PineglowLauncher.WinUI.exe</c> 上 —— 应用「更新成功」但其实被换成了另一个产品，
+	/// 界面/能力全变了而用户不会收到任何提示。这个闸把这种情况在下单载前就拦下来。
+	/// </para>
+	/// </summary>
+	internal static bool IsDirectoryPackageInstall(string? dir = null)
+	{
+		string d = dir
+			?? InstallDirectoryOverrideForTest
+			?? ((Environment.ProcessPath is { } proc ? Path.GetDirectoryName(proc) : null) ?? AppContext.BaseDirectory);
+		return File.Exists(Path.Combine(d, "PineglowLauncher.WinUI.exe"))
+			&& File.Exists(Path.Combine(d, "Pineglow.Launcher.Core.dll"));
+	}
+
+	/// <summary>目录安装 + 单文件清单时的统一拒绝文案（下载与替换两处共用，避免口径漂移）。</summary>
+	internal const string DirectoryInstallRequiresPackageMessage =
+		"本安装是目录包形态（WinAppSDK 目录产物），只接受目录包更新；当前清单没有声明 packageUrl，已拒绝。"
+		+ "把目录安装替换成单文件产物会让应用变成另一个形态，因此这里 fail-closed。";
 
 	/// <summary>
 	/// 目录包的替换：安全解压到**安装目录同级**的工作区，再生成「换目录」脚本并交给启动器。

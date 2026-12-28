@@ -184,4 +184,90 @@ public sealed class UpdatePackageApplyWiringTests
 		Assert.False(UpdateService.ManifestPrefersPackage(legacy), "旧清单（无 packageUrl）必须继续走单文件");
 		Assert.False(UpdateService.ManifestPrefersPackage(blank), "只有空格也算未声明，不得误判成目录包");
 	}
+
+	[Fact]
+	public void IsDirectoryPackageInstall_RequiresBothMarkers()
+	{
+		string dir = TempDir();
+		try
+		{
+			Assert.False(UpdateService.IsDirectoryPackageInstall(dir));
+			File.WriteAllText(Path.Combine(dir, "PineglowLauncher.WinUI.exe"), "x");
+			Assert.False(UpdateService.IsDirectoryPackageInstall(dir));
+			File.WriteAllText(Path.Combine(dir, "Pineglow.Launcher.Core.dll"), "x");
+			Assert.True(UpdateService.IsDirectoryPackageInstall(dir));
+		}
+		finally { try { Directory.Delete(dir, recursive: true); } catch { } }
+	}
+
+	/// <summary>
+	/// 2026-12-28 真机实测的反面（这次是真实发生的）：WinUI 目录安装被指到一个只提供单文件的清单后，
+	/// 替换脚本把 54MB 的 Avalonia 单文件产物覆盖到 <c>PineglowLauncher.WinUI.exe</c>，
+	/// 应用「更新成功」但其实变成了另一个产品。这条闸必须在**下载前**就拒绝。
+	/// </summary>
+	[Fact]
+	public async Task Download_RejectsSingleFileManifestWhenInstallIsDirectoryPackage()
+	{
+		string dir = TempDir();
+		string installBefore = UpdateService.InstallDirectoryOverrideForTest ?? string.Empty;
+		try
+		{
+			File.WriteAllText(Path.Combine(dir, "PineglowLauncher.WinUI.exe"), "x");
+			File.WriteAllText(Path.Combine(dir, "Pineglow.Launcher.Core.dll"), "x");
+			UpdateService.InstallDirectoryOverrideForTest = dir;
+			UpdateService.UpdatesDirectoryOverrideForTest = Path.Combine(dir, "updates");
+
+			var manifest = new UpdateManifest
+			{
+				Version = "9.9.9",
+				Url = "https://cdn.example.com/Pineglow-Launcher-9.9.9-win-x64-single-file.exe",
+				Sha256 = new string('a', 64),
+				Size = 1024,
+			};
+			using var http = new HttpClient();
+
+			// 闸在下载之前触发：不联网也会立刻抛。
+			InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(
+				() => UpdateService.DownloadUpdateAsync(http, manifest, null, CancellationToken.None));
+			Assert.Contains("目录包形态", ex.Message, StringComparison.Ordinal);
+		}
+		finally
+		{
+			UpdateService.InstallDirectoryOverrideForTest = string.IsNullOrEmpty(installBefore) ? null : installBefore;
+			UpdateService.UpdatesDirectoryOverrideForTest = null;
+			try { Directory.Delete(dir, recursive: true); } catch { }
+		}
+	}
+
+	[Fact]
+	public void Apply_RejectsSingleFileArtifactWhenInstallIsDirectoryPackage()
+	{
+		string root = TempDir();
+		string install = Path.Combine(root, "install");
+		Directory.CreateDirectory(install);
+		File.WriteAllText(Path.Combine(install, "PineglowLauncher.WinUI.exe"), "x");
+		File.WriteAllText(Path.Combine(install, "Pineglow.Launcher.Core.dll"), "x");
+		File.WriteAllText(Path.Combine(root, "AvaloniaSingle.exe"), "new");
+
+		string installBefore = UpdateService.InstallDirectoryOverrideForTest ?? string.Empty;
+		Action<string, string>? launcherBefore = UpdateService.ScriptLauncherForTest;
+		int launches = 0;
+		try
+		{
+			UpdateService.InstallDirectoryOverrideForTest = install;
+			UpdateService.ScriptLauncherForTest = (p, e) => launches++;
+
+			InvalidOperationException ex = Assert.Throws<InvalidOperationException>(
+				() => UpdateService.ApplyUpdate(Path.Combine(root, "AvaloniaSingle.exe"), ".bat", "9.9.9"));
+			Assert.Contains("目录包形态", ex.Message, StringComparison.Ordinal);
+			Assert.Equal(0, launches);
+			Assert.True(File.Exists(Path.Combine(install, "PineglowLauncher.WinUI.exe")), "安装目录必须原样保留");
+		}
+		finally
+		{
+			UpdateService.InstallDirectoryOverrideForTest = string.IsNullOrEmpty(installBefore) ? null : installBefore;
+			UpdateService.ScriptLauncherForTest = launcherBefore;
+			try { Directory.Delete(root, recursive: true); } catch { }
+		}
+	}
 }
