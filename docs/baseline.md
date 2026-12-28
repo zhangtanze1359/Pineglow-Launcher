@@ -2,13 +2,13 @@
 
 <!-- 由 node scripts/gates.cjs --baseline 生成；手改会在下次生成时被覆盖。 -->
 
-- 分支：`feat/update-dir-package-20261228` @ `4dc2e69`
-- 生成时间：2026-12-27T17:33:19.196Z
+- 分支：`feat/winui-p0-20261227` @ `1f4067b`
+- 生成时间：2026-12-28T06:01:33.130Z
 - 命令：`node scripts/gates.cjs --baseline`
 
 | 门槛 | 结果 |
 | --- | --- |
-| C# 全量测试 | 2316 条通过 / 跳过 0 条 |
+| C# 全量测试 | 2330 条通过 / 跳过 0 条 |
 | 前端全量 + 清单 | 806 条通过 |
 | CSS token | 71 个 token |
 | UI 资源闭包 | 通过 |
