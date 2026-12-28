@@ -56,7 +56,6 @@ public sealed class UpdatePackageServiceTests
 	[InlineData("C:\\evil.txt", "盘符")]
 	[InlineData("C:evil.txt", "盘符")]
 	[InlineData("dir/file.txt:stream", "冒号")]
-	[InlineData("./self.txt", ".")]
 	public void IsSafeEntryName_RejectsTraversalAndAbsoluteForms(string entryName, string expectedReasonFragment)
 	{
 		bool ok = UpdatePackageService.IsSafeEntryName(entryName, out string reason);
@@ -73,6 +72,64 @@ public sealed class UpdatePackageServiceTests
 	{
 		Assert.True(UpdatePackageService.IsSafeEntryName(entryName, out string reason));
 		Assert.Equal(string.Empty, reason);
+	}
+
+	/// <summary>
+	/// 2026-12-28 端到端实测的反面：CI 用 `tar -a` 打的真实包里有 <c>./</c> 根目录条目，
+	/// 旧规则把 <c>.</c> 段一律当威胁拒绝 → 真实包直接解压失败。`./` 与 `a/./b` 都是无害写法。
+	/// </summary>
+	[Theory]
+	[InlineData("./")]
+	[InlineData("./PineglowLauncher.WinUI.exe")]
+	[InlineData("zh-CN/./Microsoft.UI.Xaml.dll")]
+	public void IsSafeEntryName_AcceptsDotSegments(string entryName)
+	{
+		Assert.True(UpdatePackageService.IsSafeEntryName(entryName, out string reason));
+		// 只有根目录标记会带回说明；带 . 段的普通路径不产生任何拒绝理由。
+		if (entryName == "./")
+		{
+			Assert.Contains("根目录", reason, StringComparison.Ordinal);
+		}
+		else
+		{
+			Assert.Equal(string.Empty, reason);
+		}
+	}
+
+	[Fact]
+	public void NormalizeEntryName_DropsDotSegmentsAndRootMarker()
+	{
+		Assert.Equal(string.Empty, UpdatePackageService.NormalizeEntryName("./"));
+		Assert.Equal("PineglowLauncher.WinUI.exe", UpdatePackageService.NormalizeEntryName("./PineglowLauncher.WinUI.exe"));
+		Assert.Equal("zh-CN/Microsoft.UI.Xaml.dll", UpdatePackageService.NormalizeEntryName("zh-CN/./Microsoft.UI.Xaml.dll"));
+		Assert.Equal("zh-CN/Microsoft.UI.Xaml.dll", UpdatePackageService.NormalizeEntryName("zh-CN\\Microsoft.UI.Xaml.dll"));
+	}
+
+	[Fact]
+	public void Extract_SkipsRootMarkerEntryAndStillResolvesMainExecutable()
+	{
+		string dir = MakeTempDir();
+		try
+		{
+			// 真实包形态：带 "./" 根标记 + 主 exe + 子目录文件。
+			string zip = MakeZip(dir, new[]
+			{
+				("./", string.Empty),
+				("./PineglowLauncher.WinUI.exe", "exe"),
+				("./zh-CN/Microsoft.UI.Xaml.dll", "loc"),
+			});
+			string staging = Path.Combine(dir, "staging");
+
+			UpdatePackageService.ExtractionResult result = UpdatePackageService.Extract(zip, staging);
+
+			Assert.Equal("PineglowLauncher.WinUI.exe", result.MainExecutable);
+			Assert.True(File.Exists(Path.Combine(staging, "PineglowLauncher.WinUI.exe")));
+			Assert.True(File.Exists(Path.Combine(staging, "zh-CN", "Microsoft.UI.Xaml.dll")));
+		}
+		finally
+		{
+			try { Directory.Delete(dir, recursive: true); } catch { }
+		}
 	}
 
 	/* ===================== 2. 解压：拒绝与成功 ===================== */

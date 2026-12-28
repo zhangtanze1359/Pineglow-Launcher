@@ -80,11 +80,18 @@ public static class UpdatePackageService
 			return false;
 		}
 
-		string[] segments = name.Split('/', StringSplitOptions.RemoveEmptyEntries);
+		// 先按段规范化（丢掉 `.` 段），再判断是否为空 —— 这样 `./` 才被认成根目录标记，
+		// 而不是「一个名叫 . 的目录」。
+		string[] segments = name
+			.Split('/', StringSplitOptions.RemoveEmptyEntries)
+			.Where(s => s != ".")
+			.ToArray();
 		if (segments.Length == 0)
 		{
-			reason = "没有有效路径段";
-			return false;
+			// "./" 这类**根目录标记**：真实工具（bsdtar `tar -a`、部分 zip 器）会写出这种条目。
+			// 它不是威胁，解压时跳过即可；只有真正的越界形态才拒绝。
+			reason = "根目录标记（解压时跳过）";
+			return true;
 		}
 		if (segments.Length > MaxPathDepth)
 		{
@@ -93,14 +100,24 @@ public static class UpdatePackageService
 		}
 		foreach (string segment in segments)
 		{
-			if (segment == "." || segment == "..")
+			if (segment == "..")
 			{
-				reason = "含 . / .. 段";
+				reason = "含 .. 段";
 				return false;
 			}
 		}
 
 		return true;
+	}
+
+	/// <summary>
+	/// 把条目名规范成相对路径：丢掉 <c>.</c> 段、统一成 <c>/</c>。
+	/// 返回空串表示「根目录标记」（如 <c>./</c>），调用方应直接跳过而不是当成文件解压。
+	/// </summary>
+	internal static string NormalizeEntryName(string entryName)
+	{
+		string[] segments = entryName.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+		return string.Join('/', segments.Where(s => s != "."));
 	}
 
 	/// <summary>条目是否为符号链接（Unix 模式高位 0xA000）。符号链接能把后续写入重定向到包外。</summary>
@@ -147,16 +164,23 @@ public static class UpdatePackageService
 					throw new InvalidDataException($"目录包含符号链接条目「{rawName}」，已拒绝解压。");
 				}
 
+				// 根目录标记（"./"）：跳过。
+				string normalized = NormalizeEntryName(rawName);
+				if (normalized.Length == 0)
+				{
+					continue;
+				}
+
 				// 目录条目（以分隔符结尾、Size 为 0）：只建目录。
 				if (rawName.EndsWith("/", StringComparison.Ordinal) || rawName.EndsWith("\\", StringComparison.Ordinal))
 				{
-					string dirPath = Path.GetFullPath(Path.Combine(rootFull, rawName.Replace('/', Path.DirectorySeparatorChar)));
+					string dirPath = Path.GetFullPath(Path.Combine(rootFull, normalized.Replace('/', Path.DirectorySeparatorChar)));
 					EnsureInsideRoot(rootFull, dirPath, rawName);
 					Directory.CreateDirectory(dirPath);
 					continue;
 				}
 
-				string targetPath = Path.GetFullPath(Path.Combine(rootFull, rawName.Replace('/', Path.DirectorySeparatorChar)));
+				string targetPath = Path.GetFullPath(Path.Combine(rootFull, normalized.Replace('/', Path.DirectorySeparatorChar)));
 				EnsureInsideRoot(rootFull, targetPath, rawName);
 
 				totalBytes += entry.Length;
@@ -167,7 +191,8 @@ public static class UpdatePackageService
 
 				Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
 				entry.ExtractToFile(targetPath, overwrite: true);
-				files.Add(rawName);
+				// 文件清单按**规范化后**的相对路径记录（主 exe 解析按根级命名比较，不能带 ./
+				files.Add(normalized);
 			}
 		}
 		catch
