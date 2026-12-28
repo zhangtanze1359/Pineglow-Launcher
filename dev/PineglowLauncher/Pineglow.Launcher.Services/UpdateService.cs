@@ -1072,6 +1072,10 @@ public static class UpdateService
 	/// 校验口径（sha256 / https / 平台记号 / 大小），只是换成清单里的 package 三字段与 zip 落名。
 	/// 目录包不走单文件那条「换一个 exe」的替换路径 —— 见 <see cref="UpdatePackageService"/>。
 	/// </summary>
+	/// <remarks>
+	/// 调用方应优先用 <see cref="DownloadArtifactAsync"/>：它按清单里有没有 <c>packageUrl</c> 自动分派，
+	/// 这样「单文件客户端」与「目录包客户端」共用同一条下载入口，不必各自判断。
+	/// </remarks>
 	public static async Task<string> DownloadPackageAsync(HttpClient http, UpdateManifest manifest, IProgress<double>? progress, CancellationToken ct)
 	{
 		if (!IsValidSha256(manifest.PackageSha256))
@@ -1099,6 +1103,19 @@ public static class UpdateService
 		return await DownloadToFileAsync(http, new[] { manifest.PackageUrl }, dest, manifest.PackageSha256, manifest.PackageSize, progress, ct)
 			.ConfigureAwait(false);
 	}
+
+	/// <summary>
+	/// 更新包下载的唯一入口：清单声明了 <c>packageUrl</c> 就取目录包，否则取单文件。
+	/// 两条路各自校验，调用方不需要知道是哪种形态。
+	/// </summary>
+	public static Task<string> DownloadArtifactAsync(HttpClient http, UpdateManifest manifest, IProgress<double>? progress, CancellationToken ct) =>
+		ManifestPrefersPackage(manifest)
+			? DownloadPackageAsync(http, manifest, progress, ct)
+			: DownloadUpdateAsync(http, manifest, progress, ct);
+
+	/// <summary>分派判据：清单声明了 <c>packageUrl</c> 就取目录包。抽成函数是为了能被单测直接钉住。</summary>
+	internal static bool ManifestPrefersPackage(UpdateManifest manifest) =>
+		!string.IsNullOrWhiteSpace(manifest.PackageUrl);
 
 	/// <summary>
 	/// 单文件与目录包共用的下载核心：命中即返回、ManagedDownloadClient 续传/校验、失败清 .part。
@@ -1374,6 +1391,15 @@ public static class UpdateService
 	/// <summary>生成替换脚本并启动；脚本等待当前进程退出后备份 → 替换 → 校验 → （失败则回滚）→ 重启。</summary>
 	public static void ApplyUpdate(string downloadedPath, string scriptExt, string version = "")
 	{
+		// OPEN-14（A 方案）：目录包是「换整个目录」，不是「换一个 exe」。
+		// 分派放在这里而不是 API 层：`/api/update/apply` 的认领/哈希复核逻辑与形态无关，
+		// 让它在原地不变，就能保住既有的并发守卫与「下载后被截断」防护用例。
+		if (IsPackageArtifact(downloadedPath))
+		{
+			ApplyPackageUpdate(downloadedPath, scriptExt, version);
+			return;
+		}
+
 		string targetExe = Environment.ProcessPath ?? throw new InvalidOperationException("无法确定当前可执行文件路径");
 		string dir = Path.GetDirectoryName(downloadedPath) ?? PlatformPaths.GetConfigDirectory();
 		string scriptPath = Path.Combine(dir, "apply-update" + scriptExt);
@@ -1383,6 +1409,62 @@ public static class UpdateService
 
 		string script = BuildApplyScript(scriptExt, targetExe, downloadedPath, backupPath, statePath, version, restart);
 		File.WriteAllText(scriptPath, script);
+		LaunchScript(scriptPath, scriptExt);
+	}
+
+	/// <summary>测试缝：替换脚本启动器。生产为 null（真的拉 cmd/sh）；测试注入记录器，避免真跑脚本。</summary>
+	internal static Action<string, string>? ScriptLauncherForTest { get; set; }
+
+	/// <summary>目录包判定：只认 <c>.zip</c>。单文件与旧路径（.exe）保持原行为不变。</summary>
+	internal static bool IsPackageArtifact(string? path) =>
+		path is not null && path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+
+	/// <summary>测试缝：安装目录覆盖。生产为 null（取 <see cref="Environment.ProcessPath"/> 所在目录）。</summary>
+	internal static string? InstallDirectoryOverrideForTest { get; set; }
+
+	/// <summary>
+	/// 目录包的替换：安全解压到**安装目录同级**的工作区，再生成「换目录」脚本并交给启动器。
+	///
+	/// <para>
+	/// 工作区必须放在安装目录**之外**：便携版把 data（含 updates）放进了安装目录，
+	/// 而换目录脚本第一步就是把安装目录整体改名 —— 若 staging/脚本在同目录内，改名会把自己搬走。
+	/// 因此这里用 <c>&lt;安装目录&gt;.update</c> 作同级工作区，staging 与 backup 都在里面。
+	/// </para>
+	/// </summary>
+	internal static void ApplyPackageUpdate(string packagePath, string scriptExt, string version)
+	{
+		string installDir = InstallDirectoryOverrideForTest
+			?? ((Environment.ProcessPath is { } proc ? Path.GetDirectoryName(proc) : null) ?? AppContext.BaseDirectory);
+		installDir = installDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
+		string workRoot = installDir + ".update";
+		Directory.CreateDirectory(workRoot);
+		string stagingDir = Path.Combine(workRoot, "staging" + (string.IsNullOrWhiteSpace(version) ? string.Empty : "-" + version));
+		string backupDir = Path.Combine(workRoot, "backup" + (string.IsNullOrWhiteSpace(version) ? string.Empty : "-" + version));
+
+		// 解压失败就在这里抛出：不写脚本、不动安装目录（调用方会释放认领并落 failed）。
+		UpdatePackageService.ExtractionResult extracted = UpdatePackageService.Extract(packagePath, stagingDir);
+
+		string scriptPath = Path.Combine(workRoot, "apply-package" + scriptExt);
+		string statePath = GetApplyStatePath(ResolveUpdatesDirectory());
+		string restart = scriptExt == ".bat"
+			? "start \"\" \"%INSTALL%\\%EXE%\""
+			: "nohup \"$INSTALL/$EXE\" >/dev/null 2>&1 &";
+
+		string script = UpdatePackageService.BuildSwapScript(
+			installDir, stagingDir, backupDir, statePath, version, extracted.MainExecutable, restart);
+		File.WriteAllText(scriptPath, script);
+		LaunchScript(scriptPath, scriptExt);
+	}
+
+	private static void LaunchScript(string scriptPath, string scriptExt)
+	{
+		Action<string, string>? seam = ScriptLauncherForTest;
+		if (seam is not null)
+		{
+			seam(scriptPath, scriptExt);
+			return;
+		}
 
 		if (scriptExt == ".bat")
 		{

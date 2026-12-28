@@ -114,11 +114,11 @@ public static partial class LocalApiService
 	}
 
 	/// <summary>
-	/// 下载更新包的委托。生产路径恒为 <see cref="UpdateService.DownloadUpdateAsync"/>；
+	/// 下载更新包的委托。生产路径恒为 <see cref="UpdateService.DownloadArtifactAsync"/>（按清单分派单文件/目录包）；
 	/// 测试可换成“可控延迟/受控结果”的实现，从而在**不访问网络**的前提下做下载与应用的时序交错。
 	/// </summary>
 	internal static Func<UpdateManifest, IProgress<double>?, CancellationToken, Task<string>> DownloadUpdateInvokerForTest { get; set; } =
-		(manifest, progress, ct) => UpdateService.DownloadUpdateAsync(Outbound.Api, manifest, progress, ct);
+		(manifest, progress, ct) => UpdateService.DownloadArtifactAsync(Outbound.Api, manifest, progress, ct);
 
 	/// <summary>
 	/// 取更新清单的委托。生产路径恒为 `UpdateService.FetchManifestFirstAsync(Outbound.Api, chain, …)`

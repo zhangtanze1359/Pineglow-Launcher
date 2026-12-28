@@ -472,3 +472,11 @@ node scripts/check-release-consistency.cjs
 - **发布侧接线**：`manifest.json` / `update.json` 生成时带上 package 三字段；`release.yml` 目前仍只发单文件，需要把目录包接入同一套清单（并重新验签）。
 - **旧客户端迁移说明**：路线①下旧单文件客户端仍走 `url`，不受影响；但它们的更新会把 `url` 指向的文件换成本版本发布的单文件，若未来停止发单文件，需要一次手动迁移公告。
 
+
+### 编排接线（2026-12-28，已完成）
+
+- `UpdateService.DownloadArtifactAsync` 成为唯一下载入口：`ManifestPrefersPackage`（`packageUrl` 非空，含纯空格不算）决定走目录包还是单文件；`DownloadUpdateInvokerForTest` 的默认实现改为它，行数不变（该 partial 卡在拆分守卫 600 行上限，改动只做同长替换）。
+- `UpdateService.ApplyUpdate` 增加 `.zip` 分派（`IsPackageArtifact`），目录包走 `ApplyPackageUpdate`：安全解压到 **安装目录同级** 的 `<安装目录>.update/staging-<ver>`（不能放安装目录内，否则换目录脚本会把自己搬走）→ `BuildSwapScript` → 启动脚本；单文件路径的 `copy/fc` 语义与脚本落点均未改动。
+- 启动脚本与安装目录都加了测试缝（`ScriptLauncherForTest` / `InstallDirectoryOverrideForTest`），用例不碰真实安装目录。
+- 证据：`UpdatePackageApplyWiringTests` **5/5**（zip 走换目录、exe 走换文件、包内无 exe 时必须拒绝且安装目录原样、`ManifestPrefersPackage` 三种输入）；全量 C# **2321 通过 / 0 失败**、前端 **806/0**、v15 **6/6**。
+
