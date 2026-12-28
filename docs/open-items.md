@@ -450,14 +450,40 @@ node scripts/check-release-consistency.cjs
 - **更早版本回补（2026-12-10，同日收尾）**：`backfill-cdn.yml` run `48385635215` success，把 v1.0.12（53,597,667 / `e35d1b7c…` / ETag `7f3b0c74…`）、v1.0.3（51,676,641 / `685da0ee…` / `d7e3cec0…`）、v1.0.0（43,989,943 / `6130db19…` / `f1b45c86…`）补传到各自版本目录，并把三版 Release 的 `manifest.json` 改指版本目录；重新下载对象全文 SHA-256 与清单一致。`v1.0.4` ～ `v1.0.11` 的 Release 从未挂 exe 资产（`releases/download/<tag>/…exe` 实测 404，Gitee 只有 `vX.zip` / `vX.tar.gz`），无原始二进制可补，清单仍指失效的 GitHub 直链（历史遗留，不是回补漏项）。证据见 [docs/evidence/2026-12-10-backfill-cdn/README.md](evidence/2026-12-10-backfill-cdn/README.md)。
 - **完成条件与结果**：新版本发布后 `releases/<tag>/` 下对象与 manifest、Gitee `update.json` 三方一致（v1.0.15、v1.0.16 均满足，`--full` exit 0）；连续两次版本目录发版互不覆盖（v1.0.16 上传后 v1.0.15 对象 ETag 未变）；下一版 fail-closed（v1.0.16 的 workflow 已无 `continue-on-error`，失败分支本地模拟 exit 1）。**2026-12-10 全部满足，销项。**
 
-## OPEN-14 · 交付形态切到 WinUI 目录包（A 方案），自更新链需改「换目录」（2026-12-28）
+## OPEN-14 · 交付形态切到 WinUI 目录包（A 方案），自更新链改「换目录」（2026-12-28）
 
-- **状态**：**进行中**。交付形态已由编排方拍板选 A（目录包 / 解压即用 zip）；打包与分发已落地，**自更新链未改**。
+- **状态**：**进行中（契约/下载/解压/换目录脚本已完成并通过门禁；「接进 /api/update 编排」与「真机换目录」未做）**。交付形态由编排方拍板选 A：目录包（解压即用 zip）。
 - **背景**：P4 单文件在本机起不来（`COMException 0x80040111`）。根因是 WindowsAppSDK 自包含 + WinRT 无注册激活要求原生 DLL 与 exe **同目录**，而 `IncludeNativeLibrariesForSelfExtract` 把原生库解到临时目录后激活失败 —— 框架限制，非参数问题。同一份代码的目录产物四套真机脚本全绿（pages 7/7、api-smoke 33/33、interactions 12/12、size 7/7）。
-- **已落地（A-1，2026-12-28）**：`winui-p1-build.yml` 的 `Publish directory package (P4-A)` 产出**版本化**目录包并做「解压即用」硬断言（12 个运行必需件必须存在、目录内不得残留 PDB）；tag 推送时由 `attach-package` 作业轮询等 Release 就绪后 `gh release upload --clobber` 并回读资产大小校验。实测 run `52142430036`：包名 `pineglow-winui-dev-3803250-win-x64.zip`，495 文件 / 展开 199,192,207 B / zip 80,326,576 B / 主程序 295,936 B / sha256 `aa94b648…`，无 PDB。
-- **缺口**：现有自更新链按「单文件换文件」设计 —— `DownloadUpdateAsync` 的下落文件名硬编码为 `Pineglow-Launcher-<ver>-win-x64-single-file.exe`，`BuildApplyScript` 生成的是 `copy TARGET→BACKUP` / `copy NEW→TARGET` / `fc` 逐字节校验。目录包必须换成「等进程退出 → 旧目录改名 → 新目录就位 → 校验 exe 存在 → 失败回滚」的脚本，否则包内 495 个文件无从替换。
-- **两条实现路线**：
-  - **路线①（推荐）**：清单 `url` 继续指单文件（旧 Avalonia 客户端照常自更新），新增可选字段 `packageUrl` / `packageSha256` / `packageSize`；WinUI 目录包安装读这些字段走 zip 路径。代价：清单签名载荷契约变更，`sign-update-manifest.mjs`、`verify-update-manifest-signature.mjs` 与 C# 侧 GOLDEN 载荷三处必须同步改并用同一组向量互验。
-  - **路线②**：清单 `url` 直接改指 zip，靠扩展名分支。清单字段与签名契约零改动，但**旧单文件客户端会下到 zip 并替换失败**，等于强制一次手动升级（v1.6.7 已对 ≤1.6.6 用过这个模式）。
-- **验收条件**：① zip 解压必须做路径穿越防护（拒绝 `..`、绝对路径、盘符、符号链接）并有负向用例；② 换目录脚本在「目标进程仍在跑」「替换后 exe 缺失」两条失败路径上都能回滚到可运行旧版本并写 `state.json`；③ 发布侧 `manifest.json` 与 `update.json` 同版本同 sha，签名验签 PASS；④ 独立工作树复验，数字不引用执行者日志。
+
+### 已完成（2026-12-28，分支 `feat/update-dir-package-20261228`）
+
+1. **清单契约（条件纳入载荷）**：`UpdateManifest` 加 `PackageUrl` / `PackageSha256` / `PackageSize`；`UpdateSignatureVerifier.CanonicalPayload` 与 `scripts/sign-update-manifest.mjs`、`scripts/verify-update-manifest-signature.mjs` 三处**按同一条件**（`packageUrl` 非空）把这些行追加在 `sourceTag` 之后、`signatureAlgorithm` 之前。旧清单（无 `packageUrl`）载荷逐字节不变 —— 线上 `v1.6.7` 的 `manifest.json` 用新逻辑验签 **PASS**（`keyId=pg-update-2027a`）。篡改两个方向（补上/抹掉 `packageUrl`）都会与签名不符，条件纳入不引入可利用歧义。签名阶段另拦：非 https、`packageSha256` 非 64 位十六进制、`packageSize <= 0`。
+   - 证据：C# `UpdateManifestCanonicalPayloadGoldenTests` **6/6**（含 `PackageGoldenPayload` 字面量）；Node `scripts/tests/update-signing-tool.test.cjs` **8/8**（SIGN-6 双侧同字面量、SIGN-7 只填哈希不改载荷、SIGN-8 用真私钥断言三条拒绝理由）。
+2. **下载**：`UpdateService.DownloadPackageAsync`（与单文件同一套校验口径），下载核心抽成 `DownloadToFileAsync` 共享，消息文本与单文件时代逐字一致（既有「下载不完整」「校验失败」用例未改）。zip 落名 `Pineglow-Launcher-<ver>-win-x64-package.zip`。
+3. **解压（不可信输入）**：`UpdatePackageService.Extract` 拒绝 `..` 段、绝对路径、盘符、冒号（含 NTFS 备用流/盘符相对路径）、符号链接（Unix 模式高位 0xA000）、超 4000 条目、超 2 GiB；写盘前再用全路径二次校验；**失败一律不留 staging**（用例抓到的真实缺陷：主 exe 解析在清理块之外，失败会留下半成品目录，被换目录脚本当成合法新版本搬进安装目录 —— 已修）。主 exe 解析不猜：优先 `PineglowLauncher.WinUI.exe`，否则根目录须恰好一个 exe，多个则拒。
+4. **换目录脚本**：`UpdatePackageService.BuildSwapScript` 生成 `.bat`：等进程退出（`tasklist /FO CSV /NH` + 绝对路径 + `ping` 回环，沿用单文件版三条实测教训）→ 清陈旧 backup → 旧目录 `move` 成 backup（有限重试）→ staging `move` 成安装目录 → 校验主 exe 存在 → 重启；失败写 `state.json`（`replace_failed` / `verify_failed`，后者把 backup 改回原位）。
+   - 证据：`UpdatePackageServiceTests` **24/24**（含 9 条不安全条目负向、超限包、无 exe、多 exe、脚本每条失败路径断言）。
+5. **打包与分发（WinUI 分支）**：`winui-p1-build.yml` 产出**版本化**目录包并做「解压即用」硬断言（12 个运行必需件、禁 PDB），tag 推送时 `attach-package` 等 Release 就绪后上传并回读大小。实测 run `52142430036`：`pineglow-winui-dev-3803250-win-x64.zip`，495 文件 / 展开 199,192,207 B / zip 80,326,576 B / 主程序 295,936 B / 无 PDB。
+
+### 未完成
+
+- **接进 `/api/update` 编排**：`DownloadUpdateWorkerAsync` 目前恒走 `DownloadUpdateInvokerForTest`（单文件）；需要按 `manifest.PackageUrl` 分支到 `DownloadPackageAsync` → `Extract` → 记下 staging 与 swap 脚本，并让 `HandleApplyUpdateAsync` 用换目录脚本而不是单文件脚本。要维持既有的代次（epoch）并发守卫语义。
+- **真机换目录验证**：用真实目录包解压 → 生成脚本 → 在真机跑一遍「旧目录 → backup、新目录就位、主 exe 存在、state 写 applied」，以及「新目录缺 exe 时回滚」两条路径。此前的证据只到脚本内容断言，不等于跑过。
+- **发布侧接线**：`manifest.json` / `update.json` 生成时带上 package 三字段；`release.yml` 目前仍只发单文件，需要把目录包接入同一套清单（并重新验签）。
+- **旧客户端迁移说明**：路线①下旧单文件客户端仍走 `url`，不受影响；但它们的更新会把 `url` 指向的文件换成本版本发布的单文件，若未来停止发单文件，需要一次手动迁移公告。
+
+
+### 编排接线（2026-12-28，已完成）
+
+- `UpdateService.DownloadArtifactAsync` 成为唯一下载入口：`ManifestPrefersPackage`（`packageUrl` 非空，含纯空格不算）决定走目录包还是单文件；`DownloadUpdateInvokerForTest` 的默认实现改为它，行数不变（该 partial 卡在拆分守卫 600 行上限，改动只做同长替换）。
+- `UpdateService.ApplyUpdate` 增加 `.zip` 分派（`IsPackageArtifact`），目录包走 `ApplyPackageUpdate`：安全解压到 **安装目录同级** 的 `<安装目录>.update/staging-<ver>`（不能放安装目录内，否则换目录脚本会把自己搬走）→ `BuildSwapScript` → 启动脚本；单文件路径的 `copy/fc` 语义与脚本落点均未改动。
+- 启动脚本与安装目录都加了测试缝（`ScriptLauncherForTest` / `InstallDirectoryOverrideForTest`），用例不碰真实安装目录。
+- 证据：`UpdatePackageApplyWiringTests` **5/5**（zip 走换目录、exe 走换文件、包内无 exe 时必须拒绝且安装目录原样、`ManifestPrefersPackage` 三种输入）；全量 C# **2321 通过 / 0 失败**、前端 **806/0**、v15 **6/6**。
+
+### 真机换目录验证（2026-12-28，已完成）
+
+- 新增 `scripts/verify-swap-live.ps1`：用**生产生成器**（`UpdatePackageService.BuildSwapScript`，临时工程按 `<Compile Include>` 直接编译该源文件）产出脚本，在 `%TEMP%` 的真实目录树上跑两条路径。
+- 结果 **10/10 PASS**：A（applied）—— 安装位换成新主 exe、`zh-CN` 语言资源子目录一并到位、backup 保留旧树、staging 被搬走、重启命令执行；B（verify_failed）—— 旧安装原位恢复、backup 搬回、坏 staging 清掉。证据 `docs/evidence/update-package-swap-20261228/swap-live.json`（该目录 gitignore）。
+- **真机跑出并修掉一个产品缺陷**：清陈旧 backup 与两条回滚路径原本写成 `"%SystemRoot%\System32\rmdir.exe" /s /q ...`，而 `rmdir` 是 cmd **内建命令**，磁盘上没有 `rmdir.exe` —— 实测报 `is not recognized`，回滚会被打断。改为 `"%SystemRoot%\System32\cmd.exe" /c rmdir /s /q ...`，并在代码注释里写明原因；对应用例断言同步改。
+- 全量 C# **2321 通过 / 0 失败**、前端 **806/0**、v15 **6/6**。
 

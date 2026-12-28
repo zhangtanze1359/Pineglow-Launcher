@@ -54,10 +54,24 @@ public static partial class DownloadSourceDiagnostics
 	}
 
 	public static IReadOnlyList<DownloadSourceRecord> List()
-		=> Records.Values.OrderBy(r => r.ResourceClass, StringComparer.Ordinal).ToList();
+	{
+		// 端点走 List()：必须先回填磁盘历史，否则「重启后历史还在」在接口上根本看不到。
+		EnsureLoaded();
+		return Records.Values.OrderBy(r => r.ResourceClass, StringComparer.Ordinal).ToList();
+	}
 
 	public static DownloadSourceRecord? Get(string resourceClass)
-		=> string.IsNullOrWhiteSpace(resourceClass) ? null : Records.TryGetValue(resourceClass, out DownloadSourceRecord? r) ? r : null;
+	{
+		EnsureLoaded();
+		return string.IsNullOrWhiteSpace(resourceClass) ? null : Records.TryGetValue(resourceClass, out DownloadSourceRecord? r) ? r : null;
+	}
+
+	/// <summary>
+	/// 落盘历史回填时用：没有摘要记录的资源类，按历史推一条摘要出来。
+	/// 否则「重启后历史还在、但 <see cref="List"/> 里看不到这个类」——端点只会返回有摘要的类。
+	/// </summary>
+	internal static void SeedRecordFromHistory(string resourceClass, DownloadSourceRecord record)
+		=> Records.TryAdd(resourceClass, record);
 
 	internal static void ResetForTest() => Records.Clear();
 

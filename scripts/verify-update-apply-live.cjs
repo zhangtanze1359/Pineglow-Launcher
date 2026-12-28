@@ -102,7 +102,7 @@ async function main() {
 	const manifestUrl = `http://127.0.0.1:${manifestPort}/update.json`;
 	const pkgUrl = `http://127.0.0.1:${manifestPort}/pkg/Pineglow.Launcher.exe`;
 
-	const manifest = {
+	let manifest = {
 		version: '1.6.7',
 		url: pkgUrl,
 		fallbackUrl: '',
@@ -117,10 +117,21 @@ async function main() {
 		signatureAlgorithm: 'ES256',
 		keyId: TEST_KEY_ID,
 	};
-	const payload = canonicalPayload(manifest);
-	const signature = crypto.sign('sha256', Buffer.from(payload, 'utf8'), { key: privateKey, dsaEncoding: 'ieee-p1363' });
-	manifest.signature = Buffer.from(signature).toString('base64');
-	fs.writeFileSync(path.join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2));
+	/*
+	 * 2026-12-27：不再在这个脚本里内联签名 —— 改成调用**product 用的那个签名工具**
+	 * `scripts/sign-update-manifest.mjs`。这样跑通一次闭环就同时证明：
+	 *   「签名工具的产物」能被真实启动器接受（不是只有脚本自己的算法自洽）。
+	 */
+	const pemPath = path.join(outDir, 'local-test-key.pem');
+	fs.writeFileSync(pemPath, privateKey.export({ type: 'pkcs8', format: 'pem' }));
+	const unsignedPath = path.join(outDir, 'manifest.unsigned.json');
+	fs.writeFileSync(unsignedPath, JSON.stringify(manifest, null, 2));
+	const signerPath = path.join(__dirname, 'sign-update-manifest.mjs');
+	const signed = spawnSync(process.execPath, [signerPath, '--manifest', unsignedPath, '--key-id', TEST_KEY_ID, '--key-file', pemPath, '--out', path.join(outDir, 'manifest.json'), '--allow-local-http'], { encoding: 'utf8' });
+	if (signed.status !== 0) throw new Error('sign-update-manifest.mjs 失败：' + (signed.stdout || '') + (signed.stderr || ''));
+	manifest = JSON.parse(fs.readFileSync(path.join(outDir, 'manifest.json'), 'utf8'));
+	if (Buffer.from(manifest.signature, 'base64').length !== 64) throw new Error('签名不是 64 字节 P1363');
+	console.log('[update-apply] 清单已由 scripts/sign-update-manifest.mjs 签名（keyId=' + manifest.keyId + '）');
 
 	const hits = [];
 	const server = http.createServer((req, res) => {
