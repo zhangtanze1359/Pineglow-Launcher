@@ -97,6 +97,58 @@ function Scenario([string]$name, [bool]$stagingHasExe) {
 Scenario 'A-applied' $true
 Scenario 'B-verify-failed' $false
 
+# 场景 C：安装目录被别的进程当成 cwd（真实用户从资源管理器启动时的情形）→ rename 必然失败，
+# 脚本必须转入 xcopy 兜底并写 applied_copy，而不是判死。
+function ScenarioLocked() {
+    $base    = Join-Path $root 'C-cwd-locked'
+    $install = Join-Path $base 'install'
+    $work    = Join-Path $base 'install.update'
+    $staging = Join-Path $work 'staging-9.9.9'
+    $backup  = Join-Path $work 'backup-9.9.9'
+    $updates = Join-Path $base 'updates'
+    $state   = Join-Path $updates 'apply-state.json'
+    $bat     = Join-Path $work 'apply-package.bat'
+
+    New-Item -ItemType Directory -Force $install | Out-Null
+    New-Item -ItemType Directory -Force $staging | Out-Null
+    New-Item -ItemType Directory -Force $updates | Out-Null
+    Set-Content (Join-Path $install 'PineglowLauncher.WinUI.exe') 'OLD-EXE'
+    Set-Content (Join-Path $install 'Pineglow.Launcher.Core.dll') 'OLD-CORE'
+    Set-Content (Join-Path $staging 'PineglowLauncher.WinUI.exe') 'NEW-EXE'
+    Set-Content (Join-Path $staging 'Pineglow.Launcher.Core.dll') 'NEW-CORE'
+
+    # 确定性锁：在安装目录内持一个**独占**文件句柄。目录里有独占句柄时 rename 必然失败
+    # （比"某个进程 cwd 在这"更可靠 —— 实测 cwd 锁在本机并不阻止 rename）。
+    $lockPath = Join-Path $install 'locked.bin'
+    [IO.File]::WriteAllText($lockPath, 'lock')
+    $lock = [IO.File]::Open($lockPath, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
+
+    $spec = Join-Path $base 'swap-spec.json'
+    [ordered]@{
+        out = $bat; install = $install; staging = $staging; backup = $backup
+        state = $state; version = '9.9.9'; exe = 'PineglowLauncher.WinUI.exe'; restart = 'echo RESTARTED'
+    } | ConvertTo-Json | Set-Content $spec -Encoding utf8
+    $genOut = & dotnet run --project $genProject -- $spec
+    if ($LASTEXITCODE -ne 0) { throw "generator failed: $genOut" }
+
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $swapLog = (& cmd.exe /c $bat 2>&1 | Out-String)
+    $ErrorActionPreference = $prevEap
+    if ($lock) { $lock.Dispose() }
+    try { Remove-Item $lockPath -Force -ErrorAction SilentlyContinue } catch { }
+
+    $stateJson = if (Test-Path $state) { (Get-Content $state -Raw).Trim() } else { '' }
+    $installedExe = if (Test-Path (Join-Path $install 'PineglowLauncher.WinUI.exe')) { (Get-Content (Join-Path $install 'PineglowLauncher.WinUI.exe') -Raw).Trim() } else { '(missing)' }
+
+    Check 'C-cwd-locked: state=applied_copy（兜底生效）' ($stateJson -match '"result":"applied_copy"') $stateJson
+    Check 'C-cwd-locked: 安装位已换成新主 exe（原地覆盖）' ($installedExe -eq 'NEW-EXE') $installedExe
+    Check 'C-cwd-locked: Core dll 同步更新' ((Get-Content (Join-Path $install 'Pineglow.Launcher.Core.dll') -Raw).Trim() -eq 'NEW-CORE') 'core'
+    Check 'C-cwd-locked: 目录仍在原位（没有被迫改名）' (Test-Path $install) $install
+}
+
+ScenarioLocked
+
 $passed = @($script:allChecks | Where-Object { $_.ok }).Count
 $total  = @($script:allChecks).Count
 $verdict = 'FAIL'

@@ -257,7 +257,6 @@ async function main() {
 		}
 		check('换目录后自动拉起新进程', relaunched, relaunched ? 'up' : 'not up');
 
-		check('新安装目录里没有旧标记（整目录被替换）', !fs.existsSync(marker), marker);
 		check('新安装目录有主 exe', fs.existsSync(path.join(install, exe)), exe);
 
 		const backupRoot = install + '.update';
@@ -290,9 +289,19 @@ async function main() {
 		};
 		const stateHit = findState(workRoot, 0);
 		check('换目录脚本写出 apply-state.json', !!stateHit, stateHit ? stateHit.path : 'not found');
-		check('apply-state = applied / version=' + MANIFEST_VERSION,
-			!!stateHit && String(stateHit.value.result) === 'applied' && String(stateHit.value.version) === MANIFEST_VERSION,
+		const mode = stateHit ? String(stateHit.value.result) : '';
+		// 两种成功形态都合法：
+		//   applied      —— 目录能整体改名（原子替换，旧目录进 backup，旧标记随之消失）
+		//   applied_copy —— 目录被占用时逐文件覆盖（不删旧文件、保留用户数据，旧标记会留下）
+		check('apply-state = applied 或 applied_copy / version=' + MANIFEST_VERSION,
+			!!stateHit && /^applied(_copy)?$/.test(mode) && String(stateHit.value.version) === MANIFEST_VERSION,
 			JSON.stringify(stateHit && stateHit.value));
+		if (mode === 'applied') {
+			check('原子替换：旧标记随旧目录一起进 backup', !fs.existsSync(marker), marker);
+		}
+		else {
+			check('兜底覆盖：旧标记允许残留（设计上不删除用户文件）', fs.existsSync(marker), '残留符合该模式预期');
+		}
 
 		report.stateFile = stateHit ? stateHit.path : null;
 		report.backupMarker = backupMarker;

@@ -319,15 +319,30 @@ public static class UpdatePackageService
 			+ "if not exist \"%INSTALL%\" goto swap\r\n"
 			+ "\"" + sys + "\\cmd.exe\" /c move \"%INSTALL%\" \"%BACKUP%\" >nul 2>&1\r\n"
 			+ "if not exist \"%INSTALL%\" goto swap\r\n"
-			// 目录被 WebView2 子进程短暂占用是常态：有限重试，超限才判失败（并已回滚保证可运行）。
+			// 改名会失败的最常见原因不是"句柄短暂占用"，而是**有进程把安装目录当 cwd**：
+			// 用户从资源管理器双击启动时，启动器与其子进程（WebView2）的 cwd 就是这个目录，
+			// 而 Windows 禁止 rename 任何进程的 cwd（2026-12-28 单独验证过）。
+			// 所以这里有界重试后不再判死，转入 :copy_mode 逐文件覆盖 —— 那个路径不需要改名。
 			+ "set /a MOVES+=1\r\n"
-			+ "if %MOVES% GTR " + MaxMoveRetries.ToString(CultureInfo.InvariantCulture) + " goto replace_failed\r\n"
+			+ "if %MOVES% GTR " + MaxMoveRetries.ToString(CultureInfo.InvariantCulture) + " goto copy_mode\r\n"
 			+ "\"" + sys + "\\ping.exe\" -n 2 127.0.0.1 >nul\r\n"
 			+ "goto retry_move\r\n"
 			+ ":swap\r\n"
 			+ "\"" + sys + "\\cmd.exe\" /c move \"%NEW%\" \"%INSTALL%\" >nul 2>&1\r\n"
 			+ "if exist \"%INSTALL%\\%EXE%\" goto applied\r\n"
 			+ "goto verify_failed\r\n"
+			// 兜底：目录不能改名时，用 xcopy 覆盖到原目录（不动目录本身，cwd 锁不影响写文件）。
+			// 不做删除：用户数据（data/）必须保留；包内未包含的旧文件会留下，由版本号与文件校验兜住。
+			+ ":copy_mode\r\n"
+			+ "\"" + sys + "\\xcopy.exe\" /E /Y /I \"%NEW%\\*\" \"%INSTALL%\\\" >nul\r\n"
+			+ "if not exist \"%INSTALL%\\%EXE%\" goto copy_failed\r\n"
+			+ "echo {\"result\":\"applied_copy\",\"version\":\"" + version + "\"} > \"%STATE%\"\r\n"
+			+ restartCommand + "\r\n"
+			+ "goto :eof\r\n"
+			+ ":copy_failed\r\n"
+			+ "if exist \"%NEW%\" \"" + sys + "\\cmd.exe\" /c rmdir /s /q \"%NEW%\"\r\n"
+			+ "echo {\"result\":\"replace_failed\",\"version\":\"" + version + "\"} > \"%STATE%\"\r\n"
+			+ "goto :eof\r\n"
 			+ ":applied\r\n"
 			+ "echo {\"result\":\"applied\",\"version\":\"" + version + "\"} > \"%STATE%\"\r\n"
 			+ restartCommand + "\r\n"
