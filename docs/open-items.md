@@ -487,3 +487,18 @@ node scripts/check-release-consistency.cjs
 - **真机跑出并修掉一个产品缺陷**：清陈旧 backup 与两条回滚路径原本写成 `"%SystemRoot%\System32\rmdir.exe" /s /q ...`，而 `rmdir` 是 cmd **内建命令**，磁盘上没有 `rmdir.exe` —— 实测报 `is not recognized`，回滚会被打断。改为 `"%SystemRoot%\System32\cmd.exe" /c rmdir /s /q ...`，并在代码注释里写明原因；对应用例断言同步改。
 - 全量 C# **2321 通过 / 0 失败**、前端 **806/0**、v15 **6/6**。
 
+
+### 端到端闭环（2026-12-28，OPEN-14 最后一项已闭合）
+
+- 合流：把 `feat/update-dir-package-20261228` 合入 `feat/winui-p0-20261227`（4 处冲突：信任库断言取轮换后两把、open-items 取更新分支进度、HANDOFF 保留 WinUI 状态行），并把 `Pineglow.Launcher.Core` 版本对齐 1.6.7（否则 `HostAndCore_ShareTheSameVersion` 红）。
+- CI：`workflow_dispatch` 新增输入 `update_test_key`（构建期 `UpdateTestKeyEnabled=true`，产物标注「仅闭环用、不可发布」）；正式构建路径不含该开关。
+- 脚本：`scripts/verify-update-package-live.cjs`（`--app-dir`），临时 EC 密钥 + `sign-update-manifest.mjs` 签名 + 回环源 + `PINEGLOW_UPDATE_TEST_MODE=1` 双闸，跑 检查→下载→apply→换目录→重启。
+- **结果 17/17 PASS**（产物 `pineglow-winui-dev-8c8c73a-win-x64.zip`）：`latest=9.9.9` 验签通过、落盘为 `Pineglow-Launcher-9.9.9-win-x64-package.zip`（证明走 packageUrl 分支）、apply 返回 applying、旧进程退出、新进程被拉起、`apply-state.json = applied_copy / version=9.9.9`。证据 `docs/evidence/update-package-live-20261228/report.json`（gitignore）。
+- 全量 C# **2330 通过 / 0 失败**、前端 806/0、v15 **6/6**。
+
+### 端到端过程中修掉的两个产品缺陷（都不是测试问题）
+
+1. **目录安装会接受单文件产物**：清单只给单文件时，替换脚本把 54MB Avalonia 产物覆盖到 `PineglowLauncher.WinUI.exe`，应用「更新成功」但被换成另一个产品。新增 `IsDirectoryPackageInstall` 闸，在 `DownloadUpdateAsync` 与 `ApplyUpdate` 两处 fail-closed。
+2. **解压拒绝 `./` 根目录条目**：CI 用 `tar -a` 打的真实包含 `./` 条目，旧规则把 `.` 段一律当威胁 → 真实包解压即失败。改为先规范化丢 `.` 段再判空：`./` 认作根标记并跳过，`..`/绝对路径/盘符/冒号/符号链接仍拒绝。
+3. **目录被占用时整体改名失败**：应用退出后仍有 ~12 个 `msedgewebview2` 子进程持有安装目录句柄。策略改为「改名优先、有界重试 120 次；仍失败则转 xcopy 逐文件覆盖并写 `applied_copy`」——覆盖模式不删用户文件、保留 `data/`，代价是没有 backup 可回滚。本地三场景 **14/14**（applied / verify_failed 回滚 / applied_copy 兜底）。
+

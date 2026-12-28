@@ -260,34 +260,28 @@ async function main() {
 		check('新安装目录有主 exe', fs.existsSync(path.join(install, exe)), exe);
 
 		const backupRoot = install + '.update';
-		let backupMarker = null;
-		const walk = (dir, depth) => {
-			if (depth > 4 || !fs.existsSync(dir)) return;
-			for (const n of fs.readdirSync(dir)) {
-				const p = path.join(dir, n);
-				let stt = null; try { stt = fs.statSync(p); } catch { continue; }
-				if (stt.isDirectory()) walk(p, depth + 1);
-				else if (n === 'OLD-MARKER.txt') backupMarker = p;
-			}
-		};
-		walk(backupRoot, 0);
-		check('旧目录被搬到 backup（找到 OLD-MARKER）', !!backupMarker, backupMarker || backupRoot);
-
-		let stateFile = null;
-		walk(workRoot, 0);
-		const readState = (p) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; } };
-		// apply-state.json 可能留在旧目录（配置目录在安装目录内）→ 上面 walk 已覆盖 backup。
-		const findState = (dir, depth) => {
+		// 通用查找：指定根下第一个满足条件的文件（深度有界）。
+		// 早先这里用一个共享闭包变量做两趟遍历，第二趟会遍历到 install 里的标记，
+		// 把兜底模式误判成「有 backup」—— 改成返回值的独立查找，避免这种串味。
+		const findFirst = (dir, predicate, depth) => {
 			if (depth > 5 || !fs.existsSync(dir)) return null;
 			for (const n of fs.readdirSync(dir)) {
 				const p = path.join(dir, n);
 				let stt = null; try { stt = fs.statSync(p); } catch { continue; }
-				if (stt.isDirectory()) { const hit = findState(p, depth + 1); if (hit) return hit; }
-				else if (n === 'apply-state.json') { const v = readState(p); if (v && v.result) return { path: p, value: v }; }
+				if (stt.isDirectory()) { const hit = findFirst(p, predicate, depth + 1); if (hit) return hit; }
+				else if (predicate(n, p)) return p;
 			}
 			return null;
 		};
-		const stateHit = findState(workRoot, 0);
+		const backupMarker = findFirst(backupRoot, (n) => n === 'OLD-MARKER.txt', 0);
+		// apply-state.json 可能留在安装目录（便携模式配置目录在安装目录内），也可能随旧目录进 backup。
+		const readState = (p) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; } };
+		const stateFile = findFirst(workRoot, (n, p) => {
+			if (n !== 'apply-state.json') return false;
+			const v = readState(p);
+			return !!v && !!v.result;
+		}, 0);
+		const stateHit = stateFile ? { path: stateFile, value: readState(stateFile) } : null;
 		check('换目录脚本写出 apply-state.json', !!stateHit, stateHit ? stateHit.path : 'not found');
 		const mode = stateHit ? String(stateHit.value.result) : '';
 		// 两种成功形态都合法：
@@ -298,9 +292,11 @@ async function main() {
 			JSON.stringify(stateHit && stateHit.value));
 		if (mode === 'applied') {
 			check('原子替换：旧标记随旧目录一起进 backup', !fs.existsSync(marker), marker);
+			check('原子替换：backup 里能找到旧目录的标记', !!backupMarker, backupMarker || backupRoot);
 		}
 		else {
 			check('兜底覆盖：旧标记允许残留（设计上不删除用户文件）', fs.existsSync(marker), '残留符合该模式预期');
+			check('兜底覆盖：不产生 backup（因为不做删除，保留用户数据）', !backupMarker, backupRoot);
 		}
 
 		report.stateFile = stateHit ? stateHit.path : null;
