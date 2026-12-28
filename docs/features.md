@@ -47,7 +47,7 @@
 - ⚠️ **缺 Cleanroom / Legacy Fabric**（加载器分发未授权 MR15/MR16，生态兼容硬缺口，见 [roadmap.md](roadmap.md)）
 - Modrinth 整合包导入/安装/增量更新 ✅
 - CurseForge 整合包导入（内置官方签发 Pineglow Key，已免 Key）✅
-- 整合包导入 **24 MiB 总量上限仍在**（分块上传 2 MiB/块只解决单请求上限，`ImportUploadTotalBytes` 实测仍 24 MiB）；更大的包走在线安装 ⚠️
+- 整合包导入总量上限**已可配置**（2026-12-28 核对 `0099170`，随 v1.6.7 发布）：`AppConfig.ImportMaxBytes` 默认 4 GiB、夹在 1 MiB–16 GiB，可用 `POST /api/config { importMaxBytes }` 调整；分块仍 2 MiB/块；旧单请求 JSON 通道保留 24 MiB 并提示改走流式 ✅
 - 实例导出 `.mcm`（含 mods/config/resourcepacks/shaderpacks/saves + 实例配置，可再导入，流式返回）✅（v1.1.0）；**不与 Modrinth `.mrpack` / Prism `.prisminstance` 互通**（`.mrpack` 导出未实现）
 - 升级前自动备份 ✅
 
@@ -113,7 +113,7 @@
 - 🟠 **OptiFine 安装未实现**（仅清单只读查询；分发合规未确认前不排期）
 - 🟠 **Cleanroom / Legacy Fabric 缺失**（分发未授权 MR15/MR16）
 - 🟠 **`.mrpack` 导出 / Prism 互通未实现**（v1.2 候选未交付，顺延）
-- 🟠 **整合包 24 MiB 总量上限**（放开需补磁盘预算与取消清理）
+- 🟢 ~~整合包 24 MiB 总量上限~~ ✅ 已解除（`0099170`：上限可配置 + 磁盘预检 `PG-DISK-001` + finish 非阻塞）；原「补磁盘预算与取消清理」两项已随该提交落地
 - 🟠 **亮色模式 / 主题亮暗对未实现**（主题工作室 MVP 为 single 暗色基底；完整亮色需审计暗色硬编码，见 `docs/design/theme-studio-v1.2.md` §7）
 - 🟡 **AI allowlist 仅 2 endpoint**（其余 4 预设不可发送；扩展需单独安全评审）
 - 🟡 **v1.0.4～v1.0.11 存量用户自动更新不可用**（历史 Release 无 exe 资产，只能手动下载升级，无法远程补救）
