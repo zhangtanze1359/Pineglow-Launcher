@@ -480,3 +480,10 @@ node scripts/check-release-consistency.cjs
 - 启动脚本与安装目录都加了测试缝（`ScriptLauncherForTest` / `InstallDirectoryOverrideForTest`），用例不碰真实安装目录。
 - 证据：`UpdatePackageApplyWiringTests` **5/5**（zip 走换目录、exe 走换文件、包内无 exe 时必须拒绝且安装目录原样、`ManifestPrefersPackage` 三种输入）；全量 C# **2321 通过 / 0 失败**、前端 **806/0**、v15 **6/6**。
 
+### 真机换目录验证（2026-12-28，已完成）
+
+- 新增 `scripts/verify-swap-live.ps1`：用**生产生成器**（`UpdatePackageService.BuildSwapScript`，临时工程按 `<Compile Include>` 直接编译该源文件）产出脚本，在 `%TEMP%` 的真实目录树上跑两条路径。
+- 结果 **10/10 PASS**：A（applied）—— 安装位换成新主 exe、`zh-CN` 语言资源子目录一并到位、backup 保留旧树、staging 被搬走、重启命令执行；B（verify_failed）—— 旧安装原位恢复、backup 搬回、坏 staging 清掉。证据 `docs/evidence/update-package-swap-20261228/swap-live.json`（该目录 gitignore）。
+- **真机跑出并修掉一个产品缺陷**：清陈旧 backup 与两条回滚路径原本写成 `"%SystemRoot%\System32\rmdir.exe" /s /q ...`，而 `rmdir` 是 cmd **内建命令**，磁盘上没有 `rmdir.exe` —— 实测报 `is not recognized`，回滚会被打断。改为 `"%SystemRoot%\System32\cmd.exe" /c rmdir /s /q ...`，并在代码注释里写明原因；对应用例断言同步改。
+- 全量 C# **2321 通过 / 0 失败**、前端 **806/0**、v15 **6/6**。
+

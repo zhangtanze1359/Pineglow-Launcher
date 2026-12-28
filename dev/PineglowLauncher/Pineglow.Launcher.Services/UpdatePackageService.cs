@@ -277,7 +277,10 @@ public static class UpdatePackageService
 			+ "goto wait\r\n"
 			+ ":ready\r\n"
 			// 旧备份先清掉：move 到已存在的目录会失败，留下上次的 .backup 会让本轮必然 replace_failed。
-			+ "if exist \"%BACKUP%\" \"" + sys + "\\rmdir.exe\" /s /q \"%BACKUP%\"\r\n"
+			// `rmdir` 是 cmd **内建命令**，磁盘上不存在 System32\rmdir.exe —— 2026-12-28 真机实测：
+			// 写成绝对路径会得到「is not recognized」，清陈旧 backup 与回滚删除都会失败。
+			// 内建命令只能通过 cmd /c 调用，所以这里保留绝对 cmd.exe + 命令名。
+			+ "if exist \"%BACKUP%\" \"" + sys + "\\cmd.exe\" /c rmdir /s /q \"%BACKUP%\"\r\n"
 			+ ":retry_move\r\n"
 			+ "if not exist \"%INSTALL%\" goto swap\r\n"
 			+ "\"" + sys + "\\cmd.exe\" /c move \"%INSTALL%\" \"%BACKUP%\" >nul 2>&1\r\n"
@@ -297,11 +300,11 @@ public static class UpdatePackageService
 			+ "goto :eof\r\n"
 			+ ":replace_failed\r\n"
 			// 旧目录还在原位（改名失败），不需要回滚，只要把新目录清掉。
-			+ "if exist \"%NEW%\" \"" + sys + "\\rmdir.exe\" /s /q \"%NEW%\"\r\n"
+			+ "if exist \"%NEW%\" \"" + sys + "\\cmd.exe\" /c rmdir /s /q \"%NEW%\"\r\n"
 			+ "echo {\"result\":\"replace_failed\",\"version\":\"" + version + "\"} > \"%STATE%\"\r\n"
 			+ "goto :eof\r\n"
 			+ ":verify_failed\r\n"
-			+ "if exist \"%INSTALL%\" \"" + sys + "\\rmdir.exe\" /s /q \"%INSTALL%\"\r\n"
+			+ "if exist \"%INSTALL%\" \"" + sys + "\\cmd.exe\" /c rmdir /s /q \"%INSTALL%\"\r\n"
 			+ "if exist \"%BACKUP%\" \"" + sys + "\\cmd.exe\" /c move \"%BACKUP%\" \"%INSTALL%\" >nul 2>&1\r\n"
 			+ "echo {\"result\":\"verify_failed\",\"version\":\"" + version + "\"} > \"%STATE%\"\r\n"
 			+ "goto :eof\r\n";

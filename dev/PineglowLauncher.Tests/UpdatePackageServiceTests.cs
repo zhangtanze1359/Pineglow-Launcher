@@ -252,7 +252,7 @@ public sealed class UpdatePackageServiceTests
 		string script = SwapScript();
 		int clearIdx = script.IndexOf(":ready", StringComparison.Ordinal);
 		Assert.True(clearIdx >= 0);
-		Assert.Contains("rmdir.exe\" /s /q \"%BACKUP%\"", script, StringComparison.Ordinal);
+		Assert.Contains("cmd.exe\" /c rmdir /s /q \"%BACKUP%\"", script, StringComparison.Ordinal);
 		Assert.Contains("\"result\":\"applied\"", script, StringComparison.Ordinal);
 	}
 
