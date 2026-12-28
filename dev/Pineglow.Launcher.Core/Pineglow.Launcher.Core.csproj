@@ -24,9 +24,9 @@
     <LangVersion>latest</LangVersion>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <!-- 与服务层同源的版本：与 Pineglow.Launcher.csproj 必须一致，由 VersionConsistencyTests 钉住。 -->
-    <Version>1.6.6</Version>
-    <FileVersion>1.6.6.0</FileVersion>
-    <AssemblyVersion>1.6.6.0</AssemblyVersion>
+    <Version>1.6.7</Version>
+    <FileVersion>1.6.7.0</FileVersion>
+    <AssemblyVersion>1.6.7.0</AssemblyVersion>
     <!-- 构建期 Key；空值合法（本次构建不带内置 Key）。 -->
     <CurseForgeBuildKey Condition="'$(CurseForgeBuildKey)' == ''">$(PINEGLOW_CURSEFORGE_BUILD_KEY)</CurseForgeBuildKey>
   </PropertyGroup>
