@@ -28,7 +28,9 @@ public class RunningProcessJournalRealProcessTests : IDisposable
 	public void RealChildProcess_IsAliveWhileRunning_ThenStaleAfterExit()
 	{
 		var journal = new RunningProcessJournal(_dir);
-		using Process child = Process.Start(new ProcessStartInfo("cmd.exe", "/c ping -n 8 127.0.0.1 >nul") { UseShellExecute = false, CreateNoWindow = true })!;
+		// 跨平台替身：要的只是「一个真实存活、随后退出的子进程」，与 cmd.exe 无关
+		// （原来写死 cmd.exe，Linux 上直接 Win32Exception —— Ubuntu 臂 2026-12-27 起三连红之一）。
+		using Process child = CrossPlatformTestProcess.StartAlive(TimeSpan.FromSeconds(8));
 		try
 		{
 			// 等待子进程进入稳定运行态并读取真实启动时间

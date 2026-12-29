@@ -60,4 +60,36 @@ internal static class CrossPlatformTestProcess
 		using Process p = StartExited();
 		return p.Id;
 	}
+
+	/// <summary>
+	/// 启动一个**真实存活约 <paramref name="duration"/> 秒**的子进程（用于「运行中 → 退出后变陈旧」这类断言）。
+	/// 同样是平台自带 shell：Windows 用 <c>ping</c> 挂住，Unix 用 <c>sleep</c>。
+	///
+	/// <para>
+	/// 2026-12-29 补：Ubuntu 臂上有 3 条用例失败，根因是把子进程命令写死成 <c>cmd.exe</c>
+	/// （Linux 无此文件 → Win32Exception）。其中 2 条要的只是「一个真实存活再退出的进程」，
+	/// 与 cmd.exe 无关，因此用本助手换成跨平台命令；剩下的 1 条执行的是产品生成的 Windows
+	/// <c>.cmd</c> 启动器脚本，属真实 Windows 语义，按本仓库既有先例加平台守卫。
+	/// </para>
+	/// </summary>
+	public static Process StartAlive(TimeSpan duration)
+	{
+		(string fileName, string[] args) = AliveCommand(duration);
+		var psi = new ProcessStartInfo(fileName) { CreateNoWindow = true, UseShellExecute = false };
+		foreach (string a in args) psi.ArgumentList.Add(a);
+		return Process.Start(psi) ?? throw new InvalidOperationException("无法启动存活进程：" + fileName);
+	}
+
+	/// <summary>
+	/// 返回「真实存活约 <paramref name="duration"/> 秒」的命令与参数。
+	/// 给需要自己 <c>Process.Start</c> 或把命令交给产品代码（如 <c>MonitoredProcessRunner</c>）的用例用。
+	/// </summary>
+	public static (string FileName, string[] Args) AliveCommand(TimeSpan duration)
+	{
+		int seconds = Math.Max(1, (int)Math.Ceiling(duration.TotalSeconds));
+		return OperatingSystem.IsWindows()
+			// ping 的 -n 是「发包数」，间隔 1 秒；比 timeout 可靠（后者依赖控制台输入）。
+			? ("cmd.exe", new[] { "/c", "ping", "-n", (seconds + 1).ToString(), "127.0.0.1" })
+			: ("/bin/sh", new[] { "-c", "sleep " + seconds.ToString() });
+	}
 }

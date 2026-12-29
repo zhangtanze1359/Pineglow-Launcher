@@ -84,6 +84,11 @@ public class UpdateRollbackFaultInjectionTests
 	[Fact]
 	public async Task FaultInjection_SignedManifestAccepted_ButTruncatedAssetRejected_OldLauncherAndSavesStayIntact()
 	{
+		// 本用例真的执行产品生成的 Windows .cmd 启动器（cmd.exe 语义），Linux 上没有 cmd.exe。
+		// 与同类用例（FaultInjection_WriteFailureDuringReplace…，下方 L152）一致：平台守卫而非伪造通过。
+		// 2026-12-27 起 Ubuntu 臂三连红的其中一条，缺的就是这行守卫。
+		if (!OperatingSystem.IsWindows()) return;
+
 		using var dir = new TempDir();
 		string marker = dir.File("old-launched.txt");
 		string target = dir.File("launcher-under-test.cmd");

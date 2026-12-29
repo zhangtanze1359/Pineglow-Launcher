@@ -34,7 +34,10 @@ public class MonitoredProcessRunnerTests : IDisposable
 	{
 		var pipeline = PipelineReadyForProcess();
 		var journal = new RunningProcessJournal(Path.Combine(_dir, "state"));
-		MonitoredLaunchResult res = await MonitoredProcessRunner.StartAsync(pipeline, journal, "cmd.exe", new[] { "/c", "ping", "-n", "8", "127.0.0.1" }, _dir, T0.AddSeconds(1));
+		// 命令换成跨平台替身（原来写死 cmd.exe，Linux 上产品代码启动即抛 Win32Exception）。
+		// 本用例断言的是「真实子进程跑完一个 process 步骤、登记进 journal、退出后可对账」，与具体 shell 无关。
+		(string aliveCmd, string[] aliveArgs) = CrossPlatformTestProcess.AliveCommand(TimeSpan.FromSeconds(8));
+		MonitoredLaunchResult res = await MonitoredProcessRunner.StartAsync(pipeline, journal, aliveCmd, aliveArgs, _dir, T0.AddSeconds(1));
 		using Process child = res.Process;
 		try
 		{
