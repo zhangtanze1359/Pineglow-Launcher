@@ -450,3 +450,11 @@ node scripts/check-release-consistency.cjs
 - **更早版本回补（2026-12-10，同日收尾）**：`backfill-cdn.yml` run `48385635215` success，把 v1.0.12（53,597,667 / `e35d1b7c…` / ETag `7f3b0c74…`）、v1.0.3（51,676,641 / `685da0ee…` / `d7e3cec0…`）、v1.0.0（43,989,943 / `6130db19…` / `f1b45c86…`）补传到各自版本目录，并把三版 Release 的 `manifest.json` 改指版本目录；重新下载对象全文 SHA-256 与清单一致。`v1.0.4` ～ `v1.0.11` 的 Release 从未挂 exe 资产（`releases/download/<tag>/…exe` 实测 404，Gitee 只有 `vX.zip` / `vX.tar.gz`），无原始二进制可补，清单仍指失效的 GitHub 直链（历史遗留，不是回补漏项）。证据见 [docs/evidence/2026-12-10-backfill-cdn/README.md](evidence/2026-12-10-backfill-cdn/README.md)。
 - **完成条件与结果**：新版本发布后 `releases/<tag>/` 下对象与 manifest、Gitee `update.json` 三方一致（v1.0.15、v1.0.16 均满足，`--full` exit 0）；连续两次版本目录发版互不覆盖（v1.0.16 上传后 v1.0.15 对象 ETag 未变）；下一版 fail-closed（v1.0.16 的 workflow 已无 `continue-on-error`，失败分支本地模拟 exit 1）。**2026-12-10 全部满足，销项。**
 
+
+## OPEN-15 · CI 偶发：BisectFileOperationTests 在 windows runner 偶发失败（2026-12-29）
+
+- **现象**：main `c24747d` 的 Build（run `52469212636`）windows 臂 1 条失败：`BisectFileOperationTests.GiveUp_WhenRestoreFails_KeepsSessionAndRecoveryContext`；同一运行的 ubuntu 与 macos 臂均 success，全量 2288/2289 通过。
+- **已取证**：本地同一用例连跑 3 次均 **9/9 通过**（每次 ~0.29s）；main 同提交重跑（run `52469962873`）三臂全绿。因此判定为 runner 侧偶发（恢复失败路径涉及文件锁/时序），非产品回归。
+- **未做的事**：没有为了让它变绿而放宽断言或加重试。复发时按 run 日志定位该用例的恢复失败构造，再决定是补确定性等待还是改夹具。
+- **相关**：同批修复的 3 条 Ubuntu 失败已根治（`c24747d`：两条改用 `CrossPlatformTestProcess.AliveCommand`，一条执行 Windows `.cmd` 的用例补平台守卫），ubuntu 臂从连续三红转为绿。
+
