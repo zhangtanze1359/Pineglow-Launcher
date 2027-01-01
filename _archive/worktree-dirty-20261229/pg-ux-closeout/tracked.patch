@@ -1,0 +1,131 @@
+diff --git a/docs/feature-map.md b/docs/feature-map.md
+index e97e67a..0ab169d 100644
+--- a/docs/feature-map.md
++++ b/docs/feature-map.md
+@@ -201,7 +201,7 @@
+ 
+ ## 15. 交互与前端架构重构（#18 / T-105 P0/P1 收口）
+ 
+-> **W-05 状态**：已实施（#28）——默认 `installations`，`home` 作为旧 hash 别名归位；`VIEWS` 仍 10 键（7 一级 + home 别名 + worlds/servers）；`view-home` 仅保留隐藏兼容容器；路由/导航/命令面板/守卫已按新 IA 同步（详见 §16）。**W-01/W-02**：O1 懒加载已于 #16 实际采用，待 Human 追认/批准。**P1-5** 归 #19；**选中实例持久化**（IA-05）需后端接口，本轮不做，保留服务端回读且不因回读丢失当前会话选择，遗留另立带 dev 授权任务。
++> **W-05 状态**：已实施（#28）——默认 `installations`，`home` 作为旧 hash 别名归位；`VIEWS` 仍 10 键（7 一级 + home 别名 + worlds/servers）；`view-home` 仅保留隐藏兼容容器；路由/导航/命令面板/守卫已按新 IA 同步（详见 §17）。**W-01/W-02**：O1 懒加载已于 #16 实际采用，待 Human 追认/批准。**P1-5** 归 #19；**选中实例持久化**（IA-05）需后端接口，本轮不做，保留服务端回读且不因回读丢失当前会话选择，遗留另立带 dev 授权任务。
+ 
+ | T-105 条目 | 落点（文件/函数） | 说明 |
+ |---|---|---|
+@@ -209,7 +209,7 @@
+ | P1-1 / ST-01 / ST-02 / IA-04 / PF-11 | `launcher.js loadState`（`stateLoadPromise`/`stateLoadSeq`/保留用户选择）；`syncSidebarInstances/refreshInstanceSurfaces`；`sidebar-instances.js`（消费 `SG.loadState(false)`、`setInstances`、去掉 8s 轮询与 focus/visibility 重复请求）；`downloads.js` `dlTasksVisHandler/dlPillVisHandler`；`log-viewer.js` `autoVisHandler` | 并发/离页 loadState 合并为一次 `/api/state`（序号防迟到覆盖）；侧栏单一来源、事件驱动；复制/删除/加载器/注册/创建/导入/接管/onboarding/卡片切换/重试等实例面刷新统一为 `refreshInstanceSurfaces()`（当前可见页 + 侧栏 + 隐藏 installations 缓存）；下载任务 2s 轮询、胶囊定时器与日志自动 tail 在 `document.hidden` 时停表，visibilitychange 恢复；选中实例持久化按上文遗留处理 |
+ | P1-3 / ST-06 / AX-02 / ST-07（本轮部分） | `launcher.js` modalKeyHandler + `modalDecisionCleanup/onDecisionKey/closeDecision`；`sidebar-instances.js onListKeydown` + `aria-activedescendant`；`sidebar-resize.js` aria-valuemin/max/now/text | 批量更新「选择要更新的项」嵌套决策层独立处理 Esc/Tab、关闭归还焦点，modalKeyHandler 检测到决策层不再越级关闭抽屉；侧栏 listbox 支持 ArrowUp/Down/Home/End 并同步 activedescendant；分隔条补全 aria 数值；ST-07 重点危险操作（实例删除双确认合并、复制、版本删除、存储清理、账号删除）应用内确认已由 lead 决定改列 #20 承接（Thread seq7 范围变更，记录在案；#18 不做） |
+ | P1-4 / AX-01 | `ui/index.html` `data-i18n-aria/data-i18n-title`；`i18n.js applyStaticI18n` + 23 个 `shell.*/sidebar.*` 双语键；`sidebar-instances.js` 全部硬编码中文改 `SG.t` | 顶栏导航/窗口按钮/菜单/快速操作/音效/恢复区/打开目录/账户/侧栏搜索/筛选/列表/添加实例/语言切换/分隔条等补齐 aria-label/title/placeholder；原版筛选补 `sidebar.vanilla`；EN 下顶栏 7 项 `.nav-text` 完整可见、`.nav-pills` 不溢出（1440×900 实测）；`index.html` 外壳/侧栏静态中文（品牌名/语言名白名单除外）全带 data-i18n 的机械扫描 T18-7；`sidebar-instances.js` 无硬编码中文；EN 暗/浅截图 after/03、04 |
+-| P1-6 / AR-01（阶段 1+2 完成） | `launcher.js`（5,651→第一阶段 4,000→第二阶段 **2,368 行**）保留导航/状态/实例动作与菜单/命令面板编排；`modal-host.js`/`diagnostics.js`/`mods-packs.js`（#32）；`views-launch.js`（#33，三个逻辑命名空间：`viewsRender` onboarding/首页/installations 渲染与 UI 纯函数、`worldsServers` 存档/服务器、`launchLifecycle` 启动/Play/退出监视/自动备份 + `dispose`）；脚本顺序 modal-host→diagnostics→mods-packs→views-launch→launcher；守卫 `p16-launcher-split.test.cjs` + `p16-phase2-split.test.cjs` | 两阶段按职责搬出约 3,280 行（非空壳/注释填充）；`__wire` 单向注入，全局 API/事件/稳定选择器不变；第一阶段三模块 + 第二阶段三逻辑命名空间（单文件 `views-launch.js` 以满足 V1 入口脚本 ≤23，当前 23）；生命周期 `render/refresh` 经既有 goTo/invalidate 代际，`launchLifecycle.dispose` 清理退出监视/提示/Play 定时器；详见 §17（含基线行数更正 5,651） |
++| P1-6 / AR-01（阶段 1+2 完成） | `launcher.js`（5,651→第一阶段 4,000→第二阶段 **2,367 行**）保留导航/状态/实例动作与菜单/命令面板编排；`modal-host.js`/`diagnostics.js`/`mods-packs.js`（#32）；`views-launch.js`（#33，三个逻辑命名空间：`viewsRender` onboarding/首页/installations 渲染与 UI 纯函数、`worldsServers` 存档/服务器、`launchLifecycle` 启动/Play/退出监视/自动备份 + `dispose`）；脚本顺序 modal-host→diagnostics→mods-packs→views-launch→launcher；守卫 `p16-launcher-split.test.cjs` + `p16-phase2-split.test.cjs` | 两阶段按职责搬出约 3,280 行（非空壳/注释填充）；`__wire` 单向注入，全局 API/事件/稳定选择器不变；第一阶段三模块 + 第二阶段三逻辑命名空间（单文件 `views-launch.js` 以满足 V1 入口脚本 ≤23，当前 23）；生命周期 `render/refresh` 经既有 goTo/invalidate 代际，`launchLifecycle.dispose` 清理退出监视/提示/Play 定时器；详见 §18（含基线行数更正 5,651；2026-12-17 UX 收口删除 1 行已退休 `#btnQuickOpen` 死绑定，2,368→2,367） |
+ | P0-1/P0-2/P0-3/P0-4 回归 | `v15-batch-a/b/c/d`、`ui-script-order`、`a11y-keyboard`、`goal-core-flow` 等 | #14–#17 已落地的子页签/筛选解耦、单次启动、三态、aria-current/active 同源保持；W-05（#28）已把默认路由/视图守卫同步到 installations 单一工作台 |
+ | 测试 | `ui/tests/v15-batch-e-interaction-architecture.test.cjs`（已登记 inventory）；`launcher-v5` V5-9 按 loadState 合并语义更新；`playtime-revamp-t102` 异步等待微任务从 10 增至 30（断言不变） | T18-1 静态契约；T18-2 并发 loadState 合并+保留选择；T18-3 侧栏共享状态+删除后当前页/缓存/侧栏同步；T18-4 PF-11 hidden 停表/恢复；T18-5 PF-12 嵌套决策层 Esc；T18-6 本地化静态属性与双语键；T18-7 index 静态中文机械扫描+sidebar.vanilla；L-02 遮挡、EN 导航不溢出/7 项 nav-text 可见、侧栏 Vanilla 由 ui-smoke 真实 DOM 断言 |
+ 
+@@ -228,7 +228,7 @@
+ | 文案 i18n | `common.confirmTitle`、`common.delete`、`view.loadFailedTitle`、`view.loadFailedDesc`、`view.retry`、`view.backHome` | 中英同步；ST-07 沿用既有 delete/confirm/clean/account 文案与危险按钮样式。 |
+ | 测试 | `ui/tests/v15-a11y-stability.test.cjs`（A20-1～A20-5，已登记 inventory）、`dev/PineglowLauncher.Tests/LoaderInstallHelperStaticSeamGuardTests.cs`（C#） | A20-1 静态/热区/减动效/对比度/i18n；A20-2 渲染异常兜底与重试；A20-3～A20-5 五类确认弹窗的取消/确认行为与单次弹窗；C# 守卫 + collection 隔离。 |
+ 
+-## 16. W-05 默认路由与 home 并入 installations（#28）
++## 17. W-05 默认路由与 home 并入 installations（#28）
+ 
+ > 权威实现：`ui/js/launcher.js`（`DEFAULT_VIEW`/`resolveView`/`goTo`/`init`/`hashchange`）、`scripts/verify-ui-pages-live.cjs`、`ui/tests/w05-home-merge.test.cjs`。
+ 
+@@ -242,9 +242,9 @@
+ | 内容合并 | 首次设置/新闻/快捷动作/下载队列 → 工作台 onboarding、`#instNewsList`、`#instBtnPlay`、`#homeDownloadQueue` 等 | 旧 home 专用 `#btnHomeInstances`/`#launchMore` 退休，由 `#instMore`/`#instLaunchMore` 承接口径 |
+ | 守卫 | `ui/tests/w05-home-merge.test.cjs`、`v15-boot-nav-race`、`v15-batch-a-installations`、`scripts/tests/ui-live-cdp.test.cjs`、`onboarding-wave`、`a13-doubles-and-taborder` | 意图变更处改为新 IA 断言，不删测试/不降断言 |
+ 
+-## 17. P1-6 launcher.js 拆分（第一阶段，2026-12-16）
++## 18. P1-6 launcher.js 拆分（第一阶段，2026-12-16）
+ 
+-> 第一阶段只做真实职责搬移，不改行为。基线 5,651 行 → 第一阶段 4,000 行 → 第二阶段 **2,368 行**；三模块均已加入 `ui/index.html`（在 launcher.js 之前）与 `ui/tests/helpers/ui-script-order.cjs` SCRIPT_ORDER，闭包门自动覆盖。
++> 第一阶段只做真实职责搬移，不改行为。基线 5,651 行 → 第一阶段 4,000 行 → 第二阶段 **2,367 行**；三模块均已加入 `ui/index.html`（在 launcher.js 之前）与 `ui/tests/helpers/ui-script-order.cjs` SCRIPT_ORDER，闭包门自动覆盖。
+ 
+ | 模块 / 文件 | 职责 | 全局命名空间 / 导出 | 依赖注入（launcher 底部 `__wire`） |
+ |---|---|---|---|
+@@ -256,9 +256,9 @@
+ - 守卫：`ui/tests/p16-launcher-split.test.cjs`（行数 ≤4,000、模块真实函数/最小行数、脚本顺序、命名空间/包装、纯 LF）；既有 778 项前端测试全部通过（新增 4 项后 782）。
+ - 第二阶段：launcher 目标 ≤2,500 行，继续拆启动/退出监视、视图/菜单或状态编排等；本轮未改 CSS/阈值/C#。
+ 
+-### P1-6 第二阶段（#33，2026-12-17）：launcher 4,000 → 2,368 行
++### P1-6 第二阶段（#33，2026-12-17）：launcher 4,000 → 2,367 行
+ 
+-- 在第一阶段基础上再搬出约 1,640 行，**launcher.js 2,368 行（≤2,500，第二阶段达标）**；新文件 `ui/js/views-launch.js` 承载三个逻辑命名空间（一个脚本文件以满足 V1 入口脚本数 ≤23）：
++- 在第一阶段基础上再搬出约 1,640 行，**launcher.js 2,367 行（≤2,500，第二阶段达标）**；新文件 `ui/js/views-launch.js` 承载三个逻辑命名空间（一个脚本文件以满足 V1 入口脚本数 ≤23）：
+   - `SG.viewsRender`：onboarding / 首页 / installations 渲染与通用 UI 纯函数（`renderOnboarding`/`renderHome`/`renderInstallations`/`uiText`/`uiIcon`/`uiSearch`/`bindListSearch` 等），依赖 `t/esc/toast/openModal/closeModal/doLaunch/fmtPlayTime/goTo/loadState/refreshInstanceSurfaces` 与状态 getter/setter。
+   - `SG.worldsServers`：`renderWorlds`/`bindWorlds`/`renderServers`/`bindServers`/`renderSaveRecoveryList`/`instanceIdForWorlds` 等存档与服务器视图；依赖 `t/esc/uiText/uiIcon/uiSearch/toast/openModal/closeModal/appConfirm/doLaunch/bindListSearch/goTo/invalidate/renderWorldsView/renderServersView/syncInstTabCounts/navigationCounts`。
+   - `SG.launchLifecycle`：`doLaunch`/`doLaunchInternal`/`doStopGame`/`refreshPlayButton`/退出监视/自动备份/预检动作/`openInstanceSettings/openLogViewer/openThemeStudio/openScreenshots` 等启动生命周期；带 `dispose()`（停止退出监视/提示队列/Play 形变定时器并复位 launchInFlight）与测试访问器。
+diff --git a/docs/open-items.md b/docs/open-items.md
+index 10b0854..0d4b532 100644
+--- a/docs/open-items.md
++++ b/docs/open-items.md
+@@ -1,6 +1,6 @@
+ # 遗留开放项
+ 
+-本页是项目唯一的遗留事项清单，当前保留 **2 项**（OPEN-09 旧 Key 风险、OPEN-11 Carlos 门禁缺已合并改动负对照支持）；**OPEN-10（CDN 发布链）与 OPEN-12（CDN 对象名固定桶根导致版本互相覆盖）均已于 2026-12-10 实发验收后销项并移出**；OPEN-02、OPEN-03、OPEN-04、OPEN-05、OPEN-07、OPEN-08 此前均已销项。文档整理日期：**2026-12-10（UTC+08）**。
++本页是项目唯一的遗留事项清单，当前保留 **4 项**（OPEN-09 旧 Key 风险已接受、OPEN-13 v15 运行时门未接入 CI、OPEN-14 v1.5.0 尚未发布、OPEN-15 W-01/W-02 待 Human 追认）；**OPEN-10（CDN 发布链）、OPEN-11（Carlos 门禁负对照）与 OPEN-12（CDN 对象名固定桶根导致版本互相覆盖）均已于 2026-12-10 销项并移出正文开放状态**；OPEN-02、OPEN-03、OPEN-04、OPEN-05、OPEN-07、OPEN-08 此前均已销项。OPEN-13～OPEN-15 登记依据为 [v1.5 最终交付报告](handoff/v1.5-overhaul-delivery-2026-12-16.md) §5.2（G11/G12/G1）与 `scripts/V15_GATES.md`。文档整理日期：**2026-12-17（UTC+08）**。
+ 
+ > **证据边界**：OPEN-05 已于 2026-11-23 完成技术复验、合入、目标分支参数行为确认与销项复核（技术 41/41），其「合入早于批准」的顺序偏差经编排方[正式决定追认](handoff/DECISION-2026-11-23-open05-approval-order.md)后销项，证据见 [OPEN-05 执行证据](evidence/2026-11-22-open05/README.md)。OPEN-02 已于 2026-11-22 经 Codex 第 4 轮独立复验通过后合入 `main@8827b71`，按规则移出，证据见 [OPEN-02 执行证据](evidence/2026-11-22-open02/README.md)。**OPEN-04 已于 2026-11-23 经编排方签定销项**：技术复跑未复现，7 轮独立复核均未推翻该结论，接受其覆盖与风险说明，证据见 [OPEN-04 销项决定](handoff/DECISION-2026-11-23-open04-closeout.md) 与 [OPEN-04 复跑证据](evidence/2026-11-23-open04/README.md)。**OPEN-03 已于 2026-11-23 销项并已实际发布**：v1.0.6 已打 tag 并创建 Release，独立复核经编排方授权豁免（非独立复核结论），见 [OPEN-03 销项签定](handoff/DECISION-2026-11-23-open03-closeout.md) 与 [发布后验证](evidence/2026-11-23-v106-release/README.md)。**OPEN-08 已于 2026-11-24 销项**：内嵌 Key 改为构建期注入，源码树零字面量；3 轮复核累计 7 条问题全部修复并实测，**三轮均未给 PASS，由编排方裁定接受**，见 [OPEN-08 销项决定](handoff/DECISION-2026-11-24-open08-closeout.md)。**OPEN-07 已于 2026-11-24 销项**：Gitee 主源从 404 修复为 200（旧 token 失效所致，非「未做」），产品经默认链成功取到清单且 `usedFallback=False`，见 [OPEN-07 修复记录](evidence/2026-11-24-open07/README.md)。**OPEN-09 已于 2026-11-24 登记**：旧 CurseForge Key 经评估**编排方决定接受其继续有效**（CurseForge 后台不提供删除入口），见 [决定记录](handoff/DECISION-2026-11-24-old-key-accepted.md)。
+ >
+@@ -8,13 +8,16 @@
+ 
+ ## 一、优先级与执行总览
+ 
+-建议顺序：**OPEN-11**（门禁侧定夺，待插件重载后复验 `baseRef`）→ **OPEN-09**（风险接受型，无立即动作）。OPEN-12 已于 2026-12-10 销项。
++建议顺序：**OPEN-14**（v1.5.0 发布批次，Human 已授权午间上线目标，待主理人编排执行）→ **OPEN-15**（待 Human 追认 W-01/W-02）→ **OPEN-13**（CI 接入待 Human 决定）→ **OPEN-09**（风险接受型，无立即动作）。OPEN-10、OPEN-11、OPEN-12 已于 2026-12-10 销项。
+ 
+ | ID | 类型 | 状态 | 当前阶段 | 下一步与启动条件 |
+ | --- | --- | --- | --- | --- |
+ | [OPEN-09](#open-09--旧-curseforge-key-继续有效编排方已接受风险) | 安全 / 风险接受 | **已接受风险** | 旧 Key 仍在公开历史与已发布二进制中，且 CurseForge 侧仍有效（平台无删除入口）。**编排方 2026-11-24 决定接受**，不再尝试吊销 | 仅在以下情况重新评估：配额异常消耗 / Key 被平台封禁 / 平台新增删除入口 / 用户规模显著增长 |
+ | [OPEN-10](#open-10--gitee-发布镜像附件上传超时issue-3) | 发布基础设施 / 更新链 | **已销项（2026-12-10）** | CDN 发布链已在真实发版跑通：v1.0.13（run `48358442248`）与 v1.0.14（run `48359025027`）均上传成功、ETag=MD5 校验通过、Gitee `update.json` 写入成功；本地 `check-gitee-mirror.mjs --cdn-base … --full` 七项全绿（exit 0） | 见下方销项记录；遗留的对象名覆盖问题转入 [OPEN-12](#open-12--cdn-对象名固定桶根导致版本互相覆盖2026-12-10) |
+ | [OPEN-12](#open-12--cdn-对象名固定桶根导致版本互相覆盖2026-12-10) | 发布基础设施 / 更新链 | **已销项（2026-12-10）** | `release.yml` 的 CDN key 改为 `releases/v<version>/<exe>` 且 CDN 上传改为 fail-closed；v1.0.15（run `48372432669`）与 v1.0.16（run `48375501212`）连续两次按版本目录实发成功，两版对象互不覆盖，清单/Gitee `update.json` 三方一致，`--full` exit 0；缺 Secrets 时步骤 `exit 1` 已本地模拟验证 | 见下方销项记录与 [v1.0.16 销项证据](evidence/2026-12-10-open12-v1016/README.md) |
++| OPEN-13 | 门禁 / CI | **待 Human 决定** | v15 静态门已进本地 `scripts/gates.cjs`（required），运行时门为独立命令 `scripts/v15-gate-eval.mjs`，未接入 CI；`.github/workflows/*` 未改（最终交付报告 §5.2 G11 实测为空） | Human 决定是否以及何时按 T-106 §4.5 新增 CI Job/步骤（不改既有通过条件）；决定前不得写成已接入 |
++| OPEN-14 | 发布 | **待执行（未发布）** | HEAD `da6e925` 时项目版本仍为 1.4.0（`Pineglow.Launcher.csproj:28`）、无 `release-notes/v1.5.0.md`、无 v1.5.0 tag/Release（最终交付报告 §5.2 G12）；本地 `main` 领先 `origin/main` 36 个提交 | 发布批次按 Human 授权执行：版本号与发布说明、发布候选全量验证、push + tag v1.5.0、核验 Release 资产/CDN/Gitee；执行前不得写成已上线 |
++| OPEN-15 | 批准追认 | **待 Human 追认** | W-01/W-02（懒加载/条件加载脚本守卫口径）已按「只强化」实际采用（#16/#19），但 Human 尚未正式批准（最终交付报告 §5.2 G1、§5.3 第 1 项） | 请 Human 追认；追认前不得写成已获批。W-03/W-04/W-06/W-07 维持未用待批，不在本项范围 |
+ 
+ ## 二、逐项执行与验收
+ 
+@@ -437,3 +440,20 @@ node scripts/check-release-consistency.cjs
+ - **更早版本回补（2026-12-10，同日收尾）**：`backfill-cdn.yml` run `48385635215` success，把 v1.0.12（53,597,667 / `e35d1b7c…` / ETag `7f3b0c74…`）、v1.0.3（51,676,641 / `685da0ee…` / `d7e3cec0…`）、v1.0.0（43,989,943 / `6130db19…` / `f1b45c86…`）补传到各自版本目录，并把三版 Release 的 `manifest.json` 改指版本目录；重新下载对象全文 SHA-256 与清单一致。`v1.0.4` ～ `v1.0.11` 的 Release 从未挂 exe 资产（`releases/download/<tag>/…exe` 实测 404，Gitee 只有 `vX.zip` / `vX.tar.gz`），无原始二进制可补，清单仍指失效的 GitHub 直链（历史遗留，不是回补漏项）。证据见 [docs/evidence/2026-12-10-backfill-cdn/README.md](evidence/2026-12-10-backfill-cdn/README.md)。
+ - **完成条件与结果**：新版本发布后 `releases/<tag>/` 下对象与 manifest、Gitee `update.json` 三方一致（v1.0.15、v1.0.16 均满足，`--full` exit 0）；连续两次版本目录发版互不覆盖（v1.0.16 上传后 v1.0.15 对象 ETag 未变）；下一版 fail-closed（v1.0.16 的 workflow 已无 `continue-on-error`，失败分支本地模拟 exit 1）。**2026-12-10 全部满足，销项。**
+ 
++## OPEN-13 · v15 运行时门未接入 CI（2026-12-17 登记）
++
++- **状态**：待 Human 决定。v15 静态门已接入本地 `scripts/gates.cjs`（`required: true`，见 `scripts/V15_GATES.md` §1）；运行时门为独立命令 `scripts/v15-gate-eval.mjs`（需 Edge 7 轮测量），未进入 `gates.cjs` 默认 required，也未接入 CI。`.github/workflows/*` 未改动（最终交付报告 §5.2 G11）。
++- **下一步与启动条件**：Human 决定是否以及何时按 T-106 §4.5 新增 CI Job/步骤；只允许新增 Job/步骤，不改既有 workflow 通过条件（不加 `continue-on-error`、不放宽超时、不删步骤）。决定前本项保持开放，不得写成已接入。
++
++## OPEN-14 · v1.5.0 尚未发布（2026-12-17 登记）
++
++- **状态**：待执行（未发布）。2026-12-17 复核 HEAD `da6e925`：项目版本仍为 1.4.0（`dev/PineglowLauncher/Pineglow.Launcher.csproj:28`）、`release-notes/` 最新为 `v1.4.0.md`、本地与远端均无 v1.5.0 tag/Release；本地 `main` 领先 `origin/main` 36 个提交（最终交付报告 §5.2 G12 原记 35，`da6e925` 提交后为 36）。
++- **依据**：Human 已授权「2026-12-17 中午十二点前上线新版本」为目标（最终交付报告 §5.2 G12、§5.3 第 2 项）；发布批次在 #36 后另行编排。`FormalPhaseApproval` 仍 `NOT_GRANTED`，技术通过不等于发布批准，引用时不得写成已上线。
++- **完成条件**：发布批次执行版本号与发布说明、发布候选全量验证、push + tag v1.5.0，并核验 GitHub Release 资产/manifest/CDN/Gitee `update.json` 三方一致（`check-gitee-mirror --full` exit 0）；完成后销项并保留发布证据。
++
++## OPEN-15 · W-01/W-02 待 Human 追认（2026-12-17 登记）
++
++- **状态**：待 Human 追认。W-01/W-02（eager+lazy/conditional 脚本清单与闭包登记口径）已按「只强化」实际采用（#16 皮肤 3D 按需加载、#19 O5）：保留全部脚本登记与依赖顺序断言、未删测试/未跳过/未放宽断言、未改 `.github/workflows/*`、closure 通过；但 Human 尚未正式批准（最终交付报告 §5.2 G1）。
++- **边界**：W-03/W-04/W-06/W-07 维持未用待批，不在本项范围；W-05 与 N1/N2 基线修订已按 Human 2026-12-16 指示实施完毕（最终交付报告 §5.2 G3/G4），不重复登记。
++- **完成条件**：Human 明确追认 W-01/W-02 后销项；追认前交付说明与报告均不得写成已获批。
++
+diff --git a/scripts/V15_GATES.md b/scripts/V15_GATES.md
+index ec2ad1f..5112b67 100644
+--- a/scripts/V15_GATES.md
++++ b/scripts/V15_GATES.md
+@@ -79,7 +79,7 @@ node scripts/v15-gate-eval.mjs --phase 1 --runtime <dir>/runtime-raw.json --stat
+ 
+ - `docs/evidence/v15/runtime-gate-final/`：#27 修订后新测与 10/10 证据：`runtime-raw.json`、`runtime-summary.txt`、`static-out.*`、`existing-gates.json`、`gate-eval-phase1.txt`、`交付说明.md`、`scope-check.txt`、`文件清单与哈希.txt`。
+ - `docs/evidence/v15/gate-automation/`（历史 #21 时期，7/10）：`static-gate.txt`、`selftest.txt`、`static-out.*`、`runtime-raw.json`、`runtime-summary.txt`、`existing-gates.json`、`gate-eval-phase1.txt`、`gates-output.*`、`交付说明.md`、`scope-check.txt`、`文件清单与哈希.txt`。
+-- `--baseline` 实测（干净工作树）：exit 0（149s），正常写出 `docs/baseline.md`，既有四道门表格格式未变（C# 1939 / 前端 752 / CSS 222 / closure 通过）；`v15` 门在完整 gates 输出中 PASS，既有 `writeBaseline` 表格只列原四道门（未改既有格式；#22 实际刷新基线）。本次未将 `docs/baseline.md` 改动带入交付（已还原），预览见证据目录。
++- `--baseline` 实测（干净工作树）：exit 0（149s），正常写出 `docs/baseline.md`，既有四道门表格格式未变（#21 时期预览值 C# 1939 / 前端 752 / CSS 222 / closure 通过；当前基线见 `docs/baseline.md`：记 `a48ac5b`，C# 1940 / 前端 791 / CSS 222）；`v15` 门在完整 gates 输出中 PASS，既有 `writeBaseline` 表格只列原四道门（未改既有格式；#22 实际刷新基线）。本次未将 `docs/baseline.md` 改动带入交付（已还原），预览见证据目录。
+ - 本次自检（`--selftest`）结果：正例 PASS；脚本超预算 → V1 FAIL；恢复 → PASS；CSS 超预算 → V2 FAIL；恢复 → PASS；删入口图片 → V2 FAIL；恢复 → PASS；合成 TOK/BACKDROP/ICON/INV 反例 → 各自 FAIL；恢复 → PASS（9/9 自检断言成立）。运行时评估器合成正例 10/10 PASS；脚本/three/请求/DOM/样式规则/耗时越界分别 FAIL，恢复 PASS（见 `ui/tests/v15-acceptance-gates.test.cjs`）。
+ - 运行时数字为 mock 静态服务 + Edge headless，非真实 WebView2/单文件 EXE；耗时依赖本机，跨机需重测（T-106 边界不变）。
+ - #21 未改业务行为（未改 `ui/**` 生产文件、`dev/**`、`.github/**`），只加门禁脚本/测试/文档；`ui/tests/v15-acceptance-gates.test.cjs` 已登记 `scripts/test-inventory.txt`。
+diff --git a/ui/js/launcher.js b/ui/js/launcher.js
+index 8ab6fc1..d6f19ca 100644
+--- a/ui/js/launcher.js
++++ b/ui/js/launcher.js
+@@ -1112,7 +1112,6 @@ function openInspector(instanceOrId) {
+ }
+ 
+ function wireRedesignedShell() {
+-	document.getElementById('btnQuickOpen')?.addEventListener('click', () => openPalette());
+ 	document.getElementById('btnProfile')?.addEventListener('click', openAccountSwitcherSafe);
+ 	document.getElementById('btnLangZh')?.addEventListener('click',()=>SG.setLocale('zh'));
+ 	document.getElementById('btnLangEn')?.addEventListener('click',()=>SG.setLocale('en'));

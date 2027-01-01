@@ -1,0 +1,977 @@
+diff --git a/docs/feature-map.md b/docs/feature-map.md
+index e849cba..25a81c0 100644
+--- a/docs/feature-map.md
++++ b/docs/feature-map.md
+@@ -197,3 +197,17 @@
+ | news 三态与状态行 | `.news-meta`（12px 单行）、`.news-banner`（`[data-news-banner="cached"]`）、`#newsViewContent .empty-state[data-news-state="empty"]`、`.news-empty-desc`、`.state-actions`、`#newsRetry[data-news-retry="1"]`、`#newsViewContent .content-error.news-error-state[data-news-state="error"]`、`.news-skeleton[data-news-skeleton="1"]` | 骨架阶段无空态/错态；空态含标题 + 说明 + .btn-tint 刷新 CTA；错误态含原因 + .btn-tint 重试 + role=alert；旧类/属性/data-news-state/data-news-verified 与重试入口保留 |
+ | 文案 i18n | `set.subtitle`、`set.appearanceSection`、`set.javaSection`、`set.downloadSection`、`set.accountSection`、`news.viewDetails`、`news.emptyDesc` | 中英同步；settings 分区 key 的值改为无斜杠正体名称（key 未改）；其余沿用既有 key |
+ | 测试 | `ui/tests/v15-batch-d-settings-news.test.cjs`（已登记 inventory） | settings 双栏/搜索/分区/焦点滚动保持/控件 ID；news H1/3 列/派生封面/空错态 CTA/旧钩子；CSS/i18n/feature-map 契约 |
++
++## 15. 交互与前端架构重构（#18 / T-105 P0/P1 收口）
++
++> **W-05 状态**：仍未获 Human 批准——默认仍 `home`，未合并 home/installations、未改路由守卫与 10 视图；本轮只做不依赖合并的 aria-current/active 同源与跨页刷新回归。**W-01/W-02**：O1 懒加载已于 #16 实际采用，待 Human 追认/批准。**P1-5** 归 #19；**选中实例持久化**（IA-05）需后端接口，本轮不做，保留服务端回读且不因回读丢失当前会话选择，遗留另立带 dev 授权任务。
++
++| T-105 条目 | 落点（文件/函数） | 说明 |
++|---|---|---|
++| L-02（#13 走查遗留） | `ui/js/dynamic-island.js` mount；`ui/css/visual-overlay.css` `#islandSlot .pg-island-host`；`ui/index.html #islandSlot` | 灵动岛 host 优先挂顶栏独立槽位（去掉 slot 的 aria-hidden）；收起态在槽位内不 fixed 居中；展开/钉住态 `position:fixed; top:60px` 浮到顶栏下方，不再覆盖 7 项导航文字 |
++| P1-1 / ST-01 / ST-02 / IA-04 / PF-11 | `launcher.js loadState`（`stateLoadPromise`/`stateLoadSeq`/保留用户选择）；`syncSidebarInstances/refreshInstanceSurfaces`；`sidebar-instances.js`（消费 `SG.loadState(false)`、`setInstances`、去掉 8s 轮询与 focus/visibility 重复请求）；`downloads.js` `dlTasksVisHandler/dlPillVisHandler`；`log-viewer.js` `autoVisHandler` | 并发/离页 loadState 合并为一次 `/api/state`（序号防迟到覆盖）；侧栏单一来源、事件驱动；复制/删除/加载器/注册/创建/导入/接管/onboarding/卡片切换/重试等实例面刷新统一为 `refreshInstanceSurfaces()`（当前可见页 + 侧栏 + 隐藏 installations 缓存）；下载任务 2s 轮询、胶囊定时器与日志自动 tail 在 `document.hidden` 时停表，visibilitychange 恢复；选中实例持久化按上文遗留处理 |
++| P1-3 / ST-06 / AX-02 / ST-07（本轮部分） | `launcher.js` modalKeyHandler + `modalDecisionCleanup/onDecisionKey/closeDecision`；`sidebar-instances.js onListKeydown` + `aria-activedescendant`；`sidebar-resize.js` aria-valuemin/max/now/text | 批量更新「选择要更新的项」嵌套决策层独立处理 Esc/Tab、关闭归还焦点，modalKeyHandler 检测到决策层不再越级关闭抽屉；侧栏 listbox 支持 ArrowUp/Down/Home/End 并同步 activedescendant；分隔条补全 aria 数值；ST-07 重点危险操作（实例删除双确认合并、复制、版本删除、存储清理、账号删除）应用内确认已由 lead 决定改列 #20 承接（Thread seq7 范围变更，记录在案；#18 不做） |
++| P1-4 / AX-01 | `ui/index.html` `data-i18n-aria/data-i18n-title`；`i18n.js applyStaticI18n` + 23 个 `shell.*/sidebar.*` 双语键；`sidebar-instances.js` 全部硬编码中文改 `SG.t` | 顶栏导航/窗口按钮/菜单/快速操作/音效/恢复区/打开目录/账户/侧栏搜索/筛选/列表/添加实例/语言切换/分隔条等补齐 aria-label/title/placeholder；原版筛选补 `sidebar.vanilla`；EN 下顶栏 7 项 `.nav-text` 完整可见、`.nav-pills` 不溢出（1440×900 实测）；`index.html` 外壳/侧栏静态中文（品牌名/语言名白名单除外）全带 data-i18n 的机械扫描 T18-7；`sidebar-instances.js` 无硬编码中文；EN 暗/浅截图 after/03、04 |
++| P1-6 / AR-01（阶段 1，小步） | `launcher.js refreshInstanceSurfaces()`、移除 `wireLangToggle/btnLangToggle` 死接线、`SG.loadState` 导出；`ui/css/visual-overlay.css` | 统一实例视图刷新生命周期（替换 9+ 处直接改 DOM 的复制路径）；移除死接线；P1-6 完整拆分 launcher.js（目标 ≤2,500 行）本轮评估为高风险，未大爆炸重写，留后续增量卡（继续按 SCRIPT_ORDER + __wire 协议拆 command-palette 等职责） |
++| P0-1/P0-2/P0-3/P0-4 回归 | `v15-batch-a/b/c/d`、`ui-script-order`、`a11y-keyboard`、`goal-core-flow` 等 | #14–#17 已落地的子页签/筛选解耦、单次启动、三态、aria-current/active 同源、10 视图可达保持；本卡不改 W-05 相关默认路由/视图守卫 |
++| 测试 | `ui/tests/v15-batch-e-interaction-architecture.test.cjs`（已登记 inventory）；`launcher-v5` V5-9 按 loadState 合并语义更新；`playtime-revamp-t102` 异步等待微任务从 10 增至 30（断言不变） | T18-1 静态契约；T18-2 并发 loadState 合并+保留选择；T18-3 侧栏共享状态+删除后当前页/缓存/侧栏同步；T18-4 PF-11 hidden 停表/恢复；T18-5 PF-12 嵌套决策层 Esc；T18-6 本地化静态属性与双语键；T18-7 index 静态中文机械扫描+sidebar.vanilla；L-02 遮挡、EN 导航不溢出/7 项 nav-text 可见、侧栏 Vanilla 由 ui-smoke 真实 DOM 断言 |
+diff --git a/scripts/test-inventory.txt b/scripts/test-inventory.txt
+index d8448d8..b390046 100644
+--- a/scripts/test-inventory.txt
++++ b/scripts/test-inventory.txt
+@@ -63,6 +63,7 @@ node ui/tests/v15-shell-palette-inspector.test.cjs
+ node ui/tests/v15-batch-a-installations.test.cjs
+ node ui/tests/v15-batch-c-playtime-skins.test.cjs
+ node ui/tests/v15-batch-d-settings-news.test.cjs
++node ui/tests/v15-batch-e-interaction-architecture.test.cjs
+ node ui/tests/v15-batch-b-downloads-content.test.cjs
+ node ui/tests/v15-design-walkthrough.test.cjs
+ node ui/tests/save-recovery-ui.test.cjs
+diff --git a/ui/css/visual-overlay.css b/ui/css/visual-overlay.css
+index 9cc3ca7..098dc42 100644
+--- a/ui/css/visual-overlay.css
++++ b/ui/css/visual-overlay.css
+@@ -6211,3 +6211,13 @@ html[data-pg-theme-bg="true"] .win::after {
+ .pt-rank-track{height:4px;}
+ .pt-sessions-more{margin-top:4px;}
+ .pt-sessions-more .ui-button{height:26px;}
++
++/* L-02 (#18)：灵动岛进入顶栏独立槽位；收起不压导航，展开/钉住浮到顶栏下方。 */
++.title-bar.pg-topbar #islandSlot{display:flex;align-items:center;justify-content:center;min-width:0;height:100%;pointer-events:none;}
++.title-bar.pg-topbar #islandSlot .pg-island-host{position:relative;top:auto;left:auto;transform:none;z-index:auto;width:100%;max-width:100%;min-width:0;justify-content:center;}
++.title-bar.pg-topbar #islandSlot .pg-island{max-width:100%;}
++.title-bar.pg-topbar #islandSlot .pg-island-host.is-expanded,.title-bar.pg-topbar #islandSlot .pg-island-host.is-pinned{position:fixed;top:60px;left:50%;transform:translateX(-50%);width:min(384px,calc(100vw - 32px));max-width:384px;z-index:var(--z-island-pinned);}
++/* #18 返工：EN 文案更长，1440px 下收紧顶栏导航（中文布局不变） */
++html[lang="en"] .title-bar .nav-pills{gap:1px;padding:2px;}
++html[lang="en"] .title-bar .nav-pills .nav-item{padding:0 5px;gap:4px;font-size:11px;}
++html[lang="en"] .title-bar .nav-pills .nav-ico,html[lang="en"] .title-bar .nav-pills .nav-ico svg{width:14px;height:14px;}
+diff --git a/ui/index.html b/ui/index.html
+index ba33e1e..381d4a2 100644
+--- a/ui/index.html
++++ b/ui/index.html
+@@ -25,7 +25,7 @@
+ 			<span class="brand-name">松光启动器</span>
+ 			<span class="brand-ver" id="brandVersion">v1.0.11</span>
+ 		</div>
+-		<nav class="navigation nav-pills" id="navigation" aria-label="主导航">
++		<nav class="navigation nav-pills" id="navigation" aria-label="主导航" data-i18n-aria="shell.navAria">
+ 			<button class="nav-item active" type="button" data-nav="installations" aria-current="page">
+ 				<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span>
+ 				<span class="nav-text" data-i18n="nav.installations">实例工作台</span>
+@@ -57,21 +57,21 @@
+ 				<span class="nav-text" data-i18n="nav.settings">全局设置</span>
+ 			</button>
+ 		</nav>
+-		<div class="pg-island-slot" id="islandSlot" aria-hidden="true"></div>
++		<div class="pg-island-slot" id="islandSlot"></div>
+ 		<div class="top-right workspace-actions pg-top-actions">
+-			<button class="icon-btn pg-menu-btn" id="btnMenu" type="button" aria-label="折叠侧边栏" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+-			<button class="cmd-trigger pg-cmdk" id="btnQuickOpen" type="button" aria-haspopup="dialog" aria-controls="pgPalette" aria-keyshortcuts="Control+K" aria-label="快速操作"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><span data-i18n="shell.quick">快速操作</span><kbd class="kbd">Ctrl</kbd><kbd class="kbd">K</kbd></button>
+-			<button class="icon-btn" id="btnSound" type="button" aria-pressed="false" aria-label="音效：关" title="音效：关"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg></button>
+-			<button class="icon-btn" id="btnRecoverArea" type="button" aria-label="恢复区" title="恢复区"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span class="visually-hidden" data-i18n="recovery.menu">恢复区</span></button>
+-			<button class="icon-btn" id="btnOpenFolder" type="button" aria-label="打开目录" title="打开目录"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></button>
+-			<button class="avatar-pill pg-side-foot" id="btnProfile" type="button" aria-label="账户 / Accounts">
++			<button class="icon-btn pg-menu-btn" id="btnMenu" type="button" aria-label="折叠侧边栏" aria-expanded="true" data-i18n-aria="shell.collapseSidebar" data-i18n-title="shell.collapseSidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
++			<button class="cmd-trigger pg-cmdk" id="btnQuickOpen" type="button" aria-haspopup="dialog" aria-controls="pgPalette" aria-keyshortcuts="Control+K" aria-label="快速操作" data-i18n-aria="shell.quick"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><span data-i18n="shell.quick">快速操作</span><kbd class="kbd">Ctrl</kbd><kbd class="kbd">K</kbd></button>
++			<button class="icon-btn" id="btnSound" type="button" aria-pressed="false" aria-label="音效：关" title="音效：关" data-i18n-aria="shell.soundOff" data-i18n-title="shell.soundOff"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg></button>
++			<button class="icon-btn" id="btnRecoverArea" type="button" aria-label="恢复区" title="恢复区" data-i18n-aria="shell.recoverArea" data-i18n-title="shell.recoverArea"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span class="visually-hidden" data-i18n="recovery.menu">恢复区</span></button>
++			<button class="icon-btn" id="btnOpenFolder" type="button" aria-label="打开目录" title="打开目录" data-i18n-aria="shell.openDir" data-i18n-title="shell.openDir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></button>
++			<button class="avatar-pill pg-side-foot" id="btnProfile" type="button" aria-label="账户 / Accounts" data-i18n-aria="shell.account">
+ 				<div class="avatar-sm" id="profileAvatar"></div>
+ 				<span class="pg-side-foot-info"><b id="profileName" data-i18n="shell.notSignedIn">未登录</b><span id="profileStatus" data-i18n="sidebar.offlineMode">离线模式</span></span>
+ 			</button>
+ 			<div class="window-controls">
+-				<button class="wc wc-min" id="btnMinimize" aria-label="最小化"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>
+-				<button class="wc wc-max" id="btnMaximize" aria-label="最大化"><svg viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" rx="1"/></svg></button>
+-				<button class="wc wc-close" id="btnClose" aria-label="关闭"><svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>
++				<button class="wc wc-min" id="btnMinimize" aria-label="最小化" data-i18n-aria="shell.minimize"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>
++				<button class="wc wc-max" id="btnMaximize" aria-label="最大化" data-i18n-aria="shell.maximize"><svg viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" rx="1"/></svg></button>
++				<button class="wc wc-close" id="btnClose" aria-label="关闭" data-i18n-aria="shell.close"><svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>
+ 			</div>
+ 		</div>
+ 		<h1 id="workspaceTitle" class="visually-hidden" data-i18n="nav.home">开始游戏</h1>
+@@ -81,25 +81,25 @@
+ 	<!-- ============ 主区：236px 实例栏 + 内容面板 ============ -->
+ 	<div class="main-row app" id="appShell">
+ 		<aside class="sidebar pg-side" id="sidebar">
+-			<div class="pg-sec-label">实例<span class="n" id="sidebarInstCount">0</span></div>
+-			<label class="search pg-side-search"><span aria-hidden="true">⌕</span><input id="sidebarInstSearch" type="search" placeholder="搜索实例名" aria-label="搜索实例"></label>
+-			<div class="seg pg-side-seg" id="sidebarInstSeg" role="group" aria-label="加载器筛选">
+-				<button type="button" aria-pressed="true" data-inst-loader="all">全部</button>
++			<div class="pg-sec-label"><span data-i18n="sidebar.instances">实例</span><span class="n" id="sidebarInstCount">0</span></div>
++			<label class="search pg-side-search"><span aria-hidden="true">⌕</span><input id="sidebarInstSearch" type="search" placeholder="搜索实例名" aria-label="搜索实例" data-i18n-ph="sidebar.searchPh" data-i18n-aria="sidebar.searchAria"></label>
++			<div class="seg pg-side-seg" id="sidebarInstSeg" role="group" aria-label="加载器筛选" data-i18n-aria="sidebar.loaderFilter">
++				<button type="button" aria-pressed="true" data-inst-loader="all" data-i18n="sidebar.all">全部</button>
+ 				<button type="button" aria-pressed="false" data-inst-loader="fabric">Fabric</button>
+ 				<button type="button" aria-pressed="false" data-inst-loader="forge">Forge</button>
+ 				<button type="button" aria-pressed="false" data-inst-loader="neoforge">NeoForge</button>
+ 				<button type="button" aria-pressed="false" data-inst-loader="quilt">Quilt</button>
+-				<button type="button" aria-pressed="false" data-inst-loader="vanilla">原版</button>
++<button type="button" aria-pressed="false" data-inst-loader="vanilla" data-i18n="sidebar.vanilla">原版</button>
+ 			</div>
+-			<div class="pg-instances" id="sidebarInstList" role="listbox" aria-label="实例列表"></div>
+-			<button class="btn sm ghost pg-add-inst rail-add" id="btnSidebarAdd" type="button">+ <span>添加实例</span></button>
++			<div class="pg-instances" id="sidebarInstList" role="listbox" aria-label="实例列表" data-i18n-aria="sidebar.instancesList"></div>
++			<button class="btn sm ghost pg-add-inst rail-add" id="btnSidebarAdd" type="button">+ <span data-i18n="sidebar.addInstance">添加实例</span></button>
+ 			<div class="sidebar-footer rail-foot">
+ 				<div class="rail-foot-row"><span data-i18n="brand.subtitle">松光启动器</span><strong id="shellVersion">PINEGLOW</strong></div>
+-				<div class="rail-foot-row"><span id="crumbInst">实例工作台</span><strong id="crumbEnv">Pineglow</strong></div>
+-				<div class="lang-switch" role="group" aria-label="Language"><button id="btnLangZh" type="button" aria-pressed="true">中文</button><button id="btnLangEn" type="button" aria-pressed="false">EN</button></div>
++				<div class="rail-foot-row"><span id="crumbInst" data-i18n="nav.installations">实例工作台</span><strong id="crumbEnv">Pineglow</strong></div>
++				<div class="lang-switch" role="group" aria-label="Language" data-i18n-aria="shell.language"><button id="btnLangZh" type="button" aria-pressed="true">中文</button><button id="btnLangEn" type="button" aria-pressed="false">EN</button></div>
+ 			</div>
+ 		</aside>
+-		<div class="splitter" id="sidebarSplitter" role="separator" aria-orientation="vertical" aria-label="调整侧栏宽度 / Resize sidebar" tabindex="0"></div>
++		<div class="splitter" id="sidebarSplitter" role="separator" aria-orientation="vertical" aria-label="调整侧栏宽度 / Resize sidebar" data-i18n-aria="sidebar.resize" tabindex="0"></div>
+ 
+ 		<!-- 内容面板 -->
+ 		<main class="workspace-main pg-main">
+diff --git a/ui/js/downloads.js b/ui/js/downloads.js
+index d0ec0bb..cc11ffe 100644
+--- a/ui/js/downloads.js
++++ b/ui/js/downloads.js
+@@ -865,11 +865,12 @@ const DL_TASKS_POLL_MS = 2000;
+ let dlTasksTimer = null;
+ let dlTasksPollBusy = false;
+ let dlLastActiveCount = 0;
++let dlTasksVisHandler = null;
+ 
+ function startTasksPoller(view) {
+ 	stopTasksPoller();
+ 	dlLastActiveCount = -1;
+-	dlTasksTimer = setInterval(async () => {
++	const tick = async () => {
+ 		if (dlTasksPollBusy || _currentView() !== 'downloads') return;
+ 		dlTasksPollBusy = true;
+ 		try {
+@@ -885,12 +886,30 @@ function startTasksPoller(view) {
+ 			dlLastActiveCount = active;
+ 		} catch (e) { /* 下次轮询再试 */ }
+ 		finally { dlTasksPollBusy = false; }
+-	}, DL_TASKS_POLL_MS);
+-	if (dlTasksTimer && typeof dlTasksTimer.unref === 'function') dlTasksTimer.unref();
++	};
++	const ensureTimer = () => {
++		if (dlTasksTimer !== null || (root.document && root.document.hidden)) return;
++		dlTasksTimer = setInterval(tick, DL_TASKS_POLL_MS);
++		if (dlTasksTimer && typeof dlTasksTimer.unref === 'function') dlTasksTimer.unref();
++	};
++	ensureTimer();
++	if (root.document && typeof root.document.addEventListener === 'function') {
++		dlTasksVisHandler = () => {
++			if (!root.document) return;
++			if (root.document.hidden) {
++				if (dlTasksTimer !== null) { clearInterval(dlTasksTimer); dlTasksTimer = null; }
++			} else ensureTimer();
++		};
++		root.document.addEventListener('visibilitychange', dlTasksVisHandler);
++	}
+ }
+ 
+ function stopTasksPoller() {
+ 	if (dlTasksTimer) { clearInterval(dlTasksTimer); dlTasksTimer = null; }
++	if (dlTasksVisHandler && root.document && typeof root.document.removeEventListener === 'function') {
++		root.document.removeEventListener('visibilitychange', dlTasksVisHandler);
++	}
++	dlTasksVisHandler = null;
+ }
+ 
+ function dlEmptyStateHtml(opts) {
+@@ -1483,6 +1502,7 @@ const DL_PILL_ACTIVE_MS = 3000;
+ const DL_PILL_IDLE_MS = 20000;
+ let _goTo = () => {};
+ let dlPillTimer = null;
++let dlPillVisHandler = null;
+ let dlPillStarted = false;
+ let dlPillBusy = false;
+ let dlPillHideTimer = null;
+@@ -1620,6 +1640,8 @@ function renderPill(tasks) {
+ function schedulePill(delay) {
+ 	if (!root.document) return;
+ 	if (dlPillTimer) clearTimeout(dlPillTimer);
++	dlPillTimer = null;
++	if (root.document.hidden) return;
+ 	dlPillTimer = setTimeout(pillTick, delay);
+ 	if (dlPillTimer && typeof dlPillTimer.unref === 'function') dlPillTimer.unref();
+ }
+@@ -1627,7 +1649,7 @@ function schedulePill(delay) {
+ async function pillTick() {
+ 	dlPillTimer = null;
+ 	if (!root.document) return;
+-	if (dlPillBusy || document.hidden) { schedulePill(DL_PILL_ACTIVE_MS); return; }
++	if (dlPillBusy || root.document.hidden) return;
+ 	if (_currentView() === 'downloads') { hidePill(); schedulePill(DL_PILL_ACTIVE_MS); return; }
+ 	dlPillBusy = true;
+ 	let active = 0;
+@@ -1643,6 +1665,15 @@ function startPillPoller() {
+ 	if (!root.document || dlPillStarted) return;
+ 	dlPillStarted = true;
+ 	ensurePill();
++	if (typeof root.document.addEventListener === 'function') {
++		dlPillVisHandler = () => {
++			if (!root.document) return;
++			if (root.document.hidden) {
++				if (dlPillTimer) { clearTimeout(dlPillTimer); dlPillTimer = null; }
++			} else if (!dlPillTimer && !dlPillBusy) schedulePill(0);
++		};
++		root.document.addEventListener('visibilitychange', dlPillVisHandler);
++	}
+ 	schedulePill(1500);
+ }
+ 
+diff --git a/ui/js/dynamic-island.js b/ui/js/dynamic-island.js
+index f1e4dc9..db6ab02 100644
+--- a/ui/js/dynamic-island.js
++++ b/ui/js/dynamic-island.js
+@@ -760,7 +760,10 @@
+ 				<button type="button" class="pg-island-pill" aria-expanded="false" aria-label="${esc(t('island.ariaLabel'))}"></button>
+ 				<div class="pg-island-panel" hidden></div>
+ 			</aside>`;
+-			root.document.body.appendChild(host);
++			/* L-02：优先挂到顶栏独立岛槽，避免 fixed 居中悬浮压住 7 项导航文字。 */
++			const slot = root.document.getElementById('islandSlot');
++			if (slot && typeof slot.appendChild === 'function') slot.appendChild(host);
++			else root.document.body.appendChild(host);
+ 
+ 			const island = host.querySelector('.pg-island');
+ 			if (island) {
+diff --git a/ui/js/i18n.js b/ui/js/i18n.js
+index 46b7ffa..72e9779 100644
+--- a/ui/js/i18n.js
++++ b/ui/js/i18n.js
+@@ -2704,6 +2704,12 @@ SG.applyStaticI18n = function (root) {
+ 	(root || document).querySelectorAll('[data-i18n-ph]').forEach(el => {
+ 		el.setAttribute('placeholder', t(el.getAttribute('data-i18n-ph')));
+ 	});
++	(root || document).querySelectorAll('[data-i18n-aria]').forEach(el => {
++		el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria')));
++	});
++	(root || document).querySelectorAll('[data-i18n-title]').forEach(el => {
++		el.setAttribute('title', t(el.getAttribute('data-i18n-title')));
++	});
+ };
+ 
+ /* ---------------- T-15 / 批次 B：下载与资源页新增文案 ---------------- */
+@@ -2785,4 +2791,58 @@ Object.assign(DICT.en, {
+ 	'news.emptyDesc': 'No official updates to show right now. Try refreshing later.',
+ });
+ 
++/* #18 / T-105 P1-4：外壳与侧栏静态文案、aria-label、title、placeholder 双语词条 */
++Object.assign(DICT.zh, {
++	'shell.navAria': '主导航',
++	'shell.collapseSidebar': '折叠侧边栏',
++	'shell.soundOff': '音效：关',
++	'shell.soundOn': '音效：开',
++	'shell.recoverArea': '恢复区',
++	'shell.openDir': '打开目录',
++	'shell.account': '账户',
++	'shell.minimize': '最小化',
++	'shell.maximize': '最大化',
++	'shell.close': '关闭',
++	'shell.language': '语言',
++	'sidebar.instances': '实例',
++	'sidebar.searchPh': '搜索实例名',
++	'sidebar.searchAria': '搜索实例',
++	'sidebar.loaderFilter': '加载器筛选',
++	'sidebar.all': '全部',
++	'sidebar.vanilla': '原版',
++	'sidebar.instancesList': '实例列表',
++	'sidebar.addInstance': '添加实例',
++	'sidebar.empty': '还没有实例，先添加一个',
++	'sidebar.noMatch': '没有匹配的实例',
++	'sidebar.loadFailed': '无法读取实例',
++	'sidebar.openFolderFailed': '打开目录失败',
++	'sidebar.resize': '调整侧栏宽度',
++});
++Object.assign(DICT.en, {
++	'shell.navAria': 'Main navigation',
++	'shell.collapseSidebar': 'Collapse sidebar',
++	'shell.soundOff': 'Sound: off',
++	'shell.soundOn': 'Sound: on',
++	'shell.recoverArea': 'Recovery area',
++	'shell.openDir': 'Open folder',
++	'shell.account': 'Account',
++	'shell.minimize': 'Minimize',
++	'shell.maximize': 'Maximize',
++	'shell.close': 'Close',
++	'shell.language': 'Language',
++	'sidebar.instances': 'Instances',
++	'sidebar.searchPh': 'Search instances',
++	'sidebar.searchAria': 'Search instances',
++	'sidebar.loaderFilter': 'Filter by loader',
++	'sidebar.all': 'All',
++	'sidebar.vanilla': 'Vanilla',
++	'sidebar.instancesList': 'Instance list',
++	'sidebar.addInstance': 'Add instance',
++	'sidebar.empty': 'No instances yet — add one first',
++	'sidebar.noMatch': 'No matching instances',
++	'sidebar.loadFailed': 'Could not load instances',
++	'sidebar.openFolderFailed': 'Failed to open folder',
++	'sidebar.resize': 'Resize sidebar',
++});
++
+ })();
+diff --git a/ui/js/launcher.js b/ui/js/launcher.js
+index 8e726ad..4d427fc 100644
+--- a/ui/js/launcher.js
++++ b/ui/js/launcher.js
+@@ -53,32 +53,49 @@ let STATE = null;      // { config, instances, accounts, java }
+ let ACCOUNTS = [];     // getAccounts 结果（含 skins/capes）
+ let selectedInstanceId = null;
+ let stateLoadFailedLast = null;
++let stateLoadPromise = null;
++let stateLoadSeq = 0;
+ 
+ async function loadState(force) {
+ 	if (STATE && !force) return STATE;
+-	try {
+-		STATE = await SG.api.getState();
+-		const brandVersion = document.getElementById('brandVersion');
+-		if (brandVersion && STATE.config && STATE.config.appVersion) {
+-		brandVersion.textContent = 'v' + STATE.config.appVersion;
++	if (stateLoadPromise) return stateLoadPromise;
++	const seq = ++stateLoadSeq;
++	stateLoadPromise = (async () => {
++		try {
++			const next = await SG.api.getState();
++			if (seq !== stateLoadSeq) return STATE || next;
++			STATE = next;
++			const brandVersion = document.getElementById('brandVersion');
++			if (brandVersion && STATE.config && STATE.config.appVersion) {
++				brandVersion.textContent = 'v' + STATE.config.appVersion;
++			}
++			STATE.__loadFailed = false;
++			stateLoadFailedLast = null;
++		} catch (e) {
++			const err = e && e.message ? e.message : String(e);
++			stateLoadFailedLast = err;
++			if (STATE) {
++				STATE.__loadFailed = true;
++				STATE.__loadError = err;
++			}
++			selectedInstanceId = null;
++			throw e;
+ 		}
+-		STATE.__loadFailed = false;
+-		stateLoadFailedLast = null;
+-	} catch (e) {
+-		const err = e && e.message ? e.message : String(e);
+-		stateLoadFailedLast = err;
+-		if (STATE) {
+-			STATE.__loadFailed = true;
+-			STATE.__loadError = err;
++		const cfgSel = STATE.config && STATE.config.selectedInstanceId;
++		const keepSel = selectedInstanceId && STATE.instances.some(i => i.id === selectedInstanceId);
++		if (!keepSel) {
++			if (cfgSel && STATE.instances.some(i => i.id === cfgSel)) selectedInstanceId = cfgSel;
++			else if (STATE.instances.length) selectedInstanceId = STATE.instances[0].id;
++			else selectedInstanceId = null;
+ 		}
+-		selectedInstanceId = null;
+-		throw e;
++		syncSidebarInstances();
++		return STATE;
++	})();
++	try {
++		return await stateLoadPromise;
++	} finally {
++		if (seq === stateLoadSeq) stateLoadPromise = null;
+ 	}
+-	const cfgSel = STATE.config && STATE.config.selectedInstanceId;
+-	if (cfgSel && STATE.instances.some(i => i.id === cfgSel)) selectedInstanceId = cfgSel;
+-	else if (STATE.instances.length) selectedInstanceId = STATE.instances[0].id;
+-	else selectedInstanceId = null;
+-	return STATE;
+ }
+ async function loadAccounts(force) {
+ 	if (ACCOUNTS.length && !force) return ACCOUNTS;
+@@ -332,12 +349,9 @@ async function openTakeoverDialog() {
+ 		if (!path) return;
+ 		try {
+ 			const res = await SG.api.registerInstance(path, name || '', meta || null);
+-			await loadState(true);
++await loadState(true);
+ 			selectedInstanceId = (res && res.instance && res.instance.id) || selectedInstanceId;
+-			invalidate('home');
+-			invalidate('installations');
+-			const home = document.getElementById('view-home');
+-			if (home) { home.innerHTML = await renderHomeView(); bindHome(home); }
++			await refreshInstanceSurfaces();
+ 			closeModal();
+ 			toast(uiText('已接管现有目录；缺版本或运行文件时，启动前检查和下载页会提示补齐。', 'Folder registered. If version or runtime files are missing, the preflight check will ask you to complete them.'));
+ 		} catch (e) {
+@@ -384,9 +398,7 @@ async function startOnboardingInstall() {
+ 		});
+ 		await loadState(true);
+ 		selectedInstanceId = (created && created.id) || selectedInstanceId;
+-		invalidate('installations');
+-		const host = document.getElementById('view-home');
+-		if (host) { host.innerHTML = await renderHomeView(); bindHome(host); }
++		await refreshInstanceSurfaces();
+ 		toast(t('onboarding.created'));
+ 		await doLaunch(selectedInstanceId, (created && created.name) || latest.version);
+ 	} catch (e) {
+@@ -639,6 +651,7 @@ let modalGeneration = 0;
+ 
+ let modalReturnFocus = null;
+ let modalKeyHandler = null;
++let modalDecisionCleanup = null;
+ 
+ /** 弹窗内可聚焦元素（过滤掉禁用/不可见/显式排除项）。 */
+ function modalFocusable(host) {
+@@ -664,6 +677,8 @@ function modalFocusable(host) {
+ function installModalKeyboard(host) {
+ 	modalKeyHandler = e => {
+ 		if (host.hidden || !host.classList.contains('show')) return;
++		/* ST-06：嵌套决策层自己处理 Esc/Tab，避免 Esc 误关整个抽屉 */
++		if (host.querySelector && host.querySelector('.mod-decision-overlay')) return;
+ 		if (e.key === 'Escape') { e.preventDefault(); closeModal(); return; }
+ 		if (e.key !== 'Tab') return;
+ 		const items = modalFocusable(host);
+@@ -708,6 +723,10 @@ function openModal(html) {
+ 	if (modalCleanupTimer) { clearTimeout(modalCleanupTimer); modalCleanupTimer = null; }
+ 	const myGen = ++modalGeneration;
+ 	if (!host.contains(document.activeElement)) modalReturnFocus = document.activeElement;
++	if (modalDecisionCleanup) {
++		try { modalDecisionCleanup(); } catch (e) { /* ignore */ }
++		modalDecisionCleanup = null;
++	}
+ 	host.innerHTML = '<div class="modal">' + html + '</div>';
+ 	delete host.dataset.drawer;
+ 	delete host.dataset.logViewer;
+@@ -729,6 +748,10 @@ function openModal(html) {
+ function closeModal() {
+ 	const host = document.getElementById('modalHost');
+ 	if (!host) return;
++	if (modalDecisionCleanup) {
++		try { modalDecisionCleanup(); } catch (e) { /* ignore */ }
++		modalDecisionCleanup = null;
++	}
+ 	host.classList.remove('show');
+ 	if (modalKeyHandler) { document.removeEventListener('keydown', modalKeyHandler, true); modalKeyHandler = null; }
+ 	host.removeAttribute('role');
+@@ -1104,10 +1127,8 @@ const INSTANCE_ACTIONS = [
+ 		if (btn) btn.disabled = true;
+ 		try {
+ 			const res = await SG.api.duplicateInstance(inst.id);
+-			await loadState(true);
+-			invalidate('home');
+-			const v = document.getElementById('view-installations');
+-			if (v) { v.innerHTML = await renderInstallationsView(); bindInstallations(v); }
++await loadState(true);
++			await refreshInstanceSurfaces();
+ 			closeMenuPanel();
+ 			toast(t('inst.duplicated', { name: (res.instance && res.instance.name) || inst.name }));
+ 		} catch (err) { toast(t('inst.duplicateFailed') + (err.message || t('common.unknownError'))); }
+@@ -1173,10 +1194,8 @@ const INSTANCE_ACTIONS = [
+ 			if (document.getElementById('modalHost')?.dataset.inspector === 'true') closeModal();
+ 			closeMenuPanel();
+ 			await SG.api.deleteInstance(inst.id);
+-			await loadState(true);
+-			invalidate('home');
+-			const v = document.getElementById('view-installations');
+-			if (v) { v.innerHTML = await renderInstallationsView(); bindInstallations(v); }
++await loadState(true);
++			await refreshInstanceSurfaces();
+ 			toast(t('inst.deleted'));
+ 		} catch (err) { toast(t('inst.deleteFailed') + (err.message || t('common.unknownError'))); }
+ 		finally { if (delBtn && delBtn.isConnected) delBtn.disabled = false; }
+@@ -1341,10 +1360,8 @@ async function openInstallLoaderDialog(inst) {
+ 		try {
+ 			toast(t('inst.installingLoader', { loader: typeEl.value }));
+ 			await SG.api.installLoader(inst.id, typeEl.value, verEl.value || '');
+-			await loadState(true);
+-			invalidate('home');
+-			const v = document.getElementById('view-installations');
+-			if (v) { v.innerHTML = await renderInstallationsView(); bindInstallations(v); }
++await loadState(true);
++			await refreshInstanceSurfaces();
+ 			closeModal();
+ 			toast(t('inst.loaderInstalled', { loader: typeEl.value }));
+ 		} catch (e) {
+@@ -1536,7 +1553,8 @@ async function openModManager(inst, options) {
+    } catch (err) { setStatus(t('mod.updateStartFailed') + (err.message || '')); upd.all.disabled = false; }
+  };
+  upd.all.onclick = () => {
+-   if (!alive() || !upd.candidates.length) return;
++ if (!alive() || !upd.candidates.length) return;
++   const returnFocus = document.activeElement;
+    const overlay = document.createElement('div');
+    overlay.className = 'mod-decision-overlay';
+    overlay.innerHTML = `<div class="modal mod-decision-card" role="dialog" aria-modal="true" aria-label="${esc(t('mod.updateDecisionTitle', { n: upd.candidates.length }))}">
+@@ -1553,7 +1571,32 @@ async function openModManager(inst, options) {
+      <div class="modal-actions"><button class="modal-btn ghost" id="mudCancel" type="button">${esc(t('common.cancel'))}</button>
+        <button class="modal-btn primary" id="mudOk" type="button">${esc(t('mod.updateSelected'))}</button></div></div>`;
+    host.appendChild(overlay);
+-   const closeDecision = () => { overlay.remove(); };
++   let decisionClosed = false;
++   const decisionFocusables = () => [...overlay.querySelectorAll('button,input,select,textarea,a[href],[tabindex]:not([tabindex="-1"])')]
++     .filter(el => !el.disabled && el.getAttribute('tabindex') !== '-1' && !el.hidden && el.offsetParent !== null);
++   const onDecisionKey = e => {
++     if (!e || decisionClosed || !overlay.isConnected) return;
++     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeDecision(); return; }
++     if (e.key !== 'Tab') return;
++     const items = decisionFocusables();
++     if (!items.length) { e.preventDefault(); return; }
++     const first = items[0], last = items[items.length - 1], active = document.activeElement;
++     const inside = overlay.contains(active);
++     if (e.shiftKey && (active === first || !inside)) { e.preventDefault(); last.focus(); }
++     else if (!e.shiftKey && (active === last || !inside)) { e.preventDefault(); first.focus(); }
++   };
++   const closeDecision = () => {
++     if (decisionClosed) return;
++     decisionClosed = true;
++     if (typeof document.removeEventListener === 'function') document.removeEventListener('keydown', onDecisionKey, true);
++     overlay.remove();
++     if (modalDecisionCleanup === closeDecision) modalDecisionCleanup = null;
++     if (returnFocus && document.contains(returnFocus) && typeof returnFocus.focus === 'function') {
++       try { returnFocus.focus(); } catch (e) { /* ignore */ }
++     }
++   };
++   modalDecisionCleanup = closeDecision;
++   if (typeof document.addEventListener === 'function') document.addEventListener('keydown', onDecisionKey, true);
+    overlay.querySelector('#mudCancel').onclick = closeDecision;
+    overlay.querySelector('#mudOk').onclick = () => {
+      const picks = [...overlay.querySelectorAll('[data-update-pick]')]
+@@ -3071,6 +3114,7 @@ async function goTo(nav) {
+ 	if (mountDownloads) await SG.downloads.refresh(el);
+ }
+ SG.goTo = goTo;
++SG.loadState = loadState;
+ SG.openPalette = openPalette;
+ SG.closePalette = closePalette;
+ SG.openInspector = openInspector;
+@@ -3081,7 +3125,7 @@ SG.selectInstance = async function (id) {
+ 	invalidate('home');
+ 	invalidate('installations');
+ 	await goTo('home');
+-	if (SG.sidebarInstances && typeof SG.sidebarInstances.render === 'function') SG.sidebarInstances.render();
++	syncSidebarInstances();
+ };
+ SG.openNewInstance = async function () {
+ 	await goTo('installations');
+@@ -3094,6 +3138,30 @@ function invalidate(nav) {
+ 	if (el) delete el.dataset.rendered;
+ }
+ 
++function syncSidebarInstances() {
++	if (!SG.sidebarInstances) return;
++	if (typeof SG.sidebarInstances.setInstances === 'function') SG.sidebarInstances.setInstances((STATE && STATE.instances) || []);
++	else if (typeof SG.sidebarInstances.render === 'function') SG.sidebarInstances.render();
++}
++
++/* P0-1/P1-6：实例数据变化后的统一刷新入口——同步侧栏、失效缓存，并重渲染当前可见视图。 */
++async function refreshInstanceSurfaces() {
++	invalidate('home');
++	invalidate('installations');
++	syncSidebarInstances();
++	const currentEl = currentView ? document.getElementById('view-' + currentView) : null;
++	if (currentEl && (currentView === 'home' || currentView === 'installations' || currentView === 'worlds' || currentView === 'servers')) {
++		await goTo(currentView);
++	}
++	/* 兜底：无论当前显示哪页（含测试夹具/隐藏缓存），把实例列表缓存也刷新，供下次进入与即时断言使用。 */
++	const instEl = document.getElementById('view-installations');
++	if (instEl && !(currentView === 'installations' && currentEl)) {
++		instEl.innerHTML = await renderInstallationsView();
++		bindInstallations(instEl);
++		instEl.dataset.rendered = '1';
++	}
++}
++
+ /* ---------------- 启动 ---------------- */
+ let launchInFlight = false;
+ function setInstWorkspaceStatus(state, text) {
+@@ -3884,7 +3952,7 @@ function bindHome(el) {
+ 	const newsMore = el.querySelector('#newsMore');
+ 	if (newsMore) newsMore.addEventListener('click', () => goTo('news'));
+ 	const selEl = el.querySelector('#pfVersionSelect');
+-	if (selEl) selEl.addEventListener('change', async () => { selectedInstanceId = selEl.value; invalidate('installations'); invalidate('home'); await goTo('home'); });
++	if (selEl) selEl.addEventListener('change', async () => { selectedInstanceId = selEl.value; invalidate('installations'); invalidate('home'); await goTo('home'); syncSidebarInstances(); });
+ 	el.querySelector('#btnHomeInstances')?.addEventListener('click', e => {
+ 		if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+ 		const inst = (STATE.instances || []).find(i => i.id === selectedInstanceId);
+@@ -4349,9 +4417,7 @@ function bindInstallations(el) {
+ 	el.querySelector('[data-inst-retry]')?.addEventListener('click', async e => {
+ 		const b = e.currentTarget; if (b.disabled) return; b.disabled = true;
+ 		try { await loadState(true); } catch (err) { /* renderInstallations 会再次给出 error 态 */ }
+-		el.innerHTML = await renderInstallationsView();
+-		bindInstallations(el);
+-		if (currentView === 'installations') refreshInstWorkspacePage();
++		await refreshInstanceSurfaces();
+ 	});
+ 	el.querySelector('[data-inst-go-settings]')?.addEventListener('click', () => goTo('settings'));
+ 	const insts = (STATE && Array.isArray(STATE.instances)) ? STATE.instances : [];
+@@ -4426,12 +4492,10 @@ function bindInstallations(el) {
+ 			const nm = (document.getElementById('mRegName').value || '').trim();
+ 			if (!dir) { toast(t('inst.addExistingDirRequired')); return; }
+ 			try {
+-				await SG.api.registerInstance(dir, nm);
++await SG.api.registerInstance(dir, nm);
+ 				closeModal();
+ 				await loadState(true);
+-				invalidate('home');
+-				const v = document.getElementById('view-installations');
+-				v.innerHTML = await renderInstallationsView(); bindInstallations(v);
++				await refreshInstanceSurfaces();
+ 				toast(t('inst.addExistingAdded'));
+ 			} catch (err) { toast(t('inst.addExistingFailed') + (err.message || t('common.unknownError'))); }
+ 		};
+@@ -4562,10 +4626,8 @@ function bindInstallations(el) {
+ 						toast(t('inst.loaderInstallFailed') + (loaderErr.message || t('common.unknownError')));
+ 					}
+ 				}
+-				await loadState(true);
+-				invalidate('home');
+-				const v = document.getElementById('view-installations');
+-				v.innerHTML = await renderInstallationsView(); bindInstallations(v);
++await loadState(true);
++				await refreshInstanceSurfaces();
+ 				toast(t('inst.created') + ' ' + t('inst.createdHint'));
+ 			} catch (e) { toast(t('inst.createFailed') + (e.message || t('common.unknownError'))); }
+ 		};
+@@ -4613,10 +4675,7 @@ function bindInstallations(el) {
+ 			const id = card.dataset.inst;
+ 			if (!id || id === selectedInstanceId) return;
+ 			selectedInstanceId = id;
+-			invalidate('home');
+-			if (SG.sidebarInstances && typeof SG.sidebarInstances.render === 'function') SG.sidebarInstances.render();
+-			const v = document.getElementById('view-installations');
+-			if (v) { v.innerHTML = await renderInstallationsView(); bindInstallations(v); refreshInstWorkspacePage(); }
++			await refreshInstanceSurfaces();
+ 		});
+ 	});
+ }
+@@ -4886,13 +4945,6 @@ function wireNav() {
+ 	});
+ }
+ 
+-/* ---------------- 语言切换 ---------------- */
+-function wireLangToggle() {
+-	document.getElementById('btnLangToggle')?.addEventListener('click', () => {
+-		SG.setLocale(SG.locale === 'zh' ? 'en' : 'zh');
+-	});
+-}
+-
+ SG.onLocaleChange = () => {
+ 	if (SG.applyStaticI18n) SG.applyStaticI18n(document);
+ 	refreshSidebarAccount();
+@@ -4911,7 +4963,6 @@ async function init() {
+ 	wireWindowControls();
+ 	wireRedesignedShell();
+ 	wireNav();
+-	wireLangToggle();
+ 	startUpdateMonitor();
+ 	document.documentElement.setAttribute('lang', SG.locale === 'zh' ? 'zh-CN' : 'en');
+ 	if (SG.applyStaticI18n) SG.applyStaticI18n(document);
+@@ -5053,10 +5104,7 @@ async function handleImportFiles(files) {
+ 		closeModal();
+ 		await loadState(true);
+ 		selectedInstanceId = res.instanceId || selectedInstanceId;
+-		invalidate('home');
+-		invalidate('installations');
+-		const v = document.getElementById('view-home');
+-		if (v) { v.innerHTML = await renderHomeView(); bindHome(v); }
++		await refreshInstanceSurfaces();
+ 	} catch (err) {
+ 		if ((err && err.cancelled) || cancelConfirmed) {
+ 			toast(t('import.cancelled'));
+@@ -5107,7 +5155,7 @@ SG.downloads.__wire({
+ 	refreshState: () => loadState(true),
+ 	getSelectedInstanceId: () => selectedInstanceId,
+ 	getState: () => STATE,
+-	selectInstance: id => { if (id) { selectedInstanceId = id; invalidate('home'); invalidate('installations'); } },
++	selectInstance: id => { if (id) { selectedInstanceId = id; invalidate('home'); invalidate('installations'); syncSidebarInstances(); } },
+ 	confirm: (msg) => (typeof confirm === 'function' ? confirm(msg) : true),
+ });
+ 
+@@ -5115,12 +5163,11 @@ if (SG.playtime && typeof SG.playtime.__wire === 'function') SG.playtime.__wire(
+ 	goTo,
+ 	selectInstance: async id => {
+ 		if (!id) return;
+-		if (!STATE) { try { await loadState(); } catch (_) {} }
+ 		selectedInstanceId = id;
+ 		invalidate('home');
+ 		invalidate('installations');
+ 		await goTo('home');
+-		if (SG.sidebarInstances && typeof SG.sidebarInstances.render === 'function') SG.sidebarInstances.render();
++		syncSidebarInstances();
+ 	},
+ });
+ 
+@@ -5274,6 +5321,7 @@ if (SG.instanceSettings) {
+ 		afterSave: () => {
+ 			invalidate('home');
+ 			invalidate('installations');
++			syncSidebarInstances();
+ 			if (currentView === 'home' || currentView === 'installations') goTo(currentView);
+ 		},
+ 	});
+diff --git a/ui/js/log-viewer.js b/ui/js/log-viewer.js
+index 24257e7..7f5052e 100644
+--- a/ui/js/log-viewer.js
++++ b/ui/js/log-viewer.js
+@@ -258,6 +258,7 @@ function open(options) {
+ 
+ 	let reqSeq = 0;
+ 	let autoTimer = null;
++	let autoVisHandler = null;
+ 	let queryTimer = null;
+ 	let disposed = false;
+ 
+@@ -280,6 +281,10 @@ function open(options) {
+ 	const cleanup = () => {
+ 		disposed = true;
+ 		stopAutoTail();
++		if (autoVisHandler && root.document && typeof root.document.removeEventListener === 'function') {
++			root.document.removeEventListener('visibilitychange', autoVisHandler);
++		}
++		autoVisHandler = null;
+ 		if (queryTimer !== null) {
+ 			clearTimeout(queryTimer);
+ 			queryTimer = null;
+@@ -470,6 +475,25 @@ function open(options) {
+ 	const refreshBtn = host.querySelector('#logViewerRefresh');
+ 	if (refreshBtn) refreshBtn.onclick = () => void fetchTail(false);
+ 
++	const startAutoTimer = () => {
++		if (autoTimer !== null || disposed || !state.autoTail) return;
++		if (root.document && root.document.hidden) return;
++		autoTimer = setInterval(() => {
++			if (!isAlive()) { cleanup(); return; }
++			if (root.document && root.document.hidden) return;
++			void fetchTail(true);
++		}, AUTO_TAIL_MS);
++		if (autoTimer && typeof autoTimer.unref === 'function') autoTimer.unref();
++	};
++	const onAutoVisibility = () => {
++		if (!root.document || !state.autoTail || disposed) return;
++		if (root.document.hidden) {
++			if (autoTimer !== null) { clearInterval(autoTimer); autoTimer = null; }
++		} else {
++			startAutoTimer();
++			void fetchTail(true);
++		}
++	};
+ 	const autoBtn = host.querySelector('#logViewerAutoTail');
+ 	if (autoBtn) autoBtn.onclick = () => {
+ 		if (state.autoTail) {
+@@ -478,11 +502,11 @@ function open(options) {
+ 			state.autoTail = true;
+ 			autoBtn.setAttribute('aria-pressed', 'true');
+ 			autoBtn.textContent = t('logs.autoTailOn');
+-			autoTimer = setInterval(() => {
+-				if (!isAlive()) { cleanup(); return; }
+-				void fetchTail(true);
+-			}, AUTO_TAIL_MS);
+-			if (autoTimer && typeof autoTimer.unref === 'function') autoTimer.unref();
++			startAutoTimer();
++			if (!autoVisHandler && root.document && typeof root.document.addEventListener === 'function') {
++				autoVisHandler = onAutoVisibility;
++				root.document.addEventListener('visibilitychange', autoVisHandler);
++			}
+ 			void fetchTail(true);
+ 		}
+ 	};
+diff --git a/ui/js/sidebar-instances.js b/ui/js/sidebar-instances.js
+index 1f75158..56d7258 100644
+--- a/ui/js/sidebar-instances.js
++++ b/ui/js/sidebar-instances.js
+@@ -11,11 +11,11 @@ const PALETTE = [
+ let instances = [];
+ let query = '';
+ let loaderFilter = 'all';
+-let timer = null;
+ 
+ function esc(s) {
+ 	return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+ }
++function t(key, vars) { return typeof SG.t === 'function' ? SG.t(key, vars) : key; }
+ 
+ function loaderKey(v) {
+ 	const s = String(v || 'Vanilla').toLowerCase();
+@@ -47,11 +47,11 @@ function render() {
+ 	const count = document.getElementById('sidebarInstCount');
+ 	if (count) count.textContent = String(instances.length);
+ 	if (!instances.length) {
+-		host.innerHTML = '<div class="pg-empty">' + esc('还没有实例，先添加一个') + '</div>';
++		host.innerHTML = '<div class="pg-empty">' + esc(t('sidebar.empty')) + '</div>';
+ 		return;
+ 	}
+ 	if (!list.length) {
+-		host.innerHTML = '<div class="pg-empty">' + esc('没有匹配的实例') + '</div>';
++		host.innerHTML = '<div class="pg-empty">' + esc(t('sidebar.noMatch')) + '</div>';
+ 		return;
+ 	}
+ 	host.innerHTML = list.map((inst, i) => {
+@@ -59,7 +59,7 @@ function render() {
+ 		const isSel = inst.id === selected;
+ 		const inspectLabel = (typeof SG.t === 'function' ? SG.t('inspector.open', { name: inst.name }) : '实例速览') || '实例速览';
+ 		const icon = SG.icons && typeof SG.icons.svg === 'function' ? SG.icons.svg('search', { size: 14 }) : '';
+-		return `<div class="side-inst-row"><button class="inst" type="button" role="option" data-inst-id="${esc(inst.id)}" aria-selected="${isSel}">
++		return `<div class="side-inst-row"><button class="inst" type="button" role="option" id="sidebarInst-${esc(inst.id)}" data-inst-id="${esc(inst.id)}" aria-selected="${isSel}">
+ 			<div class="avatar" style="background:linear-gradient(145deg,${color[0]},${color[1]})">${esc(initialOf(inst))}</div>
+ 			<div class="pg-inst-text"><b>${esc(inst.name)}</b><small>${esc(inst.version || '—')} · <span class="pv">${esc(inst.loader || 'Vanilla')}</span></small></div>
+ 			<span class="dot${isSel ? ' run' : ''}" aria-hidden="true"></span>
+@@ -81,17 +81,40 @@ function render() {
+ }
+ 
+ async function load() {
+-	if (!SG.api || typeof SG.api.getState !== 'function') return;
+ 	try {
+-		const state = await SG.api.getState();
++		let state = null;
++		if (typeof SG.loadState === 'function') state = await SG.loadState(false);
++		else if (SG.api && typeof SG.api.getState === 'function') state = await SG.api.getState();
++		else return;
+ 		instances = (state && state.instances) || [];
+ 		render();
+ 	} catch (e) {
+ 		const host = document.getElementById('sidebarInstList');
+-		if (host) host.innerHTML = '<div class="pg-empty">无法读取实例</div>';
++		if (host) host.innerHTML = '<div class="pg-empty">' + esc(t('sidebar.loadFailed')) + '</div>';
+ 	}
+ }
+ 
++function setInstances(list) {
++	instances = Array.isArray(list) ? list.slice() : [];
++	render();
++}
++
++function onListKeydown(e) {
++	if (!e || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
++	const host = e.currentTarget;
++	const btns = [...host.querySelectorAll('[data-inst-id]')];
++	if (!btns.length) return;
++	e.preventDefault();
++	const cur = btns.indexOf(document.activeElement);
++	let next;
++	if (e.key === 'Home') next = 0;
++	else if (e.key === 'End') next = btns.length - 1;
++	else if (cur < 0) next = e.key === 'ArrowDown' ? 0 : btns.length - 1;
++	else next = e.key === 'ArrowDown' ? (cur + 1) % btns.length : (cur - 1 + btns.length) % btns.length;
++	host.setAttribute('aria-activedescendant', btns[next].id || '');
++	if (typeof btns[next].focus === 'function') btns[next].focus();
++}
++
+ function wire() {
+ 	const search = document.getElementById('sidebarInstSearch');
+ 	if (search) search.addEventListener('input', () => {
+@@ -106,6 +129,8 @@ function wire() {
+ 		loaderFilter = btn.dataset.instLoader || 'all';
+ 		render();
+ 	});
++	const listHost = document.getElementById('sidebarInstList');
++	if (listHost) listHost.addEventListener('keydown', onListKeydown);
+ 	document.getElementById('btnSidebarAdd')?.addEventListener('click', () => {
+ 		if (SG.openNewInstance) SG.openNewInstance();
+ 	});
+@@ -130,8 +155,7 @@ function wire() {
+ 	if (sound) sound.addEventListener('click', () => {
+ 		const on = sound.getAttribute('aria-pressed') !== 'true';
+ 		sound.setAttribute('aria-pressed', String(on));
+-		const label = on ? '音效：开' : '音效：关';
+-		sound.setAttribute('aria-pressed', String(on));
++		const label = t(on ? 'shell.soundOn' : 'shell.soundOff');
+ 		sound.setAttribute('aria-label', label);
+ 		sound.setAttribute('title', label);
+ 	});
+@@ -144,17 +168,11 @@ function wire() {
+ 		const id = selectedId();
+ 		if (!id || !SG.api || typeof SG.api.openInstanceDirectory !== 'function') return;
+ 		try { await SG.api.openInstanceDirectory(id); }
+-		catch (e) { if (SG.toast) SG.toast('打开目录失败'); }
++		catch (e) { if (SG.toast) SG.toast(t('sidebar.openFolderFailed')); }
+ 	});
+-
+-	window.addEventListener('focus', load);
+-    document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+-	timer = setInterval(() => {
+-		if (!document.hidden) load();
+-	}, 8000);
+ }
+ 
+-SG.sidebarInstances = { render, load };
++SG.sidebarInstances = { render, load, setInstances };
+ 
+ if (document.readyState === 'loading') {
+ 	document.addEventListener('DOMContentLoaded', () => { wire(); load(); });
+diff --git a/ui/js/sidebar-resize.js b/ui/js/sidebar-resize.js
+index cb31de4..909ed6e 100644
+--- a/ui/js/sidebar-resize.js
++++ b/ui/js/sidebar-resize.js
+@@ -19,6 +19,10 @@
+ 	function setWidth(n, persist) {
+ 		var w = clamp(n);
+ 		root.style.setProperty('--side-w', w + 'px');
++		splitter.setAttribute('aria-valuemin', String(MIN));
++		splitter.setAttribute('aria-valuemax', String(MAX));
++		splitter.setAttribute('aria-valuenow', String(w));
++		splitter.setAttribute('aria-valuetext', w + 'px');
+ 		if (persist) {
+ 			try { window.localStorage.setItem(KEY, String(w)); } catch (e) { }
+ 		}
+@@ -30,6 +34,9 @@
+ 
+ 	function sync() { splitter.hidden = narrow(); }
+ 	sync();
++	splitter.setAttribute('aria-valuemin', String(MIN));
++	splitter.setAttribute('aria-valuemax', String(MAX));
++	splitter.setAttribute('aria-valuenow', String(clamp(sidebarWidth())));
+ 	window.addEventListener('resize', sync);
+ 
+ 	var dragging = false;
+diff --git a/ui/tests/launcher-v5.test.cjs b/ui/tests/launcher-v5.test.cjs
+index 1e72c5b..8036f90 100644
+--- a/ui/tests/launcher-v5.test.cjs
++++ b/ui/tests/launcher-v5.test.cjs
+@@ -609,9 +609,13 @@ test('V5-9: 首次进入未完成离开再返回 → 新生命周期正常，旧
+ 	const { T, views } = loadV5({
+ 		getStateHandler: () => {
+ 			getStateCount++;
+-			const df = deferred();
+-			stateQueue.push(df);
+-			return df.promise;
++			/* #18：并发/离页期间的 loadState 合并为同一请求；首次失败后返回 content 才发起新请求。 */
++			if (getStateCount === 1) {
++				const df = deferred();
++				stateQueue.push(df);
++				return df.promise;
++			}
++			return Promise.resolve(FABRIC_STATE);
+ 		},
+ 		searchHandler: () => [],
+ 	});
+@@ -621,7 +625,6 @@ test('V5-9: 首次进入未完成离开再返回 → 新生命周期正常，旧
+ 	await tick(50);
+ 	// 第一次失败
+ 	stateQueue[0].reject(new Error('first-time fail'));
+-	if (stateQueue[1]) stateQueue[1].resolve(FABRIC_STATE);
+ 	await Promise.all([firstP, homeP]);
+ 	await tick(80);
+ 	// 关键：返回 content
+@@ -634,6 +637,7 @@ test('V5-9: 首次进入未完成离开再返回 → 新生命周期正常，旧
+ 	assert.match(html, /Fabric Test|Fabric/, 'V5-9 修复后：返回 content 后新生命周期能显示实例信息');
+ 	assert.equal(views.content.dataset.rendered, '1', 'V5-9 修复后：dataset.rendered 应被新生命周期设置');
+ 	assert.doesNotMatch(html, /class="loading-state"/, 'V5-9 修复后：返回后不应永久 loading');
++	assert.equal(getStateCount, 2, 'V5-9：离页期间 loadState 合并为一次请求，返回后失败才发起新请求');
+ });
+ 
+ /* ====================================================================
+diff --git a/ui/tests/playtime-revamp-t102.test.cjs b/ui/tests/playtime-revamp-t102.test.cjs
+index 03aa28e..e7d651a 100644
+--- a/ui/tests/playtime-revamp-t102.test.cjs
++++ b/ui/tests/playtime-revamp-t102.test.cjs
+@@ -57,7 +57,7 @@ async function triggerPlaytimeClick(viewEl, target) {
+ 	}
+ 	if (typeof viewEl.onclick === 'function') viewEl.onclick(ev);
+ 	await target.dispatchEvent('click', ev);
+-	for (let i = 0; i < 10; i++) await Promise.resolve();
++	for (let i = 0; i < 30; i++) await Promise.resolve();
+ }
+ 
+ test('T-102-1: 新增纯函数准确计算连续天数、每日次数、实例排行、最近会话与总览指标', () => {

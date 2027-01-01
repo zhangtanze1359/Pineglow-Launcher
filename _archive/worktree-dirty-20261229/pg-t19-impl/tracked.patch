@@ -1,0 +1,417 @@
+diff --git a/dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.StaticFiles.cs b/dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.StaticFiles.cs
+index b9f99ba..85df433 100644
+--- a/dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.StaticFiles.cs
++++ b/dev/PineglowLauncher/Pineglow.Launcher.Services/LocalApiService.StaticFiles.cs
+@@ -1,7 +1,9 @@
+ using System;
++using System.Collections.Concurrent;
+ using System.Collections.Generic;
+ using System.Diagnostics;
+ using System.IO;
++using System.IO.Compression;
+ using System.Linq;
+ using System.Net;
+ using System.Net.Http;
+@@ -78,10 +80,121 @@ public static partial class LocalApiService
+ 
+ 		response.ContentType = contentType;
+ 		byte[] bytes = await File.ReadAllBytesAsync(full);
+-		if (Path.GetFileName(full).Equals("index.html", StringComparison.OrdinalIgnoreCase))
++		bool isIndex = Path.GetFileName(full).Equals("index.html", StringComparison.OrdinalIgnoreCase);
++		bool isHead = string.Equals(context.Request.HttpMethod, "HEAD", StringComparison.OrdinalIgnoreCase);
++		if (isIndex)
+ 		{
+ 			bytes = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(bytes).Replace("__PINEGLOW_SESSION_TOKEN__", SessionToken, StringComparison.Ordinal));
++			/* index.html 每请求注入会话 token，必须不可缓存；token 不得进入缓存键。 */
++			response.Headers["Cache-Control"] = "no-store";
++			response.Headers["Pragma"] = "no-cache";
++			response.ContentLength64 = bytes.Length;
++			if (isHead) return;
++			await response.OutputStream.WriteAsync(bytes, 0, bytes.Length);
++			return;
++		}
++
++		/* 非入口静态资源：强验证头 + 协商压缩；默认 no-cache（带 ETag 复验），避免升级后加载旧资源。 */
++		FileInfo info = new FileInfo(full);
++		bool compressible = IsCompressibleStatic(full);
++		string encoding = compressible ? NegotiateStaticEncoding(context.Request) : string.Empty;
++		byte[] payload = bytes;
++		string etag = "\"" + info.Length.ToString("x", System.Globalization.CultureInfo.InvariantCulture)
++			+ "-" + info.LastWriteTimeUtc.Ticks.ToString("x", System.Globalization.CultureInfo.InvariantCulture)
++			+ (encoding.Length == 0 ? "" : "-" + encoding) + "\"";
++		DateTime lastModified = info.LastWriteTimeUtc;
++
++		response.Headers["ETag"] = etag;
++		response.Headers["Last-Modified"] = lastModified.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
++		response.Headers["Cache-Control"] = "no-cache";
++		if (compressible) response.Headers["Vary"] = "Accept-Encoding";
++
++		if (IsStaticNotModified(context.Request, etag, lastModified))
++		{
++			response.StatusCode = 304;
++			response.ContentLength64 = 0;
++			return;
++		}
++		if (encoding.Length > 0)
++		{
++			string cacheKey = full + "|" + info.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
++				+ "|" + info.LastWriteTimeUtc.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture)
++				+ "|" + encoding;
++			payload = StaticCompressedCache.GetOrAdd(cacheKey, _ => CompressStaticBytes(bytes, encoding));
++			response.Headers["Content-Encoding"] = encoding;
++		}
++		response.ContentLength64 = payload.Length;
++		if (isHead) return;
++		await response.OutputStream.WriteAsync(payload, 0, payload.Length);
++	}
++
++	private static readonly ConcurrentDictionary<string, byte[]> StaticCompressedCache = new();
++
++	private static bool IsCompressibleStatic(string full)
++	{
++		string ext = Path.GetExtension(full).ToLowerInvariant();
++		return ext is ".css" or ".js" or ".json" or ".svg" or ".txt" or ".xml" or ".map";
++	}
++
++	private static string NegotiateStaticEncoding(HttpListenerRequest request)
++	{
++		string? accept = request.Headers["Accept-Encoding"];
++		if (string.IsNullOrWhiteSpace(accept)) return string.Empty;
++		bool br = false, gzip = false;
++		foreach (string raw in accept.Split(','))
++		{
++			string[] parts = raw.Trim().Split(';');
++			string name = parts[0].Trim().ToLowerInvariant();
++			if (name.Length == 0) continue;
++			double q = 1;
++			for (int i = 1; i < parts.Length; i++)
++			{
++				string p = parts[i].Trim();
++				if (p.StartsWith("q=", StringComparison.OrdinalIgnoreCase)
++					&& double.TryParse(p.Substring(2), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double parsed))
++				{
++					q = parsed;
++				}
++			}
++			if (q <= 0) continue;
++			if (name == "br") br = true;
++			else if (name == "gzip" || name == "*") gzip = true;
++		}
++		return br ? "br" : gzip ? "gzip" : string.Empty;
++	}
++
++	private static byte[] CompressStaticBytes(byte[] bytes, string encoding)
++	{
++		using MemoryStream output = new MemoryStream();
++		using (Stream compressor = encoding == "br"
++			? new BrotliStream(output, CompressionLevel.Optimal, leaveOpen: true)
++			: new GZipStream(output, CompressionLevel.Optimal, leaveOpen: true))
++		{
++			compressor.Write(bytes, 0, bytes.Length);
++		}
++		return output.ToArray();
++	}
++
++	private static bool IsStaticNotModified(HttpListenerRequest request, string etag, DateTime lastModified)
++	{
++		string? ifNoneMatch = request.Headers["If-None-Match"];
++		if (!string.IsNullOrWhiteSpace(ifNoneMatch))
++		{
++			foreach (string raw in ifNoneMatch.Split(','))
++			{
++				string tag = raw.Trim();
++				if (tag == "*" || tag == etag || tag == "W/" + etag || "W/" + tag == etag) return true;
++			}
++			return false;
++		}
++		string? ifModifiedSince = request.Headers["If-Modified-Since"];
++		if (!string.IsNullOrWhiteSpace(ifModifiedSince)
++			&& DateTimeOffset.TryParse(ifModifiedSince, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out DateTimeOffset since))
++		{
++			/* HTTP 日期只有秒级精度；lastModified 截断到秒后再比较。 */
++			DateTime modifiedSeconds = new DateTime(lastModified.Ticks - (lastModified.Ticks % TimeSpan.TicksPerSecond), DateTimeKind.Utc);
++			return modifiedSeconds <= since.UtcDateTime;
+ 		}
+-		await response.OutputStream.WriteAsync(bytes, 0, bytes.Length);
++		return false;
+ 	}
+ }
+diff --git a/scripts/test-inventory.txt b/scripts/test-inventory.txt
+index b390046..8ae3baa 100644
+--- a/scripts/test-inventory.txt
++++ b/scripts/test-inventory.txt
+@@ -64,6 +64,7 @@ node ui/tests/v15-batch-a-installations.test.cjs
+ node ui/tests/v15-batch-c-playtime-skins.test.cjs
+ node ui/tests/v15-batch-d-settings-news.test.cjs
+ node ui/tests/v15-batch-e-interaction-architecture.test.cjs
++node ui/tests/v15-perf-budget-requests.test.cjs
+ node ui/tests/v15-batch-b-downloads-content.test.cjs
+ node ui/tests/v15-design-walkthrough.test.cjs
+ node ui/tests/save-recovery-ui.test.cjs
+diff --git a/ui/index.html b/ui/index.html
+index 381d4a2..844b8df 100644
+--- a/ui/index.html
++++ b/ui/index.html
+@@ -4,9 +4,10 @@
+ <meta charset="UTF-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1.0">
+ <!-- O1 懒加载资源登记（由 skins.js 进入皮肤/3D 场景时动态加载；data-src 同时供资源闭包门扫描） -->
+-<meta name="pineglow-lazy-three" data-src="vendor/three.min.js">
+-<meta name="pineglow-lazy-skin3d-core" data-src="js/skin3d-core.js">
+-<meta name="pineglow-lazy-skin3d" data-src="js/skin3d.js">
++<meta name="pineglow-lazy-three" data-src="./vendor/three.min.js">
++<meta name="pineglow-lazy-skin3d-core" data-src="./js/skin3d-core.js">
++<meta name="pineglow-lazy-skin3d" data-src="./js/skin3d.js">
++<meta name="pineglow-conditional-api-mock" data-src="./js/api-mock.js">
+ <link rel="icon" type="image/png" href="assets/app-icon.png">
+ <title>Pineglow · 松光启动器</title>
+ <link rel="stylesheet" href="css/figma.css">
+@@ -139,7 +140,7 @@
+ 
+ <script src="js/i18n.js"></script>
+ <script src="js/icons.js"></script>
+-<script src="js/api-mock.js"></script>
++<script>if(location.protocol!=='http:'||!document.documentElement.hasAttribute('data-pineglow-product'))document.write('<scr'+'ipt src="js/api-mock.js"></scr'+'ipt>');</script>
+ <script src="js/api.js"></script>
+ <script src="js/playtime.js"></script>
+ <script src="js/update-monitor.js"></script>
+diff --git a/ui/js/api.js b/ui/js/api.js
+index 28cd9c9..88bac6c 100644
+--- a/ui/js/api.js
++++ b/ui/js/api.js
+@@ -736,11 +736,11 @@ SG.api = (() => {
+ 				})),
+ 			};
+ 		},
+-		async getWorlds() {
+-			const data = await _req('/api/worlds');
+-			const instances = await this.getInstances();
+-			return (data.worlds || []).map(w => mapWorld(w, instances));
+-		},
++	async getWorlds(instances) {
++		const data = await _req('/api/worlds');
++		const list = Array.isArray(instances) ? instances : await this.getInstances();
++		return (data.worlds || []).map(w => mapWorld(w, list));
++	},
+ 		async getServers() {
+ 			const data = await _req('/api/servers');
+ 			return (data.servers || []).map(mapServer);
+@@ -1653,8 +1653,9 @@ SG.api = (() => {
+ 		},
+ 	};
+ 
+-// ⑦：mock 实现也从 api-mock.js 来；live 模式下它就是 null。
+-	const mock = typeof SG.createMockApi === 'function' ? SG.createMockApi(delay) : null;
++// ⑦ / O5：live 模式默认不加载也不构造 api-mock；仅在 mock 模式或显式 apiAllowMockFallback 时构造。
++	const allowMockFallback = !!(window.SG && window.SG.apiAllowMockFallback);
++	const mock = (!isLive || allowMockFallback) && typeof SG.createMockApi === 'function' ? SG.createMockApi(delay) : null;
+ 	if (!isLive && !mock) {
+ 		throw new Error('mock 模式需要 ui/js/api-mock.js（必须先于 api.js 加载）');
+ 	}
+@@ -1662,7 +1663,6 @@ SG.api = (() => {
+ 
+ 	// 显式开关：默认 false（正式模式绝不静默回退到 mock）。
+ 	// 策略本身住在 createFallbackApi，这里只负责把两个 adapter 交给它。
+-	const allowMockFallback = !!(window.SG && window.SG.apiAllowMockFallback);
+ 	const wrapped = createFallbackApi(live, mock, {
+ 		isLive,
+ 		allowMockFallback,
+diff --git a/ui/js/downloads.js b/ui/js/downloads.js
+index cc11ffe..bd6b7b0 100644
+--- a/ui/js/downloads.js
++++ b/ui/js/downloads.js
+@@ -1503,6 +1503,15 @@ const DL_PILL_IDLE_MS = 20000;
+ let _goTo = () => {};
+ let dlPillTimer = null;
+ let dlPillVisHandler = null;
++let dlLastTasksSnapshot = null;
++let dlLastTasksAt = 0;
++
++/* O2：首页队列拉取结果可直接喂给胶囊，避免冷启 /api/downloads 双发。 */
++function noteTasks(tasks) {
++	if (!Array.isArray(tasks)) return;
++	dlLastTasksSnapshot = tasks;
++	dlLastTasksAt = Date.now();
++}
+ let dlPillStarted = false;
+ let dlPillBusy = false;
+ let dlPillHideTimer = null;
+@@ -1651,6 +1660,13 @@ async function pillTick() {
+ 	if (!root.document) return;
+ 	if (dlPillBusy || root.document.hidden) return;
+ 	if (_currentView() === 'downloads') { hidePill(); schedulePill(DL_PILL_ACTIVE_MS); return; }
++	if (dlLastTasksSnapshot && (Date.now() - dlLastTasksAt) < 5000) {
++		const tasks = dlLastTasksSnapshot;
++		dlLastTasksSnapshot = null;
++		const activeSnapshot = renderPill(tasks);
++		schedulePill(activeSnapshot ? DL_PILL_ACTIVE_MS : DL_PILL_IDLE_MS);
++		return;
++	}
+ 	dlPillBusy = true;
+ 	let active = 0;
+ 	try {
+@@ -1683,6 +1699,7 @@ SG.downloads = {
+ 	mount: mountDownloads,
+ 	refresh: refreshDownloads,
+ 	leave: leaveDownloads,
++	noteTasks,
+ 	getState() {
+ 		return {
+ 			versions: { status: dlVersions.status, error: dlVersions.error },
+diff --git a/ui/js/launcher.js b/ui/js/launcher.js
+index 4d427fc..274aa67 100644
+--- a/ui/js/launcher.js
++++ b/ui/js/launcher.js
+@@ -2597,7 +2597,7 @@ function bindCollectionRetry(el, nav) {
+ async function renderWorlds() {
+ 	let worlds = [];
+ 	let error = null;
+-	try { worlds = await SG.api.getWorlds(); navigationCounts.worlds = worlds.length; syncInstTabCounts(); } catch (e) { error = e; }
++	try { worlds = await SG.api.getWorlds(STATE && Array.isArray(STATE.instances) ? STATE.instances : undefined); navigationCounts.worlds = worlds.length; syncInstTabCounts(); } catch (e) { error = e; }
+ 	let recoveries = [];
+ 	let recoveryError = null;
+ 	try {
+@@ -2990,7 +2990,7 @@ async function refreshInstTabCounts() {
+ 	if (!canWorlds && !canServers) return;
+ 	instTabCountsPromise = (async () => {
+ 		const [worlds, servers] = await Promise.allSettled([
+-			canWorlds ? SG.api.getWorlds() : Promise.resolve(null),
++			canWorlds ? SG.api.getWorlds(STATE && Array.isArray(STATE.instances) ? STATE.instances : undefined) : Promise.resolve(null),
+ 			canServers ? SG.api.getServers() : Promise.resolve(null),
+ 		]);
+ 		if (worlds.status === 'fulfilled' && Array.isArray(worlds.value)) navigationCounts.worlds = worlds.value.length;
+@@ -3062,6 +3062,7 @@ async function goTo(nav) {
+ 	document.querySelectorAll('.view').forEach(v => { v.hidden = true; });
+ 	const el = document.getElementById('view-' + nav);
+ 	if (!el) return;
++	const wasCachedBeforeRender = !!el.dataset.rendered;
+ 	if (nav === 'playtime') delete el.dataset.rendered;
+ 	let expectedPageGen = (nav === 'content') ? contentPageGen : null;
+ 	const mountDownloads = nav === 'downloads' && !el.dataset.rendered;
+@@ -3103,7 +3104,8 @@ async function goTo(nav) {
+ 	updateShell(nav);
+ 	currentView = nav;
+ 	if (nav === 'home') {
+-		refreshHomeStats();
++		/* O2：首次渲染 renderHome 内已发起 /api/stats；仅缓存页回访时在此补刷新，避免冷启双发。 */
++		if (wasCachedBeforeRender) refreshHomeStats();
+ 		if (SG.news && typeof SG.news.refreshSection === 'function') {
+ 			SG.news.refreshSection('home');
+ 			if (typeof SG.news.loadNews === 'function') SG.news.loadNews().then(() => SG.news.refreshSection('home')).catch(() => {});
+@@ -4032,7 +4034,10 @@ async function refreshHomeQueue(el) {
+ 	const host = el.querySelector('#homeDownloadQueue');
+ 	if (!host) return;
+ 	try {
+-		const tasks = (await SG.api.getDownloads()).filter(task=>task.status==='queued'||task.status==='downloading');
++		const rawTasks = await SG.api.getDownloads();
++		/* O2：把首页队列结果共享给下载胶囊，避免 1.5s 后胶囊再拉一次 /api/downloads。 */
++		if (SG.downloads && typeof SG.downloads.noteTasks === 'function') SG.downloads.noteTasks(rawTasks);
++		const tasks = rawTasks.filter(task=>task.status==='queued'||task.status==='downloading');
+ 		if (!host.isConnected) return;
+ 		const step3 = el.querySelector('#step3');
+ 		if (step3) step3.textContent = tasks.length ? `3 ${uiText('后台', 'Background')} ${tasks.length}` : `3 ${uiText('后台空闲', 'Idle')}`;
+diff --git a/ui/tests/helpers/live-launcher.cjs b/ui/tests/helpers/live-launcher.cjs
+index 1b216bd..32ac925 100644
+--- a/ui/tests/helpers/live-launcher.cjs
++++ b/ui/tests/helpers/live-launcher.cjs
+@@ -74,6 +74,8 @@ function liveLauncher(options = {}) {
+ 	 * vendor/three.min.js 跳过：本夹具不测 3D 预览，launcher.js 对 THREE 缺失有显式兜底。
+ 	 * 用 sourceDir 而不是 root/ui，保留 PINEGLOW_UI_TEST_SOURCE_DIR 的旧 HEAD 复验能力。 */
+ 	for (const entry of SCRIPT_ORDER.filter(e => !e.startsWith('vendor/'))) {
++		/* 测试夹具：生产 live 页已不加载 api-mock（O5）；夹具仍需 SG.mock 数据，按旧语义在 api.js 前预载。 */
++		if (entry === 'js/api.js') vm.runInContext(fs.readFileSync(path.join(sourceDir, 'api-mock.js'), 'utf8'), ctx);
+ 		vm.runInContext(fs.readFileSync(path.join(sourceDir, path.basename(entry)), 'utf8'), ctx);
+ 	}
+ 	async function click(el) {
+diff --git a/ui/tests/helpers/ui-script-order.cjs b/ui/tests/helpers/ui-script-order.cjs
+index bd96788..be2fd7d 100644
+--- a/ui/tests/helpers/ui-script-order.cjs
++++ b/ui/tests/helpers/ui-script-order.cjs
+@@ -45,7 +45,6 @@
+ const SCRIPT_ORDER = [
+ 	'js/i18n.js',
+ 	'js/icons.js',      // T-71：Lucide 本地 UI 图标子集（跨视图单一权威源）
+-	'js/api-mock.js',   // ⑦：mock 数据+实现（必须先于 api.js）
+ 	'js/api.js',
+ 	'js/playtime.js',
+ 	'js/update-monitor.js',
+@@ -67,6 +66,9 @@ const SCRIPT_ORDER = [
+ /* O1：3D 资源按需加载。顺序必须为 three → skin3d-core → skin3d，
+  * 由 skins.js 在进入皮肤视图/3D 场景时动态注入；不进入则不加载、不占冷启脚本字节。 */
+ const LAZY_SCRIPTS = ['vendor/three.min.js', 'js/skin3d-core.js', 'js/skin3d.js'];
++/* O5：api-mock 只在非 live（file:// / 测试夹具）由 index 内联引导按需写入；
++ * live 正式页面不加载、api.js 不构造 mock（显式 SG.apiAllowMockFallback 除外）。 */
++const CONDITIONAL_SCRIPTS = ['js/api-mock.js'];
+ 
+ /** 相对 `ui/` 的路径 → 相对 `ui/js/` 的文件名。vendor 不属于 js/，返回 null。 */
+ function toJsRelative(entry) {
+@@ -96,4 +98,4 @@ function parseIndexHtmlOrder(html) {
+ 	return out;
+ }
+ 
+-module.exports = { SCRIPT_ORDER, LAZY_SCRIPTS, toJsRelative, parseIndexHtmlOrder };
++module.exports = { SCRIPT_ORDER, LAZY_SCRIPTS, CONDITIONAL_SCRIPTS, toJsRelative, parseIndexHtmlOrder };
+diff --git a/ui/tests/ui-script-order.test.cjs b/ui/tests/ui-script-order.test.cjs
+index 23a87f6..9b31f5d 100644
+--- a/ui/tests/ui-script-order.test.cjs
++++ b/ui/tests/ui-script-order.test.cjs
+@@ -26,7 +26,7 @@ const path = require('node:path');
+ 
+ const ROOT = path.resolve(__dirname, '..', '..');
+ const UI = path.join(ROOT, 'ui');
+-const { SCRIPT_ORDER, LAZY_SCRIPTS, toJsRelative, parseIndexHtmlOrder } = require('./helpers/ui-script-order.cjs');
++const { SCRIPT_ORDER, LAZY_SCRIPTS, CONDITIONAL_SCRIPTS, toJsRelative, parseIndexHtmlOrder } = require('./helpers/ui-script-order.cjs');
+ 
+ function indexHtml() {
+ 	return fs.readFileSync(path.join(UI, 'index.html'), 'utf8');
+@@ -61,7 +61,7 @@ test('index.html 里不存在清单之外的内联业务脚本', () => {
+ 
+ test('清单里每一项在磁盘上都必须存在', () => {
+ 	const missing = [];
+-	for (const entry of [...SCRIPT_ORDER, ...LAZY_SCRIPTS]) {
++	for (const entry of [...SCRIPT_ORDER, ...LAZY_SCRIPTS, ...CONDITIONAL_SCRIPTS]) {
+ 		const full = path.join(UI, entry);
+ 		if (!fs.existsSync(full)) missing.push(entry);
+ 	}
+@@ -80,6 +80,7 @@ test('ui/js 下的每个 .js 都必须登记进 SCRIPT_ORDER（防"新拆的脚
+ 		.map(toJsRelative)
+ 		.filter(Boolean)
+ 		.concat(LAZY_SCRIPTS.map(toJsRelative).filter(Boolean))
++		.concat(CONDITIONAL_SCRIPTS.map(toJsRelative).filter(Boolean))
+ 		.sort();
+ 
+ 	assert.deepEqual(onDisk, declared,
+@@ -115,6 +116,20 @@ test('O1 懒加载：three/skin3d 三件套不在 index.html 的 eager 清单，
+ 	assert.match(skinsSrc, /document\.createElement\('script'\)/, '必须通过动态创建 script 标签懒加载');
+ });
+ 
++test('O5 条件加载：api-mock 不随 live 首屏加载，仅非 live 由内联引导写入；api.js live 不构造 mock', () => {
++	const declared = parseIndexHtmlOrder(indexHtml());
++	for (const entry of CONDITIONAL_SCRIPTS) {
++		assert.ok(!declared.includes(entry), `${entry} 不得作为静态 <script src> 出现在 index.html（live 首屏不加载）`);
++		assert.ok(!SCRIPT_ORDER.includes(entry), `${entry} 不得留在 eager SCRIPT_ORDER`);
++		assert.ok(indexHtml().includes(`data-src="./${entry}"`), `${entry} 必须通过 meta[data-src="./…"] 登记给闭包门`);
++	}
++	const html = indexHtml();
++	assert.match(html, /location\.protocol!=='http:'\|\|!document\.documentElement\.hasAttribute\('data-pineglow-product'\)/, '内联引导必须仅在非 live（file:///无产品标记）时写入 mock');
++	assert.match(html, /document\.write\('<scr'\+'ipt src="js\/api-mock\.js"><\/scr'\+'ipt>'\)/, '非 live 时必须同步写入 api-mock 脚本（先于 api.js）');
++	const apiSrc = fs.readFileSync(path.join(UI, 'js', 'api.js'), 'utf8');
++	assert.match(apiSrc, /const allowMockFallback = !!\(window\.SG && window\.SG\.apiAllowMockFallback\);[\s\S]{0,200}const mock = \(!isLive \|\| allowMockFallback\) && typeof SG\.createMockApi === 'function'/, 'live 默认不构造 mock，仅允许显式 fallback 或 mock 模式');
++});
++
+ /* ==================== ⑤ 拆出去的视图脚本必须真的被生产加载 ==================== */
+ 
+ /*
+diff --git a/ui/tests/v15-batch-c-playtime-skins.test.cjs b/ui/tests/v15-batch-c-playtime-skins.test.cjs
+index c43d852..5db09ec 100644
+--- a/ui/tests/v15-batch-c-playtime-skins.test.cjs
++++ b/ui/tests/v15-batch-c-playtime-skins.test.cjs
+@@ -76,7 +76,7 @@ test('T16-1: 静态契约（playtime 布局/三态字面/懒加载双清单/feat
+ 	for (const entry of LAZY_SCRIPTS) {
+ 		assert.ok(!scriptSrcs.includes(entry), `${entry} 不得在 index 中 eager 加载`);
+ 		assert.ok(!SCRIPT_ORDER.includes(entry), `${entry} 不得在 eager SCRIPT_ORDER`);
+-		assert.ok(HTML.includes(`data-src="${entry}"`), `${entry} 必须通过 meta[data-src] 登记给闭包门`);
++		assert.ok(HTML.includes(`data-src="./${entry}"`), `${entry} 必须通过 meta[data-src="./…"] 登记给闭包门（T-106 static-audit 不把它误计入 image）`);
+ 	}
+ 	assert.ok(SCRIPT_ORDER.includes('js/skins.js'), 'skins.js 仍属 eager 脚本');
+ 	const lazyOrder = ['vendor/three.min.js', 'js/skin3d-core.js', 'js/skin3d.js'].map(x => SKINS.indexOf(x));

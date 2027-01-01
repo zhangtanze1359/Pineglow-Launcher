@@ -1,0 +1,2 @@
+scripts/tests/ui-interactions-live.test.cjs
+scripts/verify-ui-interactions-live.cjs

@@ -1,0 +1,53 @@
+diff --git a/ui/tests/v2-views-migration.test.cjs b/ui/tests/v2-views-migration.test.cjs
+index ddc0904..75f7d69 100644
+--- a/ui/tests/v2-views-migration.test.cjs
++++ b/ui/tests/v2-views-migration.test.cjs
+@@ -699,15 +699,23 @@ function makeFakeScrollRoot(selector, initialTop) {
+ 	};
+ }
+ 
+-test('SCROLL-29: 发现资源列表点击与展开原文原地更新，两滚动位 scrollTop 差 ≤2px 且无 scrollIntoView', () => {
+-	// 源码契约：内容行点击与展开原文不得直接调 renderStage()，且全文件无 scrollIntoView 掩盖
++function stripJsComments(src) {
++	return String(src)
++		.replace(/\/\*[\s\S]*?\*\//g, '')
++		.replace(/(^|[^:\\])\/\/[^\r\n]*/g, '$1');
++}
++
++test('SCROLL-29: 发现资源列表点击与展开原文原地更新，两滚动位 scrollTop 差 ≤2px 且无 scrollIntoView 调用', () => {
++	// 源码契约：内容行点击与展开原文不得直接调 renderStage()；剥离注释后仅查 .scrollIntoView( 调用点（注释允许点名警告）
+ 	const contentClickBlock = shell.slice(shell.indexOf("const contentRow = e.target.closest('[data-content-id]');"), shell.indexOf("if (e.target.closest('#v2ContentInstall'))"));
+ 	assert.ok(contentClickBlock.includes('updateContentSelectionInPlace('), '点击内容行必须优先原地更新选中');
+ 	assert.equal(contentClickBlock.includes('renderStage('), false, '点击内容行不得整舞台 renderStage()');
+ 	const origClickBlock = shell.slice(shell.indexOf("const toggleOrig = e.target.closest('[data-content-toggle-orig]');"), shell.indexOf("const mtBtn = e.target.closest('[data-content-machine-translate]');"));
+ 	assert.ok(origClickBlock.includes('updateContentDetailInPlace(true)'), '点展开原文必须原地更新详情且保留详情滚动');
+ 	assert.equal(origClickBlock.includes('renderStage('), false, '点展开原文不得整舞台 renderStage()');
+-	assert.equal(/scrollIntoView\s*\(/.test(shell), false, '禁止用 scrollIntoView 掩盖跳顶');
++	const coreSrc = read('ui/v2/v2-workspace-core.js');
++	assert.equal(/\.scrollIntoView\s*\(/.test(stripJsComments(shell)), false, 'v2-shell.js 禁止调用 .scrollIntoView() 掩盖跳顶');
++	assert.equal(/\.scrollIntoView\s*\(/.test(stripJsComments(coreSrc)), false, 'v2-workspace-core.js 禁止调用 .scrollIntoView() 掩盖跳顶');
+ 
+ 	// 两处不同滚动位（180px、520px）下原地选中 + 重建恢复均保持 scrollTop 差 ≤2px
+ 	for (const pos of [180, 520]) {
+diff --git a/ui/v2/v2-workspace-core.js b/ui/v2/v2-workspace-core.js
+index 9686cee..1df7dce 100644
+--- a/ui/v2/v2-workspace-core.js
++++ b/ui/v2/v2-workspace-core.js
+@@ -897,7 +897,7 @@
+ 
+ 	/* ---------------- t80：列表选中原地更新 + 必须重建时的滚动位置保存与恢复 ---------------- */
+ 
+-	/** 重建舞台时需要保存/恢复滚动位置的稳定容器清单（禁止用浏览器滚动定位 API 掩盖）。 */
++	/** 重建舞台时需要保存/恢复滚动位置的稳定容器清单（禁止用 scrollIntoView 掩盖：会把列表强行拉到目标行、破坏阅读位置）。 */
+ 	const SCROLL_PRESERVE_SELECTORS = Object.freeze([
+ 		'#v2ContentList',
+ 		'#v2ContentDetail',
+@@ -951,7 +951,7 @@
+ 		return snap;
+ 	}
+ 
+-	/** 重建后原像素恢复各滚动区域的 scrollTop/scrollLeft（绝不调用浏览器滚动定位 API）。 */
++	/** 重建后原像素恢复各滚动区域的 scrollTop/scrollLeft（绝不调用 scrollIntoView：会把列表强行拉到目标行、破坏阅读位置）。 */
+ 	function restoreScrollMap(root, snap) {
+ 		if (!root || !snap) return 0;
+ 		let restored = 0;

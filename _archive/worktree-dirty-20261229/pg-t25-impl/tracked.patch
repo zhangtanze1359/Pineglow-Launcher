@@ -1,0 +1,118 @@
+diff --git a/ui/css/visual-overlay.css b/ui/css/visual-overlay.css
+index dac9238..3445f6b 100644
+--- a/ui/css/visual-overlay.css
++++ b/ui/css/visual-overlay.css
+@@ -611,6 +611,8 @@ body.is-resizing .main-row.app .splitter::after {
+ .pg-hero-float {
+   background: linear-gradient(180deg, var(--glass-subtle-tint), transparent 52%), var(--glass-subtle-base);
+   box-shadow: var(--glass-subtle-shadow);
++}
++.pg-topbar {
+   backdrop-filter: blur(var(--glass-subtle-blur));
+ }
+ .pg-menu-btn,
+@@ -6165,7 +6167,6 @@ html[data-pg-theme-bg="true"] .win::after {
+ .inst-recent .panel-head,.inst-news-section .panel-head,.inst-library .panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;}
+ .inst-recent .panel-head h3,.inst-news-section .panel-head h3,.inst-library .panel-head h3{margin:0;font-family:var(--font-b);font-size:14px;font-weight:600;color:var(--fg);}
+ .menu-item>.kbd{margin-left:auto;}
+-/* v1.5 playtime + skins */
+ .playtime-view{gap:8px;}
+ .playtime-view .page-head{margin-bottom:0;padding-bottom:0;border-bottom:0;}
+ .playtime-view .pt-summary.ui-card{display:grid;grid-template-columns:310px repeat(4,minmax(0,1fr));gap:12px;padding:0;background:none;border:0;box-shadow:none;border-radius:0;}
+@@ -6254,7 +6255,6 @@ html[data-pg-theme-bg="true"] .win::after {
+ .pt-sessions-more{margin-top:4px;}
+ .pt-sessions-more .ui-button{height:26px;}
+ 
+-/* L-02 (#18)：灵动岛进入顶栏独立槽位；收起不压导航，展开/钉住浮到顶栏下方。 */
+ .title-bar.pg-topbar #islandSlot{display:flex;align-items:center;justify-content:center;min-width:0;height:100%;pointer-events:none;}
+ .title-bar.pg-topbar #islandSlot .pg-island-host{position:relative;top:auto;left:auto;transform:none;z-index:auto;width:100%;max-width:100%;min-width:0;justify-content:center;}
+ .title-bar.pg-topbar #islandSlot .pg-island{max-width:100%;}
+@@ -6264,3 +6264,5 @@ html[lang="en"] .title-bar .nav-pills{gap:1px;padding:2px;}
+ html[lang="en"] .title-bar .nav-pills .nav-item{padding:0 5px;gap:4px;font-size:11px;}
+ html[lang="en"] .title-bar .nav-pills .nav-ico,html[lang="en"] .title-bar .nav-pills .nav-ico svg{width:14px;height:14px;}
+ .title-bar .pg-top-actions .icon-btn{width:32px;height:32px;min-width:32px;flex:0 0 32px;}
++.new-home>*{contain:layout style;}
++.sidebar-boot-pending .sidebar{content-visibility:hidden;}
+diff --git a/ui/index.html b/ui/index.html
+index 844b8df..a1cb8ce 100644
+--- a/ui/index.html
++++ b/ui/index.html
+@@ -15,7 +15,7 @@
+ <link rel="stylesheet" href="css/redesign.css">
+ <link rel="stylesheet" href="css/visual-overlay.css">
+ </head>
+-<body>
++<body class="sidebar-boot-pending">
+ <!-- MR17：键盘用户可跳过标题栏直达主内容（WCAG 2.4.1）；平时隐藏，获得焦点时出现。 -->
+ <a class="skip-link" href="#contentPanel" data-i18n="a11y.skipToContent">跳到主内容</a>
+ <div class="win">
+diff --git a/ui/js/launcher.js b/ui/js/launcher.js
+index 4773f54..6447d6b 100644
+--- a/ui/js/launcher.js
++++ b/ui/js/launcher.js
+@@ -3168,7 +3168,8 @@ async function goTo(nav) {
+ 	if (nav === 'home') {
+ 		/* O2：首次渲染 renderHome 内已发起 /api/stats；仅缓存页回访时在此补刷新，避免冷启双发。 */
+ 		if (wasCachedBeforeRender) refreshHomeStats();
+-		if (SG.news && typeof SG.news.refreshSection === 'function') {
++		/* T1：首次渲染的 renderHome 已发起新闻加载并在完成后刷新区块；仅缓存页回访时在此补刷新。 */
++		if (wasCachedBeforeRender && SG.news && typeof SG.news.refreshSection === 'function') {
+ 			SG.news.refreshSection('home');
+ 			if (typeof SG.news.loadNews === 'function') SG.news.loadNews().then(() => SG.news.refreshSection('home')).catch(() => {});
+ 		}
+@@ -5028,6 +5029,15 @@ SG.onLocaleChange = () => {
+ 
+ async function init() {
+ 	const bootNavSeq = navSeq;
++	/* T1：首帧只布局顶栏，侧栏在首屏渲染完成后下一帧再显示，避免首帧一次性布局全部外壳文本形成长任务。 */
++	const revealBootSidebar = () => {
++		const bootBody = document.body;
++		if (!bootBody || !bootBody.classList || !bootBody.classList.contains('sidebar-boot-pending')) return;
++		const reveal = () => { if (bootBody.classList.contains('sidebar-boot-pending')) bootBody.classList.remove('sidebar-boot-pending'); };
++		if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(reveal));
++		else setTimeout(reveal, 0);
++	};
++	setTimeout(revealBootSidebar, 400);
+ 	wireWindowControls();
+ 	wireRedesignedShell();
+ 	wireNav();
+@@ -5053,6 +5063,7 @@ async function init() {
+ 		if (startNav === 'downloads') void goTo(startNav);
+ 		else await goTo(VIEWS[startNav] ? startNav : 'home');
+ 	}
++	revealBootSidebar();
+ 	window.addEventListener('hashchange', () => {
+ 		const nav = (location.hash || '').replace('#', '');
+ 		if (VIEWS[nav] && nav !== currentView) goTo(nav);
+diff --git a/ui/tests/v15-perf-budget-requests.test.cjs b/ui/tests/v15-perf-budget-requests.test.cjs
+index 89746f6..5eac204 100644
+--- a/ui/tests/v15-perf-budget-requests.test.cjs
++++ b/ui/tests/v15-perf-budget-requests.test.cjs
+@@ -75,3 +75,27 @@ test('P19-4: O2 首页队列结果供下载胶囊复用，冷启 /api/downloads
+ 	assert.match(DOWNLOADS, /function noteTasks\(tasks\)/, 'downloads 必须提供 noteTasks 共享入口');
+ 	assert.match(LAUNCHER, /SG\.downloads\.noteTasks\(rawTasks\)/, 'refreshHomeQueue 必须把队列结果共享给胶囊');
+ });
++
++test('P19-5: T1 首屏优化——首页区块布局隔离 + 冷启 /api/news 只请求 1 次', async () => {
++	const css = fs.readFileSync(path.join(ROOT, 'ui/css/visual-overlay.css'), 'utf8');
++	assert.match(css, /\.new-home>\*\{contain:layout style;\}/, '首屏主要区块必须做 layout/style containment 以降低重排成本');
++	assert.ok(!/\.pg-topbar,\s*\.pg-hero-float\s*\{[^}]*backdrop-filter/.test(css), 'hero-float 不得再与 topbar 共享 backdrop-filter（首屏玻璃重绘热点）');
++	assert.match(css, /\.pg-topbar \{\s*backdrop-filter: blur\(var\(--glass-subtle-blur\)\);/, 'topbar 保留原有玻璃模糊（其余玻璃浮层不变）');
++	assert.match(LAUNCHER, /if \(wasCachedBeforeRender && SG\.news && typeof SG\.news\.refreshSection === 'function'\)/, '首次进入 home 不得在 goTo 末再次触发新闻刷新（renderHome 已触发）');
++	const app = liveLauncher();
++	await app.go('home');
++	await flush();
++	const newsCalls = app.calls.filter(c => c.path === '/api/news').length;
++	assert.equal(newsCalls, 1, `冷启 home 只应请求 1 次 /api/news，实际 ${newsCalls}`);
++	assert.equal(app.calls.filter(c => c.path === '/api/stats').length, 1, '冷启 home 只应请求 1 次 /api/stats');
++});
++
++test('P19-6: T1 首帧只布局顶栏，侧栏在首屏渲染后下一帧再显示（避免首帧外壳长任务）', () => {
++	const html = fs.readFileSync(path.join(ROOT, 'ui/index.html'), 'utf8');
++	const css = fs.readFileSync(path.join(ROOT, 'ui/css/visual-overlay.css'), 'utf8');
++	assert.match(html, /<body class="sidebar-boot-pending">/, '初始 body 必须标记侧栏待显示（首帧不参与布局/文字成型）');
++	assert.match(css, /\.sidebar-boot-pending \.sidebar\{content-visibility:hidden;\}/, '待显示态必须跳过侧栏内容的样式/布局');
++	assert.match(LAUNCHER, /const revealBootSidebar = \(\) => \{/, 'launcher 必须在首屏渲染后移除待显示态');
++	assert.match(LAUNCHER, /requestAnimationFrame\(\(\) => requestAnimationFrame\(reveal\)\)/, '侧栏应在首屏渲染后的下一帧 reveal（与首屏布局分属不同任务）');
++	assert.match(LAUNCHER, /setTimeout\(revealBootSidebar, 400\)/, '必须有兜底定时 reveal，初始化异常时侧栏不会永久隐藏');
++});

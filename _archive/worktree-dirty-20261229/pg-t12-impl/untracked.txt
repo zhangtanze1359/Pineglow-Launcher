@@ -1,0 +1,1 @@
+ui/tests/v15-shell-palette-inspector.test.cjs

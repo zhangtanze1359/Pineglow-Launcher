@@ -1,0 +1,2285 @@
+diff --git a/dev/PineglowLauncher.Tests/ThemePhase2Tests.cs b/dev/PineglowLauncher.Tests/ThemePhase2Tests.cs
+index 7789688..059b4c4 100644
+--- a/dev/PineglowLauncher.Tests/ThemePhase2Tests.cs
++++ b/dev/PineglowLauncher.Tests/ThemePhase2Tests.cs
+@@ -14,7 +14,7 @@ using Xunit;
+ namespace Pineglow.Launcher.Tests;
+ 
+ /// <summary>
+-/// T-95 主题二期：pair/v2 模型校验、浅色派生（72 键、浅色默认回退）、
++/// T-95 主题二期：pair/v2 模型校验、浅色派生（v1.5 起 88 键、浅色默认回退）、
+ /// create/update pair 与 single 兼容、apply 的 variant 切换与持久化、
+ /// .pgtheme 导出（attachment）与严格导入（json/schema/tokens/quota 错误码 + 零落盘）。
+ /// </summary>
+@@ -160,23 +160,23 @@ public sealed class ThemePhase2Tests : IAsyncLifetime
+ 	}
+ 
+ 	[Fact]
+-	public void Store_DeriveLightTokens_72Keys_SameShapeAsDark_WithLightFallbacks()
++	public void Store_DeriveLightTokens_88Keys_SameShapeAsDark_WithLightFallbacks()
+ 	{
+ 		Dictionary<string, string> dark = ThemeProfileStore.DeriveTokens(Dark());
+ 		Dictionary<string, string> light = ThemeProfileStore.DeriveLightTokens(Light());
+ 
+-		Assert.Equal(72, dark.Count);
+-		Assert.Equal(72, light.Count);
++		Assert.Equal(88, dark.Count);
++		Assert.Equal(88, light.Count);
+ 		Assert.Equal(dark.Keys.OrderBy(k => k), light.Keys.OrderBy(k => k));
+-		Assert.Equal("#f4f7f6", light["--bg"]);
+-		Assert.Equal("#0f9f75", light["--accent"]);
+-		Assert.Equal("#10211d", light["--fg"]);
+-		Assert.Equal("#556e67", light["--muted"]);
++		Assert.Equal("#f3f7f5", light["--bg"]);
++		Assert.Equal("#0f9b6e", light["--accent"]);
++		Assert.Equal("#10201b", light["--fg"]);
++		Assert.Equal("#5e7870", light["--muted"]);
+ 
+ 		// 缺失/非法语义色回退到浅色默认表（不是深色）
+ 		Dictionary<string, string> partial = ThemeProfileStore.DeriveLightTokens(new Dictionary<string, string> { ["accent"] = "#ff0000" });
+ 		Assert.Equal("#ff0000", partial["--accent"]);
+-		Assert.Equal("#f4f7f6", partial["--bg"]);
++		Assert.Equal("#f3f7f5", partial["--bg"]);
+ 		Assert.Equal("#ffffff", partial["--surface"]);
+ 	}
+ 
+@@ -190,7 +190,7 @@ public sealed class ThemePhase2Tests : IAsyncLifetime
+ 		Assert.Equal(2, profile.GetProperty("schemaVersion").GetInt32());
+ 		Assert.Equal("light", profile.GetProperty("activeVariant").GetString());
+ 		Assert.Equal(8, profile.GetProperty("lightTokens").EnumerateObject().Count());
+-		Assert.Equal("#f4f7f6", profile.GetProperty("lightTokens").GetProperty("bg").GetString());
++		Assert.Equal("#f3f7f5", profile.GetProperty("lightTokens").GetProperty("bg").GetString());
+ 
+ 		var (singleStatus, singleBody) = await _harness.SendAsync(HttpMethod.Post, "/api/theme/profiles", new
+ 		{
+@@ -328,8 +328,8 @@ public sealed class ThemePhase2Tests : IAsyncLifetime
+ 			JsonElement r = d.RootElement;
+ 			Assert.Equal("light", r.GetProperty("variant").GetString());
+ 			JsonElement tokens = r.GetProperty("tokens");
+-			Assert.Equal(72, tokens.EnumerateObject().Count());
+-			Assert.Equal("#f4f7f6", tokens.GetProperty("--bg").GetString());
++			Assert.Equal(88, tokens.EnumerateObject().Count());
++			Assert.Equal("#f3f7f5", tokens.GetProperty("--bg").GetString());
+ 		}
+ 
+ 		// variant=dark → 派生深色色板，并持久化为 activeVariant
+@@ -339,7 +339,7 @@ public sealed class ThemePhase2Tests : IAsyncLifetime
+ 		{
+ 			JsonElement r = d.RootElement;
+ 			Assert.Equal("dark", r.GetProperty("variant").GetString());
+-			Assert.Equal("#0a0f0f", r.GetProperty("tokens").GetProperty("--bg").GetString());
++			Assert.Equal("#080d0d", r.GetProperty("tokens").GetProperty("--bg").GetString());
+ 		}
+ 
+ 		// 再不带 variant → 记住 dark
+@@ -378,7 +378,7 @@ public sealed class ThemePhase2Tests : IAsyncLifetime
+ 		using (JsonDocument d = JsonDocument.Parse(b1))
+ 		{
+ 			Assert.Equal("dark", d.RootElement.GetProperty("variant").GetString());
+-			Assert.Equal("#0a0f0f", d.RootElement.GetProperty("tokens").GetProperty("--bg").GetString());
++			Assert.Equal("#080d0d", d.RootElement.GetProperty("tokens").GetProperty("--bg").GetString());
+ 		}
+ 
+ 		var (s2, b2) = await _harness.SendAsync(HttpMethod.Post, "/api/theme/apply", new { profileId = "" });
+@@ -386,7 +386,7 @@ public sealed class ThemePhase2Tests : IAsyncLifetime
+ 		using (JsonDocument d = JsonDocument.Parse(b2))
+ 		{
+ 			Assert.Equal("dark", d.RootElement.GetProperty("variant").GetString());
+-			Assert.Equal(72, d.RootElement.GetProperty("tokens").EnumerateObject().Count());
++			Assert.Equal(88, d.RootElement.GetProperty("tokens").EnumerateObject().Count());
+ 		}
+ 	}
+ 
+@@ -473,7 +473,7 @@ public sealed class ThemePhase2Tests : IAsyncLifetime
+ 			Assert.Equal(2, p.GetProperty("schemaVersion").GetInt32());
+ 			Assert.Equal("light", p.GetProperty("activeVariant").GetString());
+ 			Assert.Equal("往返双色", p.GetProperty("name").GetString());
+-			Assert.Equal("#f4f7f6", p.GetProperty("lightTokens").GetProperty("bg").GetString());
++			Assert.Equal("#f3f7f5", p.GetProperty("lightTokens").GetProperty("bg").GetString());
+ 			Assert.Equal(8, p.GetProperty("tokens").EnumerateObject().Count());
+ 		}
+ 		Assert.Equal(before + 1, await CountProfilesAsync());
+@@ -489,7 +489,7 @@ public sealed class ThemePhase2Tests : IAsyncLifetime
+ 		}
+ 		Assert.Equal(before + 2, await CountProfilesAsync());
+ 
+-		// 导入后可直接 apply（返回 72 键）
++		// 导入后可直接 apply（返回 88 键）
+ 		string importedId;
+ 		using (JsonDocument d = JsonDocument.Parse(body)) importedId = d.RootElement.GetProperty("profile").GetProperty("id").GetString()!;
+ 		var (applyStatus, applyBody) = await _harness.SendAsync(HttpMethod.Post, "/api/theme/apply", new { profileId = importedId });
+@@ -497,7 +497,7 @@ public sealed class ThemePhase2Tests : IAsyncLifetime
+ 		using (JsonDocument d = JsonDocument.Parse(applyBody))
+ 		{
+ 			Assert.Equal("light", d.RootElement.GetProperty("variant").GetString());
+-			Assert.Equal(72, d.RootElement.GetProperty("tokens").EnumerateObject().Count());
++			Assert.Equal(88, d.RootElement.GetProperty("tokens").EnumerateObject().Count());
+ 		}
+ 	}
+ 
+diff --git a/dev/PineglowLauncher.Tests/ThemeProfileStoreTests.cs b/dev/PineglowLauncher.Tests/ThemeProfileStoreTests.cs
+index 4f874d5..e2db01a 100644
+--- a/dev/PineglowLauncher.Tests/ThemeProfileStoreTests.cs
++++ b/dev/PineglowLauncher.Tests/ThemeProfileStoreTests.cs
+@@ -21,9 +21,9 @@ public sealed class ThemeProfileStoreTests
+ 	}
+ 
+ 	/// <summary>
+-	/// T-70：派生全集锁定（以前端 derivePreviewTokens 实跑输出为期望值）。
+-	/// 期望字典由 node 实跑 ui/js/theme-studio.js 的 derivePreviewTokens(null) 生成，
+-	/// 与前端白名单逐项对齐：白名单 76 键减去前端自理的 4 个 --pg-theme-bg-* = 72 键。
++	/// v1.5 派生全集锁定（以前端 derivePreviewTokens 实跑输出为期望值；88 键）。
++	/// 期望字典由 node 实跑 ui/js/theme-studio.js 的 derivePreviewTokens(DEFAULT_SEMANTIC_TOKENS) 生成，
++	/// 与前端 v1.5 白名单 92 键减去前端自理的 4 个 --pg-theme-bg-* 一致。
+ 	/// </summary>
+ 	[Fact]
+ 	public void DeriveTokens_FullWhitelistSet_AndDefaultValuesLocked()
+@@ -32,34 +32,34 @@ public sealed class ThemeProfileStoreTests
+ 
+ 		var expected = new Dictionary<string, string>(StringComparer.Ordinal)
+ 		{
+-			["--bg"] = "#0a0f0f",
+-			["--base"] = "#0a0f0f",
+-			["--side"] = "#090d0d",
+-			["--sidebar-bg"] = "#090d0d",
+-			["--surface"] = "#121a19",
+-			["--band"] = "#121a19",
+-			["--card"] = "#121a19",
+-			["--card-2"] = "#172120",
+-			["--band2"] = "#172120",
+-			["--surface-ink"] = "#070b0b",
+-			["--input"] = "#0d1313",
+-			["--input2"] = "#080c0c",
+-			["--log"] = "#080b0b",
+-			["--overlay"] = "#111818",
+-			["--seg-active"] = "#1c332e",
+-			["--card-grad-top"] = "#1b2322",
+-			["--card-grad-bottom"] = "#101716",
+-			["--btn-grad-top"] = "#232c2b",
+-			["--btn-grad-bottom"] = "#121a19",
+-			["--cover-top"] = "#1b302b",
+-			["--cover-mid"] = "#121a19",
+-			["--cover-bottom"] = "#0a0f0f",
+-			["--cover-from"] = "#1c332e",
+-			["--cover-to"] = "#0a0f0f",
+-			["--topbar-bg"] = "rgba(10, 15, 15, 0.86)",
+-			["--pill-glass-top"] = "rgba(23, 33, 32, 0.9)",
+-			["--pill-glass-bottom"] = "rgba(18, 26, 25, 0.94)",
+-			["--glass-chip"] = "rgba(10, 15, 15, 0.68)",
++			["--bg"] = "#080d0d",
++			["--base"] = "#080d0d",
++			["--side"] = "#0d1212",
++			["--sidebar-bg"] = "#0d1212",
++			["--surface"] = "#111918",
++			["--band"] = "#111918",
++			["--card"] = "#131f1c",
++			["--card-2"] = "#182422",
++			["--band2"] = "#182422",
++			["--surface-ink"] = "#060909",
++			["--input"] = "#0b1111",
++			["--input2"] = "#070b0b",
++			["--log"] = "#060a0a",
++			["--overlay"] = "#101716",
++			["--seg-active"] = "#1d362f",
++			["--card-grad-top"] = "#1b2221",
++			["--card-grad-bottom"] = "#0e1515",
++			["--btn-grad-top"] = "#242f2d",
++			["--btn-grad-bottom"] = "#111918",
++			["--cover-top"] = "#1c322d",
++			["--cover-mid"] = "#111918",
++			["--cover-bottom"] = "#080d0d",
++			["--cover-from"] = "#1d362f",
++			["--cover-to"] = "#080d0d",
++			["--topbar-bg"] = "rgba(8, 13, 13, 0.86)",
++			["--pill-glass-top"] = "rgba(24, 36, 34, 0.9)",
++			["--pill-glass-bottom"] = "rgba(17, 25, 24, 0.94)",
++			["--glass-chip"] = "rgba(8, 13, 13, 0.68)",
+ 			["--border"] = "#25302e",
+ 			["--border-hover"] = "#444d4b",
+ 			["--border-ink"] = "#25302e",
+@@ -67,17 +67,19 @@ public sealed class ThemeProfileStoreTests
+ 			["--line"] = "#25302e",
+ 			["--hair"] = "#25302e",
+ 			["--hair2"] = "#3f4947",
++			["--hair-2"] = "#3f4947",
++			["--hair-soft"] = "rgba(37, 48, 46, 0.05)",
+ 			["--border-strong"] = "#5e6664",
+ 			["--fg"] = "#f1f6f4",
+ 			["--text"] = "#f1f6f4",
+-			["--fg-2"] = "#cbd6d2",
+-			["--ink2"] = "#cbd6d2",
+-			["--muted"] = "#849a93",
+-			["--meta"] = "#849a93",
+-			["--subtle"] = "#849a93",
+-			["--placeholder"] = "#596965",
+-			["--log-dim"] = "#5f706b",
+-			["--dot-idle"] = "#53625e",
++			["--fg-2"] = "#c9d4d0",
++			["--ink2"] = "#c9d4d0",
++			["--muted"] = "#7f958e",
++			["--meta"] = "#7f958e",
++			["--subtle"] = "#7f958e",
++			["--placeholder"] = "#556561",
++			["--log-dim"] = "#5b6c67",
++			["--dot-idle"] = "#4f5f5a",
+ 			["--accent"] = "#4dd8a8",
+ 			["--accent-hover"] = "#6ddfb8",
+ 			["--accent-bright"] = "#8ae5c6",
+@@ -87,7 +89,7 @@ public sealed class ThemeProfileStoreTests
+ 			["--accent-deep2"] = "#225f4a",
+ 			["--accent-tint"] = "rgba(77, 216, 168, 0.14)",
+ 			["--accent-dim"] = "rgba(77, 216, 168, 0.12)",
+-			["--accent-border"] = "rgba(77, 216, 168, 0.34)",
++			["--accent-border"] = "rgba(77, 216, 168, 0.32)",
+ 			["--accent-border-strong"] = "rgba(77, 216, 168, 0.56)",
+ 			["--accent-ring"] = "rgba(77, 216, 168, 0.18)",
+ 			["--focus-ring"] = "rgba(77, 216, 168, 0.2)",
+@@ -96,17 +98,31 @@ public sealed class ThemeProfileStoreTests
+ 			["--green-dark"] = "#318a6c",
+ 			["--ink"] = "#061510",
+ 			["--ink-on-green"] = "#061510",
++			["--moon-gold"] = "#76dcad",
++			["--moon-gold-soft"] = "rgba(118, 220, 173, 0.12)",
++			["--moon-gold-border"] = "rgba(118, 220, 173, 0.32)",
++			["--loader-fabric"] = "#6c9eff",
++			["--loader-forge"] = "#e39a6b",
++			["--loader-neoforge"] = "#c084fc",
++			["--loader-quilt"] = "#f0a6ca",
++			["--loader-vanilla"] = "#9aaea8",
+ 			["--bg-glow-mint"] = "rgba(77, 216, 168, 0.065)",
+ 			["--hero-glow-1"] = "rgba(77, 216, 168, 0.24)",
+ 			["--danger"] = "#ff7b91",
+-			["--danger-soft"] = "rgba(255, 123, 145, 0.1)",
++			["--danger-soft"] = "rgba(255, 123, 145, 0.12)",
+ 			["--danger-border"] = "rgba(255, 123, 145, 0.38)",
+ 			["--danger-t"] = "#ff95a7",
+-			["--scrim"] = "rgba(10, 15, 15, 0.72)",
+-			["--hero-shade"] = "rgba(10, 15, 15, 0.8)",
++			["--warn"] = "#f5b95b",
++			["--warn-soft"] = "rgba(245, 185, 91, 0.12)",
++			["--warn-border"] = "rgba(245, 185, 91, 0.34)",
++			["--glass-subtle-base"] = "rgba(8, 13, 13, 0.78)",
++			["--glass-standard-base"] = "rgba(17, 25, 24, 0.84)",
++			["--glass-elevated-base"] = "rgba(17, 25, 24, 0.88)",
++			["--scrim"] = "rgba(8, 13, 13, 0.72)",
++			["--hero-shade"] = "rgba(8, 13, 13, 0.8)",
+ 		};
+ 
+-		Assert.Equal(72, derived.Count);
++		Assert.Equal(88, derived.Count);
+ 		Assert.Equal(expected.Keys.OrderBy(k => k, StringComparer.Ordinal), derived.Keys.OrderBy(k => k, StringComparer.Ordinal));
+ 		foreach (KeyValuePair<string, string> pair in expected)
+ 		{
+@@ -121,12 +137,177 @@ public sealed class ThemeProfileStoreTests
+ 		Assert.False(derived.ContainsKey("--pg-theme-bg-image"));
+ 	}
+ 
++	/// <summary>
++	/// v1.5 浅色派生全集锁定（与前端 DEFAULT_LIGHT_SEMANTIC_TOKENS 派生逐键一致；88 键），
++	/// 并锁住浅色主按钮对比度：--ink on --accent ≥ 4.5（03 §2.5 硬规则）。
++	/// </summary>
++	[Fact]
++	public void DeriveLightTokens_FullWhitelistSet_AndLightDefaultsWithContrast()
++	{
++		Dictionary<string, string> derived = ThemeProfileStore.DeriveLightTokens(ThemeProfileStore.DefaultLightTokens());
++
++		var expected = new Dictionary<string, string>(StringComparer.Ordinal)
++		{
++			["--bg"] = "#f3f7f5",
++			["--base"] = "#f3f7f5",
++			["--side"] = "#eaeeec",
++			["--sidebar-bg"] = "#eaeeec",
++			["--surface"] = "#ffffff",
++			["--band"] = "#ffffff",
++			["--card"] = "#ffffff",
++			["--card-2"] = "#f6faf8",
++			["--band2"] = "#f6faf8",
++			["--surface-ink"] = "#afb2b0",
++			["--input"] = "#ecf1ee",
++			["--input2"] = "#c7cbc9",
++			["--log"] = "#b9bcba",
++			["--overlay"] = "#fdfefe",
++			["--seg-active"] = "#dff1ea",
++			["--card-grad-top"] = "#ffffff",
++			["--card-grad-bottom"] = "#fbfdfc",
++			["--btn-grad-top"] = "#f6faf8",
++			["--btn-grad-bottom"] = "#ffffff",
++			["--cover-top"] = "#e4f2ed",
++			["--cover-mid"] = "#ffffff",
++			["--cover-bottom"] = "#f3f7f5",
++			["--cover-from"] = "#dff1ea",
++			["--cover-to"] = "#f3f7f5",
++			["--topbar-bg"] = "rgba(243, 247, 245, 0.86)",
++			["--pill-glass-top"] = "rgba(246, 250, 248, 0.9)",
++			["--pill-glass-bottom"] = "rgba(255, 255, 255, 0.94)",
++			["--glass-chip"] = "rgba(243, 247, 245, 0.68)",
++			["--border"] = "#cbd8d4",
++			["--border-hover"] = "#d2ddda",
++			["--border-ink"] = "#cbd8d4",
++			["--hairline"] = "#cbd8d4",
++			["--line"] = "#cbd8d4",
++			["--hair"] = "#cbd8d4",
++			["--hair2"] = "#d1ddd9",
++			["--hair-2"] = "#d1ddd9",
++			["--hair-soft"] = "rgba(203, 216, 212, 0.05)",
++			["--border-strong"] = "#d9e2df",
++			["--fg"] = "#10201b",
++			["--text"] = "#10201b",
++			["--fg-2"] = "#2b3f39",
++			["--ink2"] = "#2b3f39",
++			["--muted"] = "#5e7870",
++			["--meta"] = "#5e7870",
++			["--subtle"] = "#5e7870",
++			["--placeholder"] = "#92a49f",
++			["--log-dim"] = "#8b9e98",
++			["--dot-idle"] = "#9aaba5",
++			["--accent"] = "#0f9b6e",
++			["--accent-hover"] = "#3aad88",
++			["--accent-bright"] = "#61bd9f",
++			["--accent-t"] = "#44b18e",
++			["--accent-text"] = "#3aad88",
++			["--accent-deep"] = "#0a6346",
++			["--accent-deep2"] = "#074430",
++			["--accent-tint"] = "rgba(15, 155, 110, 0.14)",
++			["--accent-dim"] = "rgba(15, 155, 110, 0.12)",
++			["--accent-border"] = "rgba(15, 155, 110, 0.32)",
++			["--accent-border-strong"] = "rgba(15, 155, 110, 0.56)",
++			["--accent-ring"] = "rgba(15, 155, 110, 0.18)",
++			["--focus-ring"] = "rgba(15, 155, 110, 0.2)",
++			["--surface-active"] = "rgba(15, 155, 110, 0.11)",
++			["--green"] = "#0f9b6e",
++			["--green-dark"] = "#0a6346",
++			["--ink"] = "#061510",
++			["--ink-on-green"] = "#061510",
++			["--moon-gold"] = "#46ad81",
++			["--moon-gold-soft"] = "rgba(70, 173, 129, 0.12)",
++			["--moon-gold-border"] = "rgba(70, 173, 129, 0.32)",
++			["--loader-fabric"] = "#6c9eff",
++			["--loader-forge"] = "#e39a6b",
++			["--loader-neoforge"] = "#c084fc",
++			["--loader-quilt"] = "#f0a6ca",
++			["--loader-vanilla"] = "#9aaea8",
++			["--bg-glow-mint"] = "rgba(15, 155, 110, 0.065)",
++			["--hero-glow-1"] = "rgba(15, 155, 110, 0.24)",
++			["--danger"] = "#d93855",
++			["--danger-soft"] = "rgba(217, 56, 85, 0.12)",
++			["--danger-border"] = "rgba(217, 56, 85, 0.38)",
++			["--danger-t"] = "#e16077",
++			["--warn"] = "#f5b95b",
++			["--warn-soft"] = "rgba(245, 185, 91, 0.12)",
++			["--warn-border"] = "rgba(245, 185, 91, 0.34)",
++			["--glass-subtle-base"] = "rgba(243, 247, 245, 0.78)",
++			["--glass-standard-base"] = "rgba(255, 255, 255, 0.84)",
++			["--glass-elevated-base"] = "rgba(255, 255, 255, 0.88)",
++			["--scrim"] = "rgba(243, 247, 245, 0.72)",
++			["--hero-shade"] = "rgba(243, 247, 245, 0.8)",
++		};
++
++		Assert.Equal(88, derived.Count);
++		Assert.Equal(expected.Keys.OrderBy(k => k, StringComparer.Ordinal), derived.Keys.OrderBy(k => k, StringComparer.Ordinal));
++		foreach (KeyValuePair<string, string> pair in expected)
++		{
++			Assert.True(derived.TryGetValue(pair.Key, out string? actual), "missing token " + pair.Key);
++			Assert.Equal(pair.Value, actual);
++		}
++		Assert.Equal("#061510", derived["--ink"]);
++		Assert.Equal("#061510", derived["--ink-on-green"]);
++		Assert.True(ThemeProfileStore.ContrastRatio(derived["--accent"], derived["--ink"]) >= 4.5,
++			"浅色主按钮 ink on accent 对比度必须 ≥ 4.5");
++	}
++
++	/// <summary>v1.5 默认 8 语义色锁定（暗/浅，与前端 DEFAULT_*_SEMANTIC_TOKENS 逐字一致）。</summary>
++	[Fact]
++	public void DefaultTokens_DarkAndLight_MatchFrontendV15()
++	{
++		Assert.Equal(new Dictionary<string, string>
++		{
++			["accent"] = "#4dd8a8", ["bg"] = "#080d0d", ["surface"] = "#111918", ["surface2"] = "#182422",
++			["border"] = "#25302e", ["text"] = "#f1f6f4", ["muted"] = "#7f958e", ["danger"] = "#ff7b91",
++		}, ThemeProfileStore.DefaultTokens());
++		Assert.Equal(new Dictionary<string, string>
++		{
++			["accent"] = "#0f9b6e", ["bg"] = "#f3f7f5", ["surface"] = "#ffffff", ["surface2"] = "#f6faf8",
++			["border"] = "#cbd8d4", ["text"] = "#10201b", ["muted"] = "#5e7870", ["danger"] = "#d93855",
++		}, ThemeProfileStore.DefaultLightTokens());
++	}
++
++	/// <summary>未知键/非法值/注入值过滤：派生只输出白名单 88 键且值无 CSS 注入字符；配置校验与 normalize 同样拒绝/丢弃。</summary>
++	[Fact]
++	public void DeriveTokens_IgnoresUnknownKeysAndInjectionValues()
++	{
++		var hostile = new Dictionary<string, string>(StringComparer.Ordinal)
++		{
++			["accent"] = "#ff0000",
++			["bg"] = "#000000; } body { display:none",
++			["muted"] = "red",
++			["evil"] = "#ffffff",
++			["--accent"] = "#00ff00",
++		};
++		Dictionary<string, string> derived = ThemeProfileStore.DeriveTokens(hostile);
++		Assert.Equal(88, derived.Count);
++		Assert.Equal("#ff0000", derived["--accent"]);
++		Assert.Equal("#080d0d", derived["--bg"]);
++		Assert.Equal("#7f958e", derived["--muted"]);
++		Assert.False(derived.ContainsKey("evil"));
++		foreach (string value in derived.Values)
++		{
++			Assert.DoesNotContain(";", value);
++			Assert.DoesNotContain("{", value);
++			Assert.DoesNotContain("}", value);
++		}
++
++		// TryValidate：未知键拒绝；注入值按 InvalidColor 拒绝；NormalizeTokens 只留 8 个语义键
++		Assert.Equal(ThemeProfileStore.ValidationError.UnknownToken,
++			ThemeProfileStore.TryValidate(new ThemeProfile { Name = "x", Tokens = new Dictionary<string, string> { ["evil"] = "#ffffff" } }));
++		Assert.Equal(ThemeProfileStore.ValidationError.InvalidColor,
++			ThemeProfileStore.TryValidate(new ThemeProfile { Name = "x", Tokens = new Dictionary<string, string> { ["accent"] = "#ffffff; } body {" } }));
++		var normalized = ThemeProfileStore.NormalizeTokens(new Dictionary<string, string> { ["accent"] = "#112233", ["evil"] = "#ffffff", ["--bg"] = "#000000" });
++		Assert.Equal(new[] { "accent" }, normalized.Keys.ToArray());
++		Assert.Equal("#112233", normalized["accent"]);
++	}
++
+ 	[Fact]
+ 	public void DeriveTokens_MissingKeysFallBackToFrontendDefaults()
+ 	{
+ 		Dictionary<string, string> derived = ThemeProfileStore.DeriveTokens(new Dictionary<string, string> { ["accent"] = "#ff0000" });
+ 		Assert.Equal("#ff0000", derived["--accent"]);
+-		Assert.Equal("#0a0f0f", derived["--bg"]);
++		Assert.Equal("#080d0d", derived["--bg"]);
+ 		Assert.Equal("#f1f6f4", derived["--fg"]);
+ 	}
+ 
+diff --git a/dev/PineglowLauncher/Pineglow.Launcher.Services/ThemeProfileStore.cs b/dev/PineglowLauncher/Pineglow.Launcher.Services/ThemeProfileStore.cs
+index 3f36513..fa75c62 100644
+--- a/dev/PineglowLauncher/Pineglow.Launcher.Services/ThemeProfileStore.cs
++++ b/dev/PineglowLauncher/Pineglow.Launcher.Services/ThemeProfileStore.cs
+@@ -183,14 +183,14 @@ internal static class ThemeProfileStore
+ 	/// 缺失语义色回退到 <see cref="DefaultTokens"/>。
+ 	/// </summary>
+ 	/// <summary>
+-	/// 把 8 个语义色派生成运行时 token 全量映射（72 键）。
++	/// 把 8 个语义色派生成运行时 token 全量映射（88 键）。
+ 	///
+ 	/// <para>
+ 	/// T-70：公式与键集与前端 <c>derivePreviewTokens</c>（ui/js/theme-studio.js）逐项对齐，
+ 	/// 以前端预览为公式真值源。先前版本只输出 19 键（含零消费的 --input-bg/--log-bg 死键），
+ 	/// 导致应用/冷启时高频 token（--hair/--fg/--hair2/--accent-t/--input 等）弹回默认。
+-	/// 白名单共 76 键；其中 4 个 --pg-theme-bg-* 由前端 buildOverrideCss 在应用时补齐
+-	/// （带 token 的背景 URL），故后端输出其余 72 键，与前端无背景预览逐字一致。
++	/// v1.5 白名单共 92 键；其中 4 个 --pg-theme-bg-* 由前端 buildOverrideCss 在应用时补齐
++	/// （带 token 的背景 URL），故后端输出其余 88 键，与前端无背景预览逐字一致。
+ 	/// 每键缺失/非法时回退前端 DEFAULT_SEMANTIC_TOKENS（逐键正则校验，同前端）。
+ 	/// </para>
+ 	/// </summary>
+@@ -226,20 +226,24 @@ internal static class ThemeProfileStore
+ 		string danger = Get("danger");
+ 
+ 		string inkOnAccent = InkOnAccent(accent);
++		(int R, int G, int B) bgRgb = ParseRgb(bg);
++		bool isLightTheme = RelativeLuminance(bgRgb.R, bgRgb.G, bgRgb.B) > 0.5;
++		string hair2 = MixHex(border, "#ffffff", 0.12);
++		string moonGold = MixHex(accent, "#f6e7bd", 0.24);
+ 
+ 		return new Dictionary<string, string>(StringComparer.Ordinal)
+ 		{
+ 			["--bg"] = bg,
+ 			["--base"] = bg,
+-			["--side"] = MixHex(bg, "#000000", 0.14),
+-			["--sidebar-bg"] = MixHex(bg, "#000000", 0.14),
++			["--side"] = isLightTheme ? MixHex(bg, text, 0.04) : MixHex(bg, text, 0.02),
++			["--sidebar-bg"] = isLightTheme ? MixHex(bg, text, 0.04) : MixHex(bg, text, 0.02),
+ 			["--surface"] = surface,
+ 			["--band"] = surface,
+-			["--card"] = surface,
++			["--card"] = isLightTheme ? surface : MixHex(surface, accent, 0.03),
+ 			["--card-2"] = surface2,
+ 			["--band2"] = surface2,
+ 			["--surface-ink"] = MixHex(bg, "#000000", 0.28),
+-			["--input"] = MixHex(bg, surface, 0.35),
++			["--input"] = isLightTheme ? MixHex(bg, text, 0.03) : MixHex(bg, surface, 0.35),
+ 			["--input2"] = MixHex(bg, "#000000", 0.18),
+ 			["--log"] = MixHex(bg, "#000000", 0.24),
+ 			["--overlay"] = MixHex(bg, surface, 0.85),
+@@ -263,7 +267,9 @@ internal static class ThemeProfileStore
+ 			["--hairline"] = border,
+ 			["--line"] = border,
+ 			["--hair"] = border,
+-			["--hair2"] = MixHex(border, "#ffffff", 0.12),
++			["--hair2"] = hair2,
++			["--hair-2"] = hair2,
++			["--hair-soft"] = HexAlpha(border, 0.05),
+ 			["--border-strong"] = MixHex(border, "#ffffff", 0.26),
+ 			["--fg"] = text,
+ 			["--text"] = text,
+@@ -284,7 +290,7 @@ internal static class ThemeProfileStore
+ 			["--accent-deep2"] = MixHex(accent, "#000000", 0.56),
+ 			["--accent-tint"] = HexAlpha(accent, 0.14),
+ 			["--accent-dim"] = HexAlpha(accent, 0.12),
+-			["--accent-border"] = HexAlpha(accent, 0.34),
++			["--accent-border"] = HexAlpha(accent, 0.32),
+ 			["--accent-border-strong"] = HexAlpha(accent, 0.56),
+ 			["--accent-ring"] = HexAlpha(accent, 0.18),
+ 			["--focus-ring"] = HexAlpha(accent, 0.20),
+@@ -293,12 +299,26 @@ internal static class ThemeProfileStore
+ 			["--green-dark"] = MixHex(accent, "#000000", 0.36),
+ 			["--ink"] = inkOnAccent,
+ 			["--ink-on-green"] = inkOnAccent,
++			["--moon-gold"] = moonGold,
++			["--moon-gold-soft"] = HexAlpha(moonGold, 0.12),
++			["--moon-gold-border"] = HexAlpha(moonGold, 0.32),
++			["--loader-fabric"] = "#6c9eff",
++			["--loader-forge"] = "#e39a6b",
++			["--loader-neoforge"] = "#c084fc",
++			["--loader-quilt"] = "#f0a6ca",
++			["--loader-vanilla"] = "#9aaea8",
+ 			["--bg-glow-mint"] = HexAlpha(accent, 0.065),
+ 			["--hero-glow-1"] = HexAlpha(accent, 0.24),
+ 			["--danger"] = danger,
+-			["--danger-soft"] = HexAlpha(danger, 0.10),
++			["--danger-soft"] = HexAlpha(danger, 0.12),
+ 			["--danger-border"] = HexAlpha(danger, 0.38),
+ 			["--danger-t"] = MixHex(danger, "#ffffff", 0.20),
++			["--warn"] = "#f5b95b",
++			["--warn-soft"] = HexAlpha("#f5b95b", 0.12),
++			["--warn-border"] = HexAlpha("#f5b95b", 0.34),
++			["--glass-subtle-base"] = HexAlpha(bg, 0.78),
++			["--glass-standard-base"] = HexAlpha(surface, 0.84),
++			["--glass-elevated-base"] = HexAlpha(surface, 0.88),
+ 			["--scrim"] = HexAlpha(bg, 0.72),
+ 			["--hero-shade"] = HexAlpha(bg, 0.80),
+ 		};
+@@ -308,25 +328,25 @@ internal static class ThemeProfileStore
+ 	internal static Dictionary<string, string> DefaultTokens() => new Dictionary<string, string>(StringComparer.Ordinal)
+ 	{
+ 		["accent"] = "#4dd8a8",
+-		["bg"] = "#0a0f0f",
+-		["surface"] = "#121a19",
+-		["surface2"] = "#172120",
++		["bg"] = "#080d0d",
++		["surface"] = "#111918",
++		["surface2"] = "#182422",
+ 		["border"] = "#25302e",
+ 		["text"] = "#f1f6f4",
+-		["muted"] = "#849a93",
++		["muted"] = "#7f958e",
+ 		["danger"] = "#ff7b91",
+ 	};
+ 
+ 	/// <summary>浅色主题默认 8 语义色（与前端 DEFAULT_LIGHT_SEMANTIC_TOKENS 逐字一致，T-95）。</summary>
+ 	internal static Dictionary<string, string> DefaultLightTokens() => new Dictionary<string, string>(StringComparer.Ordinal)
+ 	{
+-		["accent"] = "#0f9f75",
+-		["bg"] = "#f4f7f6",
++		["accent"] = "#0f9b6e",
++		["bg"] = "#f3f7f5",
+ 		["surface"] = "#ffffff",
+-		["surface2"] = "#ebf1ef",
++		["surface2"] = "#f6faf8",
+ 		["border"] = "#cbd8d4",
+-		["text"] = "#10211d",
+-		["muted"] = "#556e67",
++		["text"] = "#10201b",
++		["muted"] = "#5e7870",
+ 		["danger"] = "#d93855",
+ 	};
+ 
+@@ -352,12 +372,31 @@ internal static class ThemeProfileStore
+ 		return $"rgba({r}, {g}, {b}, {a.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)})";
+ 	}
+ 
+-	/// <summary>accent 上的文字色（与前端 inkOnAccent 一致）：亮度 &gt; 0.35 用深字，否则浅字。</summary>
++	/// <summary>accent 上的文字色（与前端 pickAccessibleInk 逐字对齐：比较深/浅两候选的对比度，取更高者）。</summary>
+ 	internal static string InkOnAccent(string accent)
+ 	{
+-		return TryParse(accent, out int r, out int g, out int b) && RelativeLuminance(r, g, b) > 0.35
+-			? "#061510"
+-			: "#f5faf7";
++		if (!TryParse(accent, out int r, out int g, out int b)) return "#061510";
++		double dark = ContrastRatio(accent, "#061510");
++		double light = ContrastRatio(accent, "#f5faf7");
++		return dark >= light ? "#061510" : "#f5faf7";
++	}
++
++	internal static (int R, int G, int B) ParseRgb(string hex)
++	{
++		TryParse(hex, out int r, out int g, out int b);
++		return (r, g, b);
++	}
++
++	internal static double ContrastRatio(string a, string b)
++	{
++		if (!TryParse(a, out _, out _, out _) || !TryParse(b, out _, out _, out _)) return 21;
++		(int R, int G, int B) ar = ParseRgb(a);
++		(int R, int G, int B) br = ParseRgb(b);
++		double la = RelativeLuminance(ar.R, ar.G, ar.B);
++		double lb = RelativeLuminance(br.R, br.G, br.B);
++		double lighter = Math.Max(la, lb);
++		double darker = Math.Min(la, lb);
++		return (lighter + 0.05) / (darker + 0.05);
+ 	}
+ 
+ 	internal static double RelativeLuminance(int r, int g, int b)
+diff --git a/docs/feature-map.md b/docs/feature-map.md
+index eebe966..7f39c9a 100644
+--- a/docs/feature-map.md
++++ b/docs/feature-map.md
+@@ -110,3 +110,19 @@
+ | 通用状态 | `.pg-state`、`.pg-state-ico`、`.pg-state-body`、`.pg-state-title`、`.pg-state-desc`、`.pg-state-actions`；状态属性 `data-state="loading"` / `data-state="empty"` / `data-state="error"`（旧 `.content-error`、`.empty-state`、`.loading-state`、`.download-source-error`、`.download-tasks-error`、`.news-error-state`、`.pt-empty-box`、`.ss-empty`、`.ss-error` 保留并共用样式） | loading 只显示加载/骨架、不渲染 empty；empty 带 CTA；error 带原因+重试；旧 data-* 钩子（`data-error`、`data-pt-empty/error`、`data-ss-empty/error`、`data-news-*` 等）全部保留 |
+ | 骨架屏 | `.pg-skeleton`、`.pg-skeleton-card`（旧 `.news-skeleton`、`.news-skeleton-card` 保留） | 复用 news-shimmer 动画；`prefers-reduced-motion` 下由全站规则关闭动画 |
+ | 状态构建 JS | `SG.ui.state({ kind, title, desc, icon, actions, className, attrs, noIcon })`、`SG.ui.skeleton({ lines, label, attrs })`、`SG.ui.esc(text)` | `kind` 取 loading / empty / error（其它回退 empty）；输出 `.pg-state` + `data-state`；标题/描述自动转义；loading 带 `role="status" aria-busy="true"`，error 带 `role="alert"` |
++
++## 10. v1.5 外壳、导航与命令面板/实例速览（T-12 / #12）
++
++> 默认路由说明：W-05（导航/路由/设置子分区选择器守卫调整）尚未获批（待批未生效），本版保留默认 `home` 路由、既有 7 个 `data-nav` 与 10 视图/`#home` 守卫，不做 `home` 并入 `installations`；仅把 `active` 与 `aria-current` 统一按 `navParentOf` 同源。权威实现：`ui/index.html`、`ui/js/launcher.js`、`ui/js/sidebar-instances.js`、`ui/js/dynamic-island.js`、`ui/css/visual-overlay.css`。
++
++| 区域 | 稳定选择器 / 钩子 | 说明 |
++|---|---|---|
++| 顶栏 | `#titleBar.title-bar.pg-topbar`（54px，玻璃 subtle） | 品牌区含 `#brandVersion`（不显示实现术语）；7 项 `.nav-item[data-nav]` 横向胶囊顺序同 §1；中间 `.pg-island-slot`；右侧 `#btnMenu`、`#btnQuickOpen`、`#btnSound`、`#btnRecoverArea`、`#btnOpenFolder`、`#btnProfile`、`#btnMinimize/#btnMaximize/#btnClose` |
++| 侧栏 Rail | `#sidebar.pg-side`（236px 默认，`#sidebarSplitter` 可拖） | `#sidebarInstSearch`、`#sidebarInstSeg`、`#sidebarInstList`（每项 `.side-inst-row` 内 `.inst[data-inst-id]` + 新增 `.side-inst-inspect[data-inspect-id]` 速览入口）、`#btnSidebarAdd`、`.sidebar-footer.rail-foot`（`#shellVersion`、`#crumbInst`、`#crumbEnv`、`#btnLangZh/#btnLangEn`）；`#btnProfile` 已移至顶栏（id 不变） |
++| 导航状态 | `.nav-item.active[data-nav="<id>"]`、`.nav-item[aria-current="page"]` | `goTo`/`updateShell` 统一用 `navParentOf(nav)`：`home`/`worlds`/`servers` 归属 `installations`；冷启 `home` 时 `installations` 同时有 `active` 与 `aria-current="page"`（W-05 未批不改默认路由） |
++| 命令入口 | `#btnQuickOpen`（顶栏 `.cmd-trigger.pg-cmdk`，`aria-haspopup="dialog"`、`aria-controls="pgPalette"`、`aria-keyshortcuts="Control+K"`） | 点击或 Ctrl+K 打开/关闭命令面板；Alt+1..7 直达 7 个一级视图（浮层打开时不触发） |
++| 命令面板 | `#pgPaletteLayer`（`.pg-palette-layer`，z-index `--z-palette`）、`#pgPalette.pg-palette`（560px，glass-standard，打开 200ms / 关闭 120ms，reduced-motion 即时）、`#pgPaletteInput`（`role="combobox"`、`aria-controls="pgPaletteList"`、`aria-activedescendant`）、`#pgPaletteList`（`role="listbox"`）、`.cmd-row[role="option"][data-pal-index]`、`.cmd-group`、`.cmd-foot` | 条目来自统一注册表/视图表/设置表：7 个一级视图（快捷键 Alt+1..7）+ 最近实例（按 `lastPlayedTs` 降序取前 5）+ 15 个实例动作 + 10 个设置子分区；↑↓ 选中（跳过禁用项）、Enter 执行、Tab 预览当前实例（打开实例速览）、Esc 关闭；焦点回触发元素；空结果显示 `.cmd-empty`；与抽屉互斥（抽屉/模态打开时拒绝打开，打开模态前先关闭面板） |
++| 实例速览抽屉 | `#modalHost[data-drawer="true"][data-inspector="true"] .modal.pg-inspector`（408px，glass-standard，z-index `--z-drawer`）、`#inspectorTitle`、`#inspectorClose`、`#inspectorSave`（`data-menu-action="settings"`）、`#inspectorDelete`（`data-menu-action="delete"`）、`[data-inspector-action]`（8 个既有动作：settings/logs/screenshots/mods/packs/diagnose/bisect/recovery）、`#inspectorUpdateAlert/#inspectorViewMods` | 头部徽标/实例名/版本·加载器·内存/状态胶囊；主体实例信息 + 快捷操作；底部左危险幽灵（删除实例，走既有确认与移除语义）、右唯一主按钮「保存实例配置」（打开实例设置）；只用现有动作，不实现伪「移出列表」；可经侧栏 `.side-inst-inspect` 或命令面板 Tab 打开；Esc/关闭焦点回触发元素；模态 trap 沿用 `launcher.js` 通用 modal 契约 |
++| 动作注册表 | `INSTANCE_ACTIONS`（15 项：`settings/duplicate/export/export-script/loader/repair/mods/packs/screenshots/diagnose/logs/bisect/recovery/close/delete`） | 菜单、命令面板、实例速览共用同一份 `menuId`/`key`/`icon`/禁用条件/`run`；15 个 `data-menu-action` 与 `#mSettings` 等 id 不变；在线账号仍禁用导出启动脚本并显示原因 |
++| 灵动岛 | `#pgIslandHost pg-island` 全既有选择器不变；`.pg-island-host.is-expanded/.is-pinned` | 顶栏下方 `top:9px` 对齐 54px 顶栏；展开/钉住态切到 `--z-island-pinned`；`button.pg-island-pill` 具备可访问名称 `island.ariaLabel`（中英）；5 场景与隐藏暂停行为不变 |
++| 测试钩子 | `SG.openPalette()` / `SG.closePalette()` / `SG.openInspector(instOrId)`；`SG.__test__.openPalette`、`closePalette`、`openInspector`、`isPaletteOpen()`、`getPaletteEntries()`、`INSTANCE_ACTIONS` | 供 node 行为测试与 CDP/烟雾脚本稳定驱动；新增测试 `ui/tests/v15-shell-palette-inspector.test.cjs`（已登记 `scripts/test-inventory.txt`） |
+diff --git a/scripts/test-inventory.txt b/scripts/test-inventory.txt
+index b5c6f8a..7ef9c85 100644
+--- a/scripts/test-inventory.txt
++++ b/scripts/test-inventory.txt
+@@ -59,6 +59,7 @@ node ui/tests/ui-icons-guard.test.cjs
+ node ui/tests/ui-revision-finish.test.cjs
+ node ui/tests/ui-visual-contract.test.cjs
+ node ui/tests/v15-components-states.test.cjs
++node ui/tests/v15-shell-palette-inspector.test.cjs
+ node ui/tests/save-recovery-ui.test.cjs
+ node ui/tests/prelaunch-guide.test.cjs
+ node ui/tests/playtime.test.cjs
+@@ -85,4 +86,3 @@ project dev/PineglowLauncher.Tests/Pineglow.Launcher.Tests.csproj
+ #   dev/PineglowLauncher.Tests/JavaDiscoveryTimingTests.cs        （候选枚举与逐项版本探测的耗时分离）
+ #   dev/PineglowLauncher.Tests/JavaLocatorProcessTests.cs         （真实子进程夹具：慢/灌满管道/退出码/取消）
+ #   dev/PineglowLauncher.Tests/JavaProbe/                         （夹具 exe，非测试项目，故无 project 行）
+-
+diff --git a/ui/css/visual-overlay.css b/ui/css/visual-overlay.css
+index 8ddbc26..a389c83 100644
+--- a/ui/css/visual-overlay.css
++++ b/ui/css/visual-overlay.css
+@@ -358,69 +358,6 @@ button:active:not(:disabled) {
+   padding: 0;
+ }
+ 
+-.pg-brand {
+-  padding: 11px 14px 7px;
+-  gap: 10px;
+-  flex: 0 0 auto;
+-}
+-.pg-mark {
+-  width: 28px;
+-  height: 28px;
+-  border-radius: var(--r-control);
+-  font-size: 13px;
+-  font-weight: 700;
+-  box-shadow: var(--specular-bright), 0 4px 12px var(--accent-ring);
+-}
+-.pg-brand b {
+-  font-size: 13px;
+-  font-weight: 600;
+-  letter-spacing: -0.01em;
+-  line-height: 1.25;
+-}
+-.pg-brand span {
+-  font-family: var(--font-m);
+-  font-size: 11px;
+-  color: var(--muted);
+-  letter-spacing: 0.02em;
+-}
+-
+-.pg-flow-hint {
+-  margin: 0 var(--space-3) var(--space-2);
+-  padding: var(--space-2) var(--space-3);
+-  font-size: 11px;
+-  line-height: 1.45;
+-  color: var(--muted);
+-  background: var(--surface);
+-  border: 0;
+-  border-left: 2px solid var(--accent);
+-  border-radius: var(--r-xs) var(--r-control) var(--r-control) var(--r-xs);
+-  flex: 0 0 auto;
+-}
+-
+-.pg-cmdk {
+-  margin: 0 12px 7px;
+-  width: calc(100% - 24px);
+-  height: 32px;
+-  padding: 0 10px;
+-  gap: 8px;
+-  font-size: 12px;
+-  color: var(--muted);
+-  background: var(--input);
+-  border: 1px solid var(--hair);
+-  border-radius: var(--radius);
+-  box-shadow: var(--specular-top);
+-  flex: 0 0 auto;
+-}
+-.pg-cmdk:hover {
+-  background: var(--surface);
+-  border-color: var(--hair2);
+-  color: var(--fg);
+-}
+-.pg-cmdk svg {
+-  width: 14px;
+-  height: 14px;
+-  opacity: 0.78;
+-}
+ .pg-cmdk kbd,
+ .kbd {
+   display: inline-flex;
+@@ -621,114 +558,6 @@ button:active:not(:disabled) {
+   background: var(--accent-dim);
+ }
+ 
+-.pg-side .navigation {
+-  margin-top: 0;
+-  padding: 7px 10px 7px;
+-  gap: 2px;
+-  border-top: 1px solid var(--hair);
+-  flex: 0 0 auto;
+-}
+-.pg-side .nav-item {
+-  position: relative;
+-  height: 32px;
+-  padding: 0 10px;
+-  gap: 10px;
+-  border-radius: var(--r-control);
+-  font-size: 13px;
+-  font-weight: 600;
+-  color: var(--ink2);
+-  border: 1px solid transparent;
+-  background: transparent;
+-}
+-.pg-side .nav-item:hover {
+-  background: var(--surface-hover);
+-  color: var(--fg);
+-}
+-.pg-side .nav-item .nav-ico svg {
+-  width: 20px;
+-  height: 20px;
+-  stroke-width: 1.6;
+-}
+-.pg-side .nav-item.active,
+-.pg-side .nav-item[aria-current="page"] {
+-  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 12%, transparent) 0%, var(--surface-hover) 100%);
+-  color: var(--fg);
+-  font-weight: 600;
+-  border: 1px solid transparent;
+-  border-radius: var(--r-control);
+-  padding-left: 10px;
+-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent), var(--specular-top);
+-}
+-.pg-side .nav-item.active .nav-ico svg,
+-.pg-side .nav-item[aria-current="page"] .nav-ico svg {
+-  color: var(--accent);
+-  fill: color-mix(in srgb, var(--accent) 18%, transparent);
+-}
+-.pg-side .nav-item.active::before,
+-.pg-side .nav-item[aria-current="page"]::before {
+-  content: "";
+-  display: block;
+-  position: absolute;
+-  left: 0;
+-  top: 7px;
+-  bottom: 7px;
+-  width: 2px;
+-  border-radius: var(--r-pill);
+-  background: linear-gradient(180deg, var(--accent-bright), var(--accent-deep));
+-  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 65%, transparent);
+-}
+-.pg-side .nav-ico {
+-  width: 17px;
+-  height: 17px;
+-  opacity: 0.78;
+-}
+-.pg-side .nav-item:hover .nav-ico,
+-.pg-side .nav-item.active .nav-ico,
+-.pg-side .nav-item[aria-current="page"] .nav-ico {
+-  opacity: 1;
+-  color: var(--accent-t);
+-}
+-.pg-side .nav-count {
+-  font-family: var(--font-m);
+-  font-size: 11px;
+-  padding: 0 6px;
+-  min-width: 18px;
+-  height: 17px;
+-  line-height: 15px;
+-  text-align: center;
+-  border-radius: var(--r-pill);
+-  background: var(--band2);
+-  border: 1px solid var(--hair);
+-  color: var(--ink2);
+-}
+-.pg-side .nav-item.active .nav-count {
+-  background: var(--accent-dim);
+-  border-color: var(--accent-border);
+-  color: var(--accent-t);
+-}
+-
+-.pg-side .sidebar-footer {
+-  padding: var(--space-2) var(--space-3) var(--space-3);
+-  gap: var(--space-2);
+-  border-top: 1px solid var(--hair-soft);
+-  flex: 0 0 auto;
+-}
+-.pg-side-foot {
+-  padding: 5px 7px;
+-  border-radius: var(--r-control);
+-  border: 1px solid transparent;
+-}
+-.pg-side-foot:hover {
+-  background: var(--surface-hover);
+-  border-color: var(--hair);
+-}
+-.pg-side .avatar-sm {
+-  width: 28px;
+-  height: 28px;
+-  border: 1px solid var(--accent-border);
+-  background: var(--accent-dim);
+-  color: var(--accent-t);
+-}
+ .pg-side .lang-switch {
+   display: grid;
+   grid-template-columns: 1fr 1fr;
+@@ -757,15 +586,6 @@ button:active:not(:disabled) {
+   font-weight: 600;
+   box-shadow: var(--specular-top);
+ }
+-.pg-side .build-note {
+-  display: flex;
+-  justify-content: space-between;
+-  font-family: var(--font-m);
+-  font-size: 11px;
+-  letter-spacing: 0.08em;
+-  color: var(--placeholder);
+-  padding: 0 2px;
+-}
+ 
+ .main-row.app .splitter {
+   position: relative;
+@@ -788,18 +608,11 @@ body.is-resizing .main-row.app .splitter::after {
+ }
+ 
+ .pg-topbar,
+-.pg-hero-float,
+-.pg-side .sidebar-footer {
++.pg-hero-float {
+   background: linear-gradient(180deg, var(--glass-subtle-tint), transparent 52%), var(--glass-subtle-base);
+   box-shadow: var(--glass-subtle-shadow);
+   backdrop-filter: blur(var(--glass-subtle-blur));
+ }
+-.pg-topbar {
+-  padding: var(--space-2) var(--content-pad);
+-  min-height: 52px;
+-  border-bottom: 1px solid var(--hair-soft);
+-  gap: var(--space-3);
+-}
+ .pg-menu-btn,
+ .icon-btn {
+   width: 30px;
+@@ -816,66 +629,6 @@ body.is-resizing .main-row.app .splitter::after {
+   background: var(--surface-hover);
+   color: var(--fg);
+ }
+-.pg-crumbs {
+-  font-family: var(--font-b);
+-  font-size: 13px;
+-  color: var(--muted);
+-  display: flex;
+-  align-items: center;
+-  gap: 6px;
+-}
+-.pg-crumbs > span {
+-  font-family: var(--font-m);
+-  font-size: 11px;
+-  letter-spacing: 0.06em;
+-  color: var(--muted);
+-}
+-.pg-crumbs b {
+-  color: var(--fg);
+-  font-weight: 600;
+-}
+-.pg-env {
+-  font-family: var(--font-m);
+-  font-size: 11px;
+-  font-weight: 600;
+-  letter-spacing: 0.09em;
+-  text-transform: uppercase;
+-  color: var(--accent-t);
+-  border: 1px solid var(--accent-border);
+-  background: var(--accent-dim);
+-  border-radius: var(--r-pill);
+-  padding: 2px 10px;
+-  line-height: 1.6;
+-}
+-.pg-top-actions {
+-  gap: 2px;
+-  padding: 3px;
+-  background: var(--glass-subtle-tint);
+-  border: 0;
+-  border-radius: var(--r-pill);
+-  box-shadow: inset 0 0 0 1px var(--hair-soft);
+-}
+-.pg-top-actions .btn {
+-  height: 26px;
+-  padding: 0 12px;
+-  font-size: 12px;
+-  font-weight: 600;
+-  border: 0;
+-  border-radius: var(--r-pill);
+-  background: transparent;
+-  color: var(--ink2);
+-  box-shadow: none;
+-}
+-.pg-top-actions .btn:hover {
+-  background: var(--surface-hover);
+-  color: var(--fg);
+-  transform: none;
+-}
+-.pg-top-actions .btn[aria-pressed="true"] {
+-  background: var(--accent-dim);
+-  color: var(--accent-t);
+-}
+-
+ .content-panel {
+   padding: var(--space-5) var(--content-pad) 76px;
+   scroll-behavior: smooth;
+@@ -883,11 +636,6 @@ body.is-resizing .main-row.app .splitter::after {
+ .view {
+   max-width: 1380px;
+   margin: 0 auto;
+-  animation: pgViewIn var(--motion-med) var(--ease-out);
+-}
+-@keyframes pgViewIn {
+-  from { opacity: 0; transform: translateY(5px); }
+-  to   { opacity: 1; transform: translateY(0); }
+ }
+ 
+ .ui-card,
+@@ -4752,7 +4500,8 @@ input[type="range"]::-webkit-slider-thumb:hover {
+   backdrop-filter: blur(8px);
+ }
+ .modal,
+-.modal-box {
++.modal-box,
++.pg-palette {
+   background: linear-gradient(180deg, var(--glass-standard-tint), transparent 45%), var(--glass-standard-base);
+   border: 1px solid var(--hair);
+   border-radius: var(--r-card);
+@@ -5077,6 +4826,7 @@ html[data-glass="off"] .pg-hero-float,
+ html[data-glass="off"] .pg-side .sidebar-footer,
+ html[data-glass="off"] .modal,
+ html[data-glass="off"] .modal-box,
++html[data-glass="off"] .pg-palette,
+ html[data-glass="off"] #modalHost[data-drawer="true"] .modal,
+ html[data-glass="off"] .dl-pill,
+ html[data-glass="off"] .pill,
+@@ -5089,6 +4839,7 @@ html[data-glass="off"] .pg-hero-float,
+ html[data-glass="off"] .pg-side .sidebar-footer,
+ html[data-glass="off"] .modal,
+ html[data-glass="off"] .modal-box,
++html[data-glass="off"] .pg-palette,
+ html[data-glass="off"] #modalHost[data-drawer="true"] .modal,
+ html[data-glass="off"] .dl-pill,
+ html[data-glass="off"] .pill,
+@@ -5099,12 +4850,13 @@ html[data-glass="off"] .pg-island {
+   box-shadow: var(--shadow-2);
+ }
+ @supports not (backdrop-filter: blur(1px)) {
+-  .pg-topbar,
+-  .pg-hero-float,
+-  .pg-side .sidebar-footer,
+-  .modal,
+-  .modal-box,
+-  #modalHost[data-drawer="true"] .modal,
++.pg-topbar,
++.pg-hero-float,
++.pg-side .sidebar-footer,
++.modal,
++.modal-box,
++.pg-palette,
++#modalHost[data-drawer="true"] .modal,
+   .dl-pill,
+   .pill,
+   .pg-island {
+@@ -5863,3 +5615,5 @@ html[data-pg-theme-bg="true"] .win::after {
+   opacity: var(--pg-theme-bg-dim);
+   pointer-events: none;
+ }
++
++/* v1.5 shell */.title-bar.pg-topbar{position:relative;top:auto;z-index:var(--z-topbar);display:grid;grid-template-columns:var(--side-w,236px) auto minmax(0,1fr) auto;align-items:center;justify-content:stretch;gap:var(--space-3);height:54px;min-height:54px;flex:0 0 54px;padding:0 var(--space-4) 0 14px;background:linear-gradient(180deg,var(--glass-subtle-tint),transparent 52%),var(--glass-subtle-base);border-bottom:1px solid var(--hair-soft);box-shadow:var(--glass-subtle-shadow);-webkit-app-region:drag;user-select:none;}.title-bar.pg-topbar::before{display:none;}.title-bar.pg-topbar .brand{gap:8px;min-width:0;}.title-bar.pg-topbar .brand-sub{border-left:0;padding-left:0;}.brand-mark{width:28px;height:28px;border-radius:var(--r-control);display:grid;place-items:center;flex:none;background:linear-gradient(145deg,var(--accent-hover),var(--accent-deep));color:var(--ink);font-family:var(--font-d);font-size:14px;font-weight:700;}.brand-ver{font-family:var(--font-m);font-size:11px;color:var(--muted);white-space:nowrap;}.title-bar .nav-pills{display:inline-flex;flex-direction:row;align-items:center;gap:2px;padding:3px;border-radius:var(--r-pill);background:var(--input);border:1px solid var(--hair-soft);width:fit-content;max-width:100%;overflow-x:auto;scrollbar-width:none;-webkit-app-region:no-drag;}.title-bar .nav-pills .nav-item{width:auto;height:30px;padding:0 10px;gap:6px;border:0;border-radius:var(--r-pill);background:transparent;color:var(--muted);font-size:12px;font-weight:600;white-space:nowrap;}.title-bar .nav-pills .nav-item::before{display:none;}.title-bar .nav-pills .nav-item:hover{background:var(--surface-hover);color:var(--fg);}.title-bar .nav-pills .nav-item.active,.title-bar .nav-pills .nav-item[aria-current="page"]{background:var(--accent-dim);color:var(--accent-t);box-shadow:inset 0 0 0 1px var(--accent-border);}.title-bar .nav-pills .nav-item.active .nav-ico svg,.title-bar .nav-pills .nav-item[aria-current="page"] .nav-ico svg{color:var(--accent-t);fill:color-mix(in srgb,var(--accent) 18%,transparent);}.title-bar .nav-pills .nav-ico{width:15px;height:15px;opacity:1;}.title-bar .nav-pills .nav-ico svg{width:15px;height:15px;stroke-width:1.6;}.title-bar .nav-pills .nav-count{margin-left:2px;height:16px;line-height:14px;padding:0 5px;font-family:var(--font-m);font-size:11px;border-radius:var(--r-pill);background:var(--accent-dim);border:1px solid var(--accent-border);color:var(--accent-t);}.pg-island-slot{min-width:0;height:36px;pointer-events:none;}.title-bar .pg-top-actions{margin-left:0;display:flex;align-items:center;gap:var(--space-2);padding:0;background:transparent;border-radius:0;box-shadow:none;-webkit-app-region:no-drag;}.title-bar .pg-top-actions .btn,.title-bar .pg-top-actions .icon-btn{height:30px;}.title-bar .pg-top-actions .icon-btn{width:30px;padding:0;border:1px solid var(--hair);border-radius:var(--r-control);background:var(--input);color:var(--fg-2);}.title-bar .pg-top-actions .icon-btn:hover{border-color:var(--hair2);color:var(--fg);background:var(--surface-hover);}.title-bar .pg-top-actions .icon-btn[aria-pressed="true"]{color:var(--accent-t);background:var(--accent-dim);border-color:var(--accent-border);}.title-bar .pg-top-actions .icon-btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}.title-bar .pg-cmdk{margin:0;width:auto;height:30px;padding:0 10px;gap:7px;border-radius:var(--r-control);background:var(--input);border:1px solid var(--hair);color:var(--muted);font-size:12px;box-shadow:none;}.title-bar .pg-cmdk kbd{margin-left:0;padding:1px 5px;font-size:11px;min-width:18px;}.title-bar .pg-cmdk svg{width:14px;height:14px;}.title-bar .avatar-pill{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 10px 0 4px;border:1px solid var(--hair);border-radius:var(--r-pill);background:var(--card);color:var(--fg);}.title-bar .avatar-pill:hover{border-color:var(--hair2);}.title-bar .avatar-sm{width:22px;height:22px;flex:none;border-radius:50%;border:1px solid var(--accent-border);background:var(--accent-dim);color:var(--accent-t);overflow:hidden;display:grid;place-items:center;}.title-bar .pg-side-foot-info{display:flex;flex-direction:column;align-items:flex-start;line-height:1.2;}.title-bar .pg-side-foot-info b{font-size:12px;font-weight:600;color:var(--fg);max-width:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}.title-bar .pg-side-foot-info span{font-family:var(--font-m);font-size:11px;color:var(--muted);}.title-bar .window-controls{gap:2px;margin-left:2px;padding-left:6px;border-left:1px solid var(--hair-soft);}.title-bar .wc{width:26px;height:26px;border-radius:var(--r-xs);}.main-row.app > .pg-side{padding:14px 12px 12px;gap:var(--space-2);background:var(--side);border-right:1px solid var(--hair-soft);}.pg-side .pg-sec-label{padding:0 4px;margin:0;}.pg-side .pg-side-search{margin:0;width:100%;height:32px;border-color:var(--hair-soft);border-radius:var(--r-control);}.pg-side .pg-side-seg{margin:0;width:100%;grid-template-columns:repeat(3,minmax(0,1fr));}.pg-side .pg-instances{margin:2px 0 0;padding:2px 0;flex:1 1 0;}.side-inst-row{display:flex;align-items:center;gap:4px;}.side-inst-row .inst{flex:1 1 auto;min-width:0;}.side-inst-inspect{flex:none;width:24px;height:24px;padding:0;display:grid;place-items:center;border-radius:var(--r-control);border:1px solid transparent;background:transparent;color:var(--muted);}.side-inst-inspect:hover{color:var(--accent-t);background:var(--accent-dim);border-color:var(--accent-border);}.pg-side .pg-add-inst{margin:0;width:100%;height:34px;}.pg-side .sidebar-footer{margin-top:auto;padding:10px;gap:8px;border:1px solid var(--hair-soft);border-radius:var(--radius);background:var(--card);box-shadow:var(--shadow-1);}.rail-foot-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-family:var(--font-m);font-size:11px;color:var(--muted);}.rail-foot-row strong{color:var(--fg-2);font-weight:600;max-width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}.pg-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;overflow:hidden;padding-bottom:0;}.content-panel{flex:1 1 auto;min-height:0;overflow-y:auto;padding:22px var(--content-pad) 48px;}.pg-palette-layer{position:fixed;inset:0;z-index:var(--z-palette);display:flex;align-items:flex-start;justify-content:center;padding-top:12vh;background:var(--scrim);opacity:0;transition:opacity var(--dur-fast) var(--ease-out-soft);}.pg-palette-layer[hidden]{display:none;}.pg-palette-layer.show{opacity:1;}.pg-palette{width:560px;max-width:calc(100vw - 32px);max-height:min(70vh,620px);display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--hair-2);border-radius:var(--r-card);box-shadow:var(--shadow-2);color:var(--fg);opacity:0;transform:translateY(-6px);transition:opacity var(--dur-base) var(--ease-out-soft),transform var(--dur-base) var(--ease-out-soft);}.pg-palette-layer.show .pg-palette{opacity:1;transform:translateY(0);}.pg-palette-head{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--hair);}.pg-palette-head svg{width:16px;height:16px;flex:none;fill:none;stroke:var(--muted);stroke-width:1.6;}.pg-palette-input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--fg);font-family:var(--font-b);font-size:14px;}.pg-palette-input::placeholder{color:var(--muted);}.pg-palette-list{flex:1 1 auto;overflow-y:auto;padding:6px 6px 8px;display:flex;flex-direction:column;gap:2px;}.cmd-group{padding:6px 10px 4px;font-size:11px;font-weight:600;color:var(--muted);letter-spacing:0.04em;}.cmd-row{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--fg);text-align:left;cursor:pointer;}.cmd-row:hover,.cmd-row.selected{background:var(--accent-dim);box-shadow:inset 0 0 0 1px var(--accent-border);}.cmd-ico{width:26px;height:26px;flex:none;display:grid;place-items:center;border-radius:var(--r-xs);background:var(--input);border:1px solid var(--hair);color:var(--accent-t);font-family:var(--font-m);font-size:11px;font-weight:600;}.cmd-row-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px;}.cmd-row-title{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}.cmd-row-sub{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}.cmd-row .kbd{flex:none;}.cmd-row[aria-disabled="true"]{opacity:.5;cursor:not-allowed;}.cmd-empty{padding:18px 14px;font-size:12px;color:var(--muted);}.cmd-foot{display:flex;justify-content:space-between;gap:10px;padding:9px 14px;border-top:1px solid var(--hair-soft);background:var(--input);font-size:11px;color:var(--muted);flex-wrap:wrap;}#modalHost[data-drawer="true"] .modal.pg-inspector{width:min(408px,94vw);max-width:94vw;height:auto;max-height:calc(100vh - 36px);margin:18px 20px;padding:0;border:1px solid var(--hair-2);border-radius:var(--r-card);overflow:hidden;align-self:center;display:flex;flex-direction:column;}.ins-head{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--hair);}.ins-badge{width:32px;height:32px;border-radius:var(--r-control);display:grid;place-items:center;flex:none;background:linear-gradient(145deg,var(--accent-hover),var(--accent-deep));color:var(--ink);font-family:var(--font-d);font-size:14px;font-weight:700;}.ins-head-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}.ins-title{margin:0;font-family:var(--font-d);font-size:16px;font-weight:600;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}.ins-sub{font-family:var(--font-m);font-size:11px;color:var(--accent-t);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}.ins-chip{flex:none;padding:2px 8px;border-radius:var(--r-pill);background:var(--accent-dim);border:1px solid var(--accent-border);color:var(--accent-t);font-size:11px;font-weight:600;}.ins-close{width:28px;height:28px;flex:none;padding:0;display:grid;place-items:center;border-radius:var(--r-control);border:1px solid var(--hair);background:var(--input);color:var(--muted);}.ins-close:hover{color:var(--fg);border-color:var(--hair2);}.ins-close svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;}.ins-body{flex:1 1 auto;overflow-y:auto;padding:16px 18px;display:flex;flex-direction:column;gap:12px;}.ins-sec{padding:12px 14px;border-radius:var(--radius);background:var(--input);border:1px solid var(--hair-soft);display:flex;flex-direction:column;gap:8px;}.ins-sec-title{margin:0;font-size:12px;font-weight:600;color:var(--muted);}.ins-kv{display:flex;justify-content:space-between;gap:12px;font-size:12px;}.ins-kv span{color:var(--muted);flex:none;}.ins-kv code{font-family:var(--font-m);font-size:11px;color:var(--fg-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}.ins-alert{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:var(--radius);background:var(--accent-dim);border:1px solid var(--accent-border);font-size:12px;color:var(--fg-2);}.ins-alert[hidden]{display:none;}.ins-grid-acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}.ins-act{display:flex;align-items:center;gap:7px;height:36px;padding:0 10px;border-radius:var(--r-control);border:1px solid var(--hair);background:var(--card-2);color:var(--fg-2);font-size:12px;font-weight:600;text-align:left;}.ins-act:hover{color:var(--fg);border-color:var(--hair2);}.ins-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-top:1px solid var(--hair);}.pg-island-host{top:9px;}.pg-island-host.is-expanded,.pg-island-host.is-pinned{z-index:var(--z-island-pinned);}
+diff --git a/ui/index.html b/ui/index.html
+index 293d2ee..9589688 100644
+--- a/ui/index.html
++++ b/ui/index.html
+@@ -1,4 +1,4 @@
+-﻿<!DOCTYPE html>
++<!DOCTYPE html>
+ <html lang="zh-CN" data-pineglow-product="true">
+ <head>
+ <meta charset="UTF-8">
+@@ -14,31 +14,70 @@
+ <!-- MR17：键盘用户可跳过标题栏直达主内容（WCAG 2.4.1）；平时隐藏，获得焦点时出现。 -->
+ <a class="skip-link" href="#contentPanel" data-i18n="a11y.skipToContent">跳到主内容</a>
+ <div class="win">
+-	<!-- ============ 标题栏 ============ -->
+-	<header class="title-bar" id="titleBar">
++	<!-- ============ 顶栏：品牌 + 7 项主导航 + 灵动岛槽 + 快速操作/图标/账户/窗口控制 ============ -->
++	<header class="title-bar pg-topbar topbar" id="titleBar">
+ 		<div class="brand">
+-			<img class="brand-pixel" src="assets/app-icon.png" alt="">
++			<span class="brand-mark" aria-hidden="true">松</span>
+ 			<span class="brand-name">PINEGLOW</span>
+ 			<span class="brand-sub" data-i18n="brand.subtitle">松光启动器</span>
+-			<span class="brand-sticker" aria-hidden="true">STARLIGHT // 02</span>
++			<span class="brand-ver" id="brandVersion">v1.0.11</span>
+ 		</div>
+-		<div class="window-controls">
+-			<button class="wc wc-min" id="btnMinimize" aria-label="最小化"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>
+-			<button class="wc wc-max" id="btnMaximize" aria-label="最大化"><svg viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" rx="1"/></svg></button>
+-			<button class="wc wc-close" id="btnClose" aria-label="关闭"><svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>
++		<nav class="navigation nav-pills" id="navigation" aria-label="主导航">
++			<button class="nav-item active" type="button" data-nav="installations" aria-current="page">
++				<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span>
++				<span class="nav-text" data-i18n="nav.installations">实例工作台</span>
++				<span class="nav-count" data-nav-count="installations" hidden></span>
++			</button>
++			<button class="nav-item" type="button" data-nav="content">
++				<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg></span>
++				<span class="nav-text" data-i18n="nav.content">发现 Mod</span>
++			</button>
++			<button class="nav-item" type="button" data-nav="playtime">
++				<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
++				<span class="nav-text" data-i18n="nav.playtime">游戏时长</span>
++			</button>
++			<button class="nav-item" type="button" data-nav="skins">
++				<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/></svg></span>
++				<span class="nav-text" data-i18n="nav.skins">皮肤 3D</span>
++			</button>
++			<button class="nav-item" type="button" data-nav="news">
++				<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-3h4"/></svg></span>
++				<span class="nav-text" data-i18n="nav.news">新闻</span>
++			</button>
++			<button class="nav-item" type="button" data-nav="downloads">
++				<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17V3"/><polyline points="6 11 12 17 18 11"/><line x1="4" y1="21" x2="20" y2="21"/></svg></span>
++				<span class="nav-text" data-i18n="nav.downloads">下载队列</span>
++				<span class="nav-count" data-nav-count="downloads" hidden></span>
++			</button>
++			<button class="nav-item" type="button" data-nav="settings">
++				<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></span>
++				<span class="nav-text" data-i18n="nav.settings">全局设置</span>
++			</button>
++		</nav>
++		<div class="pg-island-slot" id="islandSlot" aria-hidden="true"></div>
++		<div class="top-right workspace-actions pg-top-actions">
++			<button class="icon-btn pg-menu-btn" id="btnMenu" type="button" aria-label="折叠侧边栏" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
++			<button class="cmd-trigger pg-cmdk" id="btnQuickOpen" type="button" aria-haspopup="dialog" aria-controls="pgPalette" aria-keyshortcuts="Control+K" aria-label="快速操作"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><span data-i18n="shell.quick">快速操作</span><kbd class="kbd">Ctrl</kbd><kbd class="kbd">K</kbd></button>
++			<button class="icon-btn" id="btnSound" type="button" aria-pressed="false" aria-label="音效：关" title="音效：关"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg></button>
++			<button class="icon-btn" id="btnRecoverArea" type="button" aria-label="恢复区" title="恢复区"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span class="visually-hidden" data-i18n="recovery.menu">恢复区</span></button>
++			<button class="icon-btn" id="btnOpenFolder" type="button" aria-label="打开目录" title="打开目录"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></button>
++			<button class="avatar-pill pg-side-foot" id="btnProfile" type="button" aria-label="账户 / Accounts">
++				<div class="avatar-sm" id="profileAvatar"></div>
++				<span class="pg-side-foot-info"><b id="profileName" data-i18n="shell.notSignedIn">未登录</b><span id="profileStatus" data-i18n="sidebar.offlineMode">离线模式</span></span>
++			</button>
++			<div class="window-controls">
++				<button class="wc wc-min" id="btnMinimize" aria-label="最小化"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>
++				<button class="wc wc-max" id="btnMaximize" aria-label="最大化"><svg viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" rx="1"/></svg></button>
++				<button class="wc wc-close" id="btnClose" aria-label="关闭"><svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>
++			</div>
+ 		</div>
++		<h1 id="workspaceTitle" class="visually-hidden" data-i18n="nav.home">开始游戏</h1>
++		<p id="workspaceSubtitle" class="visually-hidden"></p>
+ 	</header>
+ 
+-	<!-- ============ 主区 ============ -->
++	<!-- ============ 主区：236px 实例栏 + 内容面板 ============ -->
+ 	<div class="main-row app" id="appShell">
+-		<!-- 侧边栏 -->
+ 		<aside class="sidebar pg-side" id="sidebar">
+-			<div class="pg-brand">
+-				<div class="pg-mark" aria-hidden="true">松</div>
+-				<div><b>Pineglow Launcher</b><span id="brandVersion">v1.0.11 · Avalonia + WebView2</span></div>
+-			</div>
+-			<button class="quick-open pg-cmdk" id="btnQuickOpen" type="button" title="1 选实例 → 2 看总览 → 3 装内容 → 4 按启动，状态见顶部胶囊"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><span data-i18n="shell.quick">快速操作</span><kbd>Ctrl</kbd><kbd>K</kbd></button>
+-
+ 			<div class="pg-sec-label">实例<span class="n" id="sidebarInstCount">0</span></div>
+ 			<label class="search pg-side-search"><span aria-hidden="true">⌕</span><input id="sidebarInstSearch" type="search" placeholder="搜索实例名" aria-label="搜索实例"></label>
+ 			<div class="seg pg-side-seg" id="sidebarInstSeg" role="group" aria-label="加载器筛选">
+@@ -50,90 +89,38 @@
+ 				<button type="button" aria-pressed="false" data-inst-loader="vanilla">原版</button>
+ 			</div>
+ 			<div class="pg-instances" id="sidebarInstList" role="listbox" aria-label="实例列表"></div>
+-			<button class="btn sm ghost pg-add-inst" id="btnSidebarAdd" type="button">+ <span>添加实例</span></button>
+-
+-			<nav class="navigation" id="navigation">
+-				<button class="nav-item active" data-nav="installations">
+-					<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span>
+-					<span class="nav-text" data-i18n="nav.installations">实例工作台</span>
+-					<span class="nav-count" data-nav-count="installations" hidden></span>
+-				</button>
+-				<button class="nav-item" data-nav="content">
+-					<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg></span>
+-					<span class="nav-text" data-i18n="nav.content">发现 Mod</span>
+-				</button>
+-				<button class="nav-item" data-nav="playtime">
+-					<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+-					<span class="nav-text" data-i18n="nav.playtime">游戏时长</span>
+-				</button>
+-				<button class="nav-item" data-nav="skins">
+-					<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/></svg></span>
+-					<span class="nav-text" data-i18n="nav.skins">皮肤 3D</span>
+-				</button>
+-				<button class="nav-item" data-nav="news">
+-					<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-3h4"/></svg></span>
+-					<span class="nav-text" data-i18n="nav.news">新闻</span>
+-				</button>
+-				<button class="nav-item" data-nav="downloads">
+-					<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17V3"/><polyline points="6 11 12 17 18 11"/><line x1="4" y1="21" x2="20" y2="21"/></svg></span>
+-					<span class="nav-text" data-i18n="nav.downloads">下载队列</span>
+-					<span class="nav-count" data-nav-count="downloads" hidden></span>
+-				</button>
+-				<button class="nav-item" data-nav="settings">
+-					<span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></span>
+-					<span class="nav-text" data-i18n="nav.settings">全局设置</span>
+-				</button>
+-			</nav>
+-
+-			<div class="sidebar-footer">
+-				<button class="pg-side-foot" id="btnProfile" type="button" aria-label="账户 / Accounts">
+-					<div class="avatar-sm" id="profileAvatar"></div>
+-					<div class="pg-side-foot-info">
+-						<b id="profileName" data-i18n="shell.notSignedIn">未登录</b>
+-						<span id="profileStatus" data-i18n="sidebar.offlineMode">离线模式</span>
+-					</div>
+-				</button>
++			<button class="btn sm ghost pg-add-inst rail-add" id="btnSidebarAdd" type="button">+ <span>添加实例</span></button>
++			<div class="sidebar-footer rail-foot">
++				<div class="rail-foot-row"><span data-i18n="brand.subtitle">松光启动器</span><strong id="shellVersion">PINEGLOW</strong></div>
++				<div class="rail-foot-row"><span id="crumbInst">实例工作台</span><strong id="crumbEnv">Pineglow</strong></div>
+ 				<div class="lang-switch" role="group" aria-label="Language"><button id="btnLangZh" type="button" aria-pressed="true">中文</button><button id="btnLangEn" type="button" aria-pressed="false">EN</button></div>
+-				<div class="build-note"><span id="shellVersion">PINEGLOW</span><span data-i18n="shell.newUi">新版界面</span></div>
+ 			</div>
+ 		</aside>
+ 		<div class="splitter" id="sidebarSplitter" role="separator" aria-orientation="vertical" aria-label="调整侧栏宽度 / Resize sidebar" tabindex="0"></div>
+ 
+ 		<!-- 内容面板 -->
+ 		<main class="workspace-main pg-main">
+-			<header class="workspace-topbar pg-topbar">
+-				<button class="btn sm ghost pg-menu-btn" id="btnMenu" type="button" aria-label="折叠侧边栏" aria-expanded="true">☰</button>
+-				<div class="pg-crumbs"><span>工作台</span> / <b id="crumbInst">实例工作台</b></div>
+-				<span class="env pg-env" id="crumbEnv">Pineglow</span>
+-				<div class="workspace-actions pg-top-actions">
+-					<button class="btn sm ghost" id="btnSound" type="button" aria-pressed="false">音效：关</button>
+-					<button class="btn sm ghost" id="btnRecoverArea" type="button" data-i18n="recovery.menu">恢复区</button>
+-					<button class="btn sm ghost" id="btnOpenFolder" type="button">打开目录</button>
+-				</div>
+-				<h1 id="workspaceTitle" class="visually-hidden" data-i18n="nav.home">开始游戏</h1>
+-				<p id="workspaceSubtitle" class="visually-hidden"></p>
+-			</header>
+-		<section class="content-panel" id="contentPanel" tabindex="-1" aria-labelledby="workspaceTitle">
+-			<!-- Play -->
+-			<div class="view" id="view-home"></div>
+-			<!-- Installations -->
+-			<div class="view" id="view-installations" hidden></div>
+-			<!-- Worlds -->
+-			<div class="view" id="view-worlds" hidden></div>
+-			<!-- Servers -->
+-			<div class="view" id="view-servers" hidden></div>
+-			<div class="view" id="view-playtime" hidden></div>
+-			<!-- Content -->
+-			<div class="view" id="view-content" hidden></div>
+-			<!-- Skins -->
+-			<div class="view" id="view-skins" hidden></div>
+-			<!-- Downloads -->
+-			<div class="view" id="view-downloads" hidden></div>
+-			<!-- News -->
+-			<div class="view" id="view-news" hidden></div>
+-			<!-- Settings -->
+-			<div class="view" id="view-settings" hidden></div>
+-		</section>
++			<section class="content-panel" id="contentPanel" tabindex="-1" aria-labelledby="workspaceTitle">
++				<!-- Play -->
++				<div class="view" id="view-home"></div>
++				<!-- Installations -->
++				<div class="view" id="view-installations" hidden></div>
++				<!-- Worlds -->
++				<div class="view" id="view-worlds" hidden></div>
++				<!-- Servers -->
++				<div class="view" id="view-servers" hidden></div>
++				<div class="view" id="view-playtime" hidden></div>
++				<!-- Content -->
++				<div class="view" id="view-content" hidden></div>
++				<!-- Skins -->
++				<div class="view" id="view-skins" hidden></div>
++				<!-- Downloads -->
++				<div class="view" id="view-downloads" hidden></div>
++				<!-- News -->
++				<div class="view" id="view-news" hidden></div>
++				<!-- Settings -->
++				<div class="view" id="view-settings" hidden></div>
++			</section>
+ 		</main>
+ 	</div>
+ </div>
+@@ -141,6 +128,9 @@
+ <!-- MR17：异步状态必须能被屏幕阅读器感知（WCAG 4.1.3）。 -->
+ <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+ <div class="modal-host" id="modalHost" hidden></div>
++<div class="pg-palette-layer" id="pgPaletteLayer" hidden>
++	<div id="pgPalette" role="dialog" aria-modal="true" aria-label="快速操作"></div>
++</div>
+ 
+ <meta name="pineglow-session-token" content="__PINEGLOW_SESSION_TOKEN__">
+ 
+diff --git a/ui/js/content.js b/ui/js/content.js
+index 7bc541a..b5fb390 100644
+--- a/ui/js/content.js
++++ b/ui/js/content.js
+@@ -2,30 +2,7 @@
+ 'use strict';
+ if (!root || !root.SG) return;
+ const SG = root.SG;
+-/* ================================================================
+-   content.js —— Content 资源库视图（M1-3 第三步收尾）
+-   ================================================================
+-   协议与 news / downloads / skins 一致：IIFE + SG.content + __wire 单向注入 +
+-   core 纯函数面 + module.exports。launcher.js 保留 renderContent()/bindContent(el)
+-   两个薄委托，VIEWS 路由表与 SG.__test__ 的入口名不变。
+-
+-   ★ 本视图与前面三个最大的不同：**它的生命周期状态由 launcher 持有。**
+-     contentPageGen 与 contentDebTimer 的**唯一写者**是 goTo（导航核心）：
+-       - 进入 content 时 goTo 把 contentPageGen 设为本次 navSeq；
+-       - 切走 content 时 goTo 把它设为 -1 并清掉 debounce 定时器；
+-     content 视图只是这两个状态的**读者**，用它们做代际校验（"我这次渲染是否已过期"）。
+-
+-     因此这里**不把它们搬进本文件**。若搬进来，goTo 就得反过来 import 视图模块的
+-     内部变量，形成导航核心 ← 视图模块的反向依赖。正确做法是：
+-     状态留在 launcher（所有者不变），本文件通过注入了四个访问器读写：
+-       pageGen()        → 读当前 pageGen（-1 表示已离页）
+-       setPageGen(n)    → 写（仅 retryLoadStateAndRefresh 需要写回 -1 的场景不用，保持只读）
+-       clearDebounce()  → 清 debounce 定时器（goTo 也用同一个）
+-       setDebounce(t)   → 挂 debounce 定时器
+-     本文件只对 pageGen 做**读**；写仍然只发生在 launcher。
+-
+-   其余注入项：STATE 读取、loadState、selectedInstanceId、stateLoadFailedLast、toast。
+-   ================================================================ */
++/* content.js — 资源库视图（M1-3 拆分；注入面与 pageGen/搜索代际见 wire） */
+ 
+ /* 分类表：与 launcher 的 CONTENT_CATS 保持逐项一致（拆分前是同一个常量）。
+    放在本文件是安全的：它只被 content 视图使用。 */
+diff --git a/ui/js/dynamic-island.js b/ui/js/dynamic-island.js
+index 0e72ee4..f1e4dc9 100644
+--- a/ui/js/dynamic-island.js
++++ b/ui/js/dynamic-island.js
+@@ -1,20 +1,4 @@
+-/* ============================================================================
+-   松光启动器 · 灵动岛状态胶囊（T-77 / ui-premium-glass-v1.4 §4）
+-   ----------------------------------------------------------------------------
+-   - 单文件悬浮胶囊组件 SG.island，顶部居中，宽 ≤ 360px，pointer-events 仅胶囊本身。
+-   - 五场景接线（全部复用现有数据源，不新增后端端点）：
+-       1) 下载进行中（进度环 + 条数/百分比 → 任务列表 + 全部暂停 + 打开下载页）
+-       2) 启动中 / 运行中（呼吸点 + 启动中… / 游戏中 MM:SS → 实例名/PID/时长/内存 + 结束进程/打开日志）
+-       3) 更新可用（小圆点 + 有新版本 → 版本号/摘要 + 去更新）
+-       4) 备份 / 恢复进行中（进度条 + n/m → 当前文件/剩余 + 取消）
+-       5) 一般提示（图标 + 一行 → 详情 + 跳转）
+-     另含最高优先级错误态（error）。
+-   - 优先级：error(500) > download(400) > game(300) > backup(250) > update(200) > notice(100)；
+-     同时最多显示 1 条，其余排队自动递补。
+-   - 交互：鼠标移入展开、移出 1.2s 收起；点击钉住，再点空白处或 Esc 收起；
+-     游戏运行时自动降为极简；统一 1s tick，页面隐藏暂停，无事件 3s 自动淡出。
+-   - 零内联 SVG（图标统一走 SG.icons.svg，进度环走纯 CSS conic-gradient）。
+-   ============================================================================ */
++/* dynamic-island.js — 灵动岛状态胶囊（T-77；1s tick + 隐藏暂停 + 5 场景） */
+ (function (root) {
+ 	'use strict';
+ 	if (!root) return;
+@@ -575,6 +559,10 @@
+ 		island.setAttribute('data-minimal', isMinimal ? 'true' : 'false');
+ 		island.setAttribute('data-state', faded ? 'faded' : (active ? 'active' : 'idle'));
+ 		island.setAttribute('aria-hidden', faded ? 'true' : 'false');
++		if (host.classList) {
++			host.classList.toggle('is-expanded', isExpanded);
++			host.classList.toggle('is-pinned', pinned);
++		}
+ 
+ 		if (island.classList) {
+ 			island.classList.toggle('is-expanded', isExpanded);
+@@ -583,6 +571,7 @@
+ 			island.classList.toggle('is-faded', faded);
+ 		}
+ 		trigger.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
++		trigger.setAttribute('aria-label', t('island.ariaLabel'));
+ 		panel.hidden = !isExpanded;
+ 
+ 		// 避免仅运行时间变化时重建按钮 DOM 导致点击丢失
+@@ -768,7 +757,7 @@
+ 			host.id = HOST_ID;
+ 			host.className = 'pg-island-host';
+ 			host.innerHTML = `<aside class="pg-island" role="region" aria-label="${esc(t('island.ariaLabel'))}" data-kind="idle" data-expanded="false" data-pinned="false" data-minimal="false" data-state="idle">
+-				<button type="button" class="pg-island-pill" aria-expanded="false"></button>
++				<button type="button" class="pg-island-pill" aria-expanded="false" aria-label="${esc(t('island.ariaLabel'))}"></button>
+ 				<div class="pg-island-panel" hidden></div>
+ 			</aside>`;
+ 			root.document.body.appendChild(host);
+diff --git a/ui/js/i18n.js b/ui/js/i18n.js
+index 119f925..7f1f0d8 100644
+--- a/ui/js/i18n.js
++++ b/ui/js/i18n.js
+@@ -376,6 +376,28 @@ const DICT = {
+ 		'ss.deletePartial': '已删除 {ok} 张，{fail} 张删除失败',
+ 		'ss.deleteFailed': '删除失败：',
+ 		'island.ariaLabel': '实时状态胶囊',
++		'inspector.open': '实例速览：{name}',
++		'inspector.title': '实例速览',
++		'inspector.info': '实例信息',
++		'inspector.version': '版本',
++		'inspector.loader': '加载器',
++		'inspector.dir': '游戏目录',
++		'inspector.lastPlayed': '上次游玩',
++		'inspector.play': '累计游玩',
++		'inspector.actions': '快捷操作',
++		'inspector.ready': '已就绪',
++		'inspector.updates': '有可用的 Mod 更新',
++		'inspector.delete': '删除实例',
++		'inspector.save': '保存实例配置',
++		'palette.label': '快速操作',
++		'palette.placeholder': '搜索页面、实例或操作…',
++		'palette.group.views': '页面',
++		'palette.group.recent': '最近实例',
++		'palette.group.instance': '当前实例操作',
++		'palette.group.settings': '设置',
++		'palette.empty': '没有匹配的命令',
++		'palette.hint': '↑↓ 选择 · Enter 执行 · Tab 预览实例 · Esc 关闭',
++		'palette.footRight': '松光命令面板 · 全键盘可达',
+ 		'island.idle': '状态空闲',
+ 		'island.queueMore': '+{n}',
+ 		'island.dlTitle': '{n} 项下载 {pct}%',
+@@ -1353,6 +1375,28 @@ const DICT = {
+ 		'ss.deletePartial': 'Deleted {ok}, {fail} failed',
+ 		'ss.deleteFailed': 'Delete failed: ',
+ 		'island.ariaLabel': 'Live Status Capsule',
++		'inspector.open': 'Instance inspector: {name}',
++		'inspector.title': 'Instance inspector',
++		'inspector.info': 'Instance info',
++		'inspector.version': 'Version',
++		'inspector.loader': 'Loader',
++		'inspector.dir': 'Game folder',
++		'inspector.lastPlayed': 'Last played',
++		'inspector.play': 'Total playtime',
++		'inspector.actions': 'Quick actions',
++		'inspector.ready': 'Ready',
++		'inspector.updates': 'Mod updates available',
++		'inspector.delete': 'Delete instance',
++		'inspector.save': 'Save instance settings',
++		'palette.label': 'Quick actions',
++		'palette.placeholder': 'Search pages, instances or actions…',
++		'palette.group.views': 'Pages',
++		'palette.group.recent': 'Recent instances',
++		'palette.group.instance': 'Current instance actions',
++		'palette.group.settings': 'Settings',
++		'palette.empty': 'No matching commands',
++		'palette.hint': '↑↓ select · Enter run · Tab preview instance · Esc close',
++		'palette.footRight': 'Pineglow command palette · full keyboard access',
+ 		'island.idle': 'Idle',
+ 		'island.queueMore': '+{n}',
+ 		'island.dlTitle': '{n} downloading {pct}%',
+diff --git a/ui/js/icons.js b/ui/js/icons.js
+index cd00d61..6c35222 100644
+--- a/ui/js/icons.js
++++ b/ui/js/icons.js
+@@ -1,14 +1,4 @@
+-/* ============================================================================
+-   松光启动器 · 本地 Lucide UI 图标子集（T-71 / T-67 §4）
+-   ----------------------------------------------------------------------------
+-   - 单一权威图标源：仅收录本项目实际使用的 Lucide UI 图标子集（零 CDN、零外联、
+-     随 EmbeddedResource 离线打入单文件 EXE）。
+-   - 领域插画（skin-visuals.js 像素 Steve、settings.js mock 披风、pine-forest*.svg）
+-     不属于 UI 图标，保留在各自模块。
+-   - 严禁混用第二套图标库（Heroicons / Phosphor / FontAwesome / Iconify 等）。
+-   - License: Lucide Icons are licensed under the ISC License
+-     (https://lucide.dev/license, Copyright (c) Lucide Contributors).
+-   ============================================================================ */
++/* icons.js — 本地 Lucide 子集（Lucide ISC License；唯一图标源；禁止混用第二套图标库/外链 CDN） */
+ (function (root) {
+ 	'use strict';
+ 	if (!root) return;
+diff --git a/ui/js/launcher.js b/ui/js/launcher.js
+index 15fc35f..6606dba 100644
+--- a/ui/js/launcher.js
++++ b/ui/js/launcher.js
+@@ -69,7 +69,7 @@ async function loadState(force) {
+ 		STATE = await SG.api.getState();
+ 		const brandVersion = document.getElementById('brandVersion');
+ 		if (brandVersion && STATE.config && STATE.config.appVersion) {
+-			brandVersion.textContent = 'v' + STATE.config.appVersion + ' · Avalonia + WebView2';
++		brandVersion.textContent = 'v' + STATE.config.appVersion;
+ 		}
+ 		STATE.__loadFailed = false;
+ 		stateLoadFailedLast = null;
+@@ -663,6 +663,7 @@ document.addEventListener('keydown', e => {
+ 
+ function openModal(html) {
+ 	if (typeof closeMenuPanel === 'function') closeMenuPanel();
++	if (typeof closePalette === 'function') closePalette();
+ 	const host = document.getElementById('modalHost');
+ 	if (!host) return null;
+ 	if (modalCleanupTimer) { clearTimeout(modalCleanupTimer); modalCleanupTimer = null; }
+@@ -673,6 +674,7 @@ function openModal(html) {
+ 	delete host.dataset.drawer;
+ 	delete host.dataset.logViewer;
+ 	delete host.dataset.themeStudio;
++	delete host.dataset.inspector;
+ 	host.hidden = false;
+ 	host.dataset.modalGeneration = String(myGen);
+ 	// 对话框语义：屏幕阅读器会以"对话框"宣读，并知道背景不可交互。
+@@ -1058,157 +1060,128 @@ function exportScriptAvailability(accountMode) {
+ 	return { allowed, reasonKey: allowed ? '' : 'inst.exportScriptOnline' };
+ }
+ 
++/* 实例动作注册表（单一来源）：实例菜单、命令面板、实例速览共用同一份 id/文案/禁用条件/回调。 */
++function instanceExportState() { return exportScriptAvailability(STATE && STATE.config ? STATE.config.accountMode : 'offline'); }
++function instanceActionDisabled(action) { return action.id === 'export-script' && !instanceExportState().allowed; }
++function runInstanceAction(actionId, inst, btn) {
++	const action = INSTANCE_ACTIONS.find(a => a.id === actionId);
++	if (!action || !inst || instanceActionDisabled(action)) return Promise.resolve(false);
++	if (btn && btn.disabled) return Promise.resolve(false);
++	return Promise.resolve(action.run(inst, btn)).catch(err => { toast(t('common.unknownError') + (err && err.message ? '：' + err.message : '')); });
++}
++const INSTANCE_ACTIONS = [
++	{ id: 'settings', menuId: 'mSettings', key: 'iset.open', icon: 'settings', run: inst => { closeMenuPanel(); openInstanceSettings(inst.id); } },
++	{ id: 'duplicate', menuId: 'mDuplicate', key: 'inst.duplicate', icon: 'git-fork', run: async (inst, btn) => {
++		if (btn && btn.disabled) return;
++		if (!confirm(t('inst.duplicateConfirm', { name: inst.name, dir: inst.gameDir || t('inst.defaultLabel') }))) return;
++		if (btn) btn.disabled = true;
++		try {
++			const res = await SG.api.duplicateInstance(inst.id);
++			await loadState(true);
++			invalidate('home');
++			const v = document.getElementById('view-installations');
++			if (v) { v.innerHTML = await renderInstallationsView(); bindInstallations(v); }
++			closeMenuPanel();
++			toast(t('inst.duplicated', { name: (res.instance && res.instance.name) || inst.name }));
++		} catch (err) { toast(t('inst.duplicateFailed') + (err.message || t('common.unknownError'))); }
++		finally { if (btn && btn.isConnected) btn.disabled = false; }
++	} },
++	{ id: 'export', menuId: 'mExport', key: 'inst.export', icon: 'upload', run: async (inst, btn) => {
++		if (btn && btn.disabled) return;
++		if (btn) { btn.disabled = true; btn.textContent = t('inst.exporting'); }
++		try {
++			const res = await SG.api.exportInstance(inst.id);
++			const url = URL.createObjectURL(res.blob);
++			const a = document.createElement('a'); a.href = url; a.download = res.fileName || (inst.name + '.mcm');
++			document.body.appendChild(a); a.click(); document.body.removeChild(a);
++			setTimeout(() => URL.revokeObjectURL(url), 4000);
++			closeMenuPanel();
++			toast(t('inst.exported', { name: res.fileName || inst.name }));
++		} catch (err) { toast(t('inst.exportFailed') + (err.message || t('common.unknownError'))); }
++		finally { if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = t('inst.export'); } }
++	} },
++	{ id: 'export-script', menuId: 'mExportScript', key: 'inst.exportScript', icon: 'file-text', run: async (inst, btn) => {
++		if (btn && btn.disabled) return;
++		if (btn) btn.disabled = true;
++		const label = btn ? btn.textContent : '';
++		if (btn) btn.textContent = t('inst.exportScripting');
++		try {
++			const res = await SG.api.exportScript(inst.id);
++			const url = URL.createObjectURL(res.blob);
++			const a = document.createElement('a'); a.href = url; a.download = res.fileName || (inst.name + '.bat');
++			document.body.appendChild(a); a.click(); document.body.removeChild(a);
++			setTimeout(() => URL.revokeObjectURL(url), 4000);
++			closeMenuPanel();
++			toast(t('inst.exportScriptDone', { name: res.fileName || inst.name }));
++		} catch (err) { toast(t('inst.exportScriptFailed') + (err.message || t('common.unknownError')), 8000); }
++		finally { if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = label; } }
++	} },
++	{ id: 'loader', menuId: 'mLoader', key: 'inst.installLoader', icon: 'layers', run: inst => { closeMenuPanel(); openInstallLoaderDialog(inst); } },
++	{ id: 'repair', menuId: 'mRepair', key: 'inst.repair', icon: 'play', run: async (inst, btn) => {
++		if (btn && btn.disabled) return;
++		if (btn) { btn.disabled = true; btn.textContent = t('inst.repairing'); }
++		try { await SG.api.repairInstance(inst.id); closeMenuPanel(); toast(t('inst.repairDone')); }
++		catch (err) { toast(t('inst.repairFailed') + (err.message || t('common.unknownError'))); }
++		finally { if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = t('inst.repair'); } }
++	} },
++	{ id: 'mods', menuId: 'mMods', key: 'inst.manageMods', icon: 'box', run: inst => { closeMenuPanel(); openModManager(inst); } },
++	{ id: 'packs', menuId: 'mPacks', key: 'inst.managePacks', icon: 'layers', run: inst => { closeMenuPanel(); openPackManager(inst); } },
++	{ id: 'screenshots', menuId: 'mScreenshots', key: 'ss.menu', icon: 'image', run: inst => { closeMenuPanel(); openScreenshots(inst); } },
++	{ id: 'diagnose', menuId: 'mDiagnose', key: 'diag.button', icon: 'alert-circle', run: inst => { closeMenuPanel(); openAiDiagnose(inst); } },
++	{ id: 'logs', menuId: 'mLogs', key: 'set.viewLogs', icon: 'file-text', run: inst => { closeMenuPanel(); openLogViewer({ source: 'game', instanceId: inst.id }); } },
++	{ id: 'bisect', menuId: 'mBisect', key: 'bisec.button', icon: 'git-fork', run: inst => { closeMenuPanel(); openModBisect(inst); } },
++	{ id: 'recovery', menuId: 'mRecovery', key: 'recovery.menu', icon: 'archive', run: inst => { closeMenuPanel(); openRecoveryPanel(inst, true); } },
++	{ id: 'close', menuId: 'mCancel', key: 'common.close', icon: 'x', end: true, run: () => { closeMenuPanel(); } },
++	{ id: 'delete', menuId: 'mDel', key: 'inst.delete', icon: 'trash-2', danger: true, end: true, run: async (inst, btn) => {
++		const delBtn = btn || document.getElementById('mDel');
++		if (delBtn && delBtn.disabled) return;
++		if (delBtn) delBtn.disabled = true;
++		try {
++			const dir = inst.gameDirectory || inst.gameDir || t('inst.defaultLabel');
++			const saves = (typeof inst.savesCount === 'number') ? inst.savesCount : 0;
++			let msg = t('inst.deleteConfirm', { name: inst.name, dir, saves: String(saves) });
++			if (inst.sharedGameDirectory) msg += t('inst.deleteSharedWarn');
++			if (!confirm(msg)) return;
++			if (saves > 0 && !confirm(t('inst.deleteSavesStrongWarn', { saves: String(saves) }))) return;
++			if (document.getElementById('modalHost')?.dataset.inspector === 'true') closeModal();
++			closeMenuPanel();
++			await SG.api.deleteInstance(inst.id);
++			await loadState(true);
++			invalidate('home');
++			const v = document.getElementById('view-installations');
++			if (v) { v.innerHTML = await renderInstallationsView(); bindInstallations(v); }
++			toast(t('inst.deleted'));
++		} catch (err) { toast(t('inst.deleteFailed') + (err.message || t('common.unknownError'))); }
++		finally { if (delBtn && delBtn.isConnected) delBtn.disabled = false; }
++	} },
++];
++function instanceMenuItemsHtml(inst) {
++	const render = a => {
++		const dis = instanceActionDisabled(a);
++		return `<button class="menu-item${a.danger ? ' danger' : ''}" role="menuitem" id="${a.menuId}" data-menu-action="${a.id}"${dis ? ' disabled aria-disabled="true"' : ''}>${esc(t(a.key))}</button>` +
++			(a.id === 'export-script' && dis ? `<div class="menu-sub">${esc(t(instanceExportState().reasonKey))}</div>` : '');
++	};
++	const main = INSTANCE_ACTIONS.filter(a => !a.end).map(render).join('');
++	const end = INSTANCE_ACTIONS.filter(a => a.end).map(render).join('');
++	return `<div class="menu-list">${main}</div><div class="menu-sep"></div><div class="menu-list">${end}</div>`;
++}
++
+ /* 实例操作菜单（锚定「⋯」，无锚点时居中兜底） */
+ function openInstanceMenu(inst, anchor) {
+ 	if (!inst) return null;
+-	const scriptExport = exportScriptAvailability(STATE && STATE.config ? STATE.config.accountMode : 'offline');
+-	return openMenuPanel(anchor, `
+-		${menuHeadHtml(inst)}
+-		<div class="menu-list">
+-			<button class="menu-item" role="menuitem" id="mSettings" data-menu-action="settings">${esc(t('iset.open'))}</button>
+-			<button class="menu-item" role="menuitem" id="mDuplicate" data-menu-action="duplicate">${esc(t('inst.duplicate'))}</button>
+-			<button class="menu-item" role="menuitem" id="mExport" data-menu-action="export">${esc(t('inst.export'))}</button>
+-			<button class="menu-item" role="menuitem" id="mExportScript" data-menu-action="export-script"${scriptExport.allowed ? '' : ' disabled aria-disabled="true"'}>${esc(t('inst.exportScript'))}</button>
+-			${scriptExport.allowed ? '' : `<div class="menu-sub">${esc(t('inst.exportScriptOnline'))}</div>`}
+-			<button class="menu-item" role="menuitem" id="mLoader" data-menu-action="loader">${esc(t('inst.installLoader'))}</button>
+-			<button class="menu-item" role="menuitem" id="mRepair" data-menu-action="repair">${esc(t('inst.repair'))}</button>
+-			<button class="menu-item" role="menuitem" id="mMods" data-menu-action="mods">${esc(t('inst.manageMods'))}</button>
+-			<button class="menu-item" role="menuitem" id="mPacks" data-menu-action="packs">${esc(t('inst.managePacks'))}</button>
+-			<button class="menu-item" role="menuitem" id="mScreenshots" data-menu-action="screenshots">${esc(t('ss.menu'))}</button>
+-			<button class="menu-item" role="menuitem" id="mDiagnose" data-menu-action="diagnose">${esc(t('diag.button'))}</button>
+-			<button class="menu-item" role="menuitem" id="mLogs" data-menu-action="logs">${esc(t('set.viewLogs'))}</button>
+-			<button class="menu-item" role="menuitem" id="mBisect" data-menu-action="bisect">${esc(t('bisec.button'))}</button>
+-			<button class="menu-item" role="menuitem" id="mRecovery" data-menu-action="recovery">${esc(t('recovery.menu'))}</button>
+-		</div>
+-		<div class="menu-sep"></div>
+-		<div class="menu-list">
+-			<button class="menu-item" role="menuitem" id="mCancel" data-menu-action="close">${esc(t('common.close'))}</button>
+-			<button class="menu-item danger" role="menuitem" id="mDel" data-menu-action="delete">${esc(t('inst.delete'))}</button>
+-		</div>`, () => {
+-		document.getElementById('mCancel').onclick = closeMenuPanel;
+-		document.getElementById('mSettings').onclick = () => { closeMenuPanel(); openInstanceSettings(inst.id); };
+-		document.getElementById('mLoader').onclick = () => { closeMenuPanel(); openInstallLoaderDialog(inst); };
+-		const repairBtn = document.getElementById('mRepair');
+-		repairBtn.onclick = async () => {
+-			if (repairBtn.disabled) return;
+-			repairBtn.disabled = true;
+-			repairBtn.textContent = t('inst.repairing');
+-			try {
+-				await SG.api.repairInstance(inst.id);
+-				closeMenuPanel();
+-				toast(t('inst.repairDone'));
+-			} catch (err) {
+-				toast(t('inst.repairFailed') + (err.message || t('common.unknownError')));
+-			} finally {
+-				if (repairBtn.isConnected) { repairBtn.disabled = false; repairBtn.textContent = t('inst.repair'); }
+-			}
+-		};
+-		const dupBtn = document.getElementById('mDuplicate');
+-		dupBtn.onclick = async () => {
+-			if (dupBtn.disabled) return;
+-			if (!confirm(t('inst.duplicateConfirm', { name: inst.name, dir: inst.gameDir || t('inst.defaultLabel') }))) return;
+-			dupBtn.disabled = true;
+-			try {
+-				const res = await SG.api.duplicateInstance(inst.id);
+-				await loadState(true);
+-				invalidate('home');
+-				const v = document.getElementById('view-installations');
+-				if (v) { v.innerHTML = await renderInstallationsView(); bindInstallations(v); }
+-				closeMenuPanel();
+-				toast(t('inst.duplicated', { name: (res.instance && res.instance.name) || inst.name }));
+-			} catch (err) {
+-				toast(t('inst.duplicateFailed') + (err.message || t('common.unknownError')));
+-			} finally {
+-				if (dupBtn.isConnected) dupBtn.disabled = false;
++	return openMenuPanel(anchor, `${menuHeadHtml(inst)}${instanceMenuItemsHtml(inst)}`, () => {
++		for (const action of INSTANCE_ACTIONS) {
++			if (action.id === 'delete') {
++				const delBtn = document.getElementById('mDel');
++				document.getElementById('mDel').onclick = async () => {
++					if (delBtn.disabled) return;
++					await runInstanceAction('delete', inst, delBtn);
++				};
++			} else if (!instanceActionDisabled(action)) {
++				const el = document.getElementById(action.menuId);
++				if (el) el.onclick = () => { void runInstanceAction(action.id, inst, el); };
+ 			}
+-		};
+-		const exportBtn = document.getElementById('mExport');
+-		exportBtn.onclick = async () => {
+-			if (exportBtn.disabled) return;
+-			exportBtn.disabled = true;
+-			exportBtn.textContent = t('inst.exporting');
+-			try {
+-				const res = await SG.api.exportInstance(inst.id);
+-				const url = URL.createObjectURL(res.blob);
+-				const a = document.createElement('a');
+-				a.href = url;
+-				a.download = res.fileName || (inst.name + '.mcm');
+-				document.body.appendChild(a);
+-				a.click();
+-				document.body.removeChild(a);
+-				setTimeout(() => URL.revokeObjectURL(url), 4000);
+-				closeMenuPanel();
+-				toast(t('inst.exported', { name: res.fileName || inst.name }));
+-			} catch (err) {
+-				toast(t('inst.exportFailed') + (err.message || t('common.unknownError')));
+-			} finally {
+-				if (exportBtn.isConnected) { exportBtn.disabled = false; exportBtn.textContent = t('inst.export'); }
+-			}
+-		};
+-		// T-26：导出启动脚本（仅离线账号；在线账号按钮已在模板里置灰并给出原因）。
+-		const scriptBtn = document.getElementById('mExportScript');
+-		if (scriptBtn && scriptExport.allowed) {
+-			scriptBtn.onclick = async () => {
+-				if (scriptBtn.disabled) return;
+-				scriptBtn.disabled = true;
+-				const label = scriptBtn.textContent;
+-				scriptBtn.textContent = t('inst.exportScripting');
+-				try {
+-					const res = await SG.api.exportScript(inst.id);
+-					const url = URL.createObjectURL(res.blob);
+-					const a = document.createElement('a');
+-					a.href = url;
+-					a.download = res.fileName || (inst.name + '.bat');
+-					document.body.appendChild(a);
+-					a.click();
+-					document.body.removeChild(a);
+-					setTimeout(() => URL.revokeObjectURL(url), 4000);
+-					closeMenuPanel();
+-					toast(t('inst.exportScriptDone', { name: res.fileName || inst.name }));
+-				} catch (err) {
+-					toast(t('inst.exportScriptFailed') + (err.message || t('common.unknownError')), 8000);
+-				} finally {
+-					if (scriptBtn.isConnected) { scriptBtn.disabled = false; scriptBtn.textContent = label; }
+-				}
+-			};
+ 		}
+-		document.getElementById('mMods').onclick = () => { closeMenuPanel(); openModManager(inst); };
+-		document.getElementById('mPacks').onclick = () => { closeMenuPanel(); openPackManager(inst); };
+-		document.getElementById('mScreenshots').onclick = () => { closeMenuPanel(); openScreenshots(inst); };
+-		document.getElementById('mDiagnose').onclick = () => { closeMenuPanel(); openAiDiagnose(inst); };
+-		document.getElementById('mLogs').onclick = () => { closeMenuPanel(); openLogViewer({ source: 'game', instanceId: inst.id }); };
+-		document.getElementById('mBisect').onclick = () => { closeMenuPanel(); openModBisect(inst); };
+-		document.getElementById('mRecovery').onclick = () => { closeMenuPanel(); openRecoveryPanel(inst, true); };
+-		const delBtn = document.getElementById('mDel');
+-		document.getElementById('mDel').onclick = async () => {
+-			// G2/INSTANCE-04（有效 RED）：请求在飞行中时重复点击不得产生第二次移除请求。
+-			// 原来的处理函数没有任何忙态判断，"同一 tick 双击 / 关闭动画期间再点"会发两次删除。
+-			if (delBtn.disabled) return;
+-			delBtn.disabled = true;
+-			try {
+-				// MR03：这里的语义是"从列表移除"，不是删除文件。确认框必须说明这一点，
+-				// 并给出将被保留的游戏目录与存档数量，避免用户以为存档被删。
+-				const dir = inst.gameDirectory || t('inst.defaultLabel');
+-				const saves = (typeof inst.savesCount === 'number') ? inst.savesCount : 0;
+-				let msg = t('inst.deleteConfirm', { name: inst.name, dir: dir, saves: String(saves) });
+-				if (inst.sharedGameDirectory) msg += t('inst.deleteSharedWarn');
+-				if (!confirm(msg)) return; // 取消：不发请求、不改配置
+-				// 防呆双保险：关联存档时再确认一次，避免"只移除列表"的说明被一眼略过后误操作。
+-				if (saves > 0 && !confirm(t('inst.deleteSavesStrongWarn', { saves: String(saves) }))) return;
+-				closeMenuPanel();
+-				await SG.api.deleteInstance(inst.id);
+-				await loadState(true);
+-				invalidate('home');
+-				const v = document.getElementById('view-installations');
+-				v.innerHTML = await renderInstallationsView(); bindInstallations(v);
+-				toast(t('inst.deleted'));
+-			} catch (err) {
+-				toast(t('inst.deleteFailed') + (err.message || t('common.unknownError')));
+-			} finally {
+-				// 取消或失败后按钮必须重新可用（成功时列表已重建，忙态随节点一起丢弃）。
+-				if (delBtn.isConnected) delBtn.disabled = false;
+-			}
+-		};
+ 	}, { kind: 'instance', instanceId: inst.id });
+ }
+ 
+@@ -3200,6 +3173,9 @@ async function goTo(nav) {
+ 	if (mountDownloads) await SG.downloads.refresh(el);
+ }
+ SG.goTo = goTo;
++SG.openPalette = openPalette;
++SG.closePalette = closePalette;
++SG.openInspector = openInspector;
+ SG.getSelectedInstanceId = () => selectedInstanceId;
+ SG.selectInstance = async function (id) {
+ 	if (!id) return;
+@@ -4153,7 +4129,9 @@ function updateShell(nav) {
+  if(STATE&&STATE.instances)navigationCounts.installations=STATE.instances.length;
+ 	document.querySelectorAll('[data-nav-count]').forEach(e=>{const n=navigationCounts[e.dataset.navCount];e.hidden=n==null;if(n!=null)e.textContent=String(n);});
+ 	document.querySelectorAll('.nav-item').forEach(b => {
+-		if (b.dataset.nav === nav) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
++		const on = b.dataset.nav === navParentOf(nav);
++		b.classList.toggle('active', on);
++		if (on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
+ 	});
+ 	const zh = document.getElementById('btnLangZh'), en = document.getElementById('btnLangEn');
+ 	if (zh) zh.setAttribute('aria-pressed', String(SG.locale === 'zh'));
+@@ -4161,46 +4139,210 @@ function updateShell(nav) {
+ 	const version = document.getElementById('shellVersion');
+ 	if (version && STATE && STATE.config && STATE.config.appVersion) version.textContent = 'v' + STATE.config.appVersion;
+ 	const brandVersion = document.getElementById('brandVersion');
+-	if (brandVersion && STATE && STATE.config && STATE.config.appVersion) brandVersion.textContent = 'v' + STATE.config.appVersion + ' · Avalonia + WebView2';
++	if (brandVersion && STATE && STATE.config && STATE.config.appVersion) brandVersion.textContent = 'v' + STATE.config.appVersion;
++}
++
++/* 命令面板 (#pgPalette) 与实例速览抽屉：条目来自统一动作注册表 / 视图表 / 设置表。 */
++const PALETTE_VIEWS = [
++	{ nav: 'installations', icon: 'layout-grid', shortcut: 'Alt+1' },
++	{ nav: 'content', icon: 'compass', shortcut: 'Alt+2' },
++	{ nav: 'playtime', icon: 'clock', shortcut: 'Alt+3' },
++	{ nav: 'skins', icon: 'gem', shortcut: 'Alt+4' },
++	{ nav: 'news', icon: 'newspaper', shortcut: 'Alt+5' },
++	{ nav: 'downloads', icon: 'download', shortcut: 'Alt+6' },
++	{ nav: 'settings', icon: 'settings', shortcut: 'Alt+7' },
++];
++const PALETTE_SETTINGS = [
++	{ target: 'set-appearance', key: 'set.appearanceSection' },
++	{ target: 'set-java', key: 'set.javaSection' },
++	{ target: 'set-download', key: 'set.downloadSection' },
++	{ target: 'set-account', key: 'set.accountSection' },
++	{ target: 'set-ai', key: 'set.aiSection' },
++	{ target: 'set-update', key: 'set.updateSection' },
++	{ target: 'set-storage', key: 'set.storageName' },
++	{ target: 'set-logs', key: 'set.logsName' },
++	{ target: 'set-advanced', key: 'set.advancedSection' },
++	{ target: 'set-quick', key: 'set.quickName' },
++];
++let paletteOpen = false, paletteReturnFocus = null, paletteEntries = [], paletteVisible = [], paletteIndex = 0, paletteHideTimer = null, paletteBusy = false;
++function prefersReducedMotion() { try { return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } }
++function paletteEls() { return { layer: document.getElementById('pgPaletteLayer'), root: document.getElementById('pgPalette') }; }
++function paletteRecentInstances() {
++	return ((STATE && Array.isArray(STATE.instances)) ? STATE.instances.slice() : [])
++		.sort((a, b) => (Number(b.lastPlayedTs) || 0) - (Number(a.lastPlayedTs) || 0)).slice(0, 5);
++}
++function buildPaletteEntries() {
++	const entries = [];
++	PALETTE_VIEWS.forEach(v => entries.push({ group: t('palette.group.views'), title: t(SHELL_PAGES[v.nav][0]), sub: '', icon: v.icon, shortcut: v.shortcut, run: () => goTo(v.nav) }));
++	paletteRecentInstances().forEach(inst => entries.push({ group: t('palette.group.recent'), instanceId: inst.id, title: inst.name, sub: `${inst.version || '—'} · ${loaderDisplayName(inst.loader)}`, icon: 'app-window', shortcut: '', run: () => { if (SG.selectInstance) SG.selectInstance(inst.id); else goTo('home'); } }));
++	const insts = (STATE && Array.isArray(STATE.instances)) ? STATE.instances : [];
++	const current = insts.find(i => i.id === selectedInstanceId) || insts[0] || null;
++	if (current) {
++		INSTANCE_ACTIONS.forEach(a => entries.push({ group: t('palette.group.instance'), instanceId: current.id, title: t(a.key), sub: current.name, icon: a.icon || 'box', shortcut: '', disabled: instanceActionDisabled(a), run: () => runInstanceAction(a.id, current, null) }));
++	}
++	PALETTE_SETTINGS.forEach(s => entries.push({ group: t('palette.group.settings'), title: t(s.key), sub: '', icon: 'settings', shortcut: '', run: async () => {
++		await goTo('settings');
++		const jump = document.querySelector(`.settings-subnav [data-settings-jump="${s.target}"]`);
++		if (jump) jump.click();
++		else document.getElementById(s.target)?.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
++	} }));
++	return entries;
++}
++function renderPalette() {
++	const { root } = paletteEls(); if (!root) return;
++	const input = root.querySelector('#pgPaletteInput'); const list = root.querySelector('#pgPaletteList');
++	if (!input || !list) return;
++	const q = input.value.trim().toLowerCase();
++	paletteVisible = paletteEntries.filter(e => !q || (e.title + ' ' + (e.sub || '') + ' ' + e.group).toLowerCase().includes(q));
++	if (paletteIndex >= paletteVisible.length || paletteIndex < 0) paletteIndex = paletteVisible.length ? 0 : -1;
++	const html = []; let lastGroup = '';
++	paletteVisible.forEach((e, i) => {
++		if (e.group !== lastGroup) { html.push(`<div class="cmd-group" role="presentation">${esc(e.group)}</div>`); lastGroup = e.group; }
++		html.push(`<button type="button" class="cmd-row${i === paletteIndex ? ' selected' : ''}" role="option" id="pgPaletteOpt${i}" data-pal-index="${i}" aria-selected="${i === paletteIndex}"${e.disabled ? ' aria-disabled="true"' : ''} tabindex="-1"><span class="cmd-ico" aria-hidden="true">${SG.icons.svg(e.icon, { size: 14 })}</span><span class="cmd-row-main"><span class="cmd-row-title">${esc(e.title)}</span>${e.sub ? `<span class="cmd-row-sub">${esc(e.sub)}</span>` : ''}</span>${e.shortcut ? `<span class="kbd">${esc(e.shortcut)}</span>` : '<span class="kbd">↵</span>'}</button>`);
++	});
++	list.innerHTML = html.join('') || `<div class="cmd-empty" role="status">${esc(t('palette.empty'))}</div>`;
++	input.setAttribute('aria-activedescendant', paletteIndex >= 0 ? 'pgPaletteOpt' + paletteIndex : '');
++}
++function runPaletteIndex(i) {
++	const entry = paletteVisible[i];
++	if (!entry || entry.disabled || paletteBusy) return;
++	paletteBusy = true;
++	closePalette();
++	Promise.resolve(entry.run()).catch(e => toast((e && e.message) || String(e))).finally(() => { paletteBusy = false; });
++}
++function onPaletteKeydown(e) {
++	if (!paletteOpen || !e) return;
++	if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePalette(); return; }
++	if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
++		e.preventDefault();
++		if (!paletteVisible.length) return;
++		const dir = e.key === 'ArrowDown' ? 1 : -1; let i = paletteIndex;
++		for (let n = 0; n < paletteVisible.length; n++) { i = (i + dir + paletteVisible.length) % paletteVisible.length; if (!paletteVisible[i].disabled) { paletteIndex = i; break; } }
++		renderPalette(); return;
++	}
++	if (e.key === 'Enter') { e.preventDefault(); if (paletteIndex >= 0) runPaletteIndex(paletteIndex); return; }
++	if (e.key === 'Tab') {
++		e.preventDefault();
++		const entry = paletteVisible[paletteIndex];
++		if (entry && entry.instanceId) { closePalette(); openInspector(entry.instanceId); }
++	}
+ }
+-
+-function openCommandPalette() {
++function openPalette() {
++	const { layer, root } = paletteEls();
++	if (!layer || !root) return false;
+ 	const host = document.getElementById('modalHost');
+-	// Do not replace an in-flight business dialog (diagnosis, import or confirmation).
+-	if (host && !host.hidden && host.classList.contains('show')) return;
+-	const entries = Object.keys(SHELL_PAGES).filter(nav => nav !== 'home').map(nav => ({name:t('shell.open') + ' · ' + t(SHELL_PAGES[nav][0]), run:()=>goTo(nav)}));
+-	entries.push({name:t('home.play'),run:()=>{const i=(STATE&&STATE.instances||[]).find(x=>x.id===selectedInstanceId);if(i)doLaunch(i.id,i.name);else goTo('installations');}});
+-	entries.push({name:t('set.appearanceOpen'),run:()=>openThemeStudio()});
+-	entries.push({name:t('ss.menu'),run:()=>openScreenshots()});
+-	entries.push({name:t('set.viewLogs'),run:()=>openLogViewer({source:selectedInstanceId?'game':'launcher',instanceId:selectedInstanceId||''})});
+-	entries.push({name:t('set.openLogs'),run:()=>SG.api.openLogDirectory()});
+-	entries.push({name:t('set.checkUpdate'),run:async()=>{await goTo('settings');document.getElementById('btnCheckUpdate')?.click();}});
+-	openModal(`<div class="modal-title">${esc(t('shell.quick'))}</div><input class="palette-search" id="commandQuery" type="search" autocomplete="off" placeholder="${esc(t('shell.commandSearch'))}" aria-label="${esc(t('shell.commandSearch'))}"><div class="palette-results" id="commandResults"></div><p class="palette-hint">${esc(t('shell.commandHint'))}</p>`);
+-	const input = document.getElementById('commandQuery'), list = document.getElementById('commandResults');
+-	const draw = () => {
+-		const q = input.value.trim().toLocaleLowerCase();
+-		list.innerHTML = entries.map((e,i)=>({e,i})).filter(x=>x.e.name.toLocaleLowerCase().includes(q)).map(x=>`<button class="palette-item" data-command="${x.i}">${esc(x.e.name)}<small>↵</small></button>`).join('') || `<p class="ui-muted">${esc(t('shell.noCommands'))}</p>`;
+-	};
+-	draw(); input.oninput = draw;
+-	const run = b => {if(!b)return;const entry=entries[Number(b.dataset.command)];closeModal();Promise.resolve(entry.run()).catch(e=>toast(e.message));};
+-	list.onclick=e=>run(e.target.closest('[data-command]'));
+-	input.onkeydown=e=>{if(e.key==='ArrowDown'){e.preventDefault();list.querySelector('button')?.focus();}else if(e.key==='Enter'){e.preventDefault();run(list.querySelector('button'));}};
+-	list.onkeydown=e=>{const buttons=[...list.querySelectorAll('button')],idx=buttons.indexOf(document.activeElement);if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();buttons[(idx+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length]?.focus();}};
++	if (host && !host.hidden && host.classList.contains('show')) return false;
++	if (paletteOpen) { root.querySelector('#pgPaletteInput')?.focus(); return true; }
++	if (paletteHideTimer) { clearTimeout(paletteHideTimer); paletteHideTimer = null; }
++	paletteReturnFocus = document.activeElement;
++	paletteEntries = buildPaletteEntries();
++	paletteIndex = 0; paletteBusy = false; paletteOpen = true;
++	root.classList.add('pg-palette');
++	root.innerHTML = `<div class="pg-palette-head">${SG.icons.svg('search', { size: 16 })}<input id="pgPaletteInput" class="pg-palette-input" type="text" role="combobox" aria-expanded="true" aria-controls="pgPaletteList" aria-autocomplete="list" aria-label="${esc(t('palette.label'))}" placeholder="${esc(t('palette.placeholder'))}" autocomplete="off" spellcheck="false"><span class="kbd">Esc</span></div><div class="pg-palette-list" id="pgPaletteList" role="listbox" aria-label="${esc(t('palette.label'))}"></div><div class="cmd-foot"><span>${esc(t('palette.hint'))}</span><span>${esc(t('palette.footRight'))}</span></div>`;
++	layer.hidden = false;
++	renderPalette();
++	if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { if (paletteOpen) layer.classList.add('show'); }); else layer.classList.add('show');
++	const input = root.querySelector('#pgPaletteInput');
++	input.addEventListener('input', () => { paletteIndex = 0; renderPalette(); });
++	const list = root.querySelector('#pgPaletteList');
++	list.addEventListener('mousedown', e => { e.preventDefault(); });
++	list.addEventListener('click', e => { const row = e.target.closest('[data-pal-index]'); if (row) runPaletteIndex(Number(row.dataset.palIndex)); });
++	layer.addEventListener('keydown', onPaletteKeydown);
++	layer.addEventListener('click', onPaletteLayerClick);
+ 	input.focus();
++	return true;
++}
++function onPaletteLayerClick(e) { if (!paletteOpen || !e) return; if (e.target && e.target.id === 'pgPaletteLayer') closePalette(); }
++function closePalette(restore = true) {
++	const { layer, root } = paletteEls();
++	if (!paletteOpen) return false;
++	paletteOpen = false;
++	if (layer) {
++		layer.classList.remove('show');
++		layer.removeEventListener('keydown', onPaletteKeydown);
++		layer.removeEventListener('click', onPaletteLayerClick);
++	}
++	if (root) root.classList.remove('pg-palette');
++	const finish = () => { if (paletteOpen) return; if (layer) layer.hidden = true; if (root) root.innerHTML = ''; };
++	if (typeof setTimeout === 'function') {
++		if (paletteHideTimer) clearTimeout(paletteHideTimer);
++		paletteHideTimer = setTimeout(() => { paletteHideTimer = null; finish(); }, prefersReducedMotion() ? 0 : 120);
++		if (paletteHideTimer && typeof paletteHideTimer.unref === 'function') paletteHideTimer.unref();
++	} else finish();
++	if (restore) {
++		const back = paletteReturnFocus; paletteReturnFocus = null;
++		if (back && document.contains(back) && typeof back.focus === 'function') { try { back.focus(); } catch (e) { /* ignore */ } }
++	}
++	return true;
++}
++function openCommandPalette() { return openPalette(); }
++function renderInspectorHtml(inst) {
++	const mem = (((Number(inst.maxMemoryMb) || Number(STATE && STATE.config && STATE.config.maxMemoryMb) || 4096) / 1024)).toFixed(1).replace(/\.0$/, '');
++	const sub = `Minecraft ${esc(inst.version || '—')} · ${esc(loaderDisplayName(inst.loader))} · ${mem} GB`;
++	const dir = inst.gameDir || inst.gameDirectory || '—';
++	const play = `${fmtPlayTime(inst.totalPlaySeconds || 0)} · ${Number(inst.playCount) || 0}`;
++	const acts = ['settings', 'logs', 'screenshots', 'mods', 'packs', 'diagnose', 'bisect', 'recovery'].map(id => {
++		const a = INSTANCE_ACTIONS.find(x => x.id === id);
++		return `<button type="button" class="ins-act" data-inspector-action="${id}">${SG.icons.svg((a && a.icon) || 'box', { size: 14 })}<span>${esc(t(a ? a.key : id))}</span></button>`;
++	}).join('');
++	return `		<div class="ins-head"><span class="ins-badge" aria-hidden="true">${esc(String(inst.name || '?').trim().slice(0, 1).toUpperCase() || '?')}</span><div class="ins-head-main"><h2 class="ins-title" id="inspectorTitle">${esc(inst.name || t('inst.defaultLabel'))}</h2><div class="ins-sub">${sub}</div></div><span class="ins-chip">${esc(t('inspector.ready'))}</span><button class="ins-close" id="inspectorClose" type="button" aria-label="${esc(t('common.close'))}">${SG.icons.svg('x', { size: 14 })}</button></div>
++		<div class="ins-body">
++			<div class="ins-alert" id="inspectorUpdateAlert" role="status" hidden><span id="inspectorUpdateText"></span><button class="btn-tint" id="inspectorViewMods" type="button">${esc(t('inst.manageMods'))}</button></div>
++			<section class="ins-sec" aria-labelledby="inspectorInfoTitle"><h3 class="ins-sec-title" id="inspectorInfoTitle">${esc(t('inspector.info'))}</h3>
++				<div class="ins-kv"><span>${esc(t('inspector.version'))}</span><code>${esc(inst.version || '—')} · ${esc(loaderDisplayName(inst.loader))}</code></div>
++				<div class="ins-kv"><span>${esc(t('inspector.dir'))}</span><code title="${esc(dir)}">${esc(dir)}</code></div>
++				<div class="ins-kv"><span>${esc(t('inspector.lastPlayed'))}</span><code>${esc(inst.lastPlayed || t('inst.neverPlayed'))}</code></div>
++				<div class="ins-kv"><span>${esc(t('inspector.play'))}</span><code>${esc(play)}</code></div>
++			</section>
++			<section class="ins-sec" aria-labelledby="inspectorActionsTitle"><h3 class="ins-sec-title" id="inspectorActionsTitle">${esc(t('inspector.actions'))}</h3><div class="ins-grid-acts">${acts}</div></section>
++		</div>
++		<div class="ins-foot"><button class="ui-button btn-danger-ghost" id="inspectorDelete" type="button" data-menu-action="delete">${SG.icons.svg('trash-2', { size: 14 })}<span>${esc(t('inspector.delete'))}</span></button><button class="ui-button btn-pri" id="inspectorSave" type="button" data-menu-action="settings">${esc(t('inspector.save'))}</button></div>`;
++}
++function openInspector(instanceOrId) {
++	if (paletteOpen) closePalette();
++	const id = typeof instanceOrId === 'string' ? instanceOrId : (instanceOrId && instanceOrId.id);
++	const list = (STATE && Array.isArray(STATE.instances)) ? STATE.instances : [];
++	const inst = list.find(i => i.id === id) || (instanceOrId && typeof instanceOrId === 'object' ? instanceOrId : null);
++	if (!inst) { toast(t('iset.notFound')); return null; }
++	const host = openModal(renderInspectorHtml(inst));
++	if (!host) return null;
++	host.querySelector('.modal')?.classList.add('pg-inspector');
++	host.dataset.drawer = 'true';
++	host.dataset.inspector = 'true';
++	host.setAttribute('aria-label', t('inspector.title'));
++	host.querySelector('#inspectorClose')?.addEventListener('click', closeModal);
++	host.querySelector('#inspectorDelete')?.addEventListener('click', () => { void runInstanceAction('delete', inst, null); });
++	host.querySelector('#inspectorSave')?.addEventListener('click', () => { closeModal(); void runInstanceAction('settings', inst, null); });
++	host.querySelector('#inspectorViewMods')?.addEventListener('click', () => { closeModal(); void runInstanceAction('mods', inst, null); });
++	host.querySelectorAll('[data-inspector-action]').forEach(btn => btn.addEventListener('click', () => { const actionId = btn.dataset.inspectorAction; closeModal(); void runInstanceAction(actionId, inst, null); }));
++	if (SG.api && typeof SG.api.getModUpdates === 'function') {
++		SG.api.getModUpdates(inst.id).then(data => {
++			const n = (data && data.candidates || []).length;
++			const alert = host.querySelector('#inspectorUpdateAlert');
++			if (alert && n > 0) { const txt = host.querySelector('#inspectorUpdateText'); if (txt) txt.textContent = `${t('inspector.updates')} (${n})`; alert.hidden = false; }
++		}).catch(() => {});
++	}
++	return host;
+ }
+ 
+ function wireRedesignedShell() {
+-	document.getElementById('btnQuickOpen')?.addEventListener('click',openCommandPalette);
++	document.getElementById('btnQuickOpen')?.addEventListener('click', () => openPalette());
+ 	document.getElementById('btnProfile')?.addEventListener('click', openAccountSwitcherSafe);
+ 	document.getElementById('btnLangZh')?.addEventListener('click',()=>SG.setLocale('zh'));
+ 	document.getElementById('btnLangEn')?.addEventListener('click',()=>SG.setLocale('en'));
+-	document.getElementById('btnRefreshView')?.addEventListener('click',async e=>{
+-		if(e.currentTarget.disabled)return;
+-		const b=e.currentTarget,nav=currentView||'home',startedSeq=navSeq;b.disabled=true;
+-		try {await loadState(true);await loadAccounts(true);refreshSidebarAccount();if(startedSeq!==navSeq)return;invalidate(nav);await goTo(nav);}
+-		catch(err){toast(t('common.loadFailed')+(err.message||''));}finally{b.disabled=false;}
++	document.addEventListener('keydown', e => {
++		if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
++			e.preventDefault();
++			if (paletteOpen) closePalette(); else openPalette();
++			return;
++		}
++		if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && /^[1-7]$/.test(e.key || '')) {
++			const host = document.getElementById('modalHost');
++			if (host && !host.hidden && host.classList.contains('show')) return;
++			const nav = PALETTE_VIEWS[Number(e.key) - 1]?.nav;
++			if (nav) { e.preventDefault(); closePalette(false); goTo(nav); }
++		}
+ 	});
+-	document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openCommandPalette();}});
+ }
+ 
+ /* ================================================================ */
+@@ -5294,6 +5436,12 @@ SG.__test__ = {
+ 	openInstanceMenu,
+ 	openInstanceMenuById,
+ 	closeMenuPanel,
++	openPalette,
++	closePalette,
++	openInspector,
++	INSTANCE_ACTIONS,
++	isPaletteOpen() { return paletteOpen; },
++	getPaletteEntries() { return paletteEntries.map(e => ({ group: e.group, title: e.title, disabled: !!e.disabled, instanceId: e.instanceId || '' })); },
+ 	openScreenshots,
+ 	// N09-09 补充（游戏退出显式提示）：判定与文案是纯逻辑，直测防字错；
+ 	// 观察窗口生命周期供行为测试驱动。生产路径不引用 SG.__test__。
+diff --git a/ui/js/news.js b/ui/js/news.js
+index 729a9ca..9d82de7 100644
+--- a/ui/js/news.js
++++ b/ui/js/news.js
+@@ -1,16 +1,4 @@
+-/* ================================================================
+-   松光启动器 · 新闻子系统（M1-3 自 launcher.js 按视图拆出）
+-   ================================================================
+- * 拆分说明（M1-3 第二步，延续 playtime.js 的先例模式）：
+- *   - 本文件承载新闻的**全部**前端逻辑：状态机（Phase 3A）、首页区块、
+- *     新闻页视图、图片加载、外链二次校验与连点去重。
+- *   - 加载顺序在 launcher.js **之前**（见 ui/tests/helpers/ui-script-order.cjs），
+- *     因此不能直接引用 launcher.js IIFE 内部的 toast/openModal/goTo 等基础设施；
+- *     这些依赖由 launcher.js 在启动时经 `SG.news.__wire({...})` 单向注入，
+- *     注入前调用它们是空操作（模块加载期不触发任何渲染）。
+- *   - 纯函数（parseValidatedAt / fmtDate / 外链校验）在 SG.news.core 上，
+- *     并按 CommonJS 导出，供 node:test 直接断言。
+- */
++/* news.js — 新闻子系统（M1-3 拆分；状态机/缓存/mock 见 core） */
+ (function (root) {
+ 'use strict';
+ if (!root || !root.SG) return;
+diff --git a/ui/js/settings.js b/ui/js/settings.js
+index c877f03..c4c15a8 100644
+--- a/ui/js/settings.js
++++ b/ui/js/settings.js
+@@ -47,33 +47,7 @@ SG.glass = {
+ 		return glassEnabled;
+ 	},
+ };
+-/* ================================================================
+-   settings.js —— Settings 设置页（M1-3 第三步最后一个视图）
+-   ================================================================
+-   协议与 news / downloads / skins / content 一致：IIFE + SG.settings + __wire 单向注入 +
+-   core 纯函数面 + module.exports。launcher.js 保留 renderSettings()/bindSettings(el)
+-   两个薄委托，VIEWS 路由表与 SG.__test__ 的入口名不变。
+-
+-   ★ 本视图与 content 的对比：
+-     - content 把 pageGen 生命周期**留在 launcher**（goTo 是唯一写者）；
+-     - settings 没有任何导航级状态，它的全部状态都是 **STATE.config 的属性**，
+-       所以这里注入的是 getState() 取值函数，读写都经由它。
+-       STATE 本身是对象引用，`STATE.config.x = v` 与 `D.getState().config.x = v`
+-       作用在同一对象上——本轮的所有写入型改写都依赖这一点。
+-
+-   ★ 整页重渲染（rerenderInPlace）：
+-     设置里有 6 处"改完之后整页刷新"（内存/自动内存/Java 路径/账户切换/微软登录成功/
+-     皮肤刷新）。拆分前它们写的是
+-         const v = document.getElementById('view-settings');
+-         v.innerHTML = await renderSettings(); bindSettings(v);
+-     这属于本模块自递归，不该经由 launcher。抽成本文件的 rerenderInPlace()。
+-
+-   ★ 未拆的部分：
+-     `/* ---- Settings 更新区 ---- * /`（updateMonitor / addUpdateBindings /
+-     renderUpdateNotice / pollUpdateProgress / wireWindowControls / refreshSidebarAccount /
+-     wireNav）是独立子系统，被 init 与全局 UI 使用，**留在 launcher.js**。
+-     本文件通过 __wire 拿到 addUpdateBindings 与 refreshSidebarAccount 两个入口。
+-   ================================================================ */
++/* settings.js — 设置视图（M1-3 拆分；依赖经 wire 注入，读写 STATE.config） */
+ 
+ /* ---------------- 注入的依赖上下文（一个对象，而不是 11 个可变 no-op） ----------------
+  * 以前每个协作者都是模块级 `let _x = () => {}`，wire() 只覆盖传进来的那几个：
+diff --git a/ui/js/sidebar-instances.js b/ui/js/sidebar-instances.js
+index 12e2afb..1f75158 100644
+--- a/ui/js/sidebar-instances.js
++++ b/ui/js/sidebar-instances.js
+@@ -57,11 +57,13 @@ function render() {
+ 	host.innerHTML = list.map((inst, i) => {
+ 		const color = PALETTE[i % PALETTE.length];
+ 		const isSel = inst.id === selected;
+-		return `<button class="inst" type="button" role="option" data-inst-id="${esc(inst.id)}" aria-selected="${isSel}">
++		const inspectLabel = (typeof SG.t === 'function' ? SG.t('inspector.open', { name: inst.name }) : '实例速览') || '实例速览';
++		const icon = SG.icons && typeof SG.icons.svg === 'function' ? SG.icons.svg('search', { size: 14 }) : '';
++		return `<div class="side-inst-row"><button class="inst" type="button" role="option" data-inst-id="${esc(inst.id)}" aria-selected="${isSel}">
+ 			<div class="avatar" style="background:linear-gradient(145deg,${color[0]},${color[1]})">${esc(initialOf(inst))}</div>
+ 			<div class="pg-inst-text"><b>${esc(inst.name)}</b><small>${esc(inst.version || '—')} · <span class="pv">${esc(inst.loader || 'Vanilla')}</span></small></div>
+ 			<span class="dot${isSel ? ' run' : ''}" aria-hidden="true"></span>
+-		</button>`;
++		</button><button class="side-inst-inspect" type="button" data-inspect-id="${esc(inst.id)}" aria-label="${esc(inspectLabel)}" title="${esc(inspectLabel)}">${icon}</button></div>`;
+ 	}).join('');
+ 	host.querySelectorAll('[data-inst-id]').forEach(btn => {
+ 		btn.addEventListener('click', () => {
+@@ -70,6 +72,12 @@ function render() {
+ 			if (SG.selectInstance) SG.selectInstance(id);
+ 		});
+ 	});
++	host.querySelectorAll('[data-inspect-id]').forEach(btn => {
++		btn.addEventListener('click', (e) => {
++			e.stopPropagation();
++			if (typeof SG.openInspector === 'function') SG.openInspector(btn.dataset.inspectId);
++		});
++	});
+ }
+ 
+ async function load() {
+@@ -122,7 +130,10 @@ function wire() {
+ 	if (sound) sound.addEventListener('click', () => {
+ 		const on = sound.getAttribute('aria-pressed') !== 'true';
+ 		sound.setAttribute('aria-pressed', String(on));
+-		sound.textContent = on ? '音效：开' : '音效：关';
++		const label = on ? '音效：开' : '音效：关';
++		sound.setAttribute('aria-pressed', String(on));
++		sound.setAttribute('aria-label', label);
++		sound.setAttribute('title', label);
+ 	});
+ 
+ 	document.getElementById('btnRecoverArea')?.addEventListener('click', () => {
+diff --git a/ui/js/skins.js b/ui/js/skins.js
+index 13e69bc..c0edb43 100644
+--- a/ui/js/skins.js
++++ b/ui/js/skins.js
+@@ -2,26 +2,7 @@
+ 'use strict';
+ if (!root || !root.SG) return;
+ const SG = root.SG;
+-/* ================================================================
+-   skins.js —— Skins 视图（M1-3 第三步后段）
+-   ================================================================
+-   协议与 news.js / downloads.js 一致：IIFE + SG.skins + __wire 单向注入 +
+-   core 纯函数面 + module.exports。launcher.js 保留 renderSkins()/bindSkins(el)
+-   两个薄委托，VIEWS 路由表与 SG.__test__ 的入口名不变。
+-
+-   与 downloads 的差别（为什么这里要注入更多东西）：
+-     皮肤的渲染依赖账户列表（ACCOUNTS，由 launcher 的 loadAccounts 维护），
+-     应用皮肤后要 loadAccounts(true) + invalidate('skins') + goTo('skins')，
+-     所以需要注入：accounts 读取、loadAccounts、invalidate、goTo、toast。
+-     这些都是**单向注入**，本文件不反向写 launcher 的状态。
+-
+-   activeSkinViewer 的所有权（本步的明确决定）：
+-     它是 3D 视图实例，**只有 skins 视图会创建/销毁它**。拆分前 launcher.js 里
+-     有三处碰它：goTo 切走时 dispose、invalidate('skins') 时 dispose、bindSkins 内
+-     重建时 dispose。前两处是"外部要求销毁"，因此改为由本模块**导出 dispose()**，
+-     launcher 侧只调用 SG.skins.dispose()，不再持有该变量本身。
+-     这样 activeSkinViewer 的生命周期完全落在本文件内，不会出现两份真相。
+-*/
++/* skins.js — 皮肤视图（M1-3 拆分；3D 视图只在本模块创建/销毁） */
+ let _toast = () => {};
+ let _currentView = () => null;
+ let _accounts = () => [];
+diff --git a/ui/tests/a13-doubles-and-taborder.test.cjs b/ui/tests/a13-doubles-and-taborder.test.cjs
+index f20eef4..0789034 100644
+--- a/ui/tests/a13-doubles-and-taborder.test.cjs
++++ b/ui/tests/a13-doubles-and-taborder.test.cjs
+@@ -107,7 +107,7 @@ test('A13-②：侧栏七项导航的 Tab 顺序', () => {
+ 	], '侧栏导航的 Tab 顺序变了 —— 请同步更新本清单与可访问性说明');
+ });
+ 
+-test('A13-②：静态 chrome 的可聚焦元素顺序（跳转链接 → 窗口控制 → 侧栏 → 语言切换）', () => {
++test('A13-②：静态 chrome 的可聚焦元素顺序（跳转链接 → 顶栏导航/动作/窗口控制 → 侧栏 → 语言切换）', () => {
+ 	const html = fs.readFileSync(htmlPath, 'utf8');
+ 	const seq = staticFocusables(html).map(e => {
+ 		if (e.cls.includes('skip-link')) return 'skip-link';
+@@ -116,9 +116,13 @@ test('A13-②：静态 chrome 的可聚焦元素顺序（跳转链接 → 窗口
+ 		return e.tag + ':' + e.cls.split(/\s+/)[0];
+ 	});
+ 
+-	// 前 4 项：跳转链接、最小化、最大化、关闭（窗口控制属于顶栏，排在侧栏之前）
+-	assert.deepStrictEqual(seq.slice(0, 4), ['skip-link', 'btnMinimize', 'btnMaximize', 'btnClose'],
+-		'静态 chrome 的前四个可聚焦元素应是：跳转链接 → 最小化 → 最大化 → 关闭');
++	// v1.5 顶栏：跳转链接 → 7 项主导航 → 折叠/命令触发/图标/账户/窗口控制（全部排在侧栏之前）
++	assert.deepStrictEqual(seq.slice(0, 17), [
++		'skip-link',
++		'nav:installations', 'nav:content', 'nav:playtime', 'nav:skins', 'nav:news', 'nav:downloads', 'nav:settings',
++		'btnMenu', 'btnQuickOpen', 'btnSound', 'btnRecoverArea', 'btnOpenFolder', 'btnProfile',
++		'btnMinimize', 'btnMaximize', 'btnClose',
++	], '静态 chrome 前 17 项应是：跳转链接 → 7 项顶栏导航 → 顶栏动作/账户 → 窗口控制');
+ 
+ 	// 语言切换必须存在且在侧栏之后
+ 	const langIdx = seq.indexOf('btnLangZh');
+@@ -126,11 +130,12 @@ test('A13-②：静态 chrome 的可聚焦元素顺序（跳转链接 → 窗口
+ 	assert.ok(langIdx > seq.indexOf('nav:installations'), '语言切换应排在侧栏之后（与 index.html 的文档顺序一致）');
+ 	assert.ok(seq.indexOf('btnLangEn') > langIdx, '英文按钮紧随中文按钮');
+ 	assert.ok(seq.indexOf('btnProfile') > seq.indexOf('nav:installations'), '账户入口在导航之后（侧栏页脚）');
+-	assert.ok(seq.indexOf('btnQuickOpen') < seq.indexOf('nav:installations'), '快速操作在实例列表之后、导航之前');
++	assert.ok(seq.indexOf('btnQuickOpen') > seq.indexOf('nav:settings'), '快速操作触发位于顶栏导航之后');
+ 	assert.ok(seq.indexOf('sidebarSplitter') > seq.indexOf('btnLangEn'), '侧栏拖拽手柄排在侧栏之后');
+ 
+ 	// 完整性：静态可聚焦元素共 29 个（含侧栏实例搜索/筛选/添加与顶栏折叠菜单、内容面板容器）
+ 	assert.strictEqual(staticFocusables(html).length, 29,
+ 		'新版静态可聚焦元素数量变了（记录值 29）：' + JSON.stringify(seq));
+-	assert.ok(!seq.includes('btnNavMore'), '侧栏已改为七项结构，不应再有「更多」折叠按钮');
++	assert.ok(!seq.includes('btnNavMore'), '顶栏已改为七项结构，不应再有「更多」折叠按钮');
++	assert.ok(seq.indexOf('contentPanel') === seq.length - 1, '内容面板跳转目标必须是最后一个静态可聚焦元素');
+ });
+diff --git a/ui/tests/file-recovery.test.cjs b/ui/tests/file-recovery.test.cjs
+index e72a15d..95878a5 100644
+--- a/ui/tests/file-recovery.test.cjs
++++ b/ui/tests/file-recovery.test.cjs
+@@ -200,7 +200,7 @@ test('MR04 static scan: 新版 Mod 抽屉使用独立行内确认入口', () =>
+ 
+ test('MR04 static scan: launcher.js 提供恢复区面板，且渲染与恢复都走 api', () => {
+ 	assert.ok(LAUNCHER_JS.includes('async function openRecoveryPanel('), '必须存在 openRecoveryPanel');
+-	assert.ok(LAUNCHER_JS.includes("id=\"mRecovery\""), '实例菜单必须有恢复区入口');
++	assert.ok(LAUNCHER_JS.includes("menuId: 'mRecovery'"), '实例菜单必须有恢复区入口（动作注册表）');
+ 	assert.ok(LAUNCHER_JS.includes('openRecoveryPanel(inst)'), '入口必须打开面板');
+ 
+ 	const start = LAUNCHER_JS.indexOf('async function openRecoveryPanel(');
+diff --git a/ui/tests/instance-export-script.test.cjs b/ui/tests/instance-export-script.test.cjs
+index bbf9a1b..7827170 100644
+--- a/ui/tests/instance-export-script.test.cjs
++++ b/ui/tests/instance-export-script.test.cjs
+@@ -159,7 +159,7 @@ test('T-26: live 模式 409 必须抛错并带回后端 code 与文案', async (
+ /* ============== C. 静态接线 ============== */
+ 
+ test('T-26: 实例菜单有导出入口，在线账号置灰并给出原因', () => {
+-	assert.ok(LAUNCHER_JS.includes('id="mExportScript"'), '实例菜单必须有 mExportScript 入口');
++	assert.ok(LAUNCHER_JS.includes("menuId: 'mExportScript'"), '实例菜单必须有 mExportScript 入口（动作注册表）');
+ 	assert.ok(LAUNCHER_JS.includes('exportScriptAvailability'), '必须有账号模式的纯判定');
+ 	assert.ok(LAUNCHER_JS.includes('inst.exportScriptOnline'), '必须显示在线账号不可用的原因');
+ 	assert.ok(LAUNCHER_JS.includes('disabled aria-disabled="true"'), '在线账号必须渲染为 disabled');
+diff --git a/ui/tests/instance-removal.test.cjs b/ui/tests/instance-removal.test.cjs
+index 82b7174..985fd2d 100644
+--- a/ui/tests/instance-removal.test.cjs
++++ b/ui/tests/instance-removal.test.cjs
+@@ -176,9 +176,9 @@ test('MR03: live 模式 registerInstance 在非 ok 响应时必须抛错，不
+ /* ============== C. 静态扫描（补充防线） ============== */
+ 
+ test('MR03 static scan: launcher.js 的移除确认必须传 dir 与 saves，并处理 sharedGameDirectory', () => {
+-	const start = LAUNCHER_JS.indexOf("document.getElementById('mDel').onclick");
+-	assert.ok(start > 0, 'launcher.js 必须存在实例菜单的 mDel 处理');
+-	const block = LAUNCHER_JS.slice(start, start + 1200);
++	const start = LAUNCHER_JS.indexOf("{ id: 'delete', menuId: 'mDel'");
++	assert.ok(start > 0, 'launcher.js 动作注册表必须存在 delete 处理');
++	const block = LAUNCHER_JS.slice(start, start + 1500);
+ 
+ 	assert.ok(/inst\.deleteConfirm[^)]*dir/.test(block), '确认文案必须传入 dir');
+ 	assert.ok(/inst\.deleteConfirm[^)]*saves/.test(block), '确认文案必须传入 saves');
+diff --git a/ui/tests/log-viewer.test.cjs b/ui/tests/log-viewer.test.cjs
+index b0640d8..17eada6 100644
+--- a/ui/tests/log-viewer.test.cjs
++++ b/ui/tests/log-viewer.test.cjs
+@@ -382,7 +382,7 @@ test('T-29 wiring: 设置页、启动菜单、实例菜单、崩溃弹窗与命
+ 
+ 	assert.match(LAUNCHER_JS, /SG\.logViewer\.__wire\(/, 'launcher 必须注入 SG.logViewer 依赖');
+ 	assert.match(LAUNCHER_JS, /function openLogViewer\(/, 'launcher 必须提供 openLogViewer 入口');
+-	assert.match(LAUNCHER_JS, /id="mLogs"/, '实例菜单应提供查看日志入口');
++	assert.match(LAUNCHER_JS, /menuId: 'mLogs'/, '实例菜单应提供查看日志入口（动作注册表）');
+ 	assert.match(LAUNCHER_JS, /getElementById\('lmLogs'\)\.onclick[\s\S]{0,120}openLogViewer\(/, '启动菜单 lmLogs 应打开日志查看器');
+ 	assert.match(LAUNCHER_JS, /getElementById\('crashLog'\)\.onclick[\s\S]{0,160}openLogViewer\(/, '崩溃弹窗应打开日志查看器');
+ });
+diff --git a/ui/tests/onboarding-wave.test.cjs b/ui/tests/onboarding-wave.test.cjs
+index 62f7a00..771b7cd 100644
+--- a/ui/tests/onboarding-wave.test.cjs
++++ b/ui/tests/onboarding-wave.test.cjs
+@@ -76,7 +76,7 @@ test('新建配置：版本分组 + 模组加载器选择', () => {
+ 	assert.match(src, /optgroup label="\$\{esc\(t\('inst.snapshotGroup'\)\)\}/, '快照分组');
+ 	assert.match(src, /id="mLoaderType"/, '模组预设必须能选加载器');
+ 	assert.match(src, /SG\.api\.installLoader/, '创建后要真的安装加载器');
+-	assert.match(src, /id="mLoader"/, '实例菜单必须有安装加载器入口');
++	assert.match(src, /menuId: 'mLoader'/, '实例菜单必须有安装加载器入口（动作注册表）');
+ });
+ 
+ test('Mod 更新弹窗：逐项勾选 + 变更日志', () => {
+diff --git a/ui/tests/pack-manager.test.cjs b/ui/tests/pack-manager.test.cjs
+index afa0dfb..befb52a 100644
+--- a/ui/tests/pack-manager.test.cjs
++++ b/ui/tests/pack-manager.test.cjs
+@@ -54,7 +54,7 @@ function loadApi(fetchHandler) {
+ }
+ 
+ test('T-25 static scan: 实例菜单有资源包/光影入口，抽屉分两个类型', () => {
+-	assert.ok(LAUNCHER_JS.includes('id="mPacks"'), '实例菜单必须有资源包/光影入口');
++	assert.ok(LAUNCHER_JS.includes("menuId: 'mPacks'"), '实例菜单必须有资源包/光影入口（动作注册表）');
+ 	assert.ok(LAUNCHER_JS.includes('openPackManager(inst)'), '入口必须打开专用抽屉');
+ 
+ 	const start = LAUNCHER_JS.indexOf('async function openPackManager(');
+diff --git a/ui/tests/ui-revision-finish.test.cjs b/ui/tests/ui-revision-finish.test.cjs
+index f8b42fc..392f0c0 100644
+--- a/ui/tests/ui-revision-finish.test.cjs
++++ b/ui/tests/ui-revision-finish.test.cjs
+@@ -73,8 +73,9 @@ test('锚定菜单：实例「⋯」与启动「▾」共用菜单层，且保
+ 	assert.match(menu, /function openInstanceMenu\(inst, anchor\)/, '实例菜单必须接收锚点');
+ 	assert.match(menu, /openMenuPanel\(anchor,/, '实例菜单必须走菜单层');
+ 	assert.doesNotMatch(menu, /openModal\(/, '实例菜单不得回退成居中弹窗');
++	const registry = blockOf(LAUNCHER, 'const INSTANCE_ACTIONS = [', 'function instanceMenuItemsHtml(');
+ 	for (const id of ['mSettings', 'mDuplicate', 'mLoader', 'mRepair', 'mMods', 'mDiagnose', 'mBisect', 'mRecovery', 'mCancel', 'mDel']) {
+-		assert.match(menu, new RegExp(`id="${id}"`), `缺少菜单项 ${id}`);
++		assert.match(registry, new RegExp(`menuId: '${id}'`), `动作注册表缺少菜单项 ${id}`);
+ 	}
+ 	assert.match(menu, /document\.getElementById\('mDel'\)\.onclick = async \(\) => \{/,
+ 		'删除按钮的忙态入口不能被改写掉');
+diff --git a/ui/tests/visual-polish-t78.test.cjs b/ui/tests/visual-polish-t78.test.cjs
+index 2c0b160..3ad0ae9 100644
+--- a/ui/tests/visual-polish-t78.test.cjs
++++ b/ui/tests/visual-polish-t78.test.cjs
+@@ -102,7 +102,7 @@ test('T-78-3: F 图标统一 1.6 线宽（icons.js + 导航 SVG + 激活态填
+ 	assert.match(out, /stroke-width="1\.6"/, 'SG.icons.svg 默认线宽必须为 1.6');
+ 
+ 	const css = fs.readFileSync(path.join(UI_DIR, 'css/visual-overlay.css'), 'utf8');
+-	assert.match(css, /\.pg-side \.nav-item\.active \.nav-ico svg[\s\S]*?fill:\s*color-mix\(/, '侧栏激活图标应具备填充态');
++	assert.match(css, /\.title-bar \.nav-pills \.nav-item\.active \.nav-ico svg[\s\S]*?fill:\s*color-mix\(/, '顶栏激活导航图标应具备填充态');
+ 	assert.match(css, /stroke-width:\s*1\.6;/);
+ });
+ 

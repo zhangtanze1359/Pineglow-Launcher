@@ -1,0 +1,253 @@
+diff --git a/dev/PineglowLauncher.Tests/PackToggleRoutesTests.cs b/dev/PineglowLauncher.Tests/PackToggleRoutesTests.cs
+index d32666b..e7ec6ef 100644
+--- a/dev/PineglowLauncher.Tests/PackToggleRoutesTests.cs
++++ b/dev/PineglowLauncher.Tests/PackToggleRoutesTests.cs
+@@ -1,8 +1,10 @@
+ using System;
+ using System.Collections.Generic;
+ using System.IO;
++using System.IO.Compression;
+ using System.Linq;
+ using System.Net.Http;
++using System.Text;
+ using System.Text.Json;
+ using System.Threading.Tasks;
+ using Pineglow.Launcher.Models;
+@@ -197,4 +199,237 @@ public sealed class PackToggleRoutesTests : IAsyncLifetime
+ 			Assert.False(paused.GetProperty("isEnabled").GetBoolean());
+ 		}
+ 	}
++
++	[Fact]
++	public async Task DisableAndReEnableResourcePack_WithRealZip_PreservesExactBytes()
++	{
++		const string fileName = "RealResourcePack.zip";
++		byte[] originalBytes = BuildZip(
++			("pack.mcmeta", "{\"pack\":{\"pack_format\":34,\"description\":\"ToggleRoundTrip\"}}"),
++			("assets/pineglow/lang/zh_cn.json", "{\"title\":\"松光\"}"));
++		string activePath = Path.Combine(_gameDir, "resourcepacks", fileName);
++		string disabledPath = activePath + ".disabled";
++		File.WriteAllBytes(activePath, originalBytes);
++
++		// 1) 停用：原 .zip 消失，生成 .zip.disabled，且字节内容完全不变。
++		(int disableStatus, string disableBody) = await _harness.SendAsync(
++			HttpMethod.Post, $"/api/instances/{InstanceId}/resourcepacks/toggle", new { fileName });
++		Assert.Equal(200, disableStatus);
++		using (JsonDocument doc = JsonDocument.Parse(disableBody))
++		{
++			Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
++			Assert.Equal("resourcepack", doc.RootElement.GetProperty("kind").GetString());
++			Assert.False(doc.RootElement.GetProperty("isEnabled").GetBoolean());
++			Assert.Equal(fileName + ".disabled", doc.RootElement.GetProperty("fileName").GetString());
++		}
++		Assert.False(File.Exists(activePath));
++		Assert.True(File.Exists(disabledPath));
++		Assert.Equal(originalBytes, File.ReadAllBytes(disabledPath));
++
++		// 2) 再次 toggle（启用）：还原为 .zip，.disabled 消失，且字节内容完全不变。
++		(int enableStatus, string enableBody) = await _harness.SendAsync(
++			HttpMethod.Post, $"/api/instances/{InstanceId}/resourcepacks/toggle", new { fileName = fileName + ".disabled" });
++		Assert.Equal(200, enableStatus);
++		using (JsonDocument doc = JsonDocument.Parse(enableBody))
++		{
++			Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
++			Assert.Equal("resourcepack", doc.RootElement.GetProperty("kind").GetString());
++			Assert.True(doc.RootElement.GetProperty("isEnabled").GetBoolean());
++			Assert.Equal(fileName, doc.RootElement.GetProperty("fileName").GetString());
++		}
++		Assert.True(File.Exists(activePath));
++		Assert.False(File.Exists(disabledPath));
++		Assert.Equal(originalBytes, File.ReadAllBytes(activePath));
++	}
++
++	[Fact]
++	public async Task ShaderPackToggle_WithRealZip_RoundTripPreservesExactBytesAndDirectoryIsolation()
++	{
++		const string shaderFile = "RealShaderPack.zip";
++		byte[] shaderBytes = BuildZip(("shaders/gbuffers_basic.vsh", "#version 330\nvoid main() {}\n"));
++		byte[] keepResourceBytes = BuildZip(("pack.mcmeta", "{\"pack\":{\"pack_format\":34,\"description\":\"Keep\"}}"));
++
++		string shaderActive = Path.Combine(_gameDir, "shaderpacks", shaderFile);
++		string shaderDisabled = shaderActive + ".disabled";
++		string keepResource = Path.Combine(_gameDir, "resourcepacks", "KeepResource.zip");
++		File.WriteAllBytes(shaderActive, shaderBytes);
++		File.WriteAllBytes(keepResource, keepResourceBytes);
++
++		// 1) 停用光影包
++		(int disableStatus, string disableBody) = await _harness.SendAsync(
++			HttpMethod.Post, $"/api/instances/{InstanceId}/shaderpacks/toggle", new { fileName = shaderFile });
++		Assert.Equal(200, disableStatus);
++		using (JsonDocument doc = JsonDocument.Parse(disableBody))
++		{
++			Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
++			Assert.Equal("shader", doc.RootElement.GetProperty("kind").GetString());
++			Assert.False(doc.RootElement.GetProperty("isEnabled").GetBoolean());
++			Assert.Equal(shaderFile + ".disabled", doc.RootElement.GetProperty("fileName").GetString());
++		}
++		Assert.False(File.Exists(shaderActive));
++		Assert.True(File.Exists(shaderDisabled));
++		Assert.Equal(shaderBytes, File.ReadAllBytes(shaderDisabled));
++		Assert.Equal(keepResourceBytes, File.ReadAllBytes(keepResource));
++		Assert.False(File.Exists(Path.Combine(_gameDir, "resourcepacks", shaderFile)));
++		Assert.False(File.Exists(Path.Combine(_gameDir, "resourcepacks", shaderFile + ".disabled")));
++
++		// 2) 再次启用光影包
++		(int enableStatus, string enableBody) = await _harness.SendAsync(
++			HttpMethod.Post, $"/api/instances/{InstanceId}/shaderpacks/toggle", new { fileName = shaderFile + ".disabled" });
++		Assert.Equal(200, enableStatus);
++		using (JsonDocument doc = JsonDocument.Parse(enableBody))
++		{
++			Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
++			Assert.Equal("shader", doc.RootElement.GetProperty("kind").GetString());
++			Assert.True(doc.RootElement.GetProperty("isEnabled").GetBoolean());
++			Assert.Equal(shaderFile, doc.RootElement.GetProperty("fileName").GetString());
++		}
++		Assert.True(File.Exists(shaderActive));
++		Assert.False(File.Exists(shaderDisabled));
++		Assert.Equal(shaderBytes, File.ReadAllBytes(shaderActive));
++		Assert.Equal(keepResourceBytes, File.ReadAllBytes(keepResource));
++	}
++
++	[Fact]
++	public async Task ToggleConflict_BothDirections_WithRealZipBytes_Returns4xxAndPreservesBothFiles()
++	{
++		// 停用方向冲突（resourcepacks：x.zip 与 x.zip.disabled 同时存在）
++		byte[] resActiveBytes = BuildZip(("pack.mcmeta", "{\"pack\":{\"pack_format\":34,\"description\":\"active\"}}"));
++		byte[] resDisabledBytes = BuildZip(("pack.mcmeta", "{\"pack\":{\"pack_format\":34,\"description\":\"disabled\"}}"));
++		string resActive = Path.Combine(_gameDir, "resourcepacks", "DupPack.zip");
++		string resDisabled = resActive + ".disabled";
++		File.WriteAllBytes(resActive, resActiveBytes);
++		File.WriteAllBytes(resDisabled, resDisabledBytes);
++
++		(int disableStatus, string disableBody) = await _harness.SendAsync(
++			HttpMethod.Post, $"/api/instances/{InstanceId}/resourcepacks/toggle", new { fileName = "DupPack.zip" });
++		Assert.InRange(disableStatus, 400, 499);
++		using (JsonDocument doc = JsonDocument.Parse(disableBody))
++		{
++			Assert.False(string.IsNullOrWhiteSpace(doc.RootElement.GetProperty("error").GetString()));
++		}
++		Assert.True(File.Exists(resActive));
++		Assert.True(File.Exists(resDisabled));
++		Assert.Equal(resActiveBytes, File.ReadAllBytes(resActive));
++		Assert.Equal(resDisabledBytes, File.ReadAllBytes(resDisabled));
++
++		// 启用方向冲突（shaderpacks：尝试启用 .zip.disabled 时同名 .zip 已存在）
++		byte[] shaderActiveBytes = BuildZip(("shaders/a.vsh", "// active"));
++		byte[] shaderDisabledBytes = BuildZip(("shaders/a.vsh", "// disabled"));
++		string shaderActive = Path.Combine(_gameDir, "shaderpacks", "DupShader.zip");
++		string shaderDisabled = shaderActive + ".disabled";
++		File.WriteAllBytes(shaderActive, shaderActiveBytes);
++		File.WriteAllBytes(shaderDisabled, shaderDisabledBytes);
++
++		(int enableStatus, string enableBody) = await _harness.SendAsync(
++			HttpMethod.Post, $"/api/instances/{InstanceId}/shaderpacks/toggle", new { fileName = "DupShader.zip.disabled" });
++		Assert.InRange(enableStatus, 400, 499);
++		using (JsonDocument doc = JsonDocument.Parse(enableBody))
++		{
++			Assert.False(string.IsNullOrWhiteSpace(doc.RootElement.GetProperty("error").GetString()));
++		}
++		Assert.True(File.Exists(shaderActive));
++		Assert.True(File.Exists(shaderDisabled));
++		Assert.Equal(shaderActiveBytes, File.ReadAllBytes(shaderActive));
++		Assert.Equal(shaderDisabledBytes, File.ReadAllBytes(shaderDisabled));
++	}
++
++	[Fact]
++	public async Task ToggleInvalidFileNames_TraversalAbsoluteAndEmpty_RejectedWithoutTouchingFilesystem()
++	{
++		byte[] outsideBytes = BuildZip(("pack.mcmeta", "{\"pack\":{\"pack_format\":34,\"description\":\"outside\"}}"));
++		byte[] insideBytes = BuildZip(("pack.mcmeta", "{\"pack\":{\"pack_format\":34,\"description\":\"inside\"}}"));
++		string outsidePath = Path.Combine(_gameDir, "outside.zip");
++		string insidePath = Path.Combine(_gameDir, "resourcepacks", "Inside.zip");
++		File.WriteAllBytes(outsidePath, outsideBytes);
++		File.WriteAllBytes(insidePath, insideBytes);
++
++		string[] invalidNames =
++		{
++			"../outside.zip",
++			"..\\outside.zip",
++			outsidePath,
++			"",
++			"   ",
++			".disabled",
++			"notes.txt.disabled"
++		};
++
++		foreach (string segment in new[] { "resourcepacks", "shaderpacks" })
++		{
++			foreach (string badName in invalidNames)
++			{
++				(int status, string body) = await _harness.SendAsync(
++					HttpMethod.Post, $"/api/instances/{InstanceId}/{segment}/toggle", new { fileName = badName });
++				Assert.InRange(status, 400, 499);
++				using JsonDocument doc = JsonDocument.Parse(body);
++				Assert.False(string.IsNullOrWhiteSpace(doc.RootElement.GetProperty("error").GetString()));
++			}
++		}
++
++		// 哨兵文件未被移动、未被重命名、内容字节原封不动，且目录内未产生任何新文件。
++		Assert.True(File.Exists(outsidePath));
++		Assert.False(File.Exists(outsidePath + ".disabled"));
++		Assert.Equal(outsideBytes, File.ReadAllBytes(outsidePath));
++		Assert.Equal(new[] { insidePath }, Directory.EnumerateFiles(Path.Combine(_gameDir, "resourcepacks")).ToArray());
++		Assert.Equal(insideBytes, File.ReadAllBytes(insidePath));
++		Assert.Empty(Directory.EnumerateFiles(Path.Combine(_gameDir, "shaderpacks")));
++	}
++
++	[Fact]
++	public async Task ListEndpoints_WithRealZipsAndDisabledPacks_ReturnAccurateIsEnabledFlags()
++	{
++		byte[] resZip = BuildZip(("pack.mcmeta", "{\"pack\":{\"pack_format\":34,\"description\":\"PackDesc\"}}"));
++		byte[] shaderZip = BuildZip(("shaders/final.fsh", "#version 330\nvoid main() {}\n"));
++
++		File.WriteAllBytes(Path.Combine(_gameDir, "resourcepacks", "EnabledPack.zip"), resZip);
++		File.WriteAllBytes(Path.Combine(_gameDir, "resourcepacks", "DisabledPack.zip.disabled"), resZip);
++		File.WriteAllBytes(Path.Combine(_gameDir, "shaderpacks", "EnabledShader.zip"), shaderZip);
++		File.WriteAllBytes(Path.Combine(_gameDir, "shaderpacks", "DisabledShader.zip.disabled"), shaderZip);
++
++		(int resStatus, string resBody) = await _harness.SendAsync(
++			HttpMethod.Get, $"/api/instances/{InstanceId}/resourcepacks");
++		Assert.Equal(200, resStatus);
++		using (JsonDocument doc = JsonDocument.Parse(resBody))
++		{
++			Assert.Equal("resourcepack", doc.RootElement.GetProperty("kind").GetString());
++			JsonElement[] items = doc.RootElement.GetProperty("packs").EnumerateArray().ToArray();
++			Assert.Equal(2, items.Length);
++			JsonElement enabledItem = items.Single(p => p.GetProperty("fileName").GetString() == "EnabledPack.zip");
++			JsonElement disabledItem = items.Single(p => p.GetProperty("fileName").GetString() == "DisabledPack.zip.disabled");
++			Assert.True(enabledItem.GetProperty("isEnabled").GetBoolean());
++			Assert.False(disabledItem.GetProperty("isEnabled").GetBoolean());
++			Assert.False(string.IsNullOrWhiteSpace(disabledItem.GetProperty("sizeText").GetString()));
++		}
++
++		(int shaderStatus, string shaderBody) = await _harness.SendAsync(
++			HttpMethod.Get, $"/api/instances/{InstanceId}/shaderpacks");
++		Assert.Equal(200, shaderStatus);
++		using (JsonDocument doc = JsonDocument.Parse(shaderBody))
++		{
++			Assert.Equal("shader", doc.RootElement.GetProperty("kind").GetString());
++			JsonElement[] items = doc.RootElement.GetProperty("packs").EnumerateArray().ToArray();
++			Assert.Equal(2, items.Length);
++			JsonElement enabledItem = items.Single(p => p.GetProperty("fileName").GetString() == "EnabledShader.zip");
++			JsonElement disabledItem = items.Single(p => p.GetProperty("fileName").GetString() == "DisabledShader.zip.disabled");
++			Assert.True(enabledItem.GetProperty("isEnabled").GetBoolean());
++			Assert.False(disabledItem.GetProperty("isEnabled").GetBoolean());
++			Assert.False(string.IsNullOrWhiteSpace(disabledItem.GetProperty("sizeText").GetString()));
++		}
++	}
++
++	private static byte[] BuildZip(params (string Name, string Content)[] entries)
++	{
++		using MemoryStream stream = new MemoryStream();
++		using (ZipArchive archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
++		{
++			foreach ((string name, string content) in entries)
++			{
++				ZipArchiveEntry entry = archive.CreateEntry(name);
++				using StreamWriter writer = new StreamWriter(entry.Open(), new UTF8Encoding(false));
++				writer.Write(content);
++			}
++		}
++		return stream.ToArray();
++	}
+ }

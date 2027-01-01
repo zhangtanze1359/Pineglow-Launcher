@@ -1,0 +1,1 @@
+ui/tests/v15-batch-a-installations.test.cjs
